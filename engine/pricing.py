@@ -159,7 +159,7 @@ def price_offers(
                 "repayment_source": repayment,
                 f"{cash.evidence['C04']}.recovery_week": cash.recovery_week,
             },
-            {"disbursement_date": disbursement.isoformat(), "days_of_use": days},
+            {"disbursement_date": disbursement.isoformat(), "days_of_use": days, "repayment_source": repayment},
             subject=pid,
         )
 

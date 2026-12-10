@@ -1,0 +1,181 @@
+"""O rules: checks on a draft before any person sees it (case section 6.4).
+
+A draft states figures only through placeholders, {{evidence_id}} or {{evidence_id.field}},
+which render() fills from the case's ledger, so every figure the customer reads traces to
+an evidence record. Every O rule runs on every draft; any failure blocks it.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from .evidence import Ledger
+
+if TYPE_CHECKING:
+    from . import CaseResult
+
+PLACEHOLDER = re.compile(r"\{\{\s*(EV-[A-Za-z0-9-]+)(?:\.([A-Za-z_][A-Za-z0-9_.]*))?\s*\}\}")
+PRODUCT_ID = re.compile(r"\bP-[A-Z]+(?:-[A-Z]+)*\b")
+RULE_ID = re.compile(r"\b[CEPDOV]\d{2}[a-c]?\b")
+CASE_ID = re.compile(r"\bSME\d{4}\b")
+TAX_CODE = re.compile(r"\bSYN\d+\b")
+ACCOUNT_NUMBER = re.compile(r"\b880\d{4,}\b")
+DIGITS = re.compile(r"\S*\d\S*")
+
+# Wording that states or implies a credit decision, disbursement or commitment. A claim
+# negated with "chưa" or "không" is allowed ("khoản vay chưa được duyệt").
+APPROVAL_CLAIM = re.compile(
+    r"(?<!chưa )(?<!không )"
+    r"(?:đã được (?:phê )?duyệt"
+    r"|được (?:phê )?duyệt (?:vay|khoản vay|hạn mức)"
+    r"|đã (?:được )?giải ngân"
+    r"|sẽ (?:được )?giải ngân"
+    r"|cam kết (?:cho vay|giải ngân|cấp tín dụng)"
+    r"|chắc chắn (?:sẽ )?được (?:vay|duyệt|cấp)"
+    r"|(?:đảm bảo|bảo đảm) (?:sẽ )?được (?:vay|duyệt|cấp|giải ngân)"
+    r"|\bapproved\b|\bguaranteed\b)"
+)
+
+
+@dataclass(frozen=True)
+class Draft:
+    outcome: str
+    product_id: str | None
+    text: str
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    rule_id: str
+    passed: bool
+    detail: str
+
+
+def resolve(ledger: Ledger, evidence_id: str, path: str | None) -> Any:
+    """The value a placeholder stands for: the evidence output, or a field inside it."""
+    value = ledger[evidence_id].output
+    for key in path.split(".") if path else ():
+        if not isinstance(value, dict) or key not in value:
+            raise KeyError(f"{evidence_id}.{path}")
+        value = value[key]
+    return value
+
+
+def _format(value: Any) -> str:
+    if isinstance(value, bool):
+        return "có" if value else "không"
+    if isinstance(value, int):
+        return f"{value:,}".replace(",", ".")
+    return "—" if value is None else str(value)
+
+
+def render(text: str, ledger: Ledger) -> str:
+    """Fills each placeholder with its value. Call only on drafts that passed O01."""
+    return PLACEHOLDER.sub(lambda m: _format(resolve(ledger, m.group(1), m.group(2))), text)
+
+
+def _o01(draft: Draft, r: CaseResult) -> CheckResult:
+    """Every figure is a placeholder that resolves to a scalar in this case's ledger."""
+    bad = []
+    for m in PLACEHOLDER.finditer(draft.text):
+        try:
+            value = resolve(r.ledger, m.group(1), m.group(2))
+        except KeyError:
+            bad.append(m.group(0))
+            continue
+        if isinstance(value, (dict, list, tuple)):
+            bad.append(m.group(0))
+    stripped = PLACEHOLDER.sub(" ", draft.text)
+    for pattern in (PRODUCT_ID, RULE_ID):
+        stripped = pattern.sub(" ", stripped)
+    stripped = re.sub(rf"\b{r.data.case_id}\b", " ", stripped)
+    bad += DIGITS.findall(stripped)
+    return CheckResult("O01", not bad, f"untraced figures: {bad}" if bad else "")
+
+
+def _o02(draft: Draft, r: CaseResult) -> CheckResult:
+    """The draft recommends what the D rule decided, and names no product it may not."""
+    problems = []
+    chosen = r.decision.chosen.product_id if r.decision.chosen else None
+    if draft.outcome != r.decision.outcome:
+        problems.append(f"outcome {draft.outcome} is not {r.decision.outcome}")
+    if draft.product_id != chosen:
+        problems.append(f"product {draft.product_id} is not {chosen}")
+    in_scope = {e.product_id: e for e in r.eligibility}
+    rules_cited = set(RULE_ID.findall(draft.text))
+    for pid in sorted(set(PRODUCT_ID.findall(draft.text))):
+        result = in_scope.get(pid)
+        if result is None:
+            problems.append(f"{pid} is outside the advisory scope")
+        elif not result.eligible and not rules_cited & set(result.failed_rules):
+            problems.append(f"{pid} is ineligible but none of {list(result.failed_rules)} is cited")
+    return CheckResult("O02", not problems, "; ".join(problems))
+
+
+def _o03(draft: Draft, r: CaseResult) -> CheckResult:
+    """A funding recommendation cites the chosen offer's dated repayment source."""
+    offer = r.decision.chosen
+    if offer is None:
+        return CheckResult("O03", True, "")
+    wanted = offer.evidence["P02"]
+    cited = any(
+        m.group(1) == wanted and (m.group(2) or "").startswith("repayment_source")
+        for m in PLACEHOLDER.finditer(draft.text)
+    )
+    ok = cited and offer.repayment_source is not None
+    return CheckResult("O03", ok, "" if ok else f"no placeholder for {wanted}.repayment_source")
+
+
+def _o04(draft: Draft, r: CaseResult) -> CheckResult:
+    """No wording states or implies that a loan is approved, disbursed or committed."""
+    found = APPROVAL_CLAIM.findall(unicodedata.normalize("NFC", draft.text.lower()))
+    return CheckResult("O04", not found, f"approval wording: {found}" if found else "")
+
+
+def _o05(draft: Draft, r: CaseResult) -> CheckResult:
+    """Case 6.3: a market case whose pick is not VPBank shows the closest VPBank option."""
+    alt = r.decision.vpbank_alternative
+    if alt is None:
+        return CheckResult("O05", True, "")
+    problems = []
+    if not any(m.group(1) == alt["evidence"] for m in PLACEHOLDER.finditer(draft.text)):
+        problems.append(f"no placeholder for {alt['evidence']}")
+    if alt["product"] not in PRODUCT_ID.findall(draft.text):
+        problems.append(f"{alt['product']} not named")
+    blockers = alt.get("blocking_rules") or []
+    if blockers and not set(blockers) & set(RULE_ID.findall(draft.text)):
+        problems.append(f"none of {blockers} cited")
+    return CheckResult("O05", not problems, "; ".join(problems))
+
+
+def _o06(draft: Draft, r: CaseResult) -> CheckResult:
+    """Personal data stays masked, and no other customer appears."""
+    text = draft.text
+    problems = []
+    if r.data.case["ten_doanh_nghiep"].casefold() in text.casefold():
+        problems.append("business name")
+    if TAX_CODE.search(text):
+        problems.append("tax code")
+    if ACCOUNT_NUMBER.search(text):
+        problems.append("account number")
+    others = sorted(set(CASE_ID.findall(text)) - {r.data.case_id})
+    if others:
+        problems.append(f"other customers {others}")
+    return CheckResult("O06", not problems, "; ".join(problems))
+
+
+def _o07(draft: Draft, r: CaseResult) -> CheckResult:
+    """Every non-credit action the engine found is shown, so a loan never hides a cheaper route."""
+    cited = {m.group(1) for m in PLACEHOLDER.finditer(draft.text)}
+    missing = [a.evidence for a in r.actions if a.evidence not in cited]
+    return CheckResult("O07", not missing, f"actions not shown: {missing}" if missing else "")
+
+
+RULES = (_o01, _o02, _o03, _o04, _o05, _o06, _o07)
+
+
+def check_draft(draft: Draft, result: CaseResult) -> list[CheckResult]:
+    return [rule(draft, result) for rule in RULES]

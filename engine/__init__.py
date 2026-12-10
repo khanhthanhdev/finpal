@@ -1,13 +1,15 @@
 """Rule engine: computes every figure and conclusion of one advisory case, with evidence.
 
-Order is fixed: C (cash), E (eligibility), P (pricing), D (decision). Each rule reads only
-the data package and results of earlier groups, and records one evidence entry per run.
+Order is fixed: C (cash), E (eligibility), P (pricing), N (non-credit actions), D (decision).
+Each rule reads only the data package and results of earlier groups, and records one
+evidence entry per run.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .actions import Action, propose_actions
 from .cashflow import CashPosition, compute_cash_position
 from .data import CaseData, DataStore
 from .decision import Decision, decide
@@ -23,20 +25,25 @@ class CaseResult:
     cash: CashPosition
     eligibility: list[ProductEligibility]
     offers: list[Offer]
+    actions: list[Action]
     decision: Decision
     missing_documents: list[dict]
     ledger: Ledger
 
 
 def evaluate_case(store: DataStore, sme_id: str) -> CaseResult:
-    data = store.load_case(sme_id)
+    return evaluate(store.load_case(sme_id), store.products())
+
+
+def evaluate(data: CaseData, products: list[dict]) -> CaseResult:
     ledger = Ledger(data.case_id, data.case["ngay_danh_gia"])
     cash = compute_cash_position(data, ledger)
-    eligibility = evaluate_eligibility(data, store.products(), ledger)
+    eligibility = evaluate_eligibility(data, products, ledger)
     offers = price_offers(data, cash, eligibility, ledger) if cash.need > 0 else []
+    actions = propose_actions(data, cash, ledger)
     decision = decide(data, cash, eligibility, offers, ledger)
     missing = [d for d in data.documents if d["trang_thai"] == "thieu"]
-    return CaseResult(data, cash, eligibility, offers, decision, missing, ledger)
+    return CaseResult(data, cash, eligibility, offers, actions, decision, missing, ledger)
 
 
-__all__ = ["CaseResult", "DataStore", "RULE_SET_VERSION", "evaluate_case"]
+__all__ = ["CaseResult", "DataStore", "RULE_SET_VERSION", "evaluate", "evaluate_case"]

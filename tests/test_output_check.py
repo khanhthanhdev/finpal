@@ -1,0 +1,116 @@
+"""O rules: a valid draft passes all six, and each kind of bad draft fails the rule meant for it."""
+
+from dataclasses import replace
+
+import pytest
+
+from engine import DataStore, evaluate_case
+from engine.output_check import Draft, check_draft, render
+
+FACT = "P-VPB-FACT"
+SME1091_TEXT = (
+    "Số dư dự báo thấp nhất là {{EV-SME1091-C02.lowest}} vào tuần {{EV-SME1091-C02.lowest_week}}. "
+    "Cộng mức an toàn, nhu cầu vốn là {{EV-SME1091-C04.need}}. "
+    f"Đề xuất bao thanh toán {FACT} số tiền {{{{EV-SME1091-P01-{FACT}.amount}}}}, "
+    f"chi phí {{{{EV-SME1091-P04-{FACT}}}}}, trả bằng hóa đơn {{{{EV-SME1091-P02-{FACT}.repayment_source.id}}}} "
+    f"thu ngày {{{{EV-SME1091-P02-{FACT}.repayment_source.date}}}}. "
+    "P-VPB-REV không dùng được vì E10: chưa có tài sản bảo đảm. Ngân hàng không cam kết cho vay."
+)
+SME1091_ACTIONS = (
+    " Rẻ hơn vay: nếu người mua trả sớm hóa đơn {{EV-SME1091-N02.document}} vào "
+    "{{EV-SME1091-N02.to_date}}, nhu cầu còn {{EV-SME1091-N02.need_after}} với chiết khấu "
+    "{{EV-SME1091-N02.cost}}. Nếu nhà cung cấp gia hạn hóa đơn {{EV-SME1091-N01.document}} đến "
+    "{{EV-SME1091-N01.to_date}}, nhu cầu còn {{EV-SME1091-N01.need_after}}."
+)
+SME1091_TEXT += SME1091_ACTIONS
+SME1091_DRAFT = Draft("tai_tro_thieu_hut", FACT, SME1091_TEXT)
+
+
+@pytest.fixture(scope="module")
+def store():
+    s = DataStore()
+    yield s
+    s.close()
+
+
+@pytest.fixture(scope="module")
+def sme1091(store):
+    return evaluate_case(store, "SME1091")
+
+
+def failed(draft, result):
+    return {c.rule_id for c in check_draft(draft, result) if not c.passed}
+
+
+def test_valid_draft_passes_every_rule(sme1091):
+    assert failed(SME1091_DRAFT, sme1091) == set()
+
+
+def test_render_fills_figures_from_the_ledger(sme1091):
+    text = render(SME1091_TEXT, sme1091.ledger)
+    assert "-3.157.704.000" in text and "116.097.452" in text and "AR-SME1091-0061" in text
+    assert "{{" not in text
+
+
+@pytest.mark.parametrize(
+    "change, expected",
+    [
+        ({"text": SME1091_TEXT + " Lãi suất khoảng 13,7%/năm."}, {"O01"}),
+        ({"text": SME1091_TEXT + " {{EV-SME1091-C04.no_such_field}}"}, {"O01"}),
+        ({"text": SME1091_TEXT + " {{EV-SME1091-C04}}"}, {"O01"}),  # a whole record is not a figure
+        ({"text": SME1091_TEXT + " So với {{EV-SME0009-C04.need}}."}, {"O01", "O06"}),
+        ({"outcome": "khong_can_von"}, {"O02"}),
+        ({"product_id": "P-VPB-GROW"}, {"O02"}),  # eligible, but not what the D rule chose
+        ({"text": SME1091_TEXT.replace("vì E10", "vì thiếu điều kiện")}, {"O02"}),
+        ({"text": SME1091_TEXT + " P-BIDV-FACT rẻ hơn."}, {"O02"}),  # outside VPBank scope
+        ({"text": SME1091_TEXT.split(", trả bằng")[0] + "." + SME1091_ACTIONS}, {"O03"}),
+        ({"text": SME1091_TEXT.split(" Rẻ hơn vay")[0]}, {"O07"}),
+        ({"text": SME1091_TEXT + " Khoản vay đã được duyệt."}, {"O04"}),
+        ({"text": SME1091_TEXT + " Ngân hàng cam kết cho vay trong tuần này."}, {"O04"}),
+        ({"text": SME1091_TEXT + " Tiền sẽ được giải ngân trước hạn."}, {"O04"}),
+        ({"text": SME1091_TEXT + " Khách hàng: Công ty TNHH MTV Thịnh Nguyên Đồng Bằng."}, {"O06"}),
+        ({"text": SME1091_TEXT + " MST SYN0001091."}, {"O01", "O06"}),
+    ],
+)
+def test_each_bad_draft_fails_its_rule(sme1091, change, expected):
+    assert failed(replace(SME1091_DRAFT, **change), sme1091) == expected
+
+
+def test_market_case_draft_must_show_the_vpbank_alternative(store):
+    r = evaluate_case(store, "SME0009")
+    base = (
+        "Nhu cầu vốn {{EV-SME0009-C04.need}}. Đề xuất P-MB-WC, chi phí {{EV-SME0009-P04-P-MB-WC}}, "
+        "trả từ dòng tiền hồi phục ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. "
+        "Gia hạn hóa đơn nhà cung cấp chỉ giảm nhu cầu {{EV-SME0009-N01.need_reduction}}."
+    )
+    alternative = " Phương án VPBank gần nhất là P-VPB-REV, đắt hơn {{EV-SME0009-V01.cost_gap}}."
+    assert failed(Draft("tai_tro_thieu_hut", "P-MB-WC", base + alternative), r) == set()
+    assert failed(Draft("tai_tro_thieu_hut", "P-MB-WC", base), r) == {"O05"}
+
+
+def test_blocked_vpbank_alternative_must_cite_its_blocking_rule(store):
+    r = evaluate_case(store, "SME0004")
+    alt = r.decision.vpbank_alternative
+    assert (alt["product"], alt["eligible"], alt["blocking_rules"]) == ("P-VPB-REV", False, ["E10"])
+    pick = r.decision.chosen.product_id
+    base = (
+        f"Đề xuất {pick}, trả bằng {{{{EV-SME0004-P02-{pick}.repayment_source.id}}}} "
+        f"ngày {{{{EV-SME0004-P02-{pick}.repayment_source.date}}}}. "
+        "Người mua trả sớm thì nhu cầu còn {{EV-SME0004-N02.need_after}}; "
+        "nhà cung cấp gia hạn thì còn {{EV-SME0004-N01.need_after}}. "
+        "Phương án VPBank gần nhất ({{EV-SME0004-V01.product}}) là P-VPB-REV"
+    )
+    assert failed(Draft("tai_tro_thieu_hut", pick, base + ", bị chặn bởi E10."), r) == set()
+    # Without the rule, both O02 (ineligible product named) and O05 fail.
+    assert failed(Draft("tai_tro_thieu_hut", pick, base + "."), r) == {"O02", "O05"}
+
+
+def test_do_not_borrow_draft_names_no_product(store):
+    r = evaluate_case(store, "SME0007")
+    text = (
+        "Biên lợi nhuận gộp thấp hơn chi phí vận hành (D02), nên khoản vay {{EV-SME0007-C04.need}} "
+        "chỉ bù lỗ. P-VCB-OD vẫn đủ điều kiện hồ sơ nhưng không nên dùng. Thay vào đó cần giảm chi phí "
+        "hoặc tăng biên khoảng {{EV-SME0007-N03.monthly_gap}} mỗi tháng."
+    )
+    assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, text), r) == set()
+    assert failed(Draft("tai_tro_thieu_hut", "P-VCB-OD", text), r) == {"O02"}

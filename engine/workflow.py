@@ -1,0 +1,193 @@
+"""The advisory case state machine and its append-only audit log.
+
+TRANSITIONS is the only definition of who may do what in which state. An event outside it,
+from the wrong role, or failing its guard is rejected and still logged. The model acts in
+one transition only, submit_draft; only the rm role can reach approved, and the customer
+view reads approved cases only. Nothing here lends, disburses or signs.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any
+
+from . import CaseResult, params
+from .output_check import CheckResult, Draft, check_draft, render
+
+CREATED, CONSENTED, COMPUTED, DRAFTED, IN_REVIEW, APPROVED, CLOSED = (
+    "moi_tao",
+    "da_dong_y",
+    "da_tinh",
+    "da_soan",
+    "cho_duyet",
+    "da_duyet",
+    "da_dong",
+)
+
+# (state, event) -> (role allowed to fire it, target). run_checks picks its target from the
+# O rules and logs itself as check_passed or check_failed.
+TRANSITIONS = {
+    (CREATED, "record_consent"): ("rm", CONSENTED),
+    (CONSENTED, "run_engine"): ("system", COMPUTED),
+    (COMPUTED, "submit_draft"): ("agent", DRAFTED),
+    (DRAFTED, "run_checks"): ("system", None),
+    (IN_REVIEW, "approve"): ("rm", APPROVED),
+    (IN_REVIEW, "return"): ("rm", COMPUTED),
+    (IN_REVIEW, "close"): ("rm", CLOSED),
+}
+
+CUSTOMER_NOTICE = (
+    "Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. "
+    "Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào."
+)
+
+
+class Rejected(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class LogEntry:
+    seq: int
+    case_id: str
+    event: str
+    actor: str
+    role: str
+    from_state: str
+    to_state: str
+    accepted: bool
+    detail: dict[str, Any]
+    evidence_ids: tuple[str, ...]
+    recorded_at: str
+
+
+@dataclass
+class AdvisoryCase:
+    case_id: str
+    clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
+    rule_set_version: str = params.RULE_SET_VERSION
+    state: str = CREATED
+    result: CaseResult | None = None
+    draft: Draft | None = None
+    checks: list[CheckResult] = field(default_factory=list)
+    failed_attempts: int = 0
+    tables_only: bool = False
+    approved_draft: Draft | None = None
+    _log: list[LogEntry] = field(default_factory=list)
+
+    @property
+    def log(self) -> tuple[LogEntry, ...]:
+        return tuple(self._log)
+
+    def fire(self, event: str, actor: str, role: str, **payload: Any) -> str:
+        """Applies one event and returns the new state, or raises Rejected."""
+        try:
+            allowed = TRANSITIONS.get((self.state, event))
+            if allowed is None:
+                raise Rejected(f"{event} is not allowed in state {self.state}")
+            allowed_role, target = allowed
+            if role != allowed_role:
+                raise Rejected(f"{event} needs role {allowed_role}, not {role}")
+            logged_event, target, detail, evidence = getattr(self, f"_{event}")(target, **payload)
+        except Rejected as e:
+            self._append(event, actor, role, self.state, False, {"reason": str(e)}, ())
+            raise
+        previous, self.state = self.state, target
+        self._append(logged_event, actor, role, previous, True, detail, evidence, to_state=target)
+        return target
+
+    def customer_view(self) -> dict:
+        if self.state != APPROVED:
+            raise Rejected(f"the customer sees approved cases only; this case is {self.state}")
+        r = self.result
+        return {
+            "case_id": self.case_id,
+            "outcome": r.decision.outcome,
+            "product": r.decision.chosen.product_id if r.decision.chosen else None,
+            "advice": render(self.approved_draft.text, r.ledger) if self.approved_draft else None,
+            "missing_documents": [d["ten_ho_so"] for d in r.missing_documents],
+            "notice": CUSTOMER_NOTICE,
+        }
+
+    def _append(self, event, actor, role, from_state, accepted, detail, evidence, to_state=None):
+        self._log.append(
+            LogEntry(
+                seq=len(self._log) + 1,
+                case_id=self.case_id,
+                event=event,
+                actor=actor,
+                role=role,
+                from_state=from_state,
+                to_state=to_state or from_state,
+                accepted=accepted,
+                detail=detail,
+                evidence_ids=tuple(evidence),
+                recorded_at=self.clock().isoformat(),
+            )
+        )
+
+    # Handlers check their guard and return (logged event, target, detail, evidence ids).
+
+    def _record_consent(self, target, *, cic: bool, customer_data: bool):
+        if not (cic and customer_data):
+            raise Rejected("consent to the CIC check and to customer data use is required")
+        return "record_consent", target, {"cic": cic, "customer_data": customer_data}, ()
+
+    def _run_engine(self, target, *, result: CaseResult):
+        if result.data.case_id != self.case_id:
+            raise Rejected(f"result is for {result.data.case_id}, not {self.case_id}")
+        if len(result.data.weeks) != 26:
+            raise Rejected(f"forecast has {len(result.data.weeks)} weeks, not 26")
+        records = result.ledger.records()
+        if any(e.rule_set_version != self.rule_set_version or e.case_id != self.case_id for e in records):
+            raise Rejected("evidence from another rule set version or case")
+        self.result = result
+        detail = {"outcome": result.decision.outcome, "rule_set_version": self.rule_set_version}
+        return "run_engine", target, detail, (result.decision.evidence,)
+
+    def _submit_draft(self, target, *, draft: Draft, model: dict):
+        missing = {"name", "parameters", "prompt_version"} - model.keys()
+        if missing:
+            raise Rejected(f"model record lacks {sorted(missing)}")
+        self.draft = draft
+        detail = {"model": model, "outcome": draft.outcome, "product": draft.product_id, "text": draft.text}
+        return "submit_draft", target, detail, ()
+
+    def _run_checks(self, target):
+        self.checks = check_draft(self.draft, self.result)
+        failed = [c.rule_id for c in self.checks if not c.passed]
+        detail = {"failed": failed, "details": {c.rule_id: c.detail for c in self.checks if not c.passed}}
+        if not failed:
+            return "check_passed", IN_REVIEW, detail, ()
+        self.failed_attempts += 1
+        if self.failed_attempts < params.MAX_DRAFT_ATTEMPTS:
+            return "check_failed", COMPUTED, detail, ()
+        # The RM still gets the case, with the engine's tables and no model text.
+        self.draft, self.tables_only = None, True
+        return "check_failed", IN_REVIEW, {**detail, "tables_only": True}, ()
+
+    def _approve(self, target, *, draft: Draft | None = None):
+        final = draft or self.draft
+        if final is None:
+            if not self.tables_only:
+                raise Rejected("nothing to approve")
+        else:
+            failed = [c for c in check_draft(final, self.result) if not c.passed]
+            if failed:
+                raise Rejected("approved text fails " + ", ".join(f"{c.rule_id} ({c.detail})" for c in failed))
+        self.approved_draft = final
+        detail = {"edited_by_rm": draft is not None, "text": final.text if final else None}
+        return "approve", target, detail, (self.result.decision.evidence,)
+
+    def _return(self, target, *, comment: str):
+        if not comment.strip():
+            raise Rejected("a returned case needs a comment for the redraft")
+        self.draft, self.tables_only, self.failed_attempts = None, False, 0
+        return "return", target, {"comment": comment}, ()
+
+    def _close(self, target, *, reason: str):
+        if not reason.strip():
+            raise Rejected("closing a case needs a reason")
+        return "close", target, {"reason": reason}, ()

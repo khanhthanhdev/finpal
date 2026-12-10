@@ -42,6 +42,7 @@ def report(result) -> dict:
         },
         "eligibility": {r.product_id: list(r.failed_rules) or "ok" for r in result.eligibility},
         "offers": [_offer(o) for o in result.offers],
+        "actions": [result.ledger[a.evidence].output | {"rule": a.rule_id} for a in result.actions],
         "decision": {"rule": d.rule_id, "outcome": d.outcome, "product": d.chosen.product_id if d.chosen else None},
         "vpbank_alternative": d.vpbank_alternative,
         "missing_documents": [m["ten_ho_so"] for m in result.missing_documents],

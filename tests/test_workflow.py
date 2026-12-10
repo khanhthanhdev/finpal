@@ -1,0 +1,145 @@
+"""The case state machine: the only path to the customer is checks passed, then an RM approval."""
+
+from dataclasses import replace
+from datetime import datetime, timezone
+
+import pytest
+
+from engine import DataStore, evaluate_case
+from engine.workflow import APPROVED, CLOSED, COMPUTED, CONSENTED, CREATED, IN_REVIEW, AdvisoryCase, Rejected
+
+from test_output_check import SME1091_DRAFT
+
+MODEL = {"name": "example-model", "parameters": {"temperature": 0}, "prompt_version": "test"}
+BAD_DRAFT = replace(SME1091_DRAFT, text=SME1091_DRAFT.text + " Khoản vay đã được duyệt.")
+
+
+@pytest.fixture(scope="module")
+def store():
+    s = DataStore()
+    yield s
+    s.close()
+
+
+@pytest.fixture(scope="module")
+def sme1091(store):
+    return evaluate_case(store, "SME1091")
+
+
+def computed_case(result) -> AdvisoryCase:
+    case = AdvisoryCase("SME1091", clock=lambda: datetime(2026, 12, 10, tzinfo=timezone.utc))
+    case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True)
+    case.fire("run_engine", "engine", "system", result=result)
+    return case
+
+
+def submit(case, draft):
+    case.fire("submit_draft", "agent", "agent", draft=draft, model=MODEL)
+    return case.fire("run_checks", "engine", "system")
+
+
+def test_approved_advice_reaches_customer_with_rendered_figures(sme1091):
+    case = computed_case(sme1091)
+    assert submit(case, SME1091_DRAFT) == IN_REVIEW
+    case.fire("approve", "rm-01", "rm")
+    view = case.customer_view()
+    assert "116.097.452" in view["advice"] and "{{" not in view["advice"]
+    assert view["product"] == "P-VPB-FACT" and "không phải quyết định cấp tín dụng" in view["notice"]
+    assert [(e.event, e.to_state) for e in case.log] == [
+        ("record_consent", CONSENTED),
+        ("run_engine", COMPUTED),
+        ("submit_draft", "da_soan"),
+        ("check_passed", IN_REVIEW),
+        ("approve", APPROVED),
+    ]
+    assert case.log[2].detail["model"] == MODEL and case.log[2].detail["text"] == SME1091_DRAFT.text
+
+
+def test_customer_sees_nothing_before_approval(sme1091):
+    case = computed_case(sme1091)
+    submit(case, SME1091_DRAFT)
+    with pytest.raises(Rejected):
+        case.customer_view()
+
+
+@pytest.mark.parametrize(
+    "event, role, payload",
+    [
+        ("approve", "agent", {}),  # wrong role
+        ("approve", "system", {}),
+        ("check_passed", "system", {}),  # internal outcome of run_checks, never fired directly
+        ("record_consent", "rm", {"cic": True, "customer_data": True}),  # not allowed in this state
+    ],
+)
+def test_events_outside_the_table_are_rejected_and_logged(sme1091, event, role, payload):
+    case = computed_case(sme1091)
+    submit(case, SME1091_DRAFT)
+    with pytest.raises(Rejected):
+        case.fire(event, "someone", role, **payload)
+    assert case.state == IN_REVIEW
+    assert (case.log[-1].event, case.log[-1].accepted) == (event, False)
+
+
+def test_nothing_is_read_without_consent(sme1091):
+    case = AdvisoryCase("SME1091")
+    with pytest.raises(Rejected):
+        case.fire("record_consent", "rm-01", "rm", cic=False, customer_data=True)
+    with pytest.raises(Rejected):
+        case.fire("run_engine", "engine", "system", result=sme1091)
+    assert case.state == CREATED and case.result is None
+
+
+def test_engine_result_of_another_customer_is_rejected(store):
+    case = AdvisoryCase("SME1091")
+    case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True)
+    with pytest.raises(Rejected):
+        case.fire("run_engine", "engine", "system", result=evaluate_case(store, "SME0009"))
+    assert case.state == CONSENTED
+
+
+def test_draft_needs_its_model_record(sme1091):
+    case = computed_case(sme1091)
+    with pytest.raises(Rejected):
+        case.fire("submit_draft", "agent", "agent", draft=SME1091_DRAFT, model={"name": "x"})
+
+
+def test_failed_draft_is_redrafted_then_falls_back_to_tables(sme1091):
+    case = computed_case(sme1091)
+    assert submit(case, BAD_DRAFT) == COMPUTED
+    assert case.log[-1].detail["failed"] == ["O04"]
+    assert submit(case, BAD_DRAFT) == IN_REVIEW
+    assert case.tables_only and case.draft is None
+    case.fire("approve", "rm-01", "rm")
+    assert case.customer_view()["advice"] is None
+
+
+def test_rm_edit_must_pass_the_same_checks(sme1091):
+    case = computed_case(sme1091)
+    submit(case, SME1091_DRAFT)
+    with pytest.raises(Rejected, match="O04"):
+        case.fire("approve", "rm-01", "rm", draft=BAD_DRAFT)
+    assert case.state == IN_REVIEW
+    case.fire("approve", "rm-01", "rm", draft=replace(SME1091_DRAFT, text=SME1091_DRAFT.text + " Đã sửa."))
+    assert case.log[-1].detail["edited_by_rm"] is True
+
+
+def test_return_needs_a_comment_and_resets_the_draft(sme1091):
+    case = computed_case(sme1091)
+    submit(case, BAD_DRAFT)
+    submit(case, BAD_DRAFT)
+    with pytest.raises(Rejected):
+        case.fire("return", "rm-01", "rm", comment=" ")
+    assert case.fire("return", "rm-01", "rm", comment="Nêu rõ rủi ro khách hàng trả chậm.") == COMPUTED
+    assert (case.draft, case.tables_only, case.failed_attempts) == (None, False, 0)
+    assert submit(case, SME1091_DRAFT) == IN_REVIEW
+
+
+def test_closed_case_never_reaches_the_customer(sme1091):
+    case = computed_case(sme1091)
+    submit(case, SME1091_DRAFT)
+    case.fire("close", "rm-01", "rm", reason="Khách hàng tự thu xếp vốn chủ.")
+    assert case.state == CLOSED
+    with pytest.raises(Rejected):
+        case.fire("approve", "rm-01", "rm")
+    with pytest.raises(Rejected):
+        case.customer_view()

@@ -81,16 +81,22 @@ def decide(
         },
         {"outcome": OUTCOMES[rule], "product": chosen.product_id if chosen else None},
     )
-    return Decision(rule, chosen, _vpbank_alternative(data, eligibility, repayable, chosen, ledger), evidence)
+    return Decision(rule, chosen, _vpbank_alternative(data, eligibility, offers, repayable, chosen, ledger), evidence)
 
 
 def _vpbank_alternative(
-    data: CaseData, eligibility: list[ProductEligibility], ranked: list[Offer], chosen: Offer | None, ledger: Ledger
+    data: CaseData,
+    eligibility: list[ProductEligibility],
+    offers: list[Offer],
+    ranked: list[Offer],
+    chosen: Offer | None,
+    ledger: Ledger,
 ) -> dict | None:
     """Case 6.3: in a market case whose top product is not VPBank, the closest VPBank option.
 
-    The closest is the best-ranked VPBank offer; with none, the in-scope VPBank product
-    blocked by the fewest E rules, with those rules.
+    The closest is the best-ranked VPBank offer that could be chosen. Without one, it is the
+    in-scope VPBank product with the fewest blockers: its failed E rules, or for an eligible
+    product the P rule that dropped its offer (P02 when nothing dated would repay it).
     """
     if data.case["pham_vi_tu_van"] != "thi_truong" or chosen is None or chosen.is_vpbank:
         return None
@@ -106,14 +112,22 @@ def _vpbank_alternative(
             "cost_gap": offer.cost - chosen.cost,
         }
     else:
-        blocked = sorted((r for r in eligibility if r.product["nha_cung_cap"] == "VPBank"), key=lambda r: len(r.failed_rules))
-        if not blocked:
+        by_product = {o.product_id: o for o in offers}
+
+        def blockers(r: ProductEligibility) -> list[str]:
+            if r.failed_rules:
+                return list(r.failed_rules)
+            dropped = by_product[r.product_id]
+            return [dropped.excluded_by or "P02"]
+
+        vpbank = [r for r in eligibility if r.product["nha_cung_cap"] == "VPBank"]
+        if not vpbank:
             return None
-        closest = blocked[0]
+        closest = min(vpbank, key=lambda r: len(blockers(r)))
         result = {
             "product": closest.product_id,
             "eligible": closest.eligible,
-            "blocking_rules": list(closest.failed_rules),
+            "blocking_rules": blockers(closest),
             "fix_hints": list(closest.fix_hints),
         }
     result["evidence"] = ledger.add("V01", {"chosen": chosen.product_id}, dict(result))

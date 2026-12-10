@@ -30,16 +30,26 @@ class CashPosition:
     evidence: dict[str, str]
 
 
+def balance_path(opening: int, inflows: list[int], outflows: list[int]) -> list[int]:
+    """C01: end-of-week balances B(1..n)."""
+    balances, balance = [], opening
+    for inflow, outflow in zip(inflows, outflows):
+        balance += inflow - outflow
+        balances.append(balance)
+    return balances
+
+
+def need_for(lowest: int, buffer: int) -> int:
+    """C04: what must be added so the lowest balance stays at the buffer, rounded up to a million."""
+    return -(-max(0, buffer - lowest) // 1_000_000) * 1_000_000
+
+
 def compute_cash_position(data: CaseData, ledger: Ledger) -> CashPosition:
     case = data.case
     evidence = {}
 
     opening = num(case, "tien_kha_dung_vnd")
-    balances = []
-    balance = opening
-    for week in data.weeks:
-        balance += week.inflow - week.outflow
-        balances.append(balance)
+    balances = balance_path(opening, [w.inflow for w in data.weeks], [w.outflow for w in data.weeks])
     evidence["C01"] = ledger.add(
         "C01",
         {
@@ -78,8 +88,7 @@ def compute_cash_position(data: CaseData, ledger: Ledger) -> CashPosition:
         buffer,
     )
 
-    shortfall = max(0, buffer - lowest)
-    need = -(-shortfall // 1_000_000) * 1_000_000
+    need = need_for(lowest, buffer)
     below = [k for k, b in enumerate(balances, 1) if b < buffer]
     recovery = next((k for k in range(lowest_week + 1, len(balances) + 1) if balances[k - 1] >= buffer), None)
     evidence["C04"] = ledger.add(

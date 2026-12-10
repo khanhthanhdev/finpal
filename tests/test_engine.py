@@ -2,12 +2,13 @@
 examples in samples/vi_du_tinh_huong.md, and values computed by hand from the data."""
 
 import csv
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from engine import DataStore, evaluate_case
+from engine import DataStore, evaluate, evaluate_case
 
 ROOT = Path(__file__).resolve().parents[1]
 PRACTICE = ROOT / "practice_set"
@@ -156,7 +157,119 @@ def test_every_decision_figure_traces_to_evidence(results):
         assert r.decision.evidence in r.ledger
         for o in r.offers:
             assert all(eid in r.ledger for eid in o.evidence.values())
+        assert all(a.evidence in r.ledger for a in r.actions)
         assert all(rec.case_id == r.data.case_id for rec in r.ledger.records())
+
+
+def _variant(store, sme_id, case_changes=None, product_changes=None):
+    """Evaluates a case after changing its row or product rows, for branches the data lacks."""
+    data = store.load_case(sme_id)
+    data = replace(data, case={**data.case, **(case_changes or {})})
+    products = [{**p, **(product_changes or {}).get(p["ma_san_pham"], {})} for p in store.products()]
+    return evaluate(data, products)
+
+
+def _failures(result):
+    return {e.product_id: e.failed_rules for e in result.eligibility}
+
+
+def test_household_cannot_use_enterprise_products_or_hkd_outside_its_industries(store):
+    # SME1333 is a logistics household: P-VPB-HKD lists only five household industries.
+    failures = _failures(evaluate_case(store, "SME1333"))
+    assert failures["P-VPB-HKD"] == ("E05",)
+    assert failures["P-VPB-FACT"][0] == "E01b"
+    assert failures["P-VPB-OD-HDDT"] == ()  # doi_tuong = all
+
+
+def test_existing_vpbank_limit_needs_vpbank_as_main_bank(store):
+    assert _failures(evaluate_case(store, "SME1091"))["P-VPB-LIMIT"] == ()
+    moved = _variant(store, "SME1091", {"ngan_hang_chinh": "Vietcombank"})
+    assert _failures(moved)["P-VPB-LIMIT"] == ("E06b",)
+
+
+def test_agricultural_product_needs_agricultural_assets_and_repays_at_harvest(store):
+    assert "E08c" in _failures(evaluate_case(store, "SME0009"))["P-AGR-SEA"]  # inventory, not farm assets
+    r = evaluate_case(store, "SME0010")  # kho_nong_san, harvest expected 2027-04-08
+    assert _failures(r)["P-AGR-SEA"] == ()
+    offer = next(o for o in r.offers if o.product_id == "P-AGR-SEA")
+    assert (offer.repayment_source["kind"], offer.repayment_source["date"]) == ("nong_san", "2027-04-08")
+
+
+def test_offer_under_minimum_amount_is_dropped(store):
+    # SME1245 has 4,178,000 of unused limit, under the 50 million minimum.
+    r = evaluate_case(store, "SME1245")
+    limit = next(o for o in r.offers if o.product_id == "P-VPB-LIMIT")
+    assert (limit.amount, limit.excluded_by) == (4_178_000, "P07")
+    assert r.decision.chosen.product_id != "P-VPB-LIMIT"
+
+
+def test_offer_used_well_past_its_tenor_is_dropped(store):
+    r = _variant(store, "SME1245", product_changes={"P-VPB-OD-HDDT": {"ky_han_toi_da_ngay": "1"}})
+    assert next(o for o in r.offers if o.product_id == "P-VPB-OD-HDDT").excluded_by == "P08"
+    assert r.decision.chosen.product_id == "P-VPB-GROW"
+
+
+def test_partial_cover_and_no_cover_when_caps_are_below_the_need(store):
+    # 300 million less cash: need 735m, cash back above the buffer in week 13, both
+    # unsecured products capped at 500m, so the best covers 68%.
+    lower = {"tien_kha_dung_vnd": "-173606000"}
+    partial = _variant(store, "SME1245", lower)
+    assert (partial.cash.need, partial.cash.recovery_week) == (735_000_000, 13)
+    assert partial.decision.outcome == "tai_tro_mot_phan_va_von_chu"
+    assert Decimal("0.45") <= partial.decision.chosen.coverage < Decimal("0.70")
+    capped = {p: {"han_muc_toi_da_vnd": "200000000"} for p in ("P-VPB-OD-HDDT", "P-VPB-GROW")}
+    assert _variant(store, "SME1245", lower, capped).decision.outcome == "chua_du_nguon_tin_dung"
+
+
+def _action(result, rule_id):
+    return next((a for a in result.actions if a.rule_id == rule_id), None)
+
+
+def _need_with_shift(cash, amount, first_week, last_week):
+    """Need when every balance from first_week to last_week (inclusive) rises by amount."""
+    balances = [b + amount if first_week <= k <= last_week else b for k, b in enumerate(cash.balances, 1)]
+    return -(-max(0, cash.buffer - min(balances)) // 1_000_000) * 1_000_000
+
+
+def test_supplier_deferral_moves_the_bill_behind_the_shortage(results):
+    # SME0009: week 4 outflow is the run rate, payroll and bill AP-SME0009-0037. Moving the
+    # bill from 25 Dec to 24 Jan (week 8) lifts weeks 4 to 7 only; cash stays short until week 21.
+    r = results["SME0009"]
+    a = _action(r, "N01")
+    assert (a.document, a.amount, str(a.from_date), str(a.to_date)) == (
+        "AP-SME0009-0037", 5_779_504_000, "2026-12-25", "2027-01-24"
+    )
+    assert a.need_after == _need_with_shift(r.cash, a.amount, 4, 7) == 4_806_000_000
+    assert a.cost is None
+
+
+def test_supplier_deferral_picks_the_large_bill_not_a_routine_one(results):
+    # Week 3 of SME1091 also holds the routine bill AP-SME1091-0037 (1.29bn); only the 4.8bn
+    # bill is a one-off item in the forecast.
+    assert _action(results["SME1091"], "N01").document == "AP-SME1091-0036"
+
+
+def test_early_collection_of_confirmed_invoice_closes_the_need_cheaper_than_factoring(results):
+    # AR-SME1091-0061 (5,519m, expected 11 Feb, week 11) paid at the start of week 3 (17 Dec),
+    # the first week below the buffer: 56 days early at 6% a year.
+    r = results["SME1091"]
+    a = _action(r, "N02")
+    assert (a.document, str(a.from_date), str(a.to_date)) == ("AR-SME1091-0061", "2027-02-11", "2026-12-17")
+    assert a.cost == 50_805_041  # 5,519,000,000 x 0.06 x 56 / 365
+    assert a.need_after == _need_with_shift(r.cash, a.amount, 3, 10) == 0
+    factoring = next(o for o in r.offers if o.product_id == "P-VPB-FACT")
+    assert a.cost < factoring.cost
+
+
+def test_loss_making_case_gets_the_monthly_gap_to_close_instead(results):
+    # SME0007: (0.2514 - 0.1524) x 27,816,896,000 / 12 = 229,489,392, rounded up to a thousand.
+    r = results["SME0007"]
+    assert _action(r, "N03").amount == 229_490_000
+    assert r.decision.outcome == "khong_nen_vay_thieu_hut_co_cau"  # actions inform, D still decides
+
+
+def test_no_shortage_proposes_no_cash_actions(results):
+    assert [a.rule_id for a in results["SME0131"].actions] == []
 
 
 def test_same_data_gives_same_evidence(store):

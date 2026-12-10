@@ -46,6 +46,9 @@ class CaseData:
     weeks: tuple[Week, ...]
     sources: dict[str, SourceDocument]
     documents: tuple[dict, ...]
+    payables: tuple[dict, ...] = ()  # open supplier bills
+    receivables: tuple[dict, ...] = ()  # open customer invoices, with the customer's la_anchor
+    recurring: tuple[dict, ...] = ()
 
     @property
     def case_id(self) -> str:
@@ -103,7 +106,27 @@ class DataStore:
                 "SELECT ma_ho_so, ten_ho_so, trang_thai FROM credit_file_items WHERE sme_id = ? ORDER BY rowid", (sme_id,)
             )
         )
-        return CaseData(case=case, weeks=weeks, sources=self._sources(case), documents=documents)
+        payables = self._rows(
+            "SELECT bill_id, supplier_id, han_thanh_toan, CAST(con_lai_vnd AS INTEGER) AS con_lai_vnd "
+            "FROM accounts_payable WHERE sme_id = ? AND trang_thai <> 'da_tra' ORDER BY bill_id",
+            sme_id,
+        )
+        receivables = self._rows(
+            "SELECT a.invoice_id, a.customer_id, a.ngay_thu_du_kien, CAST(a.con_lai_vnd AS INTEGER) AS con_lai_vnd, "
+            "a.xac_nhan_cong_no, c.la_anchor FROM accounts_receivable a "
+            "JOIN customers c ON c.customer_id = a.customer_id AND c.sme_id = a.sme_id "
+            "WHERE a.sme_id = ? AND a.trang_thai <> 'da_thu' ORDER BY a.invoice_id",
+            sme_id,
+        )
+        recurring = self._rows(
+            "SELECT loai, ten, CAST(so_tien_moi_ky_vnd AS INTEGER) AS so_tien_moi_ky_vnd, chu_ky "
+            "FROM recurring_expenses WHERE sme_id = ? ORDER BY CAST(so_tien_moi_ky_vnd AS INTEGER) DESC",
+            sme_id,
+        )
+        return CaseData(case, weeks, self._sources(case), documents, payables, receivables, recurring)
+
+    def _rows(self, sql: str, *args) -> tuple[dict, ...]:
+        return tuple(dict(r) for r in self._con.execute(sql, args))
 
     def _sources(self, case: dict) -> dict[str, SourceDocument]:
         """Each source value in the case row matches exactly one open document in the data package."""

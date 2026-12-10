@@ -46,3 +46,14 @@ TENOR_EXCLUDE_RATIO = Decimal("1.5")
 FULL_COVERAGE = Decimal("0.70")
 PARTIAL_COVERAGE = Decimal("0.45")
 STRUCTURAL_LOSS_GAP = Decimal("0.005")  # gross margin this far below the operating cost ratio
+
+# N rules, non-credit actions. Both are team assumptions; the data holds no supplier terms or
+# buyer discount offers, so every action is advice conditional on the counterparty agreeing.
+# N01: extension asked of the supplier of the bill behind the shortage.
+SUPPLIER_EXTENSION_DAYS = 30
+# N02: annualised discount a buyer takes for paying a confirmed invoice early. 6% is the top
+# of the 3-6% range C2FO states for early-payment discounts (c2fo.com, read 2026-12-10).
+EARLY_PAYMENT_DISCOUNT_ANNUAL = Decimal("0.06")
+
+# Workflow: after this many drafts fail the O rules, the RM gets the engine's tables alone.
+MAX_DRAFT_ATTEMPTS = 2
