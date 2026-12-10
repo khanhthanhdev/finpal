@@ -1,0 +1,240 @@
+"""P rules: amount, days of use, rate, cost, timing and score of each eligible product.
+
+These are the team's own method (case section 5.3), with starting values from
+docs/recommendation-logic.md. Only products that pass every E rule are priced.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+
+from . import params
+from .cashflow import CashPosition
+from .data import CaseData, num
+from .eligibility import SOURCE_COLUMN, ProductEligibility, is_secured_for_rev
+from .evidence import Ledger
+
+# Product source kinds repaid by one dated document; the rest are repaid from recovering cash flow.
+SOURCE_DOCUMENT_KIND = {
+    "khoan_phai_thu": "khoan_phai_thu",
+    "chuoi_cung_ung": "khoan_phai_thu",
+    "don_hang": "don_hang",
+    "chung_tu_xuat": "chung_tu_xuat",
+    "san_tmdt": "san_tmdt",
+    "nong_san": "nong_san",
+}
+EXISTING_LIMIT_PRODUCTS = {"P-EXIST", "P-VPB-LIMIT"}
+
+
+@dataclass(frozen=True)
+class Offer:
+    product: dict
+    amount: int
+    coverage: Decimal
+    disbursement_date: date
+    days_of_use: int
+    repayment_source: dict | None
+    rate: Decimal
+    cost: int
+    on_time: bool
+    score: Decimal
+    excluded_by: str | None  # P07 or P08 when the offer is dropped from ranking
+    evidence: dict[str, str]
+
+    @property
+    def product_id(self) -> str:
+        return self.product["ma_san_pham"]
+
+    @property
+    def is_vpbank(self) -> bool:
+        return self.product["nha_cung_cap"] == "VPBank"
+
+    def sort_key(self):
+        return (-self.score, self.cost, num(self.product, "so_ngay_giai_ngan"))
+
+
+def _days_to_critical(data: CaseData, cash: CashPosition) -> tuple[int, str]:
+    """Days from the evaluation date to the payment the funds must arrive before.
+
+    When the case has no critical payment date, the team assumes the start of the first
+    week below the buffer.
+    """
+    critical = data.case["ngay_chi_trong_yeu"]
+    if critical:
+        days = (date.fromisoformat(critical) - data.evaluation_date).days
+        basis = "working_capital_cases.ngay_chi_trong_yeu"
+    else:
+        days = (data.weeks[cash.first_below_buffer_week - 1].start - data.evaluation_date).days
+        basis = "start of first week below buffer"
+    if cash.first_below_buffer_week == 1:
+        days = min(days, params.WEEK1_MAX_DAYS_TO_CRITICAL)
+    return max(days, 0), basis
+
+
+def _rate(case: dict, product: dict) -> Decimal:
+    if product["ma_san_pham"] in EXISTING_LIMIT_PRODUCTS:
+        return Decimal(case["lai_suat_han_muc_hien_huu"])
+    low, high = Decimal(product["lai_suat_nam_toi_thieu"]), Decimal(product["lai_suat_nam_toi_da"])
+    position = params.CIC_RATE_POSITION[num(case, "nhom_no_cic")]
+    if num(case, "so_nam_hoat_dong") < params.YOUNG_BUSINESS_YEARS:
+        position += params.YOUNG_BUSINESS_POSITION_ADD
+    position = min(position, Decimal(1))
+    return (low + (high - low) * position).quantize(Decimal("0.0001"), ROUND_HALF_UP)
+
+
+def price_offers(
+    data: CaseData, cash: CashPosition, eligibility: list[ProductEligibility], ledger: Ledger
+) -> list[Offer]:
+    """Prices every eligible product against the need, best first. Requires need > 0."""
+    case = data.case
+    need = cash.need
+    days_to_critical, critical_basis = _days_to_critical(data, cash)
+    self_bridge = num(case, "so_ngay_co_the_tu_xoay")
+    urgent = days_to_critical <= params.URGENT_DAYS and self_bridge == 0
+    weights = params.WEIGHTS_URGENT if urgent else params.WEIGHTS_NORMAL
+    recovery_end = data.weeks[(cash.recovery_week or len(data.weeks)) - 1].end
+
+    offers = []
+    for result in eligibility:
+        if not result.eligible:
+            continue
+        p = result.product
+        pid = result.product_id
+        ev = {}
+
+        # P01 amount
+        source_kind = p["nguon_tai_san"]
+        source_column = SOURCE_COLUMN.get(source_kind)
+        source_value = num(case, source_column) if source_column else None
+        advance = Decimal(p["ty_le_ung_truoc"])
+        cap = num(p, "han_muc_toi_da_vnd") or None
+        if pid == "P-VPB-REV" and not is_secured_for_rev(case):
+            cap = min(cap, params.REV_UNSECURED_CAP_VND)
+        limits = [need]
+        if cap is not None:
+            limits.append(cap)
+        if source_value is not None:
+            limits.append(int(Decimal(source_value) * advance))
+        amount = min(limits)
+        coverage = min(Decimal(amount) / need, Decimal(1))
+        ev["P01"] = ledger.add(
+            "P01",
+            {
+                "need": need,
+                "financing_products.han_muc_toi_da_vnd": cap,
+                f"working_capital_cases.{source_column}" if source_column else "source": source_value,
+                "financing_products.ty_le_ung_truoc": str(advance),
+            },
+            {"amount": amount, "coverage": str(coverage.quantize(Decimal("0.0001")))},
+            subject=pid,
+        )
+
+        # P02 days of use and repayment source
+        disbursement = data.evaluation_date + timedelta(days=num(p, "so_ngay_giai_ngan"))
+        document = data.sources.get(SOURCE_DOCUMENT_KIND.get(source_kind, ""))
+        if document is not None:
+            repaid_on = document.due
+            repayment = {
+                "kind": document.kind,
+                "table": document.table,
+                "id": document.doc_id,
+                "amount": document.amount,
+                "date": document.due.isoformat(),
+            }
+        else:
+            repaid_on = recovery_end
+            repayment = (
+                {"kind": "dong_tien_hoi_phuc", "week": cash.recovery_week, "date": recovery_end.isoformat()}
+                if cash.recovery_week
+                else None
+            )
+        days = max((repaid_on - disbursement).days, params.MIN_DAYS_OF_USE)
+        ev["P02"] = ledger.add(
+            "P02",
+            {
+                "financing_products.so_ngay_giai_ngan": num(p, "so_ngay_giai_ngan"),
+                "working_capital_cases.ngay_danh_gia": data.evaluation_date.isoformat(),
+                "repayment_source": repayment,
+                f"{cash.evidence['C04']}.recovery_week": cash.recovery_week,
+            },
+            {"disbursement_date": disbursement.isoformat(), "days_of_use": days},
+            subject=pid,
+        )
+
+        # P03 rate, P04 cost
+        rate = _rate(case, p)
+        ev["P03"] = ledger.add(
+            "P03",
+            {
+                "financing_products.lai_suat_nam_toi_thieu": p["lai_suat_nam_toi_thieu"],
+                "financing_products.lai_suat_nam_toi_da": p["lai_suat_nam_toi_da"],
+                "working_capital_cases.nhom_no_cic": num(case, "nhom_no_cic"),
+                "working_capital_cases.so_nam_hoat_dong": num(case, "so_nam_hoat_dong"),
+                "working_capital_cases.lai_suat_han_muc_hien_huu": case["lai_suat_han_muc_hien_huu"],
+            },
+            str(rate),
+            subject=pid,
+        )
+        fee = Decimal(p["phi_khoan_vay_pct"])
+        cost = int((Decimal(amount) * (rate * days / 365 + fee)).quantize(Decimal(1), ROUND_HALF_UP))
+        ev["P04"] = ledger.add(
+            "P04",
+            {"amount": amount, "rate": str(rate), "days_of_use": days, "financing_products.phi_khoan_vay_pct": str(fee)},
+            cost,
+            subject=pid,
+        )
+
+        # P05 timing
+        on_time = num(p, "so_ngay_giai_ngan") <= days_to_critical + self_bridge
+        ev["P05"] = ledger.add(
+            "P05",
+            {
+                "financing_products.so_ngay_giai_ngan": num(p, "so_ngay_giai_ngan"),
+                "days_to_critical": days_to_critical,
+                "days_to_critical_basis": critical_basis,
+                "working_capital_cases.so_ngay_co_the_tu_xoay": self_bridge,
+            },
+            on_time,
+            subject=pid,
+        )
+
+        # P06 score, P07 and P08 exclusions
+        tenor = num(p, "ky_han_toi_da_ngay")
+        cost_ratio = Decimal(cost) / amount if amount > 0 else Decimal(0)
+        parts = {
+            "coverage": coverage,
+            "cost": min(max((params.COST_CEILING - cost_ratio) / params.COST_CEILING, Decimal(0)), Decimal(1)),
+            "timing": Decimal(1) if on_time else params.LATE_TIMING_SCORE,
+            "tenor": Decimal(1) if days <= tenor else Decimal(0),
+        }
+        penalty = params.TENOR_PENALTY_POINTS if days > tenor * params.TENOR_PENALTY_RATIO else Decimal(0)
+        score = (100 * sum(weights[k] * v for k, v in parts.items()) - penalty).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        ev["P06"] = ledger.add(
+            "P06",
+            {
+                "weights": "urgent" if urgent else "normal",
+                **{k: str(v.quantize(Decimal("0.0001"))) for k, v in parts.items()},
+                "tenor_penalty": str(penalty),
+            },
+            str(score),
+            subject=pid,
+        )
+        excluded = None
+        if amount < params.MIN_AMOUNT_VND:
+            excluded = "P07"
+        elif days > tenor * params.TENOR_EXCLUDE_RATIO:
+            excluded = "P08"
+        if excluded:
+            ev[excluded] = ledger.add(
+                excluded,
+                {"amount": amount, "days_of_use": days, "financing_products.ky_han_toi_da_ngay": tenor},
+                subject=pid,
+                passed=False,
+            )
+
+        offers.append(
+            Offer(p, amount, coverage, disbursement, days, repayment, rate, cost, on_time, score, excluded, ev)
+        )
+    return sorted(offers, key=Offer.sort_key)
