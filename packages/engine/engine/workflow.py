@@ -8,8 +8,9 @@ view reads approved cases only. Nothing here lends, disburses or signs.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass, field
+import json
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
@@ -46,6 +47,11 @@ CUSTOMER_NOTICE = (
 
 class Rejected(Exception):
     pass
+
+
+def _comparable(e: LogEntry) -> str:
+    """A log entry as stored: JSON turns tuples into lists and dates into strings."""
+    return json.dumps(asdict(e), sort_keys=True, default=str)
 
 
 @dataclass(frozen=True)
@@ -97,6 +103,47 @@ class AdvisoryCase:
         previous, self.state = self.state, target
         self._append(logged_event, actor, role, previous, True, detail, evidence, to_state=target)
         return target
+
+    @classmethod
+    def replay(cls, case_id: str, entries: Sequence[LogEntry], evaluate: Callable[[], CaseResult]) -> AdvisoryCase:
+        """Rebuilds a case from its stored audit log by firing each accepted event again.
+
+        The engine result is recomputed with evaluate(), which gives the same evidence for the same
+        data and rule set version. The rebuilt log must equal the stored one, so a case never
+        comes back in a state its log does not show.
+        """
+        case = cls(case_id)
+        for e in entries:
+            case.clock = lambda at=e.recorded_at: datetime.fromisoformat(at)
+            if not e.accepted:
+                case._log.append(e)  # a refused event changed nothing but the log
+                continue
+            d = e.detail
+            if e.event == "record_consent":
+                case.fire(e.event, e.actor, e.role, cic=d["cic"], customer_data=d["customer_data"])
+            elif e.event == "run_engine":
+                if d["rule_set_version"] != case.rule_set_version:
+                    raise ValueError(f"{case_id} was computed with rule set {d['rule_set_version']}, not {case.rule_set_version}")
+                case.fire(e.event, e.actor, e.role, result=evaluate())
+            elif e.event == "submit_draft":
+                draft = Draft(d["outcome"], d["product"], d["text"])
+                case.fire(e.event, e.actor, e.role, draft=draft, model=d["model"])
+            elif e.event in ("check_passed", "check_failed"):
+                case.fire("run_checks", e.actor, e.role)
+            elif e.event == "approve":
+                decision = case.result.decision
+                edited = Draft(decision.outcome, decision.chosen.product_id if decision.chosen else None, d["text"])
+                case.fire(e.event, e.actor, e.role, **({"draft": edited} if d["edited_by_rm"] else {}))
+            elif e.event == "return":
+                case.fire(e.event, e.actor, e.role, comment=d["comment"])
+            elif e.event == "close":
+                case.fire(e.event, e.actor, e.role, reason=d["reason"])
+            else:
+                raise ValueError(f"cannot replay event {e.event}")
+        if [_comparable(e) for e in case.log] != [_comparable(e) for e in entries]:
+            raise ValueError(f"replaying {case_id} did not reproduce its audit log")
+        case.clock = cls.clock
+        return case
 
     def customer_view(self) -> dict:
         if self.state != APPROVED:

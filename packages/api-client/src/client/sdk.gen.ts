@@ -4,8 +4,8 @@ import * as v from 'valibot';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRequestDraftPath, vRequestDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
+import type { GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
+import { vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRequestDraftPath, vRequestDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -170,5 +170,19 @@ export const getAudit = <ThrowOnError extends boolean = false>(options: Options<
   }), data),
   responseValidator: async (data) => await v.parseAsync(vGetAuditResponse, data),
   url: '/api/cases/{sme_id}/audit',
+  ...options
+});
+
+/**
+ * Health
+ */
+export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<HealthResponses, unknown, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: v.optional(v.never()),
+    path: v.optional(v.never()),
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vHealthResponse, data),
+  url: '/api/health',
   ...options
 });

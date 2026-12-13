@@ -77,6 +77,16 @@ export const vEvidenceView = v.object({
 });
 
 /**
+ * Health
+ */
+export const vHealth = v.object({
+  status: v.string(),
+  rule_set_version: v.string(),
+  llm: v.string(),
+  prompt_version: v.string()
+});
+
+/**
  * Segment
  *
  * A run of draft text, or one placeholder with the value it renders to.
@@ -249,3 +259,8 @@ export const vGetAuditPath = v.object({
  * Successful Response
  */
 export const vGetAuditResponse = v.array(vAuditEntry);
+
+/**
+ * Successful Response
+ */
+export const vHealthResponse = vHealth;

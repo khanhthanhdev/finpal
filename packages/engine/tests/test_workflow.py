@@ -1,12 +1,23 @@
 """The case state machine: the only path to the customer is checks passed, then an RM approval."""
 
-from dataclasses import replace
+import json
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 
 import pytest
 
 from engine import DataStore, evaluate_case
-from engine.workflow import APPROVED, CLOSED, COMPUTED, CONSENTED, CREATED, IN_REVIEW, AdvisoryCase, Rejected
+from engine.workflow import (
+    APPROVED,
+    CLOSED,
+    COMPUTED,
+    CONSENTED,
+    CREATED,
+    IN_REVIEW,
+    AdvisoryCase,
+    LogEntry,
+    Rejected,
+)
 
 from test_output_check import SME1091_DRAFT
 
@@ -132,6 +143,40 @@ def test_return_needs_a_comment_and_resets_the_draft(sme1091):
     assert case.fire("return", "rm-01", "rm", comment="Nêu rõ rủi ro khách hàng trả chậm.") == COMPUTED
     assert (case.draft, case.tables_only, case.failed_attempts) == (None, False, 0)
     assert submit(case, SME1091_DRAFT) == IN_REVIEW
+
+
+def stored(log):
+    """The log as a database returns it: JSON, so tuples come back as lists."""
+    return [LogEntry(**json.loads(json.dumps(asdict(e), default=str))) for e in log]
+
+
+def test_replaying_the_stored_log_rebuilds_the_case(sme1091):
+    case = computed_case(sme1091)
+    submit(case, BAD_DRAFT)
+    submit(case, BAD_DRAFT)  # falls back to tables
+    with pytest.raises(Rejected):
+        case.fire("approve", "td-01", "tham_dinh")
+    case.fire("return", "rm-01", "rm", comment="Nêu rõ rủi ro khách hàng trả chậm.")
+    submit(case, SME1091_DRAFT)
+    case.fire("approve", "rm-01", "rm", draft=replace(SME1091_DRAFT, text=SME1091_DRAFT.text + " Đã sửa."))
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert rebuilt.state == APPROVED and stored(rebuilt.log) == stored(case.log)
+    assert rebuilt.customer_view() == case.customer_view()
+
+
+def test_replay_refuses_a_log_it_cannot_reproduce(sme1091):
+    case = computed_case(sme1091)
+    submit(case, SME1091_DRAFT)
+    log = stored(case.log)
+    # The stored check says it failed, but the same draft passes today.
+    log[3] = replace(log[3], event="check_failed", to_state=COMPUTED)
+    with pytest.raises(ValueError, match="did not reproduce"):
+        AdvisoryCase.replay("SME1091", log, lambda: sme1091)
+    log = stored(case.log)
+    log[1] = replace(log[1], detail={**log[1].detail, "rule_set_version": "0.0.9"})
+    with pytest.raises(ValueError, match="rule set 0.0.9"):
+        AdvisoryCase.replay("SME1091", log, lambda: sme1091)
 
 
 def test_closed_case_never_reaches_the_customer(sme1091):

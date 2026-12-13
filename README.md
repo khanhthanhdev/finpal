@@ -26,7 +26,33 @@ Turborepo chạy các lệnh trên theo đúng thứ tự phụ thuộc và bỏ
 | `packages/api-client` | Code sinh từ `apps/api/openapi.json`, không sửa tay |
 | `apps/web` | React + Vite + TanStack Router/Query, Zustand cho trạng thái giao diện, Tailwind, Recharts |
 
-Đăng nhập là giả lập: chọn một người dùng demo, server ghi vai vào session và mọi route đọc vai từ đó. Hồ sơ đang nằm trong bộ nhớ của tiến trình API, nên khởi động lại API thì mọi hồ sơ quay về `moi_tao`.
+Đăng nhập là giả lập: chọn một người dùng demo, server ghi vai vào session và mọi route đọc vai từ đó.
+
+Cấu hình nằm trong biến môi trường hoặc file `.env` ở gốc repo; `.env.example` liệt kê mọi biến, và `apps/api/api/settings.py` kiểm tra kiểu của chúng khi khởi động. Với `H4B_ENV=prod`, API từ chối chạy nếu chưa đặt `H4B_SESSION_SECRET`, và chỉ gửi cookie qua HTTPS.
+
+Nhật ký kiểm toán là trạng thái duy nhất được lưu, trong SQLite tại `H4B_APP_DB` (mặc định `var/app.sqlite`). Trigger chặn mọi lệnh UPDATE và DELETE. Khi API khởi động lại, mỗi hồ sơ được dựng lại bằng cách chạy lại các sự kiện trong nhật ký. Nếu nhật ký được ghi với một `RULE_SET_VERSION` khác phiên bản hiện tại, API từ chối mở hồ sơ thay vì âm thầm tính lại bằng luật mới.
+
+### Chạy như production
+
+```bash
+bun run build
+H4B_ENV=prod H4B_SESSION_SECRET=... uv run --package h4b-api uvicorn api.main:app --port 8000
+```
+
+API phục vụ luôn bản build của web tại cùng cổng, kèm `/api/health`.
+
+### Truy vết agent bằng Phoenix
+
+```bash
+uvx --from arize-phoenix phoenix serve     # giao diện tại http://localhost:6006
+H4B_OTLP_ENDPOINT=http://localhost:6006/v1/traces bun run dev
+```
+
+Mỗi lần soạn nháp tạo một trace `write_draft` gồm lượt chạy agent, lời gọi model và lời gọi tool. `trace_id` được ghi vào bản ghi `submit_draft` trong nhật ký kiểm toán. Nội dung trong span chỉ là những gì model thấy: bản tóm tắt đã che dữ liệu cá nhân và văn bản dạng placeholder.
+
+### Deploy lên Amp Box
+
+`.amp/box.yaml` mô tả bản deploy: `scripts/box-build.sh` build web, gom API, engine, dữ liệu và một bản uv cố định vào `release/`; `scripts/box-start.sh` cài Python cùng các package đã khoá vào `HOME` của deployment ở lần chạy đầu, rồi khởi động API trên `$PORT`. CSDL hồ sơ nằm dưới `AMP_DEPLOYMENT_DATA_DIRECTORY`, nên dữ liệu không mất khi deploy lại. `amp boxes deploy` chỉ chạy được trên Linux x64, tức là phải chạy từ một Amp orb, trên code đã push. Đặt `H4B_SESSION_SECRET` (và `LLM_API_KEY` nếu dùng model thật) làm secret của deployment.
 
 ### Agent soạn nháp
 

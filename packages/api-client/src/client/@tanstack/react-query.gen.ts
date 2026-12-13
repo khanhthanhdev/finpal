@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getAudit, getCase, getEvidence, getMe, listCases, listDemoUsers, type Options, recordConsent, requestDraft, signIn, signOut } from '../sdk.gen';
-import type { GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { getAudit, getCase, getEvidence, getMe, health, listCases, listDemoUsers, type Options, recordConsent, requestDraft, signIn, signOut } from '../sdk.gen';
+import type { GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -217,4 +217,22 @@ export const getAuditOptions = (options: Options<GetAuditData>) => queryOptions<
     return data;
   },
   queryKey: getAuditQueryKey(options)
+});
+
+export const healthQueryKey = (options?: Options<HealthData>) => createQueryKey('health', options);
+
+/**
+ * Health
+ */
+export const healthOptions = (options?: Options<HealthData>) => queryOptions<HealthResponse, DefaultError, HealthResponse, ReturnType<typeof healthQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => {
+    const { data } = await health({
+      ...options,
+      ...queryKey[0],
+      signal,
+      throwOnError: true
+    });
+    return data;
+  },
+  queryKey: healthQueryKey(options)
 });

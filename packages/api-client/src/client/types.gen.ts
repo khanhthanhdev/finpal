@@ -296,6 +296,28 @@ export type HttpValidationError = {
 };
 
 /**
+ * Health
+ */
+export type Health = {
+  /**
+   * Status
+   */
+  status: string;
+  /**
+   * Rule Set Version
+   */
+  rule_set_version: string;
+  /**
+   * Llm
+   */
+  llm: string;
+  /**
+   * Prompt Version
+   */
+  prompt_version: string;
+};
+
+/**
  * Segment
  *
  * A run of draft text, or one placeholder with the value it renders to.
@@ -645,3 +667,19 @@ export type GetAuditResponses = {
 };
 
 export type GetAuditResponse = GetAuditResponses[keyof GetAuditResponses];
+
+export type HealthData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/health';
+};
+
+export type HealthResponses = {
+  /**
+   * Successful Response
+   */
+  200: Health;
+};
+
+export type HealthResponse = HealthResponses[keyof HealthResponses];

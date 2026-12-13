@@ -1,4 +1,5 @@
 import json
+import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,16 +8,24 @@ from pydantic_ai.models.function import FunctionModel
 
 from api import agent, cases
 from api.main import app
+from api.store import CaseStore
 from engine import DataStore, evaluate_case
 
 CONSENT = {"cic": True, "customer_data": True}
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(cases, "case_store", lambda: store)
+    store = CaseStore(tmp_path / "app.sqlite")
     cases._cases.clear()
     with TestClient(app) as c:
         yield c
+
+
+def restart():
+    """What an API restart loses: every case held in memory."""
+    cases._cases.clear()
 
 
 def sign_in(client, user_id):
@@ -114,8 +123,30 @@ def test_a_model_outage_keeps_the_case_computed_until_the_rm_asks_again(client, 
     assert r.status_code == 502
     case = client.get("/api/cases/SME0009").json()
     assert case["state"] == "da_tinh" and case["can_request_draft"] and case["cash"] is not None
-    monkeypatch.undo()
+    monkeypatch.setattr(cases, "write_draft", agent.write_draft)  # the model is back
     assert client.post("/api/cases/SME0009/draft").json()["state"] == "cho_duyet"
+
+
+def test_a_restart_rebuilds_each_case_from_its_stored_log(client):
+    sign_in(client, "td-01")
+    client.post("/api/cases/SME1091/consent", json=CONSENT)  # refused, and logged
+    sign_in(client, "rm-01")
+    before = client.post("/api/cases/SME1091/consent", json=CONSENT).json()
+    log_before = client.get("/api/cases/SME1091/audit").json()
+    restart()
+    after = client.get("/api/cases/SME1091").json()
+    assert after == before and after["state"] == "cho_duyet"
+    assert client.get("/api/cases/SME1091/audit").json() == log_before
+    assert [e["accepted"] for e in log_before][:2] == [False, True]
+
+
+def test_the_stored_log_cannot_be_edited_or_deleted(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    con = cases.case_store()._con
+    for sql in ("UPDATE audit_log SET actor = 'x'", "DELETE FROM audit_log"):
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            con.execute(sql)
 
 
 def test_the_prompt_masks_the_business_name_but_keeps_every_figure():

@@ -1,11 +1,15 @@
 """Case routes: a thin layer over engine.workflow, which stays the only source of who may do what.
 
-Cases live in process memory for now, so a restart starts every case again from moi_tao.
+The audit log in SQLite is the stored state. A case is rebuilt from it on first use and kept in
+memory; every change appends its new log entries before the request returns.
 """
 
 from __future__ import annotations
 
 import json
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from functools import cache
 from typing import Annotated, Any
@@ -21,12 +25,22 @@ from engine.output_check import PLACEHOLDER, render
 from engine.workflow import COMPUTED, TRANSITIONS, AdvisoryCase
 
 from .agent import write_draft
+from .settings import settings
+from .store import CaseStore
 from .users import DemoUser, current_user
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 User = Annotated[DemoUser, Depends(current_user)]
 
 _cases: dict[str, AdvisoryCase] = {}
+# One change at a time, so the cache and the stored log never disagree. A single API process
+# owns the database; running several workers would need a lock in the database instead.
+_lock = threading.RLock()
+
+
+@cache
+def case_store() -> CaseStore:
+    return CaseStore(settings().h4b_app_db)
 
 
 class CaseSummary(BaseModel):
@@ -136,10 +150,40 @@ def _plain(value: Any) -> Any:
     return json.loads(json.dumps(value, default=str))
 
 
+def _evaluate(sme_id: str):
+    store = DataStore()
+    try:
+        return evaluate_case(store, sme_id)
+    finally:
+        store.close()
+
+
 def _open(sme_id: str, user: DemoUser) -> AdvisoryCase:
     if sme_id not in _summaries() or (user.role == "khach_hang" and user.sme_id != sme_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"no case {sme_id}")
-    return _cases.setdefault(sme_id, AdvisoryCase(sme_id))
+    with _lock:
+        if sme_id not in _cases:
+            try:
+                _cases[sme_id] = AdvisoryCase.replay(sme_id, case_store().entries(sme_id), lambda: _evaluate(sme_id))
+            except ValueError as e:  # for example, computed under an older rule set version
+                raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+        return _cases[sme_id]
+
+
+@contextmanager
+def _changing(sme_id: str, user: DemoUser) -> Iterator[AdvisoryCase]:
+    """Opens a case for events and stores the log entries they add, refused ones included."""
+    with _lock:
+        case = _open(sme_id, user)
+        saved = len(case.log)
+        try:
+            yield case
+        finally:
+            try:
+                case_store().append(list(case.log[saved:]))
+            except Exception:
+                _cases.pop(sme_id, None)  # the next request rebuilds it from what was stored
+                raise
 
 
 def _staff_only(user: DemoUser) -> None:
@@ -236,26 +280,21 @@ def get_case(sme_id: str, user: User) -> CaseDetail:
 @router.post("/{sme_id}/consent")
 def record_consent(sme_id: str, body: Consent, user: User) -> CaseDetail:
     """The RM records CIC and data consent; the system then runs the rule engine on the case."""
-    case = _open(sme_id, user)
-    case.fire("record_consent", actor=user.id, role=user.role, cic=body.cic, customer_data=body.customer_data)
-    store = DataStore()
-    try:
-        result = evaluate_case(store, sme_id)
-    finally:
-        store.close()
-    case.fire("run_engine", actor="rule-engine", role="system", result=result)
-    _draft_until_reviewable(case)
-    return _detail(case, user)
+    with _changing(sme_id, user) as case:
+        case.fire("record_consent", actor=user.id, role=user.role, cic=body.cic, customer_data=body.customer_data)
+        case.fire("run_engine", actor="rule-engine", role="system", result=_evaluate(sme_id))
+        _draft_until_reviewable(case)
+        return _detail(case, user)
 
 
 @router.post("/{sme_id}/draft")
 def request_draft(sme_id: str, user: User) -> CaseDetail:
     """The RM asks the agent again, after the drafting model failed."""
-    case = _open(sme_id, user)
-    if user.role != "rm" or case.state != COMPUTED:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"a draft can be requested by the RM in {COMPUTED} only")
-    _draft_until_reviewable(case)
-    return _detail(case, user)
+    with _changing(sme_id, user) as case:
+        if user.role != "rm" or case.state != COMPUTED:
+            raise HTTPException(status.HTTP_409_CONFLICT, f"a draft can be requested by the RM in {COMPUTED} only")
+        _draft_until_reviewable(case)
+        return _detail(case, user)
 
 
 @router.get("/{sme_id}/evidence/{evidence_id}")

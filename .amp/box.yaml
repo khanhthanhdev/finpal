@@ -1,0 +1,11 @@
+# Amp Box deployment: `amp boxes deploy` from a Linux orb runs the build and ships release/.
+# Secrets are set on the deployment, never here: H4B_SESSION_SECRET, and LLM_API_KEY for a real model.
+build: bash scripts/box-build.sh
+source: false
+artifacts: [release]
+services:
+  web:
+    cwd: release
+    command: sh box-start.sh
+    env:
+      H4B_ENV: prod

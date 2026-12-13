@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,11 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from engine import CaseResult
 from engine.output_check import ACCOUNT_NUMBER, TAX_CODE, Draft, check_draft
 
+from .settings import settings
+
+# pydantic-ai otherwise prints an advert for its hosted tracing; tracing here is H4B_OTLP_ENDPOINT.
+os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
+
 SYSTEM_PROMPT = (Path(__file__).resolve().parents[1] / "prompts" / "system.md").read_text(encoding="utf-8")
 PROMPT_VERSION = "system.md@" + hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12]
 
@@ -45,7 +51,7 @@ class DraftText(BaseModel):
 
 
 # tool (default) suits most endpoints; native and prompted serve those without tool calling.
-OUTPUT_MODE = os.environ.get("LLM_OUTPUT_MODE", "tool")
+OUTPUT_MODE = settings().llm_output_mode
 agent = Agent(
     deps_type=CaseResult,
     output_type={"tool": ToolOutput, "native": NativeOutput, "prompted": PromptedOutput}[OUTPUT_MODE](DraftText),
@@ -61,7 +67,7 @@ def get_evidence(ctx: RunContext[CaseResult], evidence_id: str) -> dict[str, Any
     if evidence_id not in ctx.deps.ledger:
         raise ModelRetry(f"no evidence {evidence_id} in this case")
     e = ctx.deps.ledger[evidence_id]
-    return _plain({"rule": e.rule_id, "inputs": e.inputs, "output": e.output})
+    return _mask({"rule": e.rule_id, "inputs": e.inputs, "output": e.output}, ctx.deps)
 
 
 @agent.output_validator
@@ -73,37 +79,67 @@ def _passes_output_checks(ctx: RunContext[CaseResult], out: DraftText) -> DraftT
     return out
 
 
+_tracer = None
+
+
+def enable_tracing(endpoint: str) -> None:
+    """Sends agent runs, model calls and tool calls to an OTLP/HTTP collector such as Phoenix.
+
+    Span content is what the model sees: the masked brief and placeholder text, never raw data.
+    """
+    global _tracer
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    from pydantic_ai import InstrumentationSettings
+
+    provider = TracerProvider(resource=Resource.create({"service.name": "h4b-api"}))
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
+    Agent.instrument_all(InstrumentationSettings(tracer_provider=provider))
+    _tracer = provider.get_tracer("h4b.agent")
+
+
 def write_draft(result: CaseResult, model: Model | None = None) -> tuple[Draft, dict[str, Any]]:
     """Runs the agent once and returns the draft with the model record the audit log needs."""
     model = model or _configured_model()
-    settings = {"temperature": float(os.environ.get("LLM_TEMPERATURE", "0.2"))}
-    run = agent.run_sync(case_prompt(result), model=model, deps=result, model_settings=settings)
+    params = {"temperature": settings().llm_temperature}
+    span = _tracer.start_as_current_span("write_draft", attributes={"h4b.case_id": result.data.case_id}) if _tracer else nullcontext()
+    with span as s:
+        run = agent.run_sync(case_prompt(result), model=model, deps=result, model_settings=params)
     usage = run.usage
     record = {
         "name": model.model_name,
-        "parameters": {**settings, "output_mode": OUTPUT_MODE},
+        "parameters": {**params, "output_mode": OUTPUT_MODE},
         "prompt_version": PROMPT_VERSION,
         "usage": {"requests": usage.requests, "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens},
+        # Links this audit entry to its trace in Phoenix.
+        "trace_id": format(s.get_span_context().trace_id, "032x") if s else None,
     }
     return _draft(result, run.output.text), record
 
 
 def case_prompt(result: CaseResult) -> str:
     """The case brief the model reads, with personal data masked."""
+    text = json.dumps(_mask(brief(result), result), ensure_ascii=False, indent=1)
+    return "Bản tóm tắt hồ sơ:\n```json\n" + text + "\n```"
+
+
+def _mask(value: Any, result: CaseResult) -> Any:
+    """Everything sent to the model passes here: business name, tax code and account numbers."""
     name = re.compile(re.escape(result.data.case["ten_doanh_nghiep"]), re.IGNORECASE)
 
     # Strings only: an amount such as 8806000000 looks like an account number but is a figure.
-    def mask(value: Any) -> Any:
-        if isinstance(value, dict):
-            return {k: mask(v) for k, v in value.items()}
-        if isinstance(value, list):
-            return [mask(v) for v in value]
-        if isinstance(value, str):
-            return ACCOUNT_NUMBER.sub("[SO_TAI_KHOAN]", TAX_CODE.sub("[MA_SO_THUE]", name.sub("[TEN_DOANH_NGHIEP]", value)))
-        return value
+    def mask(v: Any) -> Any:
+        if isinstance(v, dict):
+            return {k: mask(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [mask(x) for x in v]
+        if isinstance(v, str):
+            return ACCOUNT_NUMBER.sub("[SO_TAI_KHOAN]", TAX_CODE.sub("[MA_SO_THUE]", name.sub("[TEN_DOANH_NGHIEP]", v)))
+        return v
 
-    text = json.dumps(mask(_plain(brief(result))), ensure_ascii=False, indent=1)
-    return "Bản tóm tắt hồ sơ:\n```json\n" + text + "\n```"
+    return mask(_plain(value))
 
 
 def brief(r: CaseResult) -> dict[str, Any]:
@@ -149,16 +185,14 @@ def _plain(value: Any) -> Any:
 
 
 def _configured_model() -> Model:
-    kind = os.environ.get("H4B_LLM", "mock")
-    if kind == "mock":
+    s = settings()
+    if s.h4b_llm == "mock":
         return FunctionModel(mock_writer, model_name="mock-writer")
-    if kind == "openai":
-        from pydantic_ai.models.openai import OpenAIChatModel
-        from pydantic_ai.providers.openai import OpenAIProvider
+    from pydantic_ai.models.openai import OpenAIChatModel
+    from pydantic_ai.providers.openai import OpenAIProvider
 
-        provider = OpenAIProvider(base_url=os.environ.get("LLM_BASE_URL"), api_key=os.environ.get("LLM_API_KEY"))
-        return OpenAIChatModel(os.environ["LLM_MODEL"], provider=provider)
-    raise ValueError(f"H4B_LLM must be mock or openai, not {kind!r}")
+    key = s.llm_api_key.get_secret_value() if s.llm_api_key else None
+    return OpenAIChatModel(s.llm_model, provider=OpenAIProvider(base_url=s.llm_base_url, api_key=key))
 
 
 # --- Mock model: writes from the same brief a real model gets, through the same output tool. ---
