@@ -20,7 +20,10 @@ class Settings(BaseSettings):
 
     h4b_env: Literal["dev", "prod"] = "dev"
     h4b_session_secret: SecretStr = SecretStr(DEV_SECRET)
-    # Cases and their audit log. On a Box, set it under AMP_DEPLOYMENT_DATA_DIRECTORY.
+    # Send the session cookie over HTTPS only. Unset: on in prod. Set false for a server reached
+    # by plain HTTP, such as an IP address without a domain, or the browser drops the cookie.
+    h4b_cookie_secure: bool | None = None
+    # Cases and their audit log. The Docker image sets /data/app.sqlite, on a volume.
     h4b_app_db: Path = REPO_ROOT / "var" / "app.sqlite"
     # Built web app the API serves in production; absent in development, where Vite serves it.
     h4b_web_dist: Path = REPO_ROOT / "apps" / "web" / "dist"

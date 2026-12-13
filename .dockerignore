@@ -1,0 +1,13 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/dist
+**/.turbo
+.git
+.amp
+.env
+var
+release
+# The engine reads only the SQLite file; the CSVs repeat it.
+data/*
+!data/working_capital.sqlite

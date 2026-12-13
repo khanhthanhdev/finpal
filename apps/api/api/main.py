@@ -24,7 +24,7 @@ app.add_middleware(
     secret_key=s.h4b_session_secret.get_secret_value(),
     session_cookie="h4b_session",
     same_site="lax",
-    https_only=s.h4b_env == "prod",
+    https_only=s.h4b_env == "prod" if s.h4b_cookie_secure is None else s.h4b_cookie_secure,
 )
 app.include_router(users.router)
 app.include_router(cases.router)

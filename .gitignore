@@ -6,4 +6,3 @@ node_modules/
 .turbo/
 dist/
 var/
-release/

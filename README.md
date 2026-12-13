@@ -50,9 +50,13 @@ H4B_OTLP_ENDPOINT=http://localhost:6006/v1/traces bun run dev
 
 Mỗi lần soạn nháp tạo một trace `write_draft` gồm lượt chạy agent, lời gọi model và lời gọi tool. `trace_id` được ghi vào bản ghi `submit_draft` trong nhật ký kiểm toán. Nội dung trong span chỉ là những gì model thấy: bản tóm tắt đã che dữ liệu cá nhân và văn bản dạng placeholder.
 
-### Deploy lên Amp Box
+### Docker và deploy
 
-`.amp/box.yaml` mô tả bản deploy: `scripts/box-build.sh` build web, gom API, engine, dữ liệu và một bản uv cố định vào `release/`; `scripts/box-start.sh` cài Python cùng các package đã khoá vào `HOME` của deployment ở lần chạy đầu, rồi khởi động API trên `$PORT`. CSDL hồ sơ nằm dưới `AMP_DEPLOYMENT_DATA_DIRECTORY`, nên dữ liệu không mất khi deploy lại. `amp boxes deploy` chỉ chạy được trên Linux x64, tức là phải chạy từ một Amp orb, trên code đã push. Đặt `H4B_SESSION_SECRET` (và `LLM_API_KEY` nếu dùng model thật) làm secret của deployment.
+`Dockerfile` build một image duy nhất: API phục vụ cả web trên cổng 8000, hồ sơ lưu trong volume `/data`. `deploy/compose.yaml` chạy image đó sau Caddy (HTTPS tự động khi có domain). CI build image ở mỗi lần chạy; với `main`, CI đẩy image lên GHCR và, khi đã cấu hình server, deploy qua SSH. Cách cài server lần đầu và các biến cần đặt trên GitHub nằm trong `deploy/README.md`.
+
+```bash
+docker build -t h4b . && docker run -p 8000:8000 -e H4B_SESSION_SECRET=dev -e H4B_COOKIE_SECURE=false h4b
+```
 
 ### Agent soạn nháp
 

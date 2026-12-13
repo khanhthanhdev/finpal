@@ -41,4 +41,4 @@ No business name, tax code or account number in prompts, logs, traces or test fi
 
 ## Deploy
 
-`.amp/box.yaml` and `scripts/box-*.sh` deploy to an Amp Box from a Linux orb; see the README. Deploys run on pushed code and need the owner's approval.
+`Dockerfile` builds the one production image; `deploy/` holds the Compose stack and its setup guide. CI pushes the image for `main` and deploys it over SSH once `DEPLOY_HOST` is set. Anything the image needs at run time must be copied in the Dockerfile, and `.dockerignore` keeps the data package down to `data/working_capital.sqlite`.

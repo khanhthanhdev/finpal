@@ -1,0 +1,47 @@
+# Production stack on one Ubuntu server: the app behind Caddy, which serves HTTPS when
+# H4B_DOMAIN names a domain pointing at this server, and plain HTTP on port 80 otherwise.
+# Phoenix tracing is optional: docker compose --profile tracing up -d
+name: h4b
+
+services:
+  app:
+    image: ghcr.io/khanhthanhdev/h4b:${H4B_TAG:-latest}
+    build: ..
+    env_file: .env
+    environment:
+      H4B_APP_DB: /data/app.sqlite
+    volumes:
+      - app-data:/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    environment:
+      H4B_DOMAIN: ${H4B_DOMAIN:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    profiles: [tracing]
+    # Only reachable from the server itself; open it with: ssh -L 6006:localhost:6006 <server>
+    ports:
+      - "127.0.0.1:6006:6006"
+    volumes:
+      - phoenix-data:/mnt/data
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data
+    restart: unless-stopped
+
+volumes:
+  app-data:
+  caddy-data:
+  phoenix-data:
