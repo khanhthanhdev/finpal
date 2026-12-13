@@ -13,7 +13,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { EvidenceDrawer } from '../components/EvidenceDrawer';
-import { formatVnd, shortVnd, STATE_LABELS } from '../format';
+import { formatVnd, STATE_LABELS, shortVnd } from '../format';
 import { useUi } from '../store';
 
 const errorText = (e: unknown) => String((e as { detail?: unknown } | null)?.detail ?? e);
@@ -37,7 +37,9 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
             {summary.loai_hinh} · {summary.nganh} · ngày chi trọng yếu {summary.ngay_chi_trong_yeu || 'không có'}
           </p>
         </div>
-        <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm text-emerald-800">{STATE_LABELS[state] ?? state}</span>
+        <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm text-emerald-800">
+          {STATE_LABELS[state] ?? state}
+        </span>
       </header>
 
       {allowed_events.includes('record_consent') && <ConsentCard smeId={smeId} />}
@@ -61,12 +63,16 @@ function ConsentCard({ smeId }: { smeId: string }) {
   return (
     <section className="rounded-xl border border-amber-300 bg-amber-50 p-5">
       <h2 className="font-semibold">Ghi nhận đồng ý của khách hàng</h2>
-      <p className="mt-1 text-sm text-slate-600">Bắt buộc trước khi tra cứu CIC và phân tích dữ liệu khách hàng (giả định đã có trong sandbox).</p>
+      <p className="mt-1 text-sm text-slate-600">
+        Bắt buộc trước khi tra cứu CIC và phân tích dữ liệu khách hàng (giả định đã có trong sandbox).
+      </p>
       <label className="mt-3 flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={cic} onChange={(e) => setCic(e.target.checked)} /> Đồng ý tra cứu thông tin tín dụng CIC
+        <input type="checkbox" checked={cic} onChange={(e) => setCic(e.target.checked)} /> Đồng ý tra cứu thông tin tín
+        dụng CIC
       </label>
       <label className="mt-1 flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={customerData} onChange={(e) => setCustomerData(e.target.checked)} /> Đồng ý sử dụng dữ liệu tài khoản, công nợ, hoá đơn
+        <input type="checkbox" checked={customerData} onChange={(e) => setCustomerData(e.target.checked)} /> Đồng ý sử
+        dụng dữ liệu tài khoản, công nợ, hoá đơn
       </label>
       <button
         type="button"
@@ -118,21 +124,24 @@ function DraftSection({ smeId, detail }: { smeId: string; detail: CaseDetail }) 
       </div>
       {draft && (
         <p className="mt-3 leading-7">
-          {draft.segments.map((s, i) =>
-            s.evidence_id ? (
+          {draft.segments.map((s, i) => {
+            const id = s.evidence_id;
+            return id ? (
               <button
+                // biome-ignore lint/suspicious/noArrayIndexKey: a draft's segments are fixed and never reorder
                 key={i}
                 type="button"
-                title={s.evidence_id}
-                onClick={() => open(s.evidence_id!)}
+                title={id}
+                onClick={() => open(id)}
                 className="rounded bg-emerald-50 px-1 font-medium text-emerald-800 underline decoration-dotted underline-offset-4 hover:bg-emerald-100"
               >
                 {s.text}
               </button>
             ) : (
+              // biome-ignore lint/suspicious/noArrayIndexKey: as above
               <span key={i}>{s.text}</span>
-            ),
-          )}
+            );
+          })}
         </p>
       )}
       {tables_only && (
@@ -173,7 +182,8 @@ function CustomerNotice() {
     <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm">
       <p>Hồ sơ chưa có khuyến nghị nào được RM duyệt.</p>
       <p className="mt-2 text-slate-500">
-        Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào.
+        Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay
+        nào.
       </p>
     </section>
   );
@@ -182,9 +192,24 @@ function CustomerNotice() {
 function CashSection({ cash }: { cash: CashView }) {
   const open = useUi((s) => s.openEvidence);
   const kpis = [
-    { label: 'Thâm hụt thực tế', value: formatVnd(cash.factual_deficit), note: 'Số dư thấp nhất dưới 0, theo Phụ lục A', ev: cash.evidence.C02 },
-    { label: 'Mức đệm an toàn', value: formatVnd(cash.buffer), note: 'Phương pháp của đội, tách khỏi thâm hụt', ev: cash.evidence.C03 },
-    { label: 'Nhu cầu vốn', value: formatVnd(cash.need), note: 'Để số dư thấp nhất không dưới mức đệm', ev: cash.evidence.C04 },
+    {
+      label: 'Thâm hụt thực tế',
+      value: formatVnd(cash.factual_deficit),
+      note: 'Số dư thấp nhất dưới 0, theo Phụ lục A',
+      ev: cash.evidence.C02,
+    },
+    {
+      label: 'Mức đệm an toàn',
+      value: formatVnd(cash.buffer),
+      note: 'Phương pháp của đội, tách khỏi thâm hụt',
+      ev: cash.evidence.C03,
+    },
+    {
+      label: 'Nhu cầu vốn',
+      value: formatVnd(cash.need),
+      note: 'Để số dư thấp nhất không dưới mức đệm',
+      ev: cash.evidence.C04,
+    },
     {
       label: 'Tuần bắt đầu âm',
       value: cash.first_negative_week ? `Tuần ${cash.first_negative_week}` : 'Không âm',
@@ -228,7 +253,14 @@ function CashSection({ cash }: { cash: CashView }) {
               <Tooltip formatter={(value) => formatVnd(Number(value))} labelFormatter={(w) => `Tuần ${w}`} />
               <ReferenceLine y={0} stroke="#dc2626" />
               <ReferenceLine y={cash.buffer} stroke="#d97706" strokeDasharray="6 4" />
-              <Line dataKey="balance" name="Số dư" stroke="#059669" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Line
+                dataKey="balance"
+                name="Số dư"
+                stroke="#059669"
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive={false}
+              />
             </LineChart>
           </ResponsiveContainer>
         </div>

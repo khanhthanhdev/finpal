@@ -110,7 +110,10 @@ def _e04(c, p):
 
 def _e05(c, p):
     allowed = p["nganh_ap_dung"]
-    return allowed == "all" or c["ma_nganh"] in allowed.split("|"), {_c("ma_nganh"): c["ma_nganh"], _p("nganh_ap_dung"): allowed}
+    return allowed == "all" or c["ma_nganh"] in allowed.split("|"), {
+        _c("ma_nganh"): c["ma_nganh"],
+        _p("nganh_ap_dung"): allowed,
+    }
 
 
 def _e06a(c, p):
@@ -171,9 +174,19 @@ RULES = (
     Rule("E06b", _e06b),
     Rule("E07", _e07, "Đề nghị bên mua lớn mở chương trình tài trợ chuỗi."),
     Rule("E08a", _collateral("cung", HARD_COLLATERAL), "Bổ sung bất động sản, máy móc hoặc sổ tiết kiệm làm bảo đảm."),
-    Rule("E08b", _collateral("hang_ton", HARD_COLLATERAL | {INVENTORY}), "Bổ sung hàng tồn kho hoặc tài sản cứng làm bảo đảm."),
-    Rule("E08c", _collateral("dat_nong_nghiep", AGRICULTURAL), "Bổ sung đất nông nghiệp hoặc kho nông sản làm bảo đảm."),
-    Rule("E09a", _e09a, "Bổ sung nguồn sản phẩm nhận: công nợ được bên mua xác nhận, đơn hàng đã ký, bộ chứng từ xuất hoặc tài sản."),
+    Rule(
+        "E08b",
+        _collateral("hang_ton", HARD_COLLATERAL | {INVENTORY}),
+        "Bổ sung hàng tồn kho hoặc tài sản cứng làm bảo đảm.",
+    ),
+    Rule(
+        "E08c", _collateral("dat_nong_nghiep", AGRICULTURAL), "Bổ sung đất nông nghiệp hoặc kho nông sản làm bảo đảm."
+    ),
+    Rule(
+        "E09a",
+        _e09a,
+        "Bổ sung nguồn sản phẩm nhận: công nợ được bên mua xác nhận, đơn hàng đã ký, bộ chứng từ xuất hoặc tài sản.",
+    ),
     Rule("E10", _e10, "Bổ sung tài sản bảo đảm hoặc hàng tồn kho."),
 )
 
@@ -207,7 +220,11 @@ def evaluate_eligibility(data: CaseData, products: list[dict], ledger: Ledger) -
         scoped = in_scope(case, product)
         scope_id = ledger.add(
             "E01a",
-            {_c("pham_vi_tu_van"): case["pham_vi_tu_van"], _p("pham_vi"): product["pham_vi"], _p("nha_cung_cap"): product["nha_cung_cap"]},
+            {
+                _c("pham_vi_tu_van"): case["pham_vi_tu_van"],
+                _p("pham_vi"): product["pham_vi"],
+                _p("nha_cung_cap"): product["nha_cung_cap"],
+            },
             subject=pid,
             passed=scoped,
         )

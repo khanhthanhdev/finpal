@@ -11,9 +11,12 @@
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
-    "gen": "turbo run gen"
+    "gen": "turbo run gen",
+    "lint": "uvx ruff@0.17.7 check packages apps && uvx ruff@0.17.7 format --check packages apps && biome ci .",
+    "format": "uvx ruff@0.17.7 check --fix packages apps && uvx ruff@0.17.7 format packages apps && biome check --write ."
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "turbo": "^2.11.14",
     "typescript": "^7.0.2"
   }

@@ -181,7 +181,12 @@ def price_offers(
         cost = int((Decimal(amount) * (rate * days / 365 + fee)).quantize(Decimal(1), ROUND_HALF_UP))
         ev["P04"] = ledger.add(
             "P04",
-            {"amount": amount, "rate": str(rate), "days_of_use": days, "financing_products.phi_khoan_vay_pct": str(fee)},
+            {
+                "amount": amount,
+                "rate": str(rate),
+                "days_of_use": days,
+                "financing_products.phi_khoan_vay_pct": str(fee),
+            },
             cost,
             subject=pid,
         )

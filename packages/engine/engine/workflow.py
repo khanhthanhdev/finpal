@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from . import CaseResult, params
@@ -72,7 +72,7 @@ class LogEntry:
 @dataclass
 class AdvisoryCase:
     case_id: str
-    clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     rule_set_version: str = params.RULE_SET_VERSION
     state: str = CREATED
     result: CaseResult | None = None
@@ -123,7 +123,9 @@ class AdvisoryCase:
                 case.fire(e.event, e.actor, e.role, cic=d["cic"], customer_data=d["customer_data"])
             elif e.event == "run_engine":
                 if d["rule_set_version"] != case.rule_set_version:
-                    raise ValueError(f"{case_id} was computed with rule set {d['rule_set_version']}, not {case.rule_set_version}")
+                    raise ValueError(
+                        f"{case_id} was computed with rule set {d['rule_set_version']}, not {case.rule_set_version}"
+                    )
                 case.fire(e.event, e.actor, e.role, result=evaluate())
             elif e.event == "submit_draft":
                 draft = Draft(d["outcome"], d["product"], d["text"])

@@ -46,4 +46,4 @@ def evaluate(data: CaseData, products: list[dict]) -> CaseResult:
     return CaseResult(data, cash, eligibility, offers, actions, decision, missing, ledger)
 
 
-__all__ = ["CaseResult", "DataStore", "RULE_SET_VERSION", "evaluate", "evaluate_case"]
+__all__ = ["RULE_SET_VERSION", "CaseResult", "DataStore", "evaluate", "evaluate_case"]

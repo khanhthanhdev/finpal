@@ -1,2 +1,6 @@
 [tool.uv.workspace]
 members = ["packages/engine", "apps/api"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"

@@ -39,7 +39,9 @@ def _week_of(data: CaseData, day: date) -> int | None:
     return next((w.week for w in data.weeks if w.start <= day <= w.end), None)
 
 
-def _need_after_move(data: CaseData, cash: CashPosition, side: str, amount: int, src: int, dst: int | None) -> tuple[int, int]:
+def _need_after_move(
+    data: CaseData, cash: CashPosition, side: str, amount: int, src: int, dst: int | None
+) -> tuple[int, int]:
     flows = {"in": [w.inflow for w in data.weeks], "out": [w.outflow for w in data.weeks]}
     flows[side][src - 1] -= amount
     if dst is not None:
@@ -145,7 +147,9 @@ def _early_collection(data: CaseData, cash: CashPosition, ledger: Ledger) -> Act
                 "need_reduction": cash.need - need,
             },
         )
-        return Action("N02", invoice["invoice_id"], invoice["customer_id"], amount, expected, target, cost, need, evidence)
+        return Action(
+            "N02", invoice["invoice_id"], invoice["customer_id"], amount, expected, target, cost, need, evidence
+        )
     return None
 
 

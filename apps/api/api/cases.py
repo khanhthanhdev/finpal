@@ -14,15 +14,14 @@ from dataclasses import asdict
 from functools import cache
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
-from pydantic_ai import AgentRunError
-
 from engine import DataStore, evaluate_case
 from engine.data import num
 from engine.evidence import Ledger
 from engine.output_check import PLACEHOLDER, render
 from engine.workflow import COMPUTED, TRANSITIONS, AdvisoryCase
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from pydantic_ai import AgentRunError
 
 from .agent import write_draft
 from .settings import settings

@@ -33,13 +33,17 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
           <div>
             <dt className="text-xs text-slate-500">Đầu vào</dt>
             <dd>
-              <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 text-xs">{JSON.stringify(evidence.data.inputs, null, 2)}</pre>
+              <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 text-xs">
+                {JSON.stringify(evidence.data.inputs, null, 2)}
+              </pre>
             </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">Kết quả</dt>
             <dd>
-              <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 text-xs">{JSON.stringify(evidence.data.output, null, 2)}</pre>
+              <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 text-xs">
+                {JSON.stringify(evidence.data.output, null, 2)}
+              </pre>
             </dd>
           </div>
         </dl>

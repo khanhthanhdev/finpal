@@ -46,7 +46,16 @@ class Ledger:
         if evidence_id in self._records:
             raise ValueError(f"duplicate evidence {evidence_id}")
         self._records[evidence_id] = Evidence(
-            evidence_id, self.case_id, rule_id, subject, inputs, output, passed, fix_hint, RULE_SET_VERSION, self.data_date
+            evidence_id,
+            self.case_id,
+            rule_id,
+            subject,
+            inputs,
+            output,
+            passed,
+            fix_hint,
+            RULE_SET_VERSION,
+            self.data_date,
         )
         return evidence_id
 

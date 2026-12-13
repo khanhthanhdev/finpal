@@ -18,6 +18,8 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
+from engine import CaseResult
+from engine.output_check import ACCOUNT_NUMBER, TAX_CODE, Draft, check_draft
 from pydantic import BaseModel, Field
 from pydantic_ai import (
     Agent,
@@ -33,9 +35,6 @@ from pydantic_ai import (
 )
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
-
-from engine import CaseResult
-from engine.output_check import ACCOUNT_NUMBER, TAX_CODE, Draft, check_draft
 
 from .settings import settings
 
@@ -104,7 +103,11 @@ def write_draft(result: CaseResult, model: Model | None = None) -> tuple[Draft, 
     """Runs the agent once and returns the draft with the model record the audit log needs."""
     model = model or _configured_model()
     params = {"temperature": settings().llm_temperature}
-    span = _tracer.start_as_current_span("write_draft", attributes={"h4b.case_id": result.data.case_id}) if _tracer else nullcontext()
+    span = (
+        _tracer.start_as_current_span("write_draft", attributes={"h4b.case_id": result.data.case_id})
+        if _tracer
+        else nullcontext()
+    )
     with span as s:
         run = agent.run_sync(case_prompt(result), model=model, deps=result, model_settings=params)
     usage = run.usage
@@ -153,7 +156,11 @@ def brief(r: CaseResult) -> dict[str, Any]:
         ids += offer_ev.values()
     alt = None
     if d.vpbank_alternative:
-        alt = {k: d.vpbank_alternative[k] for k in ("product", "eligible", "blocking_rules", "evidence") if k in d.vpbank_alternative}
+        alt = {
+            k: d.vpbank_alternative[k]
+            for k in ("product", "eligible", "blocking_rules", "evidence")
+            if k in d.vpbank_alternative
+        }
         ids.append(alt["evidence"])
     actions = [{"rule": a.rule_id, "evidence": a.evidence} for a in r.actions]
     ids += [a["evidence"] for a in actions]
@@ -171,7 +178,9 @@ def brief(r: CaseResult) -> dict[str, Any]:
         "vpbank_alternative": alt,
         "actions": actions,
         "eligible": [e.product_id for e in r.eligibility if e.eligible],
-        "ineligible": [{"product": e.product_id, "failed_rules": list(e.failed_rules)} for e in r.eligibility if not e.eligible],
+        "ineligible": [
+            {"product": e.product_id, "failed_rules": list(e.failed_rules)} for e in r.eligibility if not e.eligible
+        ],
         "evidence": {i: {"rule": r.ledger[i].rule_id, "output": r.ledger[i].output} for i in ids},
     }
 
@@ -233,14 +242,22 @@ def mock_text(b: dict[str, Any]) -> str:
 
     rule = d["rule"]
     if rule == "D02":
-        s.append("Không nên vay: biên lợi nhuận gộp thấp hơn tỷ lệ chi phí vận hành, nên khoản vay chỉ bù cho khoản lỗ đang tiếp diễn và làm gánh nặng trả nợ lớn thêm.")
+        s.append(
+            "Không nên vay: biên lợi nhuận gộp thấp hơn tỷ lệ chi phí vận hành, nên khoản vay chỉ bù cho khoản lỗ đang tiếp diễn và làm gánh nặng trả nợ lớn thêm."
+        )
     elif rule == "D03":
-        s.append("Hiện chưa có sản phẩm nào trong phạm vi tư vấn đủ điều kiện, nên cần xử lý các điều kiện trước khi lập hồ sơ vay.")
+        s.append(
+            "Hiện chưa có sản phẩm nào trong phạm vi tư vấn đủ điều kiện, nên cần xử lý các điều kiện trước khi lập hồ sơ vay."
+        )
         s += [f"{p['product']} chưa đủ điều kiện theo {', '.join(p['failed_rules'])}." for p in b["ineligible"][:3]]
     elif rule == "D04":
-        s.append("Không nên vay lúc này: trong kỳ dự báo chưa có khoản phải thu, đơn hàng hay vụ thu hoạch có ngày cụ thể để trả nợ, và dòng tiền không trở lại mức đệm.")
+        s.append(
+            "Không nên vay lúc này: trong kỳ dự báo chưa có khoản phải thu, đơn hàng hay vụ thu hoạch có ngày cụ thể để trả nợ, và dòng tiền không trở lại mức đệm."
+        )
     elif rule == "D07":
-        s.append("Các sản phẩm đủ điều kiện chưa phủ được phần lớn nhu cầu, nên chưa có phương án tín dụng phù hợp; nên ưu tiên vốn chủ sở hữu và các hành động dưới đây.")
+        s.append(
+            "Các sản phẩm đủ điều kiện chưa phủ được phần lớn nhu cầu, nên chưa có phương án tín dụng phù hợp; nên ưu tiên vốn chủ sở hữu và các hành động dưới đây."
+        )
     elif rule in ("D05", "D06"):
         offer = b["chosen_offer"]
         p01, p02, p04 = (offer["evidence"][k] for k in ("P01", "P02", "P04"))
@@ -250,7 +267,9 @@ def mock_text(b: dict[str, Any]) -> str:
         )
         source = ev[p02]["output"]["repayment_source"]
         named = f" {_ph(p02, 'repayment_source.id')}" if "id" in source else ""
-        s.append(f"Nguồn trả nợ là {SOURCE_WORDS.get(source['kind'], 'nguồn thu dự kiến')}{named}, dự kiến ngày {_ph(p02, 'repayment_source.date')}.")
+        s.append(
+            f"Nguồn trả nợ là {SOURCE_WORDS.get(source['kind'], 'nguồn thu dự kiến')}{named}, dự kiến ngày {_ph(p02, 'repayment_source.date')}."
+        )
         if rule == "D06":
             s.append("Khoản này chỉ phủ một phần nhu cầu; phần còn lại cần vốn chủ sở hữu bổ sung.")
 
@@ -259,7 +278,11 @@ def mock_text(b: dict[str, Any]) -> str:
         v01 = alt["evidence"]
         if alt["eligible"] and "blocking_rules" not in alt:
             gap = ev[v01]["output"]["cost_gap"]
-            compare = f"đắt hơn phương án đề xuất {_ph(v01, 'cost_gap')} đồng" if gap > 0 else f"điểm tổng thấp hơn {_ph(v01, 'score_gap')} điểm"
+            compare = (
+                f"đắt hơn phương án đề xuất {_ph(v01, 'cost_gap')} đồng"
+                if gap > 0
+                else f"điểm tổng thấp hơn {_ph(v01, 'score_gap')} điểm"
+            )
             s.append(
                 f"Phương án VPBank gần nhất là {alt['product']} với số tiền {_ph(v01, 'amount')} đồng và chi phí "
                 f"{_ph(v01, 'cost')} đồng, {compare}; {alt['product']} sẽ tốt hơn nếu khoảng chênh này được thu hẹp."
@@ -273,11 +296,17 @@ def mock_text(b: dict[str, Any]) -> str:
     for a in b["actions"]:
         e = a["evidence"]
         if a["rule"] == "N01":
-            s.append(f"Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {_ph(e, 'document')} đến {_ph(e, 'to_date')}, nhu cầu vốn giảm còn {_ph(e, 'need_after')} đồng.")
+            s.append(
+                f"Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {_ph(e, 'document')} đến {_ph(e, 'to_date')}, nhu cầu vốn giảm còn {_ph(e, 'need_after')} đồng."
+            )
         elif a["rule"] == "N02":
-            s.append(f"Nếu người mua đồng ý trả sớm hóa đơn {_ph(e, 'document')} vào {_ph(e, 'to_date')} với chiết khấu {_ph(e, 'cost')} đồng, nhu cầu vốn còn {_ph(e, 'need_after')} đồng.")
+            s.append(
+                f"Nếu người mua đồng ý trả sớm hóa đơn {_ph(e, 'document')} vào {_ph(e, 'to_date')} với chiết khấu {_ph(e, 'cost')} đồng, nhu cầu vốn còn {_ph(e, 'need_after')} đồng."
+            )
         elif a["rule"] == "N03":
-            s.append(f"Mỗi tháng chi vượt thu {_ph(e, 'monthly_gap')} đồng; khoản chi lớn nhất là {_ph(e, 'largest_recurring_cost')} với {_ph(e, 'largest_recurring_cost_amount')} đồng, nên rà soát khoản này trước.")
+            s.append(
+                f"Mỗi tháng chi vượt thu {_ph(e, 'monthly_gap')} đồng; khoản chi lớn nhất là {_ph(e, 'largest_recurring_cost')} với {_ph(e, 'largest_recurring_cost_amount')} đồng, nên rà soát khoản này trước."
+            )
         else:
             field = next(k for k, v in ev[e]["output"].items() if not isinstance(v, (dict, list)))
             s.append(f"Hành động khác cần xem: {_ph(e, field)}.")

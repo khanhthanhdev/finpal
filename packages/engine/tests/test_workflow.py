@@ -2,10 +2,9 @@
 
 import json
 from dataclasses import asdict, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
-
 from engine import DataStore, evaluate_case
 from engine.workflow import (
     APPROVED,
@@ -18,7 +17,6 @@ from engine.workflow import (
     LogEntry,
     Rejected,
 )
-
 from test_output_check import SME1091_DRAFT
 
 MODEL = {"name": "example-model", "parameters": {"temperature": 0}, "prompt_version": "test"}
@@ -38,7 +36,7 @@ def sme1091(store):
 
 
 def computed_case(result) -> AdvisoryCase:
-    case = AdvisoryCase("SME1091", clock=lambda: datetime(2026, 12, 10, tzinfo=timezone.utc))
+    case = AdvisoryCase("SME1091", clock=lambda: datetime(2026, 12, 10, tzinfo=UTC))
     case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True)
     case.fire("run_engine", "engine", "system", result=result)
     return case

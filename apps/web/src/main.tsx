@@ -12,7 +12,7 @@ client.setConfig({ baseUrl: import.meta.env.VITE_API_BASE_URL ?? '' });
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const router = createAppRouter(queryClient);
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

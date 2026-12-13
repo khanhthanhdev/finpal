@@ -18,7 +18,7 @@ BUFFER_FLOOR_VND = 30_000_000
 MIN_DAYS_OF_USE = 7
 
 # P03: position inside the product's rate band by CIC group, plus a surcharge for young firms.
-CIC_RATE_POSITION = {1: Decimal("0.15"), 2: Decimal("0.55"), 3: Decimal("0.85"), 4: Decimal("1"), 5: Decimal("1")}
+CIC_RATE_POSITION = {1: Decimal("0.15"), 2: Decimal("0.55"), 3: Decimal("0.85"), 4: Decimal(1), 5: Decimal(1)}
 YOUNG_BUSINESS_YEARS = 3
 YOUNG_BUSINESS_POSITION_ADD = Decimal("0.10")
 
@@ -31,12 +31,22 @@ LATE_TIMING_SCORE = Decimal("0.15")
 
 # P06: score weights. URGENT applies when the critical payment is URGENT_DAYS away or less
 # and the owner cannot bridge any days himself.
-WEIGHTS_NORMAL = {"coverage": Decimal("0.34"), "cost": Decimal("0.36"), "timing": Decimal("0.16"), "tenor": Decimal("0.14")}
-WEIGHTS_URGENT = {"coverage": Decimal("0.30"), "cost": Decimal("0.16"), "timing": Decimal("0.40"), "tenor": Decimal("0.14")}
+WEIGHTS_NORMAL = {
+    "coverage": Decimal("0.34"),
+    "cost": Decimal("0.36"),
+    "timing": Decimal("0.16"),
+    "tenor": Decimal("0.14"),
+}
+WEIGHTS_URGENT = {
+    "coverage": Decimal("0.30"),
+    "cost": Decimal("0.16"),
+    "timing": Decimal("0.40"),
+    "tenor": Decimal("0.14"),
+}
 URGENT_DAYS = 4
 COST_CEILING = Decimal("0.10")  # a cost of 10% of the amount scores 0 on cost
 TENOR_PENALTY_RATIO = Decimal("1.25")
-TENOR_PENALTY_POINTS = Decimal("25")
+TENOR_PENALTY_POINTS = Decimal(25)
 
 # P07, P08: an offer is dropped below this amount or above this multiple of the max tenor.
 MIN_AMOUNT_VND = 50_000_000

@@ -1,11 +1,10 @@
 """Usage: python -m engine SME0009 [SME1091 ...]   prints each case's result as JSON
-       python -m engine --summary               counts outcomes over all 1,350 cases
+python -m engine --summary               counts outcomes over all 1,350 cases
 """
 
 import json
 import sys
 from collections import Counter
-from dataclasses import asdict
 
 from . import DataStore, evaluate_case
 

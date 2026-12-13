@@ -3,7 +3,6 @@
 from dataclasses import replace
 
 import pytest
-
 from engine import DataStore, evaluate_case
 from engine.output_check import Draft, check_draft, render
 

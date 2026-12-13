@@ -7,7 +7,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-
 from engine import DataStore, evaluate, evaluate_case
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -237,7 +236,10 @@ def test_supplier_deferral_moves_the_bill_behind_the_shortage(results):
     r = results["SME0009"]
     a = _action(r, "N01")
     assert (a.document, a.amount, str(a.from_date), str(a.to_date)) == (
-        "AP-SME0009-0037", 5_779_504_000, "2026-12-25", "2027-01-24"
+        "AP-SME0009-0037",
+        5_779_504_000,
+        "2026-12-25",
+        "2027-01-24",
     )
     assert a.need_after == _need_with_shift(r.cash, a.amount, 4, 7) == 4_806_000_000
     assert a.cost is None

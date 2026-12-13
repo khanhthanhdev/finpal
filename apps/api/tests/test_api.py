@@ -2,14 +2,13 @@ import json
 import sqlite3
 
 import pytest
-from fastapi.testclient import TestClient
-from pydantic_ai import ModelHTTPError, ModelResponse, ToolCallPart
-from pydantic_ai.models.function import FunctionModel
-
 from api import agent, cases
 from api.main import app
 from api.store import CaseStore
 from engine import DataStore, evaluate_case
+from fastapi.testclient import TestClient
+from pydantic_ai import ModelHTTPError, ModelResponse, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
 
 CONSENT = {"cic": True, "customer_data": True}
 
@@ -68,7 +67,11 @@ def test_consent_runs_the_engine_and_figures_trace_to_evidence(client):
     case = client.post("/api/cases/SME0009/consent", json=CONSENT).json()
     expected = evaluate_case(DataStore(), "SME0009").cash
     cash = case["cash"]
-    assert (cash["factual_deficit"], cash["need"], cash["buffer"]) == (expected.factual_deficit, expected.need, expected.buffer)
+    assert (cash["factual_deficit"], cash["need"], cash["buffer"]) == (
+        expected.factual_deficit,
+        expected.need,
+        expected.buffer,
+    )
     assert [w["balance"] for w in cash["weeks"]] == list(expected.balances)
     evidence = client.get(f"/api/cases/SME0009/evidence/{cash['evidence']['C02']}").json()
     assert evidence["output"]["factual_deficit"] == expected.factual_deficit
@@ -95,9 +98,13 @@ def test_drafts_that_keep_failing_leave_the_rm_the_engine_tables(client, monkeyp
 
     def stubborn(messages, info):
         calls.append(1)
-        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"text": "Cần vay 5 tỷ đồng, đã được duyệt."})])
+        return ModelResponse(
+            parts=[ToolCallPart(info.output_tools[0].name, {"text": "Cần vay 5 tỷ đồng, đã được duyệt."})]
+        )
 
-    monkeypatch.setattr(cases, "write_draft", lambda r: agent.write_draft(r, FunctionModel(stubborn, model_name="stubborn")))
+    monkeypatch.setattr(
+        cases, "write_draft", lambda r: agent.write_draft(r, FunctionModel(stubborn, model_name="stubborn"))
+    )
     sign_in(client, "rm-01")
     case = client.post("/api/cases/SME0009/consent", json=CONSENT).json()
     assert case["state"] == "cho_duyet" and case["tables_only"] and case["draft"] is None

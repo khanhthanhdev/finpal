@@ -18,7 +18,9 @@ export function LoginPage() {
   return (
     <main className="mx-auto mt-24 max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
       <h1 className="text-xl font-semibold">Tư vấn vốn lưu động</h1>
-      <p className="mt-1 text-sm text-slate-500">Đăng nhập giả lập: chọn một người dùng demo. Môi trường sandbox không có danh tính thật.</p>
+      <p className="mt-1 text-sm text-slate-500">
+        Đăng nhập giả lập: chọn một người dùng demo. Môi trường sandbox không có danh tính thật.
+      </p>
       <ul className="mt-6 space-y-2">
         {users.data?.map((u) => (
           <li key={u.id}>

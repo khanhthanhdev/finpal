@@ -109,7 +109,8 @@ class DataStore:
         documents = tuple(
             dict(r)
             for r in self._con.execute(
-                "SELECT ma_ho_so, ten_ho_so, trang_thai FROM credit_file_items WHERE sme_id = ? ORDER BY rowid", (sme_id,)
+                "SELECT ma_ho_so, ten_ho_so, trang_thai FROM credit_file_items WHERE sme_id = ? ORDER BY rowid",
+                (sme_id,),
             )
         )
         payables = self._rows(
@@ -158,7 +159,9 @@ class DataStore:
                 (sme_id, order_cost),
             ).fetchone()
             if r:
-                sources["don_hang"] = SourceDocument("don_hang", "sales_orders", r[0], order_cost, date.fromisoformat(r[1]))
+                sources["don_hang"] = SourceDocument(
+                    "don_hang", "sales_orders", r[0], order_cost, date.fromisoformat(r[1])
+                )
         if case["ngay_thu_vu_du_kien"]:
             sources["nong_san"] = SourceDocument(
                 "nong_san",
