@@ -1,9 +1,15 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
+from pydantic_ai import ModelHTTPError, ModelResponse, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
 
-from api import cases
+from api import agent, cases
 from api.main import app
 from engine import DataStore, evaluate_case
+
+CONSENT = {"cic": True, "customer_data": True}
 
 
 @pytest.fixture
@@ -17,16 +23,21 @@ def sign_in(client, user_id):
     assert client.post("/api/session", json={"user_id": user_id}).status_code == 200
 
 
+def events(client, sme_id):
+    return [(e["event"], e["role"], e["to_state"]) for e in client.get(f"/api/cases/{sme_id}/audit").json()]
+
+
 def test_routes_need_a_session(client):
     assert client.get("/api/cases/SME0009").status_code == 401
 
 
 def test_customer_opens_only_their_own_case_and_sees_no_figures(client):
     sign_in(client, "rm-01")
-    client.post("/api/cases/SME0009/consent", json={"cic": True, "customer_data": True})
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
     sign_in(client, "kh-sme0009")
     own = client.get("/api/cases/SME0009").json()
-    assert own["state"] == "da_tinh" and own["cash"] is None and own["allowed_events"] == []
+    assert own["state"] == "cho_duyet" and own["allowed_events"] == []
+    assert own["cash"] is None and own["draft"] is None and own["checks"] == []
     assert client.get("/api/cases/SME1091").status_code == 404
     assert [c["sme_id"] for c in client.get("/api/cases").json()] == ["SME0009"]
     assert client.get("/api/cases/SME0009/audit").status_code == 403
@@ -34,7 +45,7 @@ def test_customer_opens_only_their_own_case_and_sees_no_figures(client):
 
 def test_only_the_rm_records_consent_and_a_refusal_is_logged(client):
     sign_in(client, "td-01")
-    r = client.post("/api/cases/SME0009/consent", json={"cic": True, "customer_data": True})
+    r = client.post("/api/cases/SME0009/consent", json=CONSENT)
     assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
     case = client.get("/api/cases/SME0009").json()
     assert case["state"] == "moi_tao" and case["allowed_events"] == []
@@ -45,17 +56,71 @@ def test_only_the_rm_records_consent_and_a_refusal_is_logged(client):
 def test_consent_runs_the_engine_and_figures_trace_to_evidence(client):
     sign_in(client, "rm-01")
     assert client.get("/api/cases/SME0009").json()["allowed_events"] == ["record_consent"]
-    case = client.post("/api/cases/SME0009/consent", json={"cic": True, "customer_data": True}).json()
+    case = client.post("/api/cases/SME0009/consent", json=CONSENT).json()
     expected = evaluate_case(DataStore(), "SME0009").cash
     cash = case["cash"]
-    # submit_draft belongs to the agent, so the RM has no event to fire until a draft exists.
-    assert case["state"] == "da_tinh" and case["allowed_events"] == []
     assert (cash["factual_deficit"], cash["need"], cash["buffer"]) == (expected.factual_deficit, expected.need, expected.buffer)
     assert [w["balance"] for w in cash["weeks"]] == list(expected.balances)
     evidence = client.get(f"/api/cases/SME0009/evidence/{cash['evidence']['C02']}").json()
     assert evidence["output"]["factual_deficit"] == expected.factual_deficit
-    log = client.get("/api/cases/SME0009/audit").json()
-    assert [(e["event"], e["actor"], e["to_state"]) for e in log] == [
-        ("record_consent", "rm-01", "da_dong_y"),
-        ("run_engine", "rule-engine", "da_tinh"),
+
+
+@pytest.mark.parametrize("sme_id", ["SME0009", "SME1091", "SME0007", "SME1320"])
+def test_the_agent_drafts_and_the_draft_reaches_rm_review(client, sme_id):
+    sign_in(client, "rm-01")
+    case = client.post(f"/api/cases/{sme_id}/consent", json=CONSENT).json()
+    assert case["state"] == "cho_duyet" and case["allowed_events"] == ["approve", "return", "close"]
+    assert case["checks"] and all(c["passed"] for c in case["checks"]) and not case["tables_only"]
+    draft = case["draft"]
+    result = evaluate_case(DataStore(), sme_id)
+    assert draft["outcome"] == result.decision.outcome
+    assert draft["model"]["name"] == "mock-writer" and draft["model"]["prompt_version"] == agent.PROMPT_VERSION
+    # Every figure the RM reads is a chip that opens its evidence record.
+    chips = [s for s in draft["segments"] if s["evidence_id"]]
+    assert chips and all(s["evidence_id"] in result.ledger for s in chips)
+    assert events(client, sme_id)[2:] == [("submit_draft", "agent", "da_soan"), ("check_passed", "system", "cho_duyet")]
+
+
+def test_drafts_that_keep_failing_leave_the_rm_the_engine_tables(client, monkeypatch):
+    calls = []
+
+    def stubborn(messages, info):
+        calls.append(1)
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"text": "Cần vay 5 tỷ đồng, đã được duyệt."})])
+
+    monkeypatch.setattr(cases, "write_draft", lambda r: agent.write_draft(r, FunctionModel(stubborn, model_name="stubborn")))
+    sign_in(client, "rm-01")
+    case = client.post("/api/cases/SME0009/consent", json=CONSENT).json()
+    assert case["state"] == "cho_duyet" and case["tables_only"] and case["draft"] is None
+    failed = {c["rule_id"] for c in case["checks"] if not c["passed"]}
+    assert {"O01", "O04"} <= failed
+    # Each agent run lets the model correct itself once; the workflow then allows two runs.
+    assert len(calls) == 4
+    assert events(client, "SME0009")[2:] == [
+        ("submit_draft", "agent", "da_soan"),
+        ("check_failed", "system", "da_tinh"),
+        ("submit_draft", "agent", "da_soan"),
+        ("check_failed", "system", "cho_duyet"),
     ]
+
+
+def test_a_model_outage_keeps_the_case_computed_until_the_rm_asks_again(client, monkeypatch):
+    def outage(result):
+        raise ModelHTTPError(status_code=503, model_name="remote")
+
+    monkeypatch.setattr(cases, "write_draft", outage)
+    sign_in(client, "rm-01")
+    r = client.post("/api/cases/SME0009/consent", json=CONSENT)
+    assert r.status_code == 502
+    case = client.get("/api/cases/SME0009").json()
+    assert case["state"] == "da_tinh" and case["can_request_draft"] and case["cash"] is not None
+    monkeypatch.undo()
+    assert client.post("/api/cases/SME0009/draft").json()["state"] == "cho_duyet"
+
+
+def test_the_prompt_masks_the_business_name_but_keeps_every_figure():
+    result = evaluate_case(DataStore(), "SME0045")  # holds amounts that start like an account number
+    prompt = agent.case_prompt(result)
+    assert result.data.case["ten_doanh_nghiep"].casefold() not in prompt.casefold()
+    sent = json.loads(prompt.split("```json\n", 1)[1].rsplit("\n```", 1)[0])
+    assert sent == agent._plain(agent.brief(result))

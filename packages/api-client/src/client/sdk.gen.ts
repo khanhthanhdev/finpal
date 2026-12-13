@@ -4,8 +4,8 @@ import * as v from 'valibot';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
+import type { GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
+import { vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRequestDraftPath, vRequestDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -127,6 +127,22 @@ export const recordConsent = <ThrowOnError extends boolean = false>(options: Opt
     'Content-Type': 'application/json',
     ...options.headers
   }
+});
+
+/**
+ * Request Draft
+ *
+ * The RM asks the agent again, after the drafting model failed.
+ */
+export const requestDraft = <ThrowOnError extends boolean = false>(options: Options<RequestDraftData, ThrowOnError>): RequestResult<RequestDraftResponses, RequestDraftErrors, ThrowOnError> => (options.client ?? client).post<RequestDraftResponses, RequestDraftErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: v.optional(v.never()),
+    path: vRequestDraftPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vRequestDraftResponse, data),
+  url: '/api/cases/{sme_id}/draft',
+  ...options
 });
 
 /**

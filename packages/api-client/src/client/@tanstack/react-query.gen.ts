@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getAudit, getCase, getEvidence, getMe, listCases, listDemoUsers, type Options, recordConsent, signIn, signOut } from '../sdk.gen';
-import type { GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { getAudit, getCase, getEvidence, getMe, listCases, listDemoUsers, type Options, recordConsent, requestDraft, signIn, signOut } from '../sdk.gen';
+import type { GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -154,6 +154,25 @@ export const recordConsentMutation = (options?: Partial<Options<RecordConsentDat
   const mutationOptions: UseMutationOptions<RecordConsentResponse, RecordConsentError, Options<RecordConsentData>> = {
     mutationFn: async (fnOptions) => {
       const { data } = await recordConsent({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Request Draft
+ *
+ * The RM asks the agent again, after the drafting model failed.
+ */
+export const requestDraftMutation = (options?: Partial<Options<RequestDraftData>>): UseMutationOptions<RequestDraftResponse, RequestDraftError, Options<RequestDraftData>> => {
+  const mutationOptions: UseMutationOptions<RequestDraftResponse, RequestDraftError, Options<RequestDraftData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await requestDraft({
         ...options,
         ...fnOptions,
         throwOnError: true

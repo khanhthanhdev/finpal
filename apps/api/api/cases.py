@@ -12,11 +12,15 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from pydantic_ai import AgentRunError
 
 from engine import DataStore, evaluate_case
 from engine.data import num
-from engine.workflow import TRANSITIONS, AdvisoryCase
+from engine.evidence import Ledger
+from engine.output_check import PLACEHOLDER, render
+from engine.workflow import COMPUTED, TRANSITIONS, AdvisoryCase
 
+from .agent import write_draft
 from .users import DemoUser, current_user
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
@@ -57,11 +61,35 @@ class CashView(BaseModel):
     evidence: dict[str, str]  # rule id -> evidence id
 
 
+class Segment(BaseModel):
+    """A run of draft text, or one placeholder with the value it renders to."""
+
+    text: str
+    evidence_id: str | None = None
+
+
+class CheckView(BaseModel):
+    rule_id: str
+    passed: bool
+    detail: str
+
+
+class DraftView(BaseModel):
+    outcome: str
+    product_id: str | None
+    segments: list[Segment]
+    model: dict[str, Any]  # name, parameters, prompt_version and usage, as logged at submit_draft
+
+
 class CaseDetail(BaseModel):
     summary: CaseSummary
     state: str
     allowed_events: list[str]  # events the signed-in user may fire in this state
+    can_request_draft: bool  # the RM may ask the agent for a draft again
     cash: CashView | None
+    draft: DraftView | None
+    checks: list[CheckView]  # the O rules on the latest draft
+    tables_only: bool  # drafts kept failing, so the RM reviews the engine's tables alone
 
 
 class Consent(BaseModel):
@@ -141,7 +169,54 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
             recovery_week=c.recovery_week,
             evidence=c.evidence,
         )
-    return CaseDetail(summary=_summaries()[case.case_id], state=case.state, allowed_events=events, cash=cash)
+    staff = user.role != "khach_hang"
+    shown = case.draft or case.approved_draft
+    draft = None
+    if shown and staff:
+        model = next(e.detail["model"] for e in reversed(case.log) if e.event == "submit_draft" and e.accepted)
+        draft = DraftView(
+            outcome=shown.outcome,
+            product_id=shown.product_id,
+            segments=_segments(shown.text, case.result.ledger),
+            model=_plain(model),
+        )
+    return CaseDetail(
+        summary=_summaries()[case.case_id],
+        state=case.state,
+        allowed_events=events,
+        can_request_draft=user.role == "rm" and case.state == COMPUTED,
+        cash=cash,
+        draft=draft,
+        checks=[CheckView(rule_id=c.rule_id, passed=c.passed, detail=c.detail) for c in case.checks] if staff else [],
+        tables_only=case.tables_only,
+    )
+
+
+def _segments(text: str, ledger: Ledger) -> list[Segment]:
+    out, pos = [], 0
+    for m in PLACEHOLDER.finditer(text):
+        if m.start() > pos:
+            out.append(Segment(text=text[pos : m.start()]))
+        try:
+            out.append(Segment(text=render(m.group(0), ledger), evidence_id=m.group(1)))
+        except KeyError:  # a draft that failed O01 can hold a placeholder with no record
+            out.append(Segment(text=m.group(0)))
+        pos = m.end()
+    if pos < len(text):
+        out.append(Segment(text=text[pos:]))
+    return out
+
+
+def _draft_until_reviewable(case: AdvisoryCase) -> None:
+    """The agent drafts and the O rules check, until the RM has a draft or the engine's tables."""
+    while case.state == COMPUTED:
+        try:
+            draft, model = write_draft(case.result)
+        except AgentRunError as e:
+            # The case stays computed; the RM can ask for a draft again.
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the drafting model failed: {e}") from e
+        case.fire("submit_draft", actor="drafting-agent", role="agent", draft=draft, model=model)
+        case.fire("run_checks", actor="output-check", role="system")
 
 
 @router.get("")
@@ -169,6 +244,17 @@ def record_consent(sme_id: str, body: Consent, user: User) -> CaseDetail:
     finally:
         store.close()
     case.fire("run_engine", actor="rule-engine", role="system", result=result)
+    _draft_until_reviewable(case)
+    return _detail(case, user)
+
+
+@router.post("/{sme_id}/draft")
+def request_draft(sme_id: str, user: User) -> CaseDetail:
+    """The RM asks the agent again, after the drafting model failed."""
+    case = _open(sme_id, user)
+    if user.role != "rm" or case.state != COMPUTED:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"a draft can be requested by the RM in {COMPUTED} only")
+    _draft_until_reviewable(case)
     return _detail(case, user)
 
 

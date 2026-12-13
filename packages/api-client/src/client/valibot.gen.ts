@@ -31,6 +31,15 @@ export const vCaseSummary = v.object({
 });
 
 /**
+ * CheckView
+ */
+export const vCheckView = v.object({
+  rule_id: v.string(),
+  passed: v.boolean(),
+  detail: v.string()
+});
+
+/**
  * Consent
  */
 export const vConsent = v.object({
@@ -65,6 +74,26 @@ export const vEvidenceView = v.object({
   fix_hint: v.nullable(v.string()),
   rule_set_version: v.string(),
   data_date: v.string()
+});
+
+/**
+ * Segment
+ *
+ * A run of draft text, or one placeholder with the value it renders to.
+ */
+export const vSegment = v.object({
+  text: v.string(),
+  evidence_id: v.nullish(v.string())
+});
+
+/**
+ * DraftView
+ */
+export const vDraftView = v.object({
+  outcome: v.string(),
+  product_id: v.nullable(v.string()),
+  segments: v.array(vSegment),
+  model: v.record(v.string(), v.unknown())
 });
 
 /**
@@ -128,7 +157,11 @@ export const vCaseDetail = v.object({
   summary: vCaseSummary,
   state: v.string(),
   allowed_events: v.array(v.string()),
-  cash: v.nullable(vCashView)
+  can_request_draft: v.boolean(),
+  cash: v.nullable(vCashView),
+  draft: v.nullable(vDraftView),
+  checks: v.array(vCheckView),
+  tables_only: v.boolean()
 });
 
 /**
@@ -186,6 +219,15 @@ export const vRecordConsentPath = v.object({
  * Successful Response
  */
 export const vRecordConsentResponse = vCaseDetail;
+
+export const vRequestDraftPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vRequestDraftResponse = vCaseDetail;
 
 export const vGetEvidencePath = v.object({
   sme_id: v.string(),

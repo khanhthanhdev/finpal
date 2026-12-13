@@ -28,6 +28,17 @@ Turborepo chạy các lệnh trên theo đúng thứ tự phụ thuộc và bỏ
 
 Đăng nhập là giả lập: chọn một người dùng demo, server ghi vai vào session và mọi route đọc vai từ đó. Hồ sơ đang nằm trong bộ nhớ của tiến trình API, nên khởi động lại API thì mọi hồ sơ quay về `moi_tao`.
 
+### Agent soạn nháp
+
+Khi RM ghi nhận đồng ý, engine tính hồ sơ rồi agent (PydanticAI) soạn bản nháp từ kết quả đó. Agent chỉ viết lời: kết luận và sản phẩm do engine quyết định, mọi con số là placeholder trỏ vào sổ bằng chứng, và bảy luật O chặn bản nháp trước khi RM thấy. Agent được tự sửa một lần trong mỗi lượt chạy; hai lượt vẫn không qua thì RM nhận bảng số liệu của engine, không kèm lời của model. System prompt nằm ở `apps/api/prompts/system.md`, và mã hash của nó được ghi vào audit log ở mỗi bản nháp.
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+|-|-|-|
+| `H4B_LLM` | `mock` | `mock`: model giả lập tất định, không cần key; `openai`: mọi endpoint tương thích OpenAI |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | | Endpoint, key và tên model khi `H4B_LLM=openai` |
+| `LLM_OUTPUT_MODE` | `tool` | `tool`, `native` (JSON schema) hoặc `prompted` cho endpoint không hỗ trợ tool calling |
+| `LLM_TEMPERATURE` | `0.2` | |
+
 Bộ dữ liệu giả lập cho bài toán vốn lưu động của doanh nghiệp vừa và nhỏ tại Việt Nam. Ngày chốt số liệu là **03/12/2026**. Đơn vị tiền là **VND**, trừ một số tài khoản và hóa đơn xuất khẩu ghi bằng USD rồi quy đổi theo tỷ giá cố định của bộ dữ liệu.
 
 Đây không phải dữ liệu khách hàng và không phải sao kê thật. Lãi suất chỉ là số công khai khi `financing_products.co_so_lai_suat` ghi `cong_khai`. Các mức còn lại là minh họa, không phải biểu phí.

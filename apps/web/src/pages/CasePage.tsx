@@ -1,4 +1,5 @@
 import {
+  type CaseDetail,
   type CashView,
   type DemoUser,
   getAuditOptions,
@@ -6,8 +7,9 @@ import {
   getCaseOptions,
   getCaseQueryKey,
   recordConsentMutation,
+  requestDraftMutation,
 } from '@h4b/api-client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { EvidenceDrawer } from '../components/EvidenceDrawer';
@@ -41,6 +43,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
       {allowed_events.includes('record_consent') && <ConsentCard smeId={smeId} />}
       {!staff && <CustomerNotice />}
       {cash && <CashSection cash={cash} />}
+      {staff && <DraftSection smeId={smeId} detail={detail.data} />}
       {staff && <AuditLog smeId={smeId} />}
       {staff && <EvidenceDrawer smeId={smeId} />}
     </div>
@@ -52,12 +55,8 @@ function ConsentCard({ smeId }: { smeId: string }) {
   const [customerData, setCustomerData] = useState(false);
   const queryClient = useQueryClient();
   const path = { path: { sme_id: smeId } };
-  const consent = useMutation({
-    ...recordConsentMutation(),
-    onSuccess: (data) => queryClient.setQueryData(getCaseQueryKey(path), data),
-    // The audit log records refused events too, so refresh it either way.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: getAuditQueryKey(path) }),
-  });
+  // Refresh on failure too: a refused event is in the audit log, and a model outage leaves the case computed.
+  const consent = useMutation({ ...recordConsentMutation(), onSettled: () => refreshCase(queryClient, smeId) });
 
   return (
     <section className="rounded-xl border border-amber-300 bg-amber-50 p-5">
@@ -78,6 +77,93 @@ function ConsentCard({ smeId }: { smeId: string }) {
         Ghi nhận đồng ý và chạy phân tích
       </button>
       {consent.isError && <p className="mt-2 text-sm text-red-600">{errorText(consent.error)}</p>}
+    </section>
+  );
+}
+
+const refreshCase = (queryClient: QueryClient, smeId: string) => {
+  const path = { path: { sme_id: smeId } };
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: getCaseQueryKey(path) }),
+    queryClient.invalidateQueries({ queryKey: getAuditQueryKey(path) }),
+  ]);
+};
+
+const CHECK_LABELS: Record<string, string> = {
+  O01: 'Mọi con số có bằng chứng',
+  O02: 'Đúng kết luận và phạm vi',
+  O03: 'Khoản vay nêu nguồn trả nợ',
+  O04: 'Không ngụ ý đã duyệt vay',
+  O05: 'Nêu phương án VPBank khi cần',
+  O06: 'Đã che dữ liệu cá nhân',
+  O07: 'Nêu hành động không vay',
+};
+
+function DraftSection({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
+  const open = useUi((s) => s.openEvidence);
+  const queryClient = useQueryClient();
+  const redraft = useMutation({ ...requestDraftMutation(), onSettled: () => refreshCase(queryClient, smeId) });
+  const { draft, checks, tables_only, can_request_draft } = detail;
+  if (!draft && !tables_only && !can_request_draft) return null;
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Bản nháp khuyến nghị của agent</h2>
+        {draft && (
+          <span className="font-mono text-[11px] text-slate-500">
+            {String(draft.model.name)} · {String(draft.model.prompt_version)}
+          </span>
+        )}
+      </div>
+      {draft && (
+        <p className="mt-3 leading-7">
+          {draft.segments.map((s, i) =>
+            s.evidence_id ? (
+              <button
+                key={i}
+                type="button"
+                title={s.evidence_id}
+                onClick={() => open(s.evidence_id!)}
+                className="rounded bg-emerald-50 px-1 font-medium text-emerald-800 underline decoration-dotted underline-offset-4 hover:bg-emerald-100"
+              >
+                {s.text}
+              </button>
+            ) : (
+              <span key={i}>{s.text}</span>
+            ),
+          )}
+        </p>
+      )}
+      {tables_only && (
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          Bản nháp của agent không qua kiểm tra sau số lần cho phép. RM xem trực tiếp bảng số liệu của engine ở trên.
+        </p>
+      )}
+      {checks.length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-2 text-xs">
+          {checks.map((c) => (
+            <li
+              key={c.rule_id}
+              title={c.detail}
+              className={`rounded-full px-2.5 py-1 ${c.passed ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}
+            >
+              {c.passed ? '✓' : '✗'} {c.rule_id} {CHECK_LABELS[c.rule_id] ?? ''}
+            </li>
+          ))}
+        </ul>
+      )}
+      {can_request_draft && (
+        <button
+          type="button"
+          disabled={redraft.isPending}
+          onClick={() => redraft.mutate({ path: { sme_id: smeId } })}
+          className="mt-4 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+        >
+          Yêu cầu agent soạn lại
+        </button>
+      )}
+      {redraft.isError && <p className="mt-2 text-sm text-red-600">{errorText(redraft.error)}</p>}
     </section>
   );
 }

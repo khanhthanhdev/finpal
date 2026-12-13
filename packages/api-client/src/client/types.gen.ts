@@ -65,7 +65,20 @@ export type CaseDetail = {
    * Allowed Events
    */
   allowed_events: Array<string>;
+  /**
+   * Can Request Draft
+   */
+  can_request_draft: boolean;
   cash: CashView | null;
+  draft: DraftView | null;
+  /**
+   * Checks
+   */
+  checks: Array<CheckView>;
+  /**
+   * Tables Only
+   */
+  tables_only: boolean;
 };
 
 /**
@@ -151,6 +164,24 @@ export type CashView = {
 };
 
 /**
+ * CheckView
+ */
+export type CheckView = {
+  /**
+   * Rule Id
+   */
+  rule_id: string;
+  /**
+   * Passed
+   */
+  passed: boolean;
+  /**
+   * Detail
+   */
+  detail: string;
+};
+
+/**
  * Consent
  */
 export type Consent = {
@@ -184,6 +215,30 @@ export type DemoUser = {
    * Sme Id
    */
   sme_id?: string | null;
+};
+
+/**
+ * DraftView
+ */
+export type DraftView = {
+  /**
+   * Outcome
+   */
+  outcome: string;
+  /**
+   * Product Id
+   */
+  product_id: string | null;
+  /**
+   * Segments
+   */
+  segments: Array<Segment>;
+  /**
+   * Model
+   */
+  model: {
+    [key: string]: unknown;
+  };
 };
 
 /**
@@ -238,6 +293,22 @@ export type HttpValidationError = {
    * Detail
    */
   detail?: Array<ValidationError>;
+};
+
+/**
+ * Segment
+ *
+ * A run of draft text, or one placeholder with the value it renders to.
+ */
+export type Segment = {
+  /**
+   * Text
+   */
+  text: string;
+  /**
+   * Evidence Id
+   */
+  evidence_id?: string | null;
 };
 
 /**
@@ -478,6 +549,36 @@ export type RecordConsentResponses = {
 };
 
 export type RecordConsentResponse = RecordConsentResponses[keyof RecordConsentResponses];
+
+export type RequestDraftData = {
+  body?: never;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/draft';
+};
+
+export type RequestDraftErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RequestDraftError = RequestDraftErrors[keyof RequestDraftErrors];
+
+export type RequestDraftResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type RequestDraftResponse = RequestDraftResponses[keyof RequestDraftResponses];
 
 export type GetEvidenceData = {
   body?: never;

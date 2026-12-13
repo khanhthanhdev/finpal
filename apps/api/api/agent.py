@@ -1,0 +1,252 @@
+"""The drafting agent: the one step where a model acts, writing the RM's draft from engine results.
+
+The model only explains. Outcome and product come from the D rules, every figure is a ledger
+placeholder, and engine.output_check gates the text twice: here, so the model can correct
+itself once, and again in the workflow's run_checks, which decides.
+
+H4B_LLM picks the model: "mock" (default) is a deterministic writer that needs no key;
+"openai" calls any OpenAI-compatible endpoint at LLM_BASE_URL with LLM_API_KEY and LLM_MODEL.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field
+from pydantic_ai import (
+    Agent,
+    ModelResponse,
+    ModelRetry,
+    NativeOutput,
+    PromptedOutput,
+    RunContext,
+    TextPart,
+    ToolCallPart,
+    ToolOutput,
+    UserPromptPart,
+)
+from pydantic_ai.models import Model
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+from engine import CaseResult
+from engine.output_check import ACCOUNT_NUMBER, TAX_CODE, Draft, check_draft
+
+SYSTEM_PROMPT = (Path(__file__).resolve().parents[1] / "prompts" / "system.md").read_text(encoding="utf-8")
+PROMPT_VERSION = "system.md@" + hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12]
+
+
+class DraftText(BaseModel):
+    text: str = Field(description="Bản nháp tiếng Việt; mọi con số chỉ qua placeholder {{mã_bằng_chứng.trường}}.")
+
+
+# tool (default) suits most endpoints; native and prompted serve those without tool calling.
+OUTPUT_MODE = os.environ.get("LLM_OUTPUT_MODE", "tool")
+agent = Agent(
+    deps_type=CaseResult,
+    output_type={"tool": ToolOutput, "native": NativeOutput, "prompted": PromptedOutput}[OUTPUT_MODE](DraftText),
+    instructions=SYSTEM_PROMPT,
+    retries={"tools": 1, "output": 1},
+)
+
+
+@agent.tool
+def get_evidence(ctx: RunContext[CaseResult], evidence_id: str) -> dict[str, Any]:
+    """Inputs and output of one evidence record of this case."""
+    # deps holds this case only, so no evidence id reaches another customer's data.
+    if evidence_id not in ctx.deps.ledger:
+        raise ModelRetry(f"no evidence {evidence_id} in this case")
+    e = ctx.deps.ledger[evidence_id]
+    return _plain({"rule": e.rule_id, "inputs": e.inputs, "output": e.output})
+
+
+@agent.output_validator
+def _passes_output_checks(ctx: RunContext[CaseResult], out: DraftText) -> DraftText:
+    failed = [c for c in check_draft(_draft(ctx.deps, out.text), ctx.deps) if not c.passed]
+    # The last attempt goes through as it is: run_checks rejects it and logs why.
+    if failed and ctx.retry < ctx.max_retries:
+        raise ModelRetry("Bản nháp vi phạm: " + "; ".join(f"{c.rule_id} {c.detail}" for c in failed))
+    return out
+
+
+def write_draft(result: CaseResult, model: Model | None = None) -> tuple[Draft, dict[str, Any]]:
+    """Runs the agent once and returns the draft with the model record the audit log needs."""
+    model = model or _configured_model()
+    settings = {"temperature": float(os.environ.get("LLM_TEMPERATURE", "0.2"))}
+    run = agent.run_sync(case_prompt(result), model=model, deps=result, model_settings=settings)
+    usage = run.usage
+    record = {
+        "name": model.model_name,
+        "parameters": {**settings, "output_mode": OUTPUT_MODE},
+        "prompt_version": PROMPT_VERSION,
+        "usage": {"requests": usage.requests, "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens},
+    }
+    return _draft(result, run.output.text), record
+
+
+def case_prompt(result: CaseResult) -> str:
+    """The case brief the model reads, with personal data masked."""
+    name = re.compile(re.escape(result.data.case["ten_doanh_nghiep"]), re.IGNORECASE)
+
+    # Strings only: an amount such as 8806000000 looks like an account number but is a figure.
+    def mask(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: mask(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [mask(v) for v in value]
+        if isinstance(value, str):
+            return ACCOUNT_NUMBER.sub("[SO_TAI_KHOAN]", TAX_CODE.sub("[MA_SO_THUE]", name.sub("[TEN_DOANH_NGHIEP]", value)))
+        return value
+
+    text = json.dumps(mask(_plain(brief(result))), ensure_ascii=False, indent=1)
+    return "Bản tóm tắt hồ sơ:\n```json\n" + text + "\n```"
+
+
+def brief(r: CaseResult) -> dict[str, Any]:
+    """Only the fields a draft needs; nothing names the business, its owner or its accounts."""
+    d, cash = r.decision, {k: v for k, v in r.cash.evidence.items() if k != "C01"}
+    ids = [*cash.values(), d.evidence]
+    chosen = None
+    if d.chosen:
+        offer_ev = {k: d.chosen.evidence[k] for k in ("P01", "P02", "P04")}
+        chosen = {"product": d.chosen.product_id, "evidence": offer_ev}
+        ids += offer_ev.values()
+    alt = None
+    if d.vpbank_alternative:
+        alt = {k: d.vpbank_alternative[k] for k in ("product", "eligible", "blocking_rules", "evidence") if k in d.vpbank_alternative}
+        ids.append(alt["evidence"])
+    actions = [{"rule": a.rule_id, "evidence": a.evidence} for a in r.actions]
+    ids += [a["evidence"] for a in actions]
+    case = r.data.case
+    return {
+        "case": {
+            "scope": case["pham_vi_tu_van"],
+            "business_type": case["loai_hinh"],
+            "industry": case["nganh"],
+            "critical_payment_date": case["ngay_chi_trong_yeu"] or None,
+        },
+        "decision": {"rule": d.rule_id, "outcome": d.outcome, "product": d.chosen.product_id if d.chosen else None},
+        "cash": cash,
+        "chosen_offer": chosen,
+        "vpbank_alternative": alt,
+        "actions": actions,
+        "eligible": [e.product_id for e in r.eligibility if e.eligible],
+        "ineligible": [{"product": e.product_id, "failed_rules": list(e.failed_rules)} for e in r.eligibility if not e.eligible],
+        "evidence": {i: {"rule": r.ledger[i].rule_id, "output": r.ledger[i].output} for i in ids},
+    }
+
+
+def _draft(r: CaseResult, text: str) -> Draft:
+    return Draft(r.decision.outcome, r.decision.chosen.product_id if r.decision.chosen else None, text)
+
+
+def _plain(value: Any) -> Any:
+    return json.loads(json.dumps(value, default=str))
+
+
+def _configured_model() -> Model:
+    kind = os.environ.get("H4B_LLM", "mock")
+    if kind == "mock":
+        return FunctionModel(mock_writer, model_name="mock-writer")
+    if kind == "openai":
+        from pydantic_ai.models.openai import OpenAIChatModel
+        from pydantic_ai.providers.openai import OpenAIProvider
+
+        provider = OpenAIProvider(base_url=os.environ.get("LLM_BASE_URL"), api_key=os.environ.get("LLM_API_KEY"))
+        return OpenAIChatModel(os.environ["LLM_MODEL"], provider=provider)
+    raise ValueError(f"H4B_LLM must be mock or openai, not {kind!r}")
+
+
+# --- Mock model: writes from the same brief a real model gets, through the same output tool. ---
+
+SOURCE_WORDS = {
+    "khoan_phai_thu": "khoản phải thu",
+    "chung_tu_xuat": "bộ chứng từ xuất khẩu",
+    "san_tmdt": "doanh thu chờ về từ sàn thương mại điện tử",
+    "don_hang": "tiền thu từ đơn hàng",
+    "nong_san": "tiền bán nông sản sau thu hoạch",
+    "dong_tien_hoi_phuc": "dòng tiền hồi phục của doanh nghiệp",
+}
+
+
+def mock_writer(messages: list, info: AgentInfo) -> ModelResponse:
+    prompt = next(p.content for m in messages for p in getattr(m, "parts", ()) if isinstance(p, UserPromptPart))
+    b = json.loads(prompt.split("```json\n", 1)[1].rsplit("\n```", 1)[0])
+    out = {"text": mock_text(b)}
+    if info.output_tools:
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
+    return ModelResponse(parts=[TextPart(json.dumps(out, ensure_ascii=False))])
+
+
+def _ph(evidence_id: str, field: str | None = None) -> str:
+    return "{{" + evidence_id + (f".{field}" if field else "") + "}}"
+
+
+def mock_text(b: dict[str, Any]) -> str:
+    ev, cash, d = b["evidence"], b["cash"], b["decision"]
+    c02, c03, c04 = cash["C02"], cash["C03"], cash["C04"]
+    s = [f"Theo dự báo, số dư thấp nhất là {_ph(c02, 'lowest')} đồng vào tuần {_ph(c02, 'lowest_week')}."]
+    if ev[c02]["output"]["factual_deficit"] > 0:
+        s.append(f"Như vậy doanh nghiệp thâm hụt thực tế {_ph(c02, 'factual_deficit')} đồng.")
+    if ev[c04]["output"]["need"] > 0:
+        s.append(f"Cộng thêm mức đệm an toàn {_ph(c03)} đồng, nhu cầu vốn là {_ph(c04, 'need')} đồng.")
+    else:
+        s.append(f"Số dư luôn trên mức đệm an toàn {_ph(c03)} đồng, nên doanh nghiệp chưa cần thêm vốn.")
+
+    rule = d["rule"]
+    if rule == "D02":
+        s.append("Không nên vay: biên lợi nhuận gộp thấp hơn tỷ lệ chi phí vận hành, nên khoản vay chỉ bù cho khoản lỗ đang tiếp diễn và làm gánh nặng trả nợ lớn thêm.")
+    elif rule == "D03":
+        s.append("Hiện chưa có sản phẩm nào trong phạm vi tư vấn đủ điều kiện, nên cần xử lý các điều kiện trước khi lập hồ sơ vay.")
+        s += [f"{p['product']} chưa đủ điều kiện theo {', '.join(p['failed_rules'])}." for p in b["ineligible"][:3]]
+    elif rule == "D04":
+        s.append("Không nên vay lúc này: trong kỳ dự báo chưa có khoản phải thu, đơn hàng hay vụ thu hoạch có ngày cụ thể để trả nợ, và dòng tiền không trở lại mức đệm.")
+    elif rule == "D07":
+        s.append("Các sản phẩm đủ điều kiện chưa phủ được phần lớn nhu cầu, nên chưa có phương án tín dụng phù hợp; nên ưu tiên vốn chủ sở hữu và các hành động dưới đây.")
+    elif rule in ("D05", "D06"):
+        offer = b["chosen_offer"]
+        p01, p02, p04 = (offer["evidence"][k] for k in ("P01", "P02", "P04"))
+        s.append(
+            f"Phương án đề xuất là {offer['product']} số tiền {_ph(p01, 'amount')} đồng, dùng trong "
+            f"{_ph(p02, 'days_of_use')} ngày, chi phí vốn ước tính {_ph(p04)} đồng."
+        )
+        source = ev[p02]["output"]["repayment_source"]
+        named = f" {_ph(p02, 'repayment_source.id')}" if "id" in source else ""
+        s.append(f"Nguồn trả nợ là {SOURCE_WORDS.get(source['kind'], 'nguồn thu dự kiến')}{named}, dự kiến ngày {_ph(p02, 'repayment_source.date')}.")
+        if rule == "D06":
+            s.append("Khoản này chỉ phủ một phần nhu cầu; phần còn lại cần vốn chủ sở hữu bổ sung.")
+
+    alt = b["vpbank_alternative"]
+    if alt:
+        v01 = alt["evidence"]
+        if alt["eligible"] and "blocking_rules" not in alt:
+            gap = ev[v01]["output"]["cost_gap"]
+            compare = f"đắt hơn phương án đề xuất {_ph(v01, 'cost_gap')} đồng" if gap > 0 else f"điểm tổng thấp hơn {_ph(v01, 'score_gap')} điểm"
+            s.append(
+                f"Phương án VPBank gần nhất là {alt['product']} với số tiền {_ph(v01, 'amount')} đồng và chi phí "
+                f"{_ph(v01, 'cost')} đồng, {compare}; {alt['product']} sẽ tốt hơn nếu khoảng chênh này được thu hẹp."
+            )
+        else:
+            s.append(
+                f"Phương án VPBank gần nhất là {alt['product']}, hiện chưa dùng được (đủ điều kiện: {_ph(v01, 'eligible')}) "
+                f"vì {', '.join(alt['blocking_rules'])}; xử lý được các điều kiện này thì có thể cân nhắc lại."
+            )
+
+    for a in b["actions"]:
+        e = a["evidence"]
+        if a["rule"] == "N01":
+            s.append(f"Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {_ph(e, 'document')} đến {_ph(e, 'to_date')}, nhu cầu vốn giảm còn {_ph(e, 'need_after')} đồng.")
+        elif a["rule"] == "N02":
+            s.append(f"Nếu người mua đồng ý trả sớm hóa đơn {_ph(e, 'document')} vào {_ph(e, 'to_date')} với chiết khấu {_ph(e, 'cost')} đồng, nhu cầu vốn còn {_ph(e, 'need_after')} đồng.")
+        elif a["rule"] == "N03":
+            s.append(f"Mỗi tháng chi vượt thu {_ph(e, 'monthly_gap')} đồng; khoản chi lớn nhất là {_ph(e, 'largest_recurring_cost')} với {_ph(e, 'largest_recurring_cost_amount')} đồng, nên rà soát khoản này trước.")
+        else:
+            field = next(k for k, v in ev[e]["output"].items() if not isinstance(v, (dict, list)))
+            s.append(f"Hành động khác cần xem: {_ph(e, field)}.")
+
+    s.append("Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.")
+    return " ".join(s)

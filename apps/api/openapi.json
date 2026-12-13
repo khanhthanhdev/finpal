@@ -256,6 +256,49 @@
         }
       }
     },
+    "/api/cases/{sme_id}/draft": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Request Draft",
+        "description": "The RM asks the agent again, after the drafting model failed.",
+        "operationId": "request_draft",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}/evidence/{evidence_id}": {
       "get": {
         "tags": [
@@ -434,6 +477,10 @@
             "type": "array",
             "title": "Allowed Events"
           },
+          "can_request_draft": {
+            "type": "boolean",
+            "title": "Can Request Draft"
+          },
           "cash": {
             "anyOf": [
               {
@@ -443,6 +490,27 @@
                 "type": "null"
               }
             ]
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckView"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "tables_only": {
+            "type": "boolean",
+            "title": "Tables Only"
           }
         },
         "type": "object",
@@ -450,7 +518,11 @@
           "summary",
           "state",
           "allowed_events",
-          "cash"
+          "can_request_draft",
+          "cash",
+          "draft",
+          "checks",
+          "tables_only"
         ],
         "title": "CaseDetail"
       },
@@ -575,6 +647,29 @@
         ],
         "title": "CashView"
       },
+      "CheckView": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_id",
+          "passed",
+          "detail"
+        ],
+        "title": "CheckView"
+      },
       "Consent": {
         "properties": {
           "cic": {
@@ -631,6 +726,45 @@
           "role"
         ],
         "title": "DemoUser"
+      },
+      "DraftView": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "model": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "product_id",
+          "segments",
+          "model"
+        ],
+        "title": "DraftView"
       },
       "EvidenceView": {
         "properties": {
@@ -718,6 +852,31 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "Segment": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Segment",
+        "description": "A run of draft text, or one placeholder with the value it renders to."
       },
       "SignIn": {
         "properties": {
