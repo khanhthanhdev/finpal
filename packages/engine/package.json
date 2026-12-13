@@ -1,0 +1,7 @@
+{
+  "name": "@h4b/engine",
+  "private": true,
+  "scripts": {
+    "test": "uv run --package h4b-engine pytest -q"
+  }
+}

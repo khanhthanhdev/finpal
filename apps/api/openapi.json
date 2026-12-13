@@ -1,0 +1,815 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "H4B Working Capital Advisory API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/demo-users": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "List Demo Users",
+        "operationId": "list_demo_users",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DemoUser"
+                  },
+                  "type": "array",
+                  "title": "Response List Demo Users"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Sign In",
+        "operationId": "sign_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoUser"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Sign Out",
+        "operationId": "sign_out",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Get Me",
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoUser"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "List Cases",
+        "operationId": "list_cases",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CaseSummary"
+                  },
+                  "title": "Response List Cases"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Get Case",
+        "operationId": "get_case",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/consent": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Record Consent",
+        "description": "The RM records CIC and data consent; the system then runs the rule engine on the case.",
+        "operationId": "record_consent",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Consent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/evidence/{evidence_id}": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Get Evidence",
+        "operationId": "get_evidence",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Evidence Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/audit": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Get Audit",
+        "operationId": "get_audit",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  },
+                  "title": "Response Get Audit"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuditEntry": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "from_state": {
+            "type": "string",
+            "title": "From State"
+          },
+          "to_state": {
+            "type": "string",
+            "title": "To State"
+          },
+          "accepted": {
+            "type": "boolean",
+            "title": "Accepted"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detail"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids"
+          },
+          "recorded_at": {
+            "type": "string",
+            "title": "Recorded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "event",
+          "actor",
+          "role",
+          "from_state",
+          "to_state",
+          "accepted",
+          "detail",
+          "evidence_ids",
+          "recorded_at"
+        ],
+        "title": "AuditEntry"
+      },
+      "CaseDetail": {
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/CaseSummary"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "allowed_events": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Events"
+          },
+          "cash": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CashView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "state",
+          "allowed_events",
+          "cash"
+        ],
+        "title": "CaseDetail"
+      },
+      "CaseSummary": {
+        "properties": {
+          "sme_id": {
+            "type": "string",
+            "title": "Sme Id"
+          },
+          "ten_doanh_nghiep": {
+            "type": "string",
+            "title": "Ten Doanh Nghiep"
+          },
+          "loai_hinh": {
+            "type": "string",
+            "title": "Loai Hinh"
+          },
+          "nganh": {
+            "type": "string",
+            "title": "Nganh"
+          },
+          "pham_vi_tu_van": {
+            "type": "string",
+            "title": "Pham Vi Tu Van"
+          },
+          "ngay_chi_trong_yeu": {
+            "type": "string",
+            "title": "Ngay Chi Trong Yeu"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sme_id",
+          "ten_doanh_nghiep",
+          "loai_hinh",
+          "nganh",
+          "pham_vi_tu_van",
+          "ngay_chi_trong_yeu"
+        ],
+        "title": "CaseSummary"
+      },
+      "CashView": {
+        "properties": {
+          "opening": {
+            "type": "integer",
+            "title": "Opening"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekView"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "lowest": {
+            "type": "integer",
+            "title": "Lowest"
+          },
+          "lowest_week": {
+            "type": "integer",
+            "title": "Lowest Week"
+          },
+          "first_negative_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Negative Week"
+          },
+          "negative_weeks": {
+            "type": "integer",
+            "title": "Negative Weeks"
+          },
+          "factual_deficit": {
+            "type": "integer",
+            "title": "Factual Deficit"
+          },
+          "buffer": {
+            "type": "integer",
+            "title": "Buffer"
+          },
+          "need": {
+            "type": "integer",
+            "title": "Need"
+          },
+          "recovery_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Week"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "opening",
+          "weeks",
+          "lowest",
+          "lowest_week",
+          "first_negative_week",
+          "negative_weeks",
+          "factual_deficit",
+          "buffer",
+          "need",
+          "recovery_week",
+          "evidence"
+        ],
+        "title": "CashView"
+      },
+      "Consent": {
+        "properties": {
+          "cic": {
+            "type": "boolean",
+            "title": "Cic"
+          },
+          "customer_data": {
+            "type": "boolean",
+            "title": "Customer Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cic",
+          "customer_data"
+        ],
+        "title": "Consent"
+      },
+      "DemoUser": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "rm",
+              "tham_dinh",
+              "khach_hang"
+            ],
+            "title": "Role"
+          },
+          "sme_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sme Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "title": "DemoUser"
+      },
+      "EvidenceView": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Inputs"
+          },
+          "output": {
+            "title": "Output"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "fix_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix Hint"
+          },
+          "rule_set_version": {
+            "type": "string",
+            "title": "Rule Set Version"
+          },
+          "data_date": {
+            "type": "string",
+            "title": "Data Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "rule_id",
+          "subject",
+          "inputs",
+          "output",
+          "passed",
+          "fix_hint",
+          "rule_set_version",
+          "data_date"
+        ],
+        "title": "EvidenceView"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "SignIn": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "title": "SignIn"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WeekView": {
+        "properties": {
+          "week": {
+            "type": "integer",
+            "title": "Week"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "title": "End"
+          },
+          "inflow": {
+            "type": "integer",
+            "title": "Inflow"
+          },
+          "outflow": {
+            "type": "integer",
+            "title": "Outflow"
+          },
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "start",
+          "end",
+          "inflow",
+          "outflow",
+          "balance"
+        ],
+        "title": "WeekView"
+      }
+    }
+  }
+}

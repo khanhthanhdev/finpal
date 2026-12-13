@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "working_capital.sqlite"
+DEFAULT_DB = Path(__file__).resolve().parents[3] / "data" / "working_capital.sqlite"
 
 
 def num(row: dict, column: str) -> int:
@@ -78,6 +78,12 @@ class DataStore:
 
     def case_ids(self) -> list[str]:
         return [r[0] for r in self._con.execute("SELECT sme_id FROM working_capital_cases ORDER BY sme_id")]
+
+    def case_summaries(self) -> tuple[dict, ...]:
+        return self._rows(
+            "SELECT sme_id, ten_doanh_nghiep, loai_hinh, nganh, pham_vi_tu_van, ngay_chi_trong_yeu "
+            "FROM working_capital_cases ORDER BY sme_id"
+        )
 
     def products(self) -> list[dict]:
         return [dict(r) for r in self._con.execute("SELECT * FROM financing_products ORDER BY rowid")]

@@ -1,0 +1,20 @@
+{
+  "name": "@h4b/api-client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "gen": "openapi-ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@h4b/api": "workspace:*",
+    "@hey-api/openapi-ts": "0.0.0-next-20260930190945"
+  }
+}

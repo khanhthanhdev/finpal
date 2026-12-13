@@ -10,7 +10,7 @@ import pytest
 
 from engine import DataStore, evaluate, evaluate_case
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 PRACTICE = ROOT / "practice_set"
 
 # First reason text in the practice set -> E rule. Checked in this order.

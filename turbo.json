@@ -1,0 +1,31 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "openapi": {
+      "inputs": ["api/**/*.py", "pyproject.toml", "$TURBO_ROOT$/packages/engine/engine/**/*.py"],
+      "outputs": ["openapi.json"]
+    },
+    "gen": {
+      "dependsOn": ["^openapi"],
+      "inputs": ["openapi-ts.config.ts", "$TURBO_ROOT$/apps/api/openapi.json"],
+      "outputs": ["src/client/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^gen", "gen"]
+    },
+    "build": {
+      "dependsOn": ["^gen", "^build"],
+      "outputs": ["dist/**"]
+    },
+    "test": {
+      "dependsOn": ["^gen", "^test"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/data/**", "$TURBO_ROOT$/practice_set/**"]
+    },
+    "dev": {
+      "dependsOn": ["^gen"],
+      "persistent": true,
+      "cache": false
+    }
+  }
+}
+

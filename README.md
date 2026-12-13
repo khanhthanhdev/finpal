@@ -1,5 +1,33 @@
 # Dữ liệu hackathon — AI Working Capital Financing Agent
 
+## Chạy MVP
+
+Cần [Bun](https://bun.sh) ≥ 1.4 và [uv](https://docs.astral.sh/uv/) ≥ 0.8. uv tự cài Python 3.11+ nếu máy chưa có.
+
+```bash
+bun install          # package JS cho mọi workspace
+uv sync --all-packages   # môi trường Python chung tại .venv
+bun run dev          # API tại :8000, web tại http://localhost:5173 (Vite chuyển /api sang API)
+```
+
+| Lệnh | Việc |
+|-|-|
+| `bun run gen` | Xuất OpenAPI từ FastAPI rồi sinh client TypeScript, schema valibot và hook TanStack Query |
+| `bun run typecheck` | Kiểm tra kiểu toàn bộ TypeScript, sau khi sinh lại client |
+| `bun run test` | Test engine rồi test API (pytest) |
+| `bun run build` | Build web vào `apps/web/dist` |
+
+Turborepo chạy các lệnh trên theo đúng thứ tự phụ thuộc và bỏ qua phần không đổi.
+
+| Thư mục | Nội dung |
+|-|-|
+| `packages/engine` | Rule engine: dòng tiền, điều kiện sản phẩm, chi phí, quyết định, sổ bằng chứng, state machine hồ sơ |
+| `apps/api` | FastAPI bọc engine; đăng nhập giả lập bằng session cookie có ký |
+| `packages/api-client` | Code sinh từ `apps/api/openapi.json`, không sửa tay |
+| `apps/web` | React + Vite + TanStack Router/Query, Zustand cho trạng thái giao diện, Tailwind, Recharts |
+
+Đăng nhập là giả lập: chọn một người dùng demo, server ghi vai vào session và mọi route đọc vai từ đó. Hồ sơ đang nằm trong bộ nhớ của tiến trình API, nên khởi động lại API thì mọi hồ sơ quay về `moi_tao`.
+
 Bộ dữ liệu giả lập cho bài toán vốn lưu động của doanh nghiệp vừa và nhỏ tại Việt Nam. Ngày chốt số liệu là **03/12/2026**. Đơn vị tiền là **VND**, trừ một số tài khoản và hóa đơn xuất khẩu ghi bằng USD rồi quy đổi theo tỷ giá cố định của bộ dữ liệu.
 
 Đây không phải dữ liệu khách hàng và không phải sao kê thật. Lãi suất chỉ là số công khai khi `financing_products.co_so_lai_suat` ghi `cong_khai`. Các mức còn lại là minh họa, không phải biểu phí.

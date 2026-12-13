@@ -1,0 +1,21 @@
+import { client } from '@h4b/api-client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider } from '@tanstack/react-router';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createAppRouter } from './router';
+import './styles.css';
+
+// Empty base URL: requests go to the same origin, which Vite proxies to the API in development.
+client.setConfig({ baseUrl: import.meta.env.VITE_API_BASE_URL ?? '' });
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const router = createAppRouter(queryClient);
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);

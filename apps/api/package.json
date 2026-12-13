@@ -1,0 +1,12 @@
+{
+  "name": "@h4b/api",
+  "private": true,
+  "scripts": {
+    "dev": "uv run --package h4b-api uvicorn api.main:app --reload --timeout-graceful-shutdown 2 --port 8000",
+    "openapi": "uv run --package h4b-api python -m api.openapi openapi.json",
+    "test": "uv run --package h4b-api pytest -q"
+  },
+  "devDependencies": {
+    "@h4b/engine": "workspace:*"
+  }
+}
