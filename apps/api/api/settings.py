@@ -37,6 +37,8 @@ class Settings(BaseSettings):
 
     # Phoenix or any OTLP/HTTP collector, such as http://localhost:6006/v1/traces. Unset: no tracing.
     h4b_otlp_endpoint: str | None = None
+    # Sent as a bearer token, for a collector that requires one, such as Phoenix with auth on.
+    h4b_otlp_api_key: SecretStr | None = None
 
     @model_validator(mode="after")
     def _checks(self) -> Settings:

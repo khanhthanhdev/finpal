@@ -2,3 +2,10 @@
 	encode zstd gzip
 	reverse_proxy app:8000
 }
+
+# Phoenix, for admins. Its own origin keeps its cookies and scripts apart from the app's.
+# Phoenix asks for a sign-in itself; with the tracing profile off, this site answers 502.
+{$H4B_TRACES_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy phoenix:6006
+}

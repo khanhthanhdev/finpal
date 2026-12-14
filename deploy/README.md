@@ -2,7 +2,7 @@
 
 Every push to `main` that passes CI builds `ghcr.io/khanhthanhdev/h4b:<commit>`. When the repository variable `DEPLOY_HOST` is set, CI then copies `compose.yaml` and `Caddyfile` to the server over SSH, pulls that image and restarts the stack, waiting until the app's health check passes.
 
-The stack is the app (API plus built web app, cases in the `app-data` volume) behind Caddy on ports 80 and 443. Phoenix tracing is optional: `docker compose --profile tracing up -d`.
+The stack is the app (API plus built web app, cases in the `app-data` volume) behind Caddy on ports 80 and 443. Phoenix tracing is optional; see [Traces for admins](#traces-for-admins).
 
 ## One-time server setup
 
@@ -25,6 +25,19 @@ In the repository's Settings → Secrets and variables → Actions:
 | Variable | `DEPLOY_PATH` | Stack directory, if not `h4b` (relative to the user's home) |
 
 The deploy job runs in the `production` environment, so required reviewers can be added there to approve each deploy.
+
+## Traces for admins
+
+Phoenix shows each draft's agent run, model calls and tool calls. The spans hold what the model saw: masked briefs and placeholder text, never names, tax codes or account numbers. Every page and the trace endpoint need a sign-in, and traces are deleted after 30 days (`PHOENIX_RETENTION_DAYS` changes it).
+
+1. In `~/h4b/.env`, set `PHOENIX_SECRET` and `PHOENIX_ADMIN_PASSWORD` (`openssl rand -hex 32` each). Phoenix refuses to start without the secret; without the password it starts with `admin`/`admin`, which the first visitor could take over.
+2. To reach Phoenix from a browser, point a second domain such as `traces.example.com` at the server and set `H4B_TRACES_DOMAIN` to it; Caddy serves it over HTTPS. Without one, use a tunnel: `ssh -L 6006:localhost:6006 <server>`, then open `http://localhost:6006`.
+3. Start it: `docker compose --profile tracing up -d`.
+4. Sign in as `admin` with `PHOENIX_ADMIN_PASSWORD` and change the password. Under Settings > API Keys, create a system key.
+5. In `.env`, set `H4B_OTLP_ENDPOINT=http://phoenix:6006/v1/traces` and `H4B_OTLP_API_KEY` to that key, then `docker compose --profile tracing up -d` again so the app picks them up.
+6. Add other admins under Settings > Users, each with their own account. Give the viewer role to anyone who only reads traces.
+
+An audit log entry for a draft records its `trace_id`; search for it in Phoenix to open that run.
 
 ## Operations
 

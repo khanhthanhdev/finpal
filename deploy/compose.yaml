@@ -18,6 +18,8 @@ services:
     image: caddy:2
     environment:
       H4B_DOMAIN: ${H4B_DOMAIN:-:80}
+      # Unset: a placeholder host that no real request matches, so Phoenix stays off the internet.
+      H4B_TRACES_DOMAIN: ${H4B_TRACES_DOMAIN:-http://traces.invalid}
     ports:
       - "80:80"
       - "443:443"
@@ -30,15 +32,25 @@ services:
     restart: unless-stopped
 
   phoenix:
-    image: arizephoenix/phoenix:latest
+    image: arizephoenix/phoenix:version-23.0.0@sha256:e45e02e58beb664c52af2f251cd808c5ee5326caa5ee2868fc9bf01e72ae41ed
     profiles: [tracing]
-    # Only reachable from the server itself; open it with: ssh -L 6006:localhost:6006 <server>
+    # Admins sign in at https://$H4B_TRACES_DOMAIN through Caddy, or without a domain through
+    # a tunnel to the server itself: ssh -L 6006:localhost:6006 <server>
     ports:
       - "127.0.0.1:6006:6006"
     volumes:
       - phoenix-data:/mnt/data
     environment:
       PHOENIX_WORKING_DIR: /mnt/data
+      # Every page and the trace endpoint need a sign-in or an API key.
+      PHOENIX_ENABLE_AUTH: "true"
+      # Empty stops Phoenix at start, so a forgotten secret cannot run unprotected.
+      PHOENIX_SECRET: ${PHOENIX_SECRET:-}
+      PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: ${PHOENIX_ADMIN_PASSWORD:-}
+      PHOENIX_USE_SECURE_COOKIES: "true"
+      PHOENIX_CSRF_TRUSTED_ORIGINS: https://${H4B_TRACES_DOMAIN:-traces.invalid},http://localhost:6006
+      # Traces hold masked prompts and drafts; keep them no longer than debugging needs.
+      PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: ${PHOENIX_RETENTION_DAYS:-30}
     restart: unless-stopped
 
 volumes:

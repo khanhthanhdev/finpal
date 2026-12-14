@@ -20,7 +20,7 @@ from typing import Any
 
 from engine import CaseResult
 from engine.output_check import ACCOUNT_NUMBER, TAX_CODE, Draft, check_draft
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_ai import (
     Agent,
     ModelResponse,
@@ -81,7 +81,7 @@ def _passes_output_checks(ctx: RunContext[CaseResult], out: DraftText) -> DraftT
 _tracer = None
 
 
-def enable_tracing(endpoint: str) -> None:
+def enable_tracing(endpoint: str, api_key: SecretStr | None = None) -> None:
     """Sends agent runs, model calls and tool calls to an OTLP/HTTP collector such as Phoenix.
 
     Span content is what the model sees: the masked brief and placeholder text, never raw data.
@@ -94,7 +94,8 @@ def enable_tracing(endpoint: str) -> None:
     from pydantic_ai import InstrumentationSettings
 
     provider = TracerProvider(resource=Resource.create({"service.name": "h4b-api"}))
-    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
+    headers = {"Authorization": f"Bearer {api_key.get_secret_value()}"} if api_key else None
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint, headers=headers)))
     Agent.instrument_all(InstrumentationSettings(tracer_provider=provider))
     _tracer = provider.get_tracer("h4b.agent")
 

@@ -11,7 +11,7 @@ from .settings import settings
 
 s = settings()
 if s.h4b_otlp_endpoint:
-    agent.enable_tracing(s.h4b_otlp_endpoint)
+    agent.enable_tracing(s.h4b_otlp_endpoint, s.h4b_otlp_api_key)
 
 app = FastAPI(
     title="H4B Working Capital Advisory API",
