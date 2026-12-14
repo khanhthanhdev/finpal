@@ -6,7 +6,11 @@ const SCOPE_LABELS: Record<string, string> = { thi_truong: 'Thị trường', ch
 
 export function CaseListPage({ q }: { q: string }) {
   const navigate = useNavigate();
-  const cases = useQuery({ ...listCasesOptions({ query: { q, limit: 50 } }), placeholderData: keepPreviousData });
+  const cases = useQuery({
+    ...listCasesOptions({ query: { q, limit: 50 } }),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity, // the case list comes from the read-only data package
+  });
 
   return (
     <section>

@@ -1,4 +1,4 @@
-import { getMeOptions } from '@h4b/api-client';
+import { getCaseOptions, getMeOptions } from '@h4b/api-client';
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect } from '@tanstack/react-router';
 import * as v from 'valibot';
@@ -49,6 +49,9 @@ const casesRoute = createRoute({
 const caseRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/cases/$smeId',
+  // Hovering a link to the case preloads it. prefetchQuery never throws, so CasePage still shows a 404 or 409 itself.
+  loader: ({ context: { queryClient }, params }) =>
+    queryClient.prefetchQuery(getCaseOptions({ path: { sme_id: params.smeId } })),
   component: function CaseRoute() {
     return <CasePage smeId={caseRoute.useParams().smeId} me={caseRoute.useRouteContext().me} />;
   },
@@ -58,6 +61,9 @@ export function createAppRouter(queryClient: QueryClient) {
   return createRouter({
     routeTree: rootRoute.addChildren([loginRoute, appRoute.addChildren([indexRoute, casesRoute, caseRoute])]),
     context: { queryClient },
+    defaultPreload: 'intent',
+    // TanStack Query owns freshness; the router runs the loader every time and lets the cache decide.
+    defaultPreloadStaleTime: 0,
   });
 }
 

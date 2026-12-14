@@ -58,7 +58,10 @@ function ConsentCard({ smeId }: { smeId: string }) {
   const queryClient = useQueryClient();
   const path = { path: { sme_id: smeId } };
   // Refresh on failure too: a refused event is in the audit log, and a model outage leaves the case computed.
-  const consent = useMutation({ ...recordConsentMutation(), onSettled: () => refreshCase(queryClient, smeId) });
+  const consent = useMutation({
+    ...recordConsentMutation(),
+    onSettled: (data) => refreshCase(queryClient, smeId, data),
+  });
 
   return (
     <section className="rounded-xl border border-amber-300 bg-amber-50 p-5">
@@ -87,10 +90,13 @@ function ConsentCard({ smeId }: { smeId: string }) {
   );
 }
 
-const refreshCase = (queryClient: QueryClient, smeId: string) => {
+// A successful change returns the new case, so it goes straight into the cache; a failed one is refetched.
+// The audit log changes either way.
+const refreshCase = (queryClient: QueryClient, smeId: string, data: CaseDetail | undefined) => {
   const path = { path: { sme_id: smeId } };
+  if (data) queryClient.setQueryData(getCaseQueryKey(path), data);
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: getCaseQueryKey(path) }),
+    data ? null : queryClient.invalidateQueries({ queryKey: getCaseQueryKey(path) }),
     queryClient.invalidateQueries({ queryKey: getAuditQueryKey(path) }),
   ]);
 };
@@ -108,7 +114,10 @@ const CHECK_LABELS: Record<string, string> = {
 function DraftSection({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
   const open = useUi((s) => s.openEvidence);
   const queryClient = useQueryClient();
-  const redraft = useMutation({ ...requestDraftMutation(), onSettled: () => refreshCase(queryClient, smeId) });
+  const redraft = useMutation({
+    ...requestDraftMutation(),
+    onSettled: (data) => refreshCase(queryClient, smeId, data),
+  });
   const { draft, checks, tables_only, can_request_draft } = detail;
   if (!draft && !tables_only && !can_request_draft) return null;
 

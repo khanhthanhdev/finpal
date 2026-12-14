@@ -11,6 +11,7 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
   const evidence = useQuery({
     ...getEvidenceOptions({ path: { sme_id: smeId, evidence_id: evidenceId ?? '' } }),
     enabled: evidenceId !== null,
+    staleTime: Infinity, // a ledger record never changes once the engine has written it
   });
   if (evidenceId === null) return null;
 
