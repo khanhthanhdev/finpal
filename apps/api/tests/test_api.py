@@ -1,9 +1,11 @@
 import json
 import sqlite3
+from xml.etree import ElementTree
 
 import pytest
 from api import agent, cases
 from api.main import app
+from api.settings import settings
 from api.store import CaseStore
 from engine import DataStore, evaluate_case
 from fastapi.testclient import TestClient
@@ -162,3 +164,61 @@ def test_the_prompt_masks_the_business_name_but_keeps_every_figure():
     assert result.data.case["ten_doanh_nghiep"].casefold() not in prompt.casefold()
     sent = json.loads(prompt.split("```json\n", 1)[1].rsplit("\n```", 1)[0])
     assert sent == agent._plain(agent.brief(result))
+
+
+def test_robots_txt_points_crawlers_at_a_sitemap_of_public_pages_only(client, monkeypatch):
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200 and robots.headers["content-type"].startswith("text/plain")
+    assert "Sitemap: http://testserver/sitemap.xml" in robots.text and "Disallow: /api/" in robots.text
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.status_code == 200 and sitemap.headers["content-type"].startswith("application/xml")
+    urls = [
+        loc.text
+        for loc in ElementTree.fromstring(sitemap.content).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")
+    ]
+    assert urls == ["http://testserver/login"]  # no case page, which needs a session
+    monkeypatch.setattr(settings(), "h4b_public_url", "https://advisory.example.com/")
+    assert "Sitemap: https://advisory.example.com/sitemap.xml" in client.get("/robots.txt").text
+    assert "<loc>https://advisory.example.com/login</loc>" in client.get("/sitemap.xml").text
+
+
+def test_homepage_links_agents_to_the_api_catalog_and_docs(client):
+    links = client.get("/").headers.get_list("link")
+    assert '</.well-known/api-catalog>; rel="api-catalog"' in links
+    assert '</openapi.json>; rel="service-desc"; type="application/json"' in links
+    assert "link" not in client.get("/login").headers
+    catalog = client.get("/.well-known/api-catalog")
+    assert catalog.headers["content-type"].startswith("application/linkset+json")
+    [api] = catalog.json()["linkset"]
+    assert api["service-desc"][0]["href"] == "http://testserver/openapi.json"
+    assert client.get("/openapi.json").status_code == 200 and client.get("/docs").status_code == 200
+
+
+def test_public_pages_return_markdown_only_to_clients_that_ask_for_it(client):
+    md = client.get("/", headers={"Accept": "text/markdown"})
+    assert md.status_code == 200 and md.headers["content-type"].startswith("text/markdown")
+    assert md.text.startswith("# Tư vấn vốn lưu động") and "(http://testserver/login)" in md.text
+    assert md.headers["x-markdown-tokens"] == str(-(-len(md.text) // 4))
+    assert md.headers["vary"] == "Accept" and '</docs>; rel="service-doc"; type="text/html"' in md.headers.get_list(
+        "link"
+    )
+    assert client.get("/login", headers={"Accept": "text/markdown, text/html;q=0.5"}).text.startswith("# Đăng nhập")
+    # A browser, a wildcard, an explicit ranking for HTML and no header at all keep the default.
+    for accept in (
+        "text/html,application/xhtml+xml,*/*;q=0.8",
+        "*/*",
+        "text/html, text/markdown;q=0.5",
+        "text/markdown;q=0",
+    ):
+        assert (
+            not client.get("/login", headers={"Accept": accept})
+            .headers.get("content-type", "")
+            .startswith("text/markdown")
+        )
+    assert client.get("/login").headers["vary"] == "Accept"
+    # Private pages never answer in Markdown.
+    assert (
+        not client.get("/cases/SME0009", headers={"Accept": "text/markdown"})
+        .headers.get("content-type", "")
+        .startswith("text/markdown")
+    )

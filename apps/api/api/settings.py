@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # Send the session cookie over HTTPS only. Unset: on in prod. Set false for a server reached
     # by plain HTTP, such as an IP address without a domain, or the browser drops the cookie.
     h4b_cookie_secure: bool | None = None
+    # Public origin, such as https://advisory.example.com, for the URLs in sitemap.xml and robots.txt.
+    # Unset: the origin each request arrived on.
+    h4b_public_url: str | None = None
     # Cases and their audit log. The Docker image sets /data/app.sqlite, on a volume.
     h4b_app_db: Path = REPO_ROOT / "var" / "app.sqlite"
     # Built web app the API serves in production; absent in development, where Vite serves it.

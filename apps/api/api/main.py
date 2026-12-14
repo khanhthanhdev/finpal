@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import agent, cases, users
+from . import agent, cases, discovery, users
 from .settings import settings
 
 s = settings()
@@ -28,6 +28,9 @@ app.add_middleware(
 )
 app.include_router(users.router)
 app.include_router(cases.router)
+app.include_router(discovery.router)
+app.middleware("http")(discovery.negotiate_markdown)
+app.middleware("http")(discovery.add_link_headers)
 
 
 class Health(BaseModel):
