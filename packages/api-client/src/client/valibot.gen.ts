@@ -166,6 +166,13 @@ export const vProductView = v.object({
 });
 
 /**
+ * Reopening
+ */
+export const vReopening = v.object({
+  reason: v.string()
+});
+
+/**
  * RepaymentSource
  *
  * What repays a facility: a dated receivable, order or harvest, or cash back at the buffer.
@@ -435,6 +442,17 @@ export const vCloseCasePath = v.object({
  * Successful Response
  */
 export const vCloseCaseResponse = vCaseDetail;
+
+export const vReopenCaseBody = vReopening;
+
+export const vReopenCasePath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vReopenCaseResponse = vCaseDetail;
 
 export const vGetEvidencePath = v.object({
   sme_id: v.string(),

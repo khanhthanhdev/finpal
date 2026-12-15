@@ -205,7 +205,7 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves(client):
     assert client.post("/api/cases/SME0009/approve", json={}).status_code == 409
     sign_in(client, "rm-01")
     approved = client.post("/api/cases/SME0009/approve", json={}).json()
-    assert approved["state"] == "da_duyet" and approved["allowed_events"] == []
+    assert approved["state"] == "da_duyet" and approved["allowed_events"] == ["reopen"]
     assert approved["draft"]["edited_by_rm"] is False
 
     sign_in(client, "kh-sme0009")
@@ -260,10 +260,29 @@ def test_a_returned_draft_is_written_again_and_a_closed_case_reaches_nobody(clie
 
     assert client.post("/api/cases/SME0007/close", json={"reason": ""}).status_code == 409
     closed = client.post("/api/cases/SME0007/close", json={"reason": "Khách hàng rút yêu cầu."}).json()
-    assert closed["state"] == "da_dong" and closed["allowed_events"] == [] and closed["customer_advice"] is None
+    assert closed["state"] == "da_dong" and closed["allowed_events"] == ["reopen"] and closed["customer_advice"] is None
     assert client.post("/api/cases/SME0007/approve", json={}).status_code == 409
     sign_in(client, "kh-sme0007")
     assert client.get("/api/cases/SME0007").json()["customer_advice"] is None
+
+
+def test_the_rm_reopens_an_approved_case_and_the_customer_stops_seeing_it(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    client.post("/api/cases/SME0009/approve", json={})
+    sign_in(client, "kh-sme0009")
+    assert client.post("/api/cases/SME0009/reopen", json={"reason": "x"}).status_code == 409
+    assert client.get("/api/cases/SME0009").json()["customer_advice"] is not None
+
+    sign_in(client, "rm-01")
+    assert client.post("/api/cases/SME0009/reopen", json={"reason": " "}).status_code == 409
+    reopened = client.post("/api/cases/SME0009/reopen", json={"reason": "Khách hàng gửi hóa đơn mới."}).json()
+    assert reopened["state"] == "da_tinh" and reopened["draft"] is None and reopened["can_request_draft"]
+    restart()
+    assert client.get("/api/cases/SME0009").json() == reopened
+    assert events(client, "SME0009")[-1] == ("reopen", "rm", "da_tinh")
+    sign_in(client, "kh-sme0009")
+    assert client.get("/api/cases/SME0009").json()["customer_advice"] is None
 
 
 def test_a_restart_rebuilds_each_case_from_its_stored_log(client):

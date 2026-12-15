@@ -619,6 +619,16 @@ export type ProductView = {
 };
 
 /**
+ * Reopening
+ */
+export type Reopening = {
+  /**
+   * Reason
+   */
+  reason: string;
+};
+
+/**
  * RepaymentSource
  *
  * What repays a facility: a dated receivable, order or harvest, or cash back at the buffer.
@@ -1078,6 +1088,36 @@ export type CloseCaseResponses = {
 };
 
 export type CloseCaseResponse = CloseCaseResponses[keyof CloseCaseResponses];
+
+export type ReopenCaseData = {
+  body: Reopening;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/reopen';
+};
+
+export type ReopenCaseErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ReopenCaseError = ReopenCaseErrors[keyof ReopenCaseErrors];
+
+export type ReopenCaseResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type ReopenCaseResponse = ReopenCaseResponses[keyof ReopenCaseResponses];
 
 export type GetEvidenceData = {
   body?: never;

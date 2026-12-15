@@ -458,6 +458,59 @@
         }
       }
     },
+    "/api/cases/{sme_id}/reopen": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Reopen Case",
+        "description": "The RM reopens an approved or closed case with a reason; the customer stops seeing the advice\nand the case waits for a new draft.",
+        "operationId": "reopen_case",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reopening"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}/evidence/{evidence_id}": {
       "get": {
         "tags": [
@@ -1578,6 +1631,19 @@
         ],
         "title": "ProductView",
         "description": "An in-scope product and the Appendix A conditions it fails, if any."
+      },
+      "Reopening": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "Reopening"
       },
       "RepaymentSource": {
         "properties": {

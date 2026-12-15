@@ -240,6 +240,10 @@ class Closure(BaseModel):
     reason: str
 
 
+class Reopening(BaseModel):
+    reason: str
+
+
 class EvidenceView(BaseModel):
     evidence_id: str
     rule_id: str
@@ -532,7 +536,7 @@ def request_draft(sme_id: str, user: User) -> CaseDetail:
         return _detail(case, user)
 
 
-# The three review events below are refused by the state machine for anyone but the RM, and a
+# The review events below are refused by the state machine for anyone but the RM, and a
 # refusal is logged before the 409 goes out.
 
 
@@ -561,6 +565,15 @@ def close_case(sme_id: str, body: Closure, user: User) -> CaseDetail:
     """The RM closes the case with a reason; nothing reaches the customer."""
     with _changing(sme_id, user) as case:
         case.fire("close", actor=user.id, role=user.role, reason=body.reason)
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/reopen")
+def reopen_case(sme_id: str, body: Reopening, user: User) -> CaseDetail:
+    """The RM reopens an approved or closed case with a reason; the customer stops seeing the advice
+    and the case waits for a new draft."""
+    with _changing(sme_id, user) as case:
+        case.fire("reopen", actor=user.id, role=user.role, reason=body.reason)
         return _detail(case, user)
 
 

@@ -4,8 +4,8 @@ import * as v from 'valibot';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
+import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
+import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -198,6 +198,27 @@ export const closeCase = <ThrowOnError extends boolean = false>(options: Options
   }), data),
   responseValidator: async (data) => await v.parseAsync(vCloseCaseResponse, data),
   url: '/api/cases/{sme_id}/close',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Reopen Case
+ *
+ * The RM reopens an approved or closed case with a reason; the customer stops seeing the advice
+ * and the case waits for a new draft.
+ */
+export const reopenCase = <ThrowOnError extends boolean = false>(options: Options<ReopenCaseData, ThrowOnError>): RequestResult<ReopenCaseResponses, ReopenCaseErrors, ThrowOnError> => (options.client ?? client).post<ReopenCaseResponses, ReopenCaseErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vReopenCaseBody,
+    path: vReopenCasePath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vReopenCaseResponse, data),
+  url: '/api/cases/{sme_id}/reopen',
   ...options,
   headers: {
     'Content-Type': 'application/json',

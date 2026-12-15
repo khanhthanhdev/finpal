@@ -37,6 +37,8 @@ TRANSITIONS = {
     (IN_REVIEW, "approve"): ("rm", APPROVED),
     (IN_REVIEW, "return"): ("rm", COMPUTED),
     (IN_REVIEW, "close"): ("rm", CLOSED),
+    (APPROVED, "reopen"): ("rm", COMPUTED),
+    (CLOSED, "reopen"): ("rm", COMPUTED),
 }
 
 CUSTOMER_NOTICE = (
@@ -138,7 +140,7 @@ class AdvisoryCase:
                 case.fire(e.event, e.actor, e.role, **({"draft": edited} if d["edited_by_rm"] else {}))
             elif e.event == "return":
                 case.fire(e.event, e.actor, e.role, comment=d["comment"])
-            elif e.event == "close":
+            elif e.event in ("close", "reopen"):
                 case.fire(e.event, e.actor, e.role, reason=d["reason"])
             else:
                 raise ValueError(f"cannot replay event {e.event}")
@@ -241,3 +243,11 @@ class AdvisoryCase:
         if not reason.strip():
             raise Rejected("closing a case needs a reason")
         return "close", target, {"reason": reason}, ()
+
+    def _reopen(self, target, *, reason: str):
+        if not reason.strip():
+            raise Rejected("reopening a case needs a reason")
+        # The customer stops seeing the approved advice; the case waits for a new draft.
+        self.draft, self.checks, self.tables_only, self.failed_attempts = None, [], False, 0
+        self.approved_draft = None
+        return "reopen", target, {"reason": reason}, ()

@@ -177,6 +177,31 @@ def test_replay_refuses_a_log_it_cannot_reproduce(sme1091):
         AdvisoryCase.replay("SME1091", log, lambda: sme1091)
 
 
+def test_only_the_rm_reopens_an_approved_or_closed_case_and_the_replay_keeps_it(sme1091):
+    case = computed_case(sme1091)
+    submit(case, SME1091_DRAFT)
+    case.fire("approve", "rm-01", "rm")
+    with pytest.raises(Rejected):
+        case.fire("reopen", "td-01", "tham_dinh", reason="Khách hàng có hóa đơn mới.")
+    with pytest.raises(Rejected):
+        case.fire("reopen", "rm-01", "rm", reason=" ")
+    assert case.fire("reopen", "rm-01", "rm", reason="Khách hàng có hóa đơn mới.") == COMPUTED
+    # The customer no longer reads the advice the RM took back.
+    with pytest.raises(Rejected):
+        case.customer_view()
+    assert (case.draft, case.approved_draft, case.checks) == (None, None, [])
+
+    submit(case, SME1091_DRAFT)
+    case.fire("close", "rm-01", "rm", reason="Khách hàng rút yêu cầu.")
+    case.fire("reopen", "rm-01", "rm", reason="Khách hàng quay lại.")
+    assert submit(case, SME1091_DRAFT) == IN_REVIEW
+    case.fire("approve", "rm-01", "rm")
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert rebuilt.state == APPROVED and stored(rebuilt.log) == stored(case.log)
+    assert [e.event for e in rebuilt.log if e.event == "reopen" and e.accepted] == ["reopen", "reopen"]
+
+
 def test_closed_case_never_reaches_the_customer(sme1091):
     case = computed_case(sme1091)
     submit(case, SME1091_DRAFT)

@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { approveAdvice, closeCase, getAudit, getCase, getEvidence, getMe, health, listCases, listDemoUsers, type Options, recordConsent, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
-import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { approveAdvice, closeCase, getAudit, getCase, getEvidence, getMe, health, listCases, listDemoUsers, type Options, recordConsent, reopenCase, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
+import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -230,6 +230,26 @@ export const closeCaseMutation = (options?: Partial<Options<CloseCaseData>>): Us
   const mutationOptions: UseMutationOptions<CloseCaseResponse, CloseCaseError, Options<CloseCaseData>> = {
     mutationFn: async (fnOptions) => {
       const { data } = await closeCase({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Reopen Case
+ *
+ * The RM reopens an approved or closed case with a reason; the customer stops seeing the advice
+ * and the case waits for a new draft.
+ */
+export const reopenCaseMutation = (options?: Partial<Options<ReopenCaseData>>): UseMutationOptions<ReopenCaseResponse, ReopenCaseError, Options<ReopenCaseData>> => {
+  const mutationOptions: UseMutationOptions<ReopenCaseResponse, ReopenCaseError, Options<ReopenCaseData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await reopenCase({
         ...options,
         ...fnOptions,
         throwOnError: true

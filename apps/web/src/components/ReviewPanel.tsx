@@ -2,6 +2,7 @@ import {
   approveAdviceMutation,
   type CaseDetail,
   closeCaseMutation,
+  reopenCaseMutation,
   requestDraftMutation,
   returnDraftMutation,
 } from '@h4b/api-client';
@@ -22,10 +23,15 @@ const CHECK_LABELS: Record<string, string> = {
   O08: 'Không dùng tiền vay trả nợ cũ',
 };
 
-// The two review events that need the RM to write something first.
+// The review events that need the RM to write something first.
 const NOTE_FORMS = {
   return: { button: 'Trả lại để soạn lại', label: 'Nhận xét cho lần soạn lại', confirm: 'Xác nhận trả lại' },
   close: { button: 'Đóng hồ sơ', label: 'Lý do đóng hồ sơ', confirm: 'Xác nhận đóng hồ sơ' },
+  reopen: {
+    button: 'Mở lại hồ sơ',
+    label: 'Lý do mở lại (khách hàng sẽ không còn thấy khuyến nghị cũ)',
+    confirm: 'Xác nhận mở lại',
+  },
 } as const;
 type NoteEvent = keyof typeof NOTE_FORMS;
 
@@ -54,7 +60,8 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
   const approve = useMutation({ ...approveAdviceMutation(), ...handlers });
   const sendBack = useMutation({ ...returnDraftMutation(), ...handlers });
   const close = useMutation({ ...closeCaseMutation(), ...handlers });
-  const pending = redraft.isPending || approve.isPending || sendBack.isPending || close.isPending;
+  const reopen = useMutation({ ...reopenCaseMutation(), ...handlers });
+  const pending = redraft.isPending || approve.isPending || sendBack.isPending || close.isPending || reopen.isPending;
 
   const { draft, checks, tables_only, can_request_draft, allowed_events, state } = detail;
   if (!draft && !tables_only && !can_request_draft) return null;
@@ -193,11 +200,11 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
             <button
               type="button"
               disabled={pending || !note.text.trim()}
-              onClick={() =>
-                note.event === 'return'
-                  ? sendBack.mutate({ ...path, body: { comment: note.text } })
-                  : close.mutate({ ...path, body: { reason: note.text } })
-              }
+              onClick={() => {
+                if (note.event === 'return') sendBack.mutate({ ...path, body: { comment: note.text } });
+                else if (note.event === 'close') close.mutate({ ...path, body: { reason: note.text } });
+                else reopen.mutate({ ...path, body: { reason: note.text } });
+              }}
               className={`${PRIMARY} disabled:opacity-40`}
             >
               {NOTE_FORMS[note.event].confirm}
