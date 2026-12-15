@@ -1250,6 +1250,10 @@
             "type": "object",
             "title": "Model"
           },
+          "from_template": {
+            "type": "boolean",
+            "title": "From Template"
+          },
           "edited_by_rm": {
             "type": "boolean",
             "title": "Edited By Rm"
@@ -1262,6 +1266,7 @@
           "text",
           "segments",
           "model",
+          "from_template",
           "edited_by_rm"
         ],
         "title": "DraftView"

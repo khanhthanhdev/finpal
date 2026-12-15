@@ -378,6 +378,10 @@ export type DraftView = {
     [key: string]: unknown;
   };
   /**
+   * From Template
+   */
+  from_template: boolean;
+  /**
    * Edited By Rm
    */
   edited_by_rm: boolean;

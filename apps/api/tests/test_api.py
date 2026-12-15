@@ -95,30 +95,60 @@ def test_the_agent_drafts_and_the_draft_reaches_rm_review(client, sme_id):
     assert events(client, sme_id)[2:] == [("submit_draft", "agent", "da_soan"), ("check_passed", "system", "cho_duyet")]
 
 
-def test_drafts_that_keep_failing_leave_the_rm_the_engine_tables(client, monkeypatch):
+BAD_TEXT = "Cần vay 5 tỷ đồng, đã được duyệt."
+
+
+@pytest.fixture
+def stubborn_model(monkeypatch):
+    """A model whose every draft fails the O rules; returns its call count."""
     calls = []
 
     def stubborn(messages, info):
         calls.append(1)
-        return ModelResponse(
-            parts=[ToolCallPart(info.output_tools[0].name, {"text": "Cần vay 5 tỷ đồng, đã được duyệt."})]
-        )
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"text": BAD_TEXT})])
 
     monkeypatch.setattr(
         cases, "write_draft", lambda r: agent.write_draft(r, FunctionModel(stubborn, model_name="stubborn"))
     )
+    return calls
+
+
+def test_after_two_failed_drafts_the_template_writes_the_advice(client, stubborn_model):
+    sign_in(client, "rm-01")
+    case = client.post("/api/cases/SME0009/consent", json=CONSENT).json()
+    assert case["state"] == "cho_duyet" and not case["tables_only"]
+    assert all(c["passed"] for c in case["checks"])
+    draft = case["draft"]
+    assert draft["from_template"] and draft["model"]["prompt_version"] == agent.TEMPLATE_VERSION
+    assert draft["text"] == agent.template_text(agent._plain(agent.brief(evaluate_case(DataStore(), "SME0009"))))
+    # Each agent run lets the model correct itself once; the workflow then allows two runs.
+    assert len(stubborn_model) == 4
+    log = client.get("/api/cases/SME0009/audit").json()
+    assert [(e["event"], e["actor"], e["to_state"]) for e in log[2:]] == [
+        ("submit_draft", "drafting-agent", "da_soan"),
+        ("check_failed", "output-check", "da_tinh"),
+        ("submit_draft", "drafting-agent", "da_soan"),
+        ("check_failed", "output-check", "da_tinh"),
+        ("submit_draft", "template-writer", "da_soan"),
+        ("check_passed", "output-check", "cho_duyet"),
+    ]
+    restart()
+    assert client.get("/api/cases/SME0009").json() == case
+
+
+def test_when_the_template_fails_too_the_rm_has_the_engine_tables(client, stubborn_model, monkeypatch):
+    monkeypatch.setattr(cases, "template_draft", lambda r: (agent._draft(r, BAD_TEXT), agent.template_draft(r)[1]))
     sign_in(client, "rm-01")
     case = client.post("/api/cases/SME0009/consent", json=CONSENT).json()
     assert case["state"] == "cho_duyet" and case["tables_only"] and case["draft"] is None
-    failed = {c["rule_id"] for c in case["checks"] if not c["passed"]}
-    assert {"O01", "O04"} <= failed
-    # Each agent run lets the model correct itself once; the workflow then allows two runs.
-    assert len(calls) == 4
-    assert events(client, "SME0009")[2:] == [
-        ("submit_draft", "agent", "da_soan"),
-        ("check_failed", "system", "da_tinh"),
-        ("submit_draft", "agent", "da_soan"),
-        ("check_failed", "system", "cho_duyet"),
+    assert {"O01", "O04"} <= {c["rule_id"] for c in case["checks"] if not c["passed"]}
+    assert [e[2] for e in events(client, "SME0009")[2:]] == [
+        "da_soan",
+        "da_tinh",
+        "da_soan",
+        "da_tinh",
+        "da_soan",
+        "cho_duyet",
     ]
 
 

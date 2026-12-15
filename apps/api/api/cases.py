@@ -19,12 +19,12 @@ from engine import CaseResult, DataStore, evaluate_case
 from engine.data import num
 from engine.evidence import Ledger
 from engine.output_check import PLACEHOLDER, Draft, render
-from engine.workflow import APPROVED, COMPUTED, TRANSITIONS, AdvisoryCase
+from engine.workflow import APPROVED, COMPUTED, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from pydantic_ai import AgentRunError
 
-from .agent import write_draft
+from .agent import template_draft, write_draft
 from .settings import settings
 from .store import CaseStore
 from .users import DemoUser, current_user
@@ -94,6 +94,7 @@ class DraftView(BaseModel):
     text: str  # with its {{evidence}} placeholders, for the RM to edit
     segments: list[Segment]
     model: dict[str, Any]  # name, parameters, prompt_version and usage, as logged at submit_draft
+    from_template: bool  # the agent's drafts kept failing, so the deterministic template wrote this
     edited_by_rm: bool  # the approved text is the RM's edit, not the agent's draft
 
 
@@ -358,6 +359,7 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
             text=shown.text,
             segments=_segments(shown.text, case.result.ledger),
             model=_plain(model),
+            from_template=model["name"] == TEMPLATE_WRITER,
             edited_by_rm=any(e.event == "approve" and e.accepted and e.detail["edited_by_rm"] for e in case.log),
         )
     return CaseDetail(
@@ -491,14 +493,19 @@ def _segments(text: str, ledger: Ledger) -> list[Segment]:
 
 
 def _draft_until_reviewable(case: AdvisoryCase) -> None:
-    """The agent drafts and the O rules check, until the RM has a draft or the engine's tables."""
+    """The agent drafts, then the template once the agent's drafts keep failing, and the O rules
+    check each, until the RM has a draft or the engine's tables."""
     while case.state == COMPUTED:
-        try:
-            draft, model = write_draft(case.result)
-        except AgentRunError as e:
-            # The case stays computed; the RM can ask for a draft again.
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the drafting model failed: {e}") from e
-        case.fire("submit_draft", actor="drafting-agent", role="agent", draft=draft, model=model)
+        if case.template_due:
+            draft, model = template_draft(case.result)
+            case.fire("submit_draft", actor="template-writer", role="agent", draft=draft, model=model)
+        else:
+            try:
+                draft, model = write_draft(case.result)
+            except AgentRunError as e:
+                # The case stays computed; the RM can ask for a draft again.
+                raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the drafting model failed: {e}") from e
+            case.fire("submit_draft", actor="drafting-agent", role="agent", draft=draft, model=model)
         case.fire("run_checks", actor="output-check", role="system")
 
 

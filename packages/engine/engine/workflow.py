@@ -2,7 +2,8 @@
 
 TRANSITIONS is the only definition of who may do what in which state. An event outside it,
 from the wrong role, or failing its guard is rejected and still logged. The model acts in
-one transition only, submit_draft; only the rm role can reach approved, and the customer
+one transition only, submit_draft, which the template takes over once the model's drafts keep
+failing; only the rm role can reach approved, and the customer
 view reads approved cases only. Nothing here lends, disburses or signs.
 """
 
@@ -40,6 +41,10 @@ TRANSITIONS = {
     (APPROVED, "reopen"): ("rm", COMPUTED),
     (CLOSED, "reopen"): ("rm", COMPUTED),
 }
+
+# The model name a template draft logs: deterministic text from the engine results, which drafts
+# once after the model's drafts fail the O rules MAX_DRAFT_ATTEMPTS times.
+TEMPLATE_WRITER = "template"
 
 CUSTOMER_NOTICE = (
     "Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. "
@@ -88,6 +93,11 @@ class AdvisoryCase:
     @property
     def log(self) -> tuple[LogEntry, ...]:
         return tuple(self._log)
+
+    @property
+    def template_due(self) -> bool:
+        """The model has used its drafts; the next draft must come from the template."""
+        return self.failed_attempts >= params.MAX_DRAFT_ATTEMPTS
 
     def fire(self, event: str, actor: str, role: str, **payload: Any) -> str:
         """Applies one event and returns the new state, or raises Rejected."""
@@ -202,6 +212,12 @@ class AdvisoryCase:
         missing = {"name", "parameters", "prompt_version"} - model.keys()
         if missing:
             raise Rejected(f"model record lacks {sorted(missing)}")
+        if (model["name"] == TEMPLATE_WRITER) != self.template_due:
+            raise Rejected(
+                f"only the template drafts after {params.MAX_DRAFT_ATTEMPTS} failed drafts"
+                if self.template_due
+                else f"the template drafts only after {params.MAX_DRAFT_ATTEMPTS} failed drafts"
+            )
         self.draft = draft
         detail = {"model": model, "outcome": draft.outcome, "product": draft.product_id, "text": draft.text}
         return "submit_draft", target, detail, ()
@@ -213,9 +229,9 @@ class AdvisoryCase:
         if not failed:
             return "check_passed", IN_REVIEW, detail, ()
         self.failed_attempts += 1
-        if self.failed_attempts < params.MAX_DRAFT_ATTEMPTS:
+        if self.failed_attempts <= params.MAX_DRAFT_ATTEMPTS:  # the model again, or then the template
             return "check_failed", COMPUTED, detail, ()
-        # The RM still gets the case, with the engine's tables and no model text.
+        # The template failed too. The RM still gets the case, with the engine's tables and no text.
         self.draft, self.tables_only = None, True
         return "check_failed", IN_REVIEW, {**detail, "tables_only": True}, ()
 

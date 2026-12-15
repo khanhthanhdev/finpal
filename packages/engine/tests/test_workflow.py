@@ -13,6 +13,7 @@ from engine.workflow import (
     CONSENTED,
     CREATED,
     IN_REVIEW,
+    TEMPLATE_WRITER,
     AdvisoryCase,
     LogEntry,
     Rejected,
@@ -20,6 +21,7 @@ from engine.workflow import (
 from test_output_check import SME1091_DRAFT
 
 MODEL = {"name": "example-model", "parameters": {"temperature": 0}, "prompt_version": "test"}
+TEMPLATE = {"name": TEMPLATE_WRITER, "parameters": {}, "prompt_version": "test"}
 BAD_DRAFT = replace(SME1091_DRAFT, text=SME1091_DRAFT.text + " Khoản vay đã được duyệt.")
 
 
@@ -112,11 +114,32 @@ def test_draft_needs_its_model_record(sme1091):
         case.fire("submit_draft", "agent", "agent", draft=SME1091_DRAFT, model={"name": "x"})
 
 
-def test_failed_draft_is_redrafted_then_falls_back_to_tables(sme1091):
+def submit_template(case, draft):
+    case.fire("submit_draft", "template-writer", "agent", draft=draft, model=TEMPLATE)
+    return case.fire("run_checks", "engine", "system")
+
+
+def test_two_failed_drafts_hand_over_to_the_template(sme1091):
     case = computed_case(sme1091)
+    with pytest.raises(Rejected, match="template drafts only after"):
+        submit_template(case, SME1091_DRAFT)
     assert submit(case, BAD_DRAFT) == COMPUTED
     assert case.log[-1].detail["failed"] == ["O04"]
-    assert submit(case, BAD_DRAFT) == IN_REVIEW
+    assert submit(case, BAD_DRAFT) == COMPUTED
+    # The model has used its drafts.
+    with pytest.raises(Rejected, match="only the template"):
+        submit(case, SME1091_DRAFT)
+    assert submit_template(case, SME1091_DRAFT) == IN_REVIEW
+    assert not case.tables_only and case.draft == SME1091_DRAFT
+    case.fire("approve", "rm-01", "rm")
+    assert "116.097.452" in case.customer_view()["advice"]
+
+
+def test_a_failed_template_leaves_the_engine_tables(sme1091):
+    case = computed_case(sme1091)
+    submit(case, BAD_DRAFT)
+    submit(case, BAD_DRAFT)
+    assert submit_template(case, BAD_DRAFT) == IN_REVIEW
     assert case.tables_only and case.draft is None
     case.fire("approve", "rm-01", "rm")
     assert case.customer_view()["advice"] is None
@@ -136,6 +159,7 @@ def test_return_needs_a_comment_and_resets_the_draft(sme1091):
     case = computed_case(sme1091)
     submit(case, BAD_DRAFT)
     submit(case, BAD_DRAFT)
+    submit_template(case, BAD_DRAFT)
     with pytest.raises(Rejected):
         case.fire("return", "rm-01", "rm", comment=" ")
     assert case.fire("return", "rm-01", "rm", comment="Nêu rõ rủi ro khách hàng trả chậm.") == COMPUTED
@@ -151,7 +175,8 @@ def stored(log):
 def test_replaying_the_stored_log_rebuilds_the_case(sme1091):
     case = computed_case(sme1091)
     submit(case, BAD_DRAFT)
-    submit(case, BAD_DRAFT)  # falls back to tables
+    submit(case, BAD_DRAFT)
+    submit_template(case, BAD_DRAFT)  # falls back to tables
     with pytest.raises(Rejected):
         case.fire("approve", "td-01", "tham_dinh")
     case.fire("return", "rm-01", "rm", comment="Nêu rõ rủi ro khách hàng trả chậm.")

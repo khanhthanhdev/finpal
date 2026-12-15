@@ -240,6 +240,7 @@ export const vDraftView = v.object({
   text: v.string(),
   segments: v.array(vSegment),
   model: v.record(v.string(), v.unknown()),
+  from_template: v.boolean(),
   edited_by_rm: v.boolean()
 });
 

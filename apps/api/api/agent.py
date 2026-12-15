@@ -11,6 +11,7 @@ H4B_LLM picks the model: "mock" (default) is a deterministic writer that needs n
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import os
 import re
@@ -20,6 +21,7 @@ from typing import Any
 
 from engine import CaseResult
 from engine.output_check import ACCOUNT_NUMBER, TAX_CODE, Draft, check_draft
+from engine.workflow import TEMPLATE_WRITER
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_ai import (
     Agent,
@@ -210,7 +212,8 @@ def _configured_model() -> Model:
     return OpenAIChatModel(s.llm_model, provider=OpenAIProvider(base_url=s.llm_base_url, api_key=key))
 
 
-# --- Mock model: writes from the same brief a real model gets, through the same output tool. ---
+# --- Template: deterministic text from the same brief a real model gets. The mock model writes it
+# through the output tool, and the workflow falls back to it once the model's drafts keep failing. ---
 
 SOURCE_WORDS = {
     "khoan_phai_thu": "khoản phải thu",
@@ -225,7 +228,7 @@ SOURCE_WORDS = {
 def mock_writer(messages: list, info: AgentInfo) -> ModelResponse:
     prompt = next(p.content for m in messages for p in getattr(m, "parts", ()) if isinstance(p, UserPromptPart))
     b = json.loads(prompt.split("```json\n", 1)[1].rsplit("\n```", 1)[0])
-    out = {"text": mock_text(b)}
+    out = {"text": template_text(b)}
     if info.output_tools:
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
     return ModelResponse(parts=[TextPart(json.dumps(out, ensure_ascii=False))])
@@ -235,7 +238,13 @@ def _ph(evidence_id: str, field: str | None = None) -> str:
     return "{{" + evidence_id + (f".{field}" if field else "") + "}}"
 
 
-def mock_text(b: dict[str, Any]) -> str:
+def template_draft(result: CaseResult) -> tuple[Draft, dict[str, Any]]:
+    """The template's draft, with a model record like write_draft's so the audit log reads the same."""
+    record = {"name": TEMPLATE_WRITER, "parameters": {}, "prompt_version": TEMPLATE_VERSION}
+    return _draft(result, template_text(_plain(brief(result)))), record
+
+
+def template_text(b: dict[str, Any]) -> str:
     ev, cash, d = b["evidence"], b["cash"], b["decision"]
     c02, c03, c04 = cash["C02"], cash["C03"], cash["C04"]
     s = [f"Theo dự báo, số dư thấp nhất là {_ph(c02, 'lowest')} đồng vào tuần {_ph(c02, 'lowest_week')}."]
@@ -324,3 +333,9 @@ def mock_text(b: dict[str, Any]) -> str:
 
     s.append("Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.")
     return " ".join(s)
+
+
+# Changes whenever the template's wording does, as PROMPT_VERSION does for system.md.
+TEMPLATE_VERSION = (
+    "template@" + hashlib.sha256((inspect.getsource(template_text) + repr(SOURCE_WORDS)).encode()).hexdigest()[:12]
+)

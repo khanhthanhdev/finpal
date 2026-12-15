@@ -86,6 +86,12 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
             : 'RM đã duyệt nội dung này. Khách hàng đang thấy bản dưới đây.'}
         </p>
       )}
+      {draft?.from_template && (
+        <p className={`mt-3 rounded-lg px-3 py-2 text-xs ${BADGE_TONES.warn}`}>
+          Bản nháp của agent không qua kiểm tra sau số lần cho phép, nên nội dung dưới đây lấy từ văn bản mẫu cố định,
+          điền số liệu của engine. RM nên đọc kỹ và sửa câu chữ nếu cần.
+        </p>
+      )}
       {draft && editedText === null && (
         <p className="mt-3 text-sm leading-7 text-slate-700">
           {draft.segments.map((s, i) => {
@@ -124,8 +130,8 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
       )}
       {tables_only && (
         <p className={`mt-3 rounded-lg p-3 text-sm ${BADGE_TONES.warn}`}>
-          Bản nháp của agent không qua kiểm tra sau số lần cho phép. RM duyệt trên bảng số liệu của engine; khách hàng
-          sẽ nhận kết luận mà không có phần diễn giải.
+          Cả bản nháp của agent lẫn văn bản mẫu đều không qua kiểm tra. RM duyệt trên bảng số liệu của engine; khách
+          hàng sẽ nhận kết luận mà không có phần diễn giải.
         </p>
       )}
       {checks.length > 0 && (

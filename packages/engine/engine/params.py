@@ -55,5 +55,6 @@ SUPPLIER_EXTENSION_DAYS = 30
 # of the 3-6% range C2FO states for early-payment discounts (c2fo.com, read 2026-12-10).
 EARLY_PAYMENT_DISCOUNT_ANNUAL = Decimal("0.06")
 
-# Workflow: after this many drafts fail the O rules, the RM gets the engine's tables alone.
+# Workflow: after this many model drafts fail the O rules, the template drafts once; if it fails
+# too, the RM gets the engine's tables alone.
 MAX_DRAFT_ATTEMPTS = 2
