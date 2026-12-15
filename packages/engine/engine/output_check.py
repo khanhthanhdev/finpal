@@ -232,3 +232,14 @@ RULES = (_o01, _o02, _o03, _o04, _o05, _o06, _o07, _o08)
 
 def check_draft(draft: Draft, result: CaseResult) -> list[CheckResult]:
     return [rule(draft, result) for rule in RULES]
+
+
+# An RM assistant answer explains one point; it is not the advice, so the rules about what the
+# advice must contain (O02, O03, O05, O07) do not apply to it.
+ANSWER_RULES = (_o01, _o04, _o06, _o08)
+
+
+def check_answer(text: str, result: CaseResult) -> list[CheckResult]:
+    d = result.decision
+    answer = Draft(d.outcome, d.chosen.product_id if d.chosen else None, text)
+    return [rule(answer, result) for rule in ANSWER_RULES]

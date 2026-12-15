@@ -49,6 +49,52 @@ export type ActionView = {
 };
 
 /**
+ * AnswerView
+ *
+ * One RM question to the assistant and its answer, as the ask event logged them.
+ */
+export type AnswerView = {
+  /**
+   * Seq
+   */
+  seq: number;
+  /**
+   * Asked By
+   */
+  asked_by: string;
+  /**
+   * Asked At
+   */
+  asked_at: string;
+  /**
+   * Question
+   */
+  question: string;
+  /**
+   * Passed
+   */
+  passed: boolean;
+  /**
+   * Text
+   */
+  text: string | null;
+  /**
+   * Segments
+   */
+  segments: Array<Segment>;
+  /**
+   * Checks
+   */
+  checks: Array<CheckView>;
+  /**
+   * Model
+   */
+  model: {
+    [key: string]: unknown;
+  };
+};
+
+/**
  * Approval
  */
 export type Approval = {
@@ -56,6 +102,17 @@ export type Approval = {
    * Text
    */
   text?: string | null;
+};
+
+/**
+ * AskResult
+ */
+export type AskResult = {
+  answer: AnswerView;
+  /**
+   * Conversation
+   */
+  conversation: Array<AnswerView>;
 };
 
 /**
@@ -135,6 +192,10 @@ export type CaseDetail = {
    */
   tables_only: boolean;
   customer_advice: CustomerAdvice | null;
+  /**
+   * Conversation
+   */
+  conversation: Array<AnswerView>;
 };
 
 /**
@@ -679,6 +740,16 @@ export type ProductView = {
 };
 
 /**
+ * Question
+ */
+export type Question = {
+  /**
+   * Question
+   */
+  question: string;
+};
+
+/**
  * Reopening
  */
 export type Reopening = {
@@ -1208,6 +1279,36 @@ export type ReopenCaseResponses = {
 };
 
 export type ReopenCaseResponse = ReopenCaseResponses[keyof ReopenCaseResponses];
+
+export type AskAssistantData = {
+  body: Question;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/ask';
+};
+
+export type AskAssistantErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type AskAssistantError = AskAssistantErrors[keyof AskAssistantErrors];
+
+export type AskAssistantResponses = {
+  /**
+   * Successful Response
+   */
+  200: AskResult;
+};
+
+export type AskAssistantResponse = AskAssistantResponses[keyof AskAssistantResponses];
 
 export type GetEvidenceData = {
   body?: never;

@@ -32,6 +32,7 @@ Run from the repository root. Turbo orders the tasks and caches them, including 
 
 - Draft text states figures only as `{{evidence_id.field}}` placeholders. Every O rule in `output_check.py` runs on every draft; a new requirement for drafts is a new O rule, plus a line in `prompts/system.md` telling the model about it.
 - `prompts/system.md` is the prompt the code uses and the source for the Prompt Engineering Document. Its hash is logged with every draft, so edit it there and nowhere else.
+- The RM assistant (`assistant.py`) is a second agent with its own prompt, `prompts/assistant.md`, whose hash is logged with every `ask` answer. Its answers pass O01, O04, O06 and O08 (`check_answer`); a new tool for it follows the rules above.
 - Everything sent to the model, prompt or tool result, passes through `agent._mask`. A new tool must return masked data and read the case only through `ctx.deps`.
 - `H4B_LLM=mock` (default) is deterministic and needs no key; tests use it. Never make a test call a real model.
 

@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { approveAdvice, closeCase, getAudit, getCase, getEvidence, getMe, getSignInOptions, health, listCases, listDemoUsers, type Options, recordConsent, reopenCase, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
-import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, GetSignInOptionsData, GetSignInOptionsResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { approveAdvice, askAssistant, closeCase, getAudit, getCase, getEvidence, getMe, getSignInOptions, health, listCases, listDemoUsers, type Options, recordConsent, reopenCase, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
+import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, AskAssistantData, AskAssistantError, AskAssistantResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, GetSignInOptionsData, GetSignInOptionsResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -268,6 +268,28 @@ export const reopenCaseMutation = (options?: Partial<Options<ReopenCaseData>>): 
   const mutationOptions: UseMutationOptions<ReopenCaseResponse, ReopenCaseError, Options<ReopenCaseData>> = {
     mutationFn: async (fnOptions) => {
       const { data } = await reopenCase({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Ask Assistant
+ *
+ * The RM asks the assistant about the engine's results. The answer is logged with its checks;
+ * one that fails them is withheld and the RM gets the failed checks instead.
+ *
+ * As with drafting, the model is called outside _lock.
+ */
+export const askAssistantMutation = (options?: Partial<Options<AskAssistantData>>): UseMutationOptions<AskAssistantResponse, AskAssistantError, Options<AskAssistantData>> => {
+  const mutationOptions: UseMutationOptions<AskAssistantResponse, AskAssistantError, Options<AskAssistantData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await askAssistant({
         ...options,
         ...fnOptions,
         throwOnError: true

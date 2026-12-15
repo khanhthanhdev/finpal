@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { errorText, refreshCase } from '../caseCache';
+import { AssistantPanel } from '../components/AssistantPanel';
 import { CustomerView } from '../components/CustomerView';
 import { ActionList, DocumentList, OfferComparison, VerdictBar } from '../components/Evaluation';
 import { EvidenceDrawer } from '../components/EvidenceDrawer';
@@ -26,17 +27,22 @@ const TABS = [
   ['offers', 'So sánh phương án'],
   ['actions', 'Phi tín dụng'],
   ['documents', 'Hồ sơ'],
+  ['assistant', 'Hỏi trợ lý'],
   ['audit', 'Nhật ký'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
 export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const detail = useQuery(getCaseOptions({ path: { sme_id: smeId } }));
-  const [tab, setTab] = useState<Tab>('cash');
+  const [selected, setTab] = useState<Tab>('cash');
 
   if (detail.isPending) return <p className="text-slate-500">Đang tải…</p>;
   if (detail.isError) return <p className="text-red-600">{errorText(detail.error)}</p>;
-  const { summary, state, allowed_events, cash, evaluation } = detail.data;
+  const { summary, state, allowed_events, cash, evaluation, conversation } = detail.data;
+  // The assistant tab exists only while the API allows this user to ask.
+  const canAsk = allowed_events.includes('ask');
+  const tabs = TABS.filter(([id]) => id !== 'assistant' || canAsk);
+  const tab = selected === 'assistant' && !canAsk ? 'cash' : selected;
 
   const header = (
     <header className="flex items-start justify-between">
@@ -76,7 +82,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
         <div className="grid items-start gap-5 lg:grid-cols-12">
           <section className="rounded-xl border border-slate-200 bg-white lg:col-span-8">
             <div role="tablist" className="flex gap-1 border-b border-slate-200 px-3 pt-2 text-sm">
-              {TABS.map(([id, label]) => (
+              {tabs.map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
@@ -94,6 +100,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
               {tab === 'offers' && <OfferComparison evaluation={evaluation} />}
               {tab === 'actions' && <ActionList actions={evaluation.actions} />}
               {tab === 'documents' && <DocumentList documents={evaluation.documents} />}
+              {tab === 'assistant' && <AssistantPanel smeId={smeId} conversation={conversation} />}
               {tab === 'audit' && <AuditLog smeId={smeId} />}
             </div>
           </section>

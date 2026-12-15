@@ -21,10 +21,11 @@ from engine.evidence import Ledger
 from engine.output_check import PLACEHOLDER, Draft, render
 from engine.workflow import APPROVED, COMPUTED, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic_ai import AgentRunError
 
 from .agent import template_draft, write_draft
+from .assistant import answer_question, mask_question
 from .settings import settings
 from .store import CaseStore
 from .users import DemoUser, current_user
@@ -230,6 +231,29 @@ class CustomerAdvice(BaseModel):
     notice: str
 
 
+class AnswerView(BaseModel):
+    """One RM question to the assistant and its answer, as the ask event logged them."""
+
+    seq: int  # the ask entry in the audit log
+    asked_by: str
+    asked_at: str
+    question: str  # masked before it was logged
+    passed: bool  # every check passed, so the RM reads the answer
+    text: str | None  # with its {{evidence}} placeholders; None when withheld
+    segments: list[Segment]  # empty when withheld
+    checks: list[CheckView]  # O01, O04, O06 and O08
+    model: dict[str, Any]  # name, parameters, prompt_version and usage
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+
+
+class AskResult(BaseModel):
+    answer: AnswerView
+    conversation: list[AnswerView]  # every answered question of the case, oldest first
+
+
 class CaseDetail(BaseModel):
     summary: CaseSummary
     state: str
@@ -241,6 +265,7 @@ class CaseDetail(BaseModel):
     checks: list[CheckView]  # the O rules on the latest draft
     tables_only: bool  # drafts kept failing, so the RM reviews the engine's tables alone
     customer_advice: CustomerAdvice | None  # approved cases only
+    conversation: list[AnswerView]  # the RM's questions to the assistant; staff only
 
 
 class Consent(BaseModel):
@@ -394,7 +419,31 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
         checks=[CheckView(rule_id=c.rule_id, passed=c.passed, detail=c.detail) for c in case.checks] if staff else [],
         tables_only=case.tables_only,
         customer_advice=_customer_advice(case) if case.state == APPROVED else None,
+        conversation=_conversation(case) if staff else [],
     )
+
+
+def _conversation(case: AdvisoryCase) -> list[AnswerView]:
+    """The accepted ask events; an answer that failed its checks is shown as its failed checks only."""
+    out = []
+    for e in case.log:
+        if e.event != "ask" or not e.accepted:
+            continue
+        d, passed = e.detail, e.detail["passed"]
+        out.append(
+            AnswerView(
+                seq=e.seq,
+                asked_by=e.actor,
+                asked_at=e.recorded_at,
+                question=d["question"],
+                passed=passed,
+                text=d["answer"] if passed else None,
+                segments=_segments(d["answer"], case.result.ledger) if passed else [],
+                checks=[CheckView(**c) for c in d["checks"]],
+                model=_plain(d["model"]),
+            )
+        )
+    return out
 
 
 def _customer_advice(case: AdvisoryCase) -> CustomerAdvice:
@@ -615,6 +664,32 @@ def reopen_case(sme_id: str, body: Reopening, user: User) -> CaseDetail:
     with _changing(sme_id, user) as case:
         case.fire("reopen", actor=user.id, role=user.role, reason=body.reason)
         return _detail(case, user)
+
+
+@router.post("/{sme_id}/ask")
+def ask_assistant(sme_id: str, body: Question, user: User) -> AskResult:
+    """The RM asks the assistant about the engine's results. The answer is logged with its checks;
+    one that fails them is withheld and the RM gets the failed checks instead.
+
+    As with drafting, the model is called outside _lock."""
+    with _changing(sme_id, user) as case:
+        allowed = TRANSITIONS.get((case.state, "ask"))
+        if allowed is None or allowed[0] != user.role:
+            # Refused by the state machine, and logged, before any model call.
+            case.fire("ask", actor=user.id, role=user.role, question="", answer="", model={})
+        result = case.result
+        question = mask_question(body.question, result)
+    try:
+        text, model = answer_question(result, question)  # the engine's result is immutable, safe to read unlocked
+    except AgentRunError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the assistant model failed: {e}") from e
+    with _changing(sme_id, user) as now:
+        if now is not case or now.result is not result:
+            raise HTTPException(status.HTTP_409_CONFLICT, "the case changed while the assistant answered; ask again")
+        # Another request may have moved the case on; the state machine decides whether ask still fits.
+        now.fire("ask", actor=user.id, role=user.role, question=question, answer=text, model=model)
+        conversation = _conversation(now)
+    return AskResult(answer=conversation[-1], conversation=conversation)
 
 
 @router.get("/{sme_id}/evidence/{evidence_id}")

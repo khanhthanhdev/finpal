@@ -201,10 +201,11 @@ def _plain(value: Any) -> Any:
     return json.loads(json.dumps(value, default=str))
 
 
-def _configured_model() -> Model:
+def _configured_model(mock: Any = None, mock_name: str = "mock-writer") -> Model:
+    """The model H4B_LLM names; under mock, the given deterministic function (the draft writer by default)."""
     s = settings()
     if s.h4b_llm == "mock":
-        return FunctionModel(mock_writer, model_name="mock-writer")
+        return FunctionModel(mock or mock_writer, model_name=mock_name)
     from pydantic_ai.models.openai import OpenAIChatModel
     from pydantic_ai.providers.openai import OpenAIProvider
 

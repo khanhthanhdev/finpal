@@ -4,8 +4,8 @@ import * as v from 'valibot';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, GetSignInOptionsData, GetSignInOptionsResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vGetSignInOptionsResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
+import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, AskAssistantData, AskAssistantErrors, AskAssistantResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, GetSignInOptionsData, GetSignInOptionsResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
+import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vAskAssistantBody, vAskAssistantPath, vAskAssistantResponse, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vGetSignInOptionsResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -233,6 +233,29 @@ export const reopenCase = <ThrowOnError extends boolean = false>(options: Option
   }), data),
   responseValidator: async (data) => await v.parseAsync(vReopenCaseResponse, data),
   url: '/api/cases/{sme_id}/reopen',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Ask Assistant
+ *
+ * The RM asks the assistant about the engine's results. The answer is logged with its checks;
+ * one that fails them is withheld and the RM gets the failed checks instead.
+ *
+ * As with drafting, the model is called outside _lock.
+ */
+export const askAssistant = <ThrowOnError extends boolean = false>(options: Options<AskAssistantData, ThrowOnError>): RequestResult<AskAssistantResponses, AskAssistantErrors, ThrowOnError> => (options.client ?? client).post<AskAssistantResponses, AskAssistantErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vAskAssistantBody,
+    path: vAskAssistantPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vAskAssistantResponse, data),
+  url: '/api/cases/{sme_id}/ask',
   ...options,
   headers: {
     'Content-Type': 'application/json',

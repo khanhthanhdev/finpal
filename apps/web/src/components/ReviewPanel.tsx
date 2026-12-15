@@ -12,7 +12,7 @@ import { errorText, refreshCase } from '../caseCache';
 import { useUi } from '../store';
 import { BADGE_TONES } from '../tokens';
 
-const CHECK_LABELS: Record<string, string> = {
+export const CHECK_LABELS: Record<string, string> = {
   O01: 'Mọi con số có bằng chứng',
   O02: 'Đúng kết luận và phạm vi',
   O03: 'Khoản vay nêu nguồn trả nợ',

@@ -532,6 +532,59 @@
         }
       }
     },
+    "/api/cases/{sme_id}/ask": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Ask Assistant",
+        "description": "The RM asks the assistant about the engine's results. The answer is logged with its checks;\none that fails them is withheld and the RM gets the failed checks instead.\n\nAs with drafting, the model is called outside _lock.",
+        "operationId": "ask_assistant",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}/evidence/{evidence_id}": {
       "get": {
         "tags": [
@@ -749,6 +802,74 @@
         "title": "ActionView",
         "description": "A non-credit action; every one needs a counterparty to agree."
       },
+      "AnswerView": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "asked_by": {
+            "type": "string",
+            "title": "Asked By"
+          },
+          "asked_at": {
+            "type": "string",
+            "title": "Asked At"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckView"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "model": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "asked_by",
+          "asked_at",
+          "question",
+          "passed",
+          "text",
+          "segments",
+          "checks",
+          "model"
+        ],
+        "title": "AnswerView",
+        "description": "One RM question to the assistant and its answer, as the ask event logged them."
+      },
       "Approval": {
         "properties": {
           "text": {
@@ -765,6 +886,26 @@
         },
         "type": "object",
         "title": "Approval"
+      },
+      "AskResult": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/AnswerView"
+          },
+          "conversation": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerView"
+            },
+            "type": "array",
+            "title": "Conversation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer",
+          "conversation"
+        ],
+        "title": "AskResult"
       },
       "AuditEntry": {
         "properties": {
@@ -898,6 +1039,13 @@
                 "type": "null"
               }
             ]
+          },
+          "conversation": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerView"
+            },
+            "type": "array",
+            "title": "Conversation"
           }
         },
         "type": "object",
@@ -911,7 +1059,8 @@
           "draft",
           "checks",
           "tables_only",
-          "customer_advice"
+          "customer_advice",
+          "conversation"
         ],
         "title": "CaseDetail"
       },
@@ -1741,6 +1890,22 @@
         ],
         "title": "ProductView",
         "description": "An in-scope product and the Appendix A conditions it fails, if any."
+      },
+      "Question": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "Question"
       },
       "Reopening": {
         "properties": {

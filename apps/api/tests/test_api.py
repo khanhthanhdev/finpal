@@ -4,7 +4,7 @@ import threading
 from xml.etree import ElementTree
 
 import pytest
-from api import agent, cases
+from api import agent, assistant, cases
 from api.main import app
 from api.settings import settings
 from api.store import CaseStore
@@ -134,7 +134,7 @@ def test_the_rm_sees_each_negative_stretch_as_c02_reports_it(client, sme_id):
 def test_the_agent_drafts_and_the_draft_reaches_rm_review(client, sme_id):
     sign_in(client, "rm-01")
     case = client.post(f"/api/cases/{sme_id}/consent", json=CONSENT).json()
-    assert case["state"] == "cho_duyet" and case["allowed_events"] == ["approve", "return", "close"]
+    assert case["state"] == "cho_duyet" and case["allowed_events"] == ["approve", "return", "close", "ask"]
     assert case["checks"] and all(c["passed"] for c in case["checks"]) and not case["tables_only"]
     draft = case["draft"]
     result = evaluate_case(DataStore(), sme_id)
@@ -349,7 +349,7 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves(client):
     assert client.post("/api/cases/SME0009/approve", json={}).status_code == 409
     sign_in(client, "rm-01")
     approved = client.post("/api/cases/SME0009/approve", json={}).json()
-    assert approved["state"] == "da_duyet" and approved["allowed_events"] == ["reopen"]
+    assert approved["state"] == "da_duyet" and approved["allowed_events"] == ["reopen", "ask"]
     assert approved["draft"]["edited_by_rm"] is False
 
     sign_in(client, "kh-sme0009")
@@ -551,3 +551,128 @@ def test_public_pages_return_markdown_only_to_clients_that_ask_for_it(client):
         .headers.get("content-type", "")
         .startswith("text/markdown")
     )
+
+
+def test_the_rm_asks_the_assistant_and_every_figure_in_the_answer_resolves(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    r = client.post("/api/cases/SME0009/ask", json={"question": "Vì sao khách hàng cần vay?"})
+    assert r.status_code == 200
+    answer = r.json()["answer"]
+    result = evaluate_case(DataStore(), "SME0009")
+    assert answer["passed"] and all(c["passed"] for c in answer["checks"])
+    assert [c["rule_id"] for c in answer["checks"]] == ["O01", "O04", "O06", "O08"]
+    assert answer["asked_by"] == "rm-01" and answer["model"]["name"] == "mock-assistant"
+    assert answer["model"]["prompt_version"] == assistant.ASSISTANT_PROMPT_VERSION
+    chips = [s for s in answer["segments"] if s["evidence_id"]]
+    assert result.cash.evidence["C04"] in {s["evidence_id"] for s in chips}
+    assert all(s["evidence_id"] in result.ledger for s in chips)
+    assert f"{result.cash.need:,}".replace(",", ".") in "".join(s["text"] for s in answer["segments"])
+    second = client.post("/api/cases/SME0009/ask", json={"question": "Mức đệm an toàn là gì?"}).json()
+    assert [a["question"] for a in second["conversation"]] == ["Vì sao khách hàng cần vay?", "Mức đệm an toàn là gì?"]
+    case = client.get("/api/cases/SME0009").json()
+    assert case["state"] == "cho_duyet" and case["conversation"] == second["conversation"]
+    assert events(client, "SME0009")[-2:] == [("ask", "rm", "cho_duyet")] * 2
+
+
+def test_only_the_rm_asks_and_the_customer_never_sees_the_conversation(client, monkeypatch):
+    asked = []
+
+    def recording(result, question):
+        asked.append(question)
+        return assistant.answer_question(result, question)
+
+    monkeypatch.setattr(cases, "answer_question", recording)
+    sign_in(client, "rm-01")
+    r = client.post("/api/cases/SME0009/ask", json={"question": "Trước khi đồng ý?"})
+    assert r.status_code == 409 and "not allowed in state moi_tao" in r.json()["detail"]
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    client.post("/api/cases/SME0009/ask", json={"question": "Vì sao cần vay?"})
+    for user in ("td-01", "kh-sme0009"):
+        sign_in(client, user)
+        r = client.post("/api/cases/SME0009/ask", json={"question": "Vì sao cần vay?"})
+        assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
+    assert asked == ["Vì sao cần vay?"]  # no refused question reached the model
+    assert client.get("/api/cases/SME0009").json()["conversation"] == []
+    sign_in(client, "td-01")
+    assert len(client.get("/api/cases/SME0009").json()["conversation"]) == 1
+    log = client.get("/api/cases/SME0009/audit").json()
+    assert [(e["role"], e["accepted"]) for e in log if e["event"] == "ask"] == [
+        ("rm", False),
+        ("rm", True),
+        ("tham_dinh", False),
+        ("khach_hang", False),
+    ]
+
+
+def test_an_answer_that_still_fails_after_one_retry_is_withheld(client, monkeypatch):
+    calls = []
+
+    def approving(messages, info):
+        calls.append(1)
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"text": "Khoản vay đã được duyệt."})])
+
+    monkeypatch.setattr(
+        cases,
+        "answer_question",
+        lambda r, q: assistant.answer_question(r, q, FunctionModel(approving, model_name="approving")),
+    )
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    answer = client.post("/api/cases/SME0009/ask", json={"question": "Đã duyệt chưa?"}).json()["answer"]
+    assert len(calls) == 2  # the model corrected itself once, and failed again
+    assert not answer["passed"] and answer["text"] is None and answer["segments"] == []
+    assert [c["rule_id"] for c in answer["checks"] if not c["passed"]] == ["O04"]
+    # The audit log keeps the withheld text, for review.
+    log = client.get("/api/cases/SME0009/audit").json()
+    assert log[-1]["event"] == "ask" and log[-1]["detail"]["answer"] == "Khoản vay đã được duyệt."
+
+
+def test_the_business_name_in_a_question_is_masked_before_the_model_and_the_log(client, monkeypatch):
+    data = DataStore()
+    name = next(c["ten_doanh_nghiep"] for c in data.case_summaries() if c["sme_id"] == "SME0009")
+    tax_code = data.load_case("SME0009").case["ma_so_thue_gia_lap"]
+    sent = []
+
+    def capturing(messages, info):
+        sent.append(repr(messages))
+        return assistant.mock_assistant(messages, info)
+
+    monkeypatch.setattr(
+        cases,
+        "answer_question",
+        lambda r, q: assistant.answer_question(r, q, FunctionModel(capturing, model_name="capturing")),
+    )
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    question = f"{name.upper()} (mã số thuế {tax_code}) so với SME1091 thì sao?"
+    answer = client.post("/api/cases/SME0009/ask", json={"question": question}).json()["answer"]
+    assert answer["passed"]
+    assert answer["question"] == "[TEN_DOANH_NGHIEP] (mã số thuế [MA_SO_THUE]) so với [MA_KHACH_HANG_KHAC] thì sao?"
+    rows = repr(cases.case_store()._con.execute("SELECT * FROM audit_log").fetchall())
+    for where, text in (("model", "\n".join(sent)), ("audit table", rows)):
+        leaked = [s for s in (name, tax_code, "SME1091") if s.casefold() in text.casefold()]
+        assert not leaked, f"{where} holds {leaked}"
+
+
+def test_a_restart_rebuilds_the_conversation(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME1091/consent", json=CONSENT)
+    client.post("/api/cases/SME1091/ask", json={"question": "Số dư thấp nhất khi nào?"})
+    client.post("/api/cases/SME1091/approve", json={})
+    before = client.post("/api/cases/SME1091/ask", json={"question": "Vì sao cần vay?"}).json()["conversation"]
+    restart()
+    after = client.get("/api/cases/SME1091").json()
+    assert after["state"] == "da_duyet" and after["conversation"] == before and len(before) == 2
+
+
+def test_a_model_outage_while_answering_is_a_502_and_logs_nothing(client, monkeypatch):
+    def outage(result, question):
+        raise ModelHTTPError(status_code=503, model_name="remote")
+
+    monkeypatch.setattr(cases, "answer_question", outage)
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    before = client.get("/api/cases/SME0009/audit").json()
+    assert client.post("/api/cases/SME0009/ask", json={"question": "Vì sao?"}).status_code == 502
+    assert client.get("/api/cases/SME0009/audit").json() == before

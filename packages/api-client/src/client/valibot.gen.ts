@@ -189,6 +189,13 @@ export const vProductView = v.object({
 });
 
 /**
+ * Question
+ */
+export const vQuestion = v.object({
+  question: v.pipe(v.string(), v.minLength(1), v.maxLength(2000), v.regex(/\S/))
+});
+
+/**
  * Reopening
  */
 export const vReopening = v.object({
@@ -254,6 +261,31 @@ export const vReturn = v.object({
 export const vSegment = v.object({
   text: v.string(),
   evidence_id: v.nullish(v.string())
+});
+
+/**
+ * AnswerView
+ *
+ * One RM question to the assistant and its answer, as the ask event logged them.
+ */
+export const vAnswerView = v.object({
+  seq: v.pipe(v.number(), v.integer()),
+  asked_by: v.string(),
+  asked_at: v.string(),
+  question: v.string(),
+  passed: v.boolean(),
+  text: v.nullable(v.string()),
+  segments: v.array(vSegment),
+  checks: v.array(vCheckView),
+  model: v.record(v.string(), v.unknown())
+});
+
+/**
+ * AskResult
+ */
+export const vAskResult = v.object({
+  answer: vAnswerView,
+  conversation: v.array(vAnswerView)
 });
 
 /**
@@ -377,7 +409,8 @@ export const vCaseDetail = v.object({
   draft: v.nullable(vDraftView),
   checks: v.array(vCheckView),
   tables_only: v.boolean(),
-  customer_advice: v.nullable(vCustomerAdvice)
+  customer_advice: v.nullable(vCustomerAdvice),
+  conversation: v.array(vAnswerView)
 });
 
 /**
@@ -493,6 +526,17 @@ export const vReopenCasePath = v.object({
  * Successful Response
  */
 export const vReopenCaseResponse = vCaseDetail;
+
+export const vAskAssistantBody = vQuestion;
+
+export const vAskAssistantPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vAskAssistantResponse = vAskResult;
 
 export const vGetEvidencePath = v.object({
   sme_id: v.string(),

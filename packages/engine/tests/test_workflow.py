@@ -236,3 +236,49 @@ def test_closed_case_never_reaches_the_customer(sme1091):
         case.fire("approve", "rm-01", "rm")
     with pytest.raises(Rejected):
         case.customer_view()
+
+
+ASSISTANT = {"name": "example-assistant", "parameters": {"temperature": 0}, "prompt_version": "assistant-test"}
+
+
+def test_the_rm_asks_without_moving_the_case_and_the_replay_rechecks_the_logged_answer(sme1091):
+    case = computed_case(sme1091)
+    need = "{{" + sme1091.cash.evidence["C04"] + ".need}}"
+    good, bad = f"Nhu cầu vốn là {need} đồng.", "Khoản vay đã được duyệt."
+    assert case.fire("ask", "rm-01", "rm", question="Vì sao cần vay?", answer=good, model=ASSISTANT) == COMPUTED
+    submit(case, SME1091_DRAFT)
+    assert case.fire("ask", "rm-01", "rm", question="Đã duyệt chưa?", answer=bad, model=ASSISTANT) == IN_REVIEW
+    asked = [e for e in case.log if e.event == "ask"]
+    assert asked[0].detail["passed"] and asked[0].evidence_ids == (sme1091.cash.evidence["C04"],)
+    assert not asked[1].detail["passed"]
+    assert [c["rule_id"] for c in asked[1].detail["checks"] if not c["passed"]] == ["O04"]
+    # The draft and its checks are untouched by a question.
+    assert case.draft == SME1091_DRAFT and all(c.passed for c in case.checks)
+    for role in ("tham_dinh", "khach_hang", "agent"):
+        with pytest.raises(Rejected, match="needs role rm"):
+            case.fire("ask", "someone", role, question="?", answer=good, model=ASSISTANT)
+    name = sme1091.data.case["ten_doanh_nghiep"]
+    with pytest.raises(Rejected, match="business name"):
+        case.fire("ask", "rm-01", "rm", question=f"{name} cần bao nhiêu?", answer=good, model=ASSISTANT)
+    case.fire("approve", "rm-01", "rm")
+    case.fire("ask", "rm-01", "rm", question="Tóm tắt lại?", answer=good, model=ASSISTANT)
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert rebuilt.state == APPROVED and stored(rebuilt.log) == stored(case.log)
+    # A logged answer whose checks would come out differently today does not replay.
+    log = stored(case.log)
+    i = next(n for n, e in enumerate(log) if e.event == "ask" and e.accepted)
+    log[i] = replace(log[i], detail={**log[i].detail, "answer": bad})
+    with pytest.raises(ValueError, match="did not reproduce"):
+        AdvisoryCase.replay("SME1091", log, lambda: sme1091)
+
+
+def test_no_question_is_asked_before_the_engine_ran_or_after_closing(sme1091):
+    case = AdvisoryCase("SME1091")
+    with pytest.raises(Rejected, match="not allowed"):
+        case.fire("ask", "rm-01", "rm", question="?", answer="", model=ASSISTANT)
+    case = computed_case(sme1091)
+    submit(case, SME1091_DRAFT)
+    case.fire("close", "rm-01", "rm", reason="Khách hàng rút yêu cầu.")
+    with pytest.raises(Rejected, match="not allowed"):
+        case.fire("ask", "rm-01", "rm", question="?", answer="", model=ASSISTANT)
