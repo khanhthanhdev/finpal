@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -118,12 +119,17 @@ def render(text: str, ledger: Ledger) -> str:
     return PLACEHOLDER.sub(lambda m: _format(resolve(ledger, m.group(1), m.group(2))), text)
 
 
-def _o01(draft: Draft, r: CaseResult) -> CheckResult:
-    """Every figure is a placeholder that resolves to a scalar in this case's ledger."""
+def _o01(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = ()) -> CheckResult:
+    """Every figure is a placeholder that resolves to a scalar in this case's ledger.
+
+    Only an assistant answer passes scenarios: the ledgers of the RM's what-if scenarios, which it
+    may cite too. A draft never does.
+    """
     bad = []
     for m in PLACEHOLDER.finditer(draft.text):
+        ledger = next((s for s in scenarios if m.group(1) in s), r.ledger)
         try:
-            value = resolve(r.ledger, m.group(1), m.group(2))
+            value = resolve(ledger, m.group(1), m.group(2))
         except KeyError:
             bad.append(m.group(0))
             continue
@@ -239,7 +245,8 @@ def check_draft(draft: Draft, result: CaseResult) -> list[CheckResult]:
 ANSWER_RULES = (_o01, _o04, _o06, _o08)
 
 
-def check_answer(text: str, result: CaseResult) -> list[CheckResult]:
+def check_answer(text: str, result: CaseResult, scenarios: Sequence[Ledger] = ()) -> list[CheckResult]:
+    """The answer rules; O01 also resolves placeholders in the scenario ledgers given."""
     d = result.decision
     answer = Draft(d.outcome, d.chosen.product_id if d.chosen else None, text)
-    return [rule(answer, result) for rule in ANSWER_RULES]
+    return [rule(answer, result, scenarios) if rule is _o01 else rule(answer, result) for rule in ANSWER_RULES]

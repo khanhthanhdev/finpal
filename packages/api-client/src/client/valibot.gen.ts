@@ -264,6 +264,38 @@ export const vSegment = v.object({
 });
 
 /**
+ * DraftView
+ */
+export const vDraftView = v.object({
+  outcome: v.string(),
+  product_id: v.nullable(v.string()),
+  text: v.string(),
+  segments: v.array(vSegment),
+  model: v.record(v.string(), v.unknown()),
+  from_template: v.boolean(),
+  edited_by_rm: v.boolean()
+});
+
+/**
+ * ScenarioView
+ *
+ * A what-if the assistant ran for a question: the engine's N01 or N02 rerun on the RM's
+ * assumptions, in a ledger of its own. For the RM only; it changes no conclusion.
+ */
+export const vScenarioView = v.object({
+  number: v.pipe(v.number(), v.integer()),
+  rule_id: v.string(),
+  evidence_id: v.string(),
+  document: v.string(),
+  extension_days: v.nullable(v.pipe(v.number(), v.integer())),
+  share_pct: v.string(),
+  discount_annual_pct: v.nullable(v.string()),
+  need_before: vSegment,
+  need_after: vSegment,
+  cost: v.nullable(vSegment)
+});
+
+/**
  * AnswerView
  *
  * One RM question to the assistant and its answer, as the ask event logged them.
@@ -277,7 +309,8 @@ export const vAnswerView = v.object({
   text: v.nullable(v.string()),
   segments: v.array(vSegment),
   checks: v.array(vCheckView),
-  model: v.record(v.string(), v.unknown())
+  model: v.record(v.string(), v.unknown()),
+  scenarios: v.array(vScenarioView)
 });
 
 /**
@@ -286,19 +319,6 @@ export const vAnswerView = v.object({
 export const vAskResult = v.object({
   answer: vAnswerView,
   conversation: v.array(vAnswerView)
-});
-
-/**
- * DraftView
- */
-export const vDraftView = v.object({
-  outcome: v.string(),
-  product_id: v.nullable(v.string()),
-  text: v.string(),
-  segments: v.array(vSegment),
-  model: v.record(v.string(), v.unknown()),
-  from_template: v.boolean(),
-  edited_by_rm: v.boolean()
 });
 
 /**

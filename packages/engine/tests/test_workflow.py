@@ -273,6 +273,46 @@ def test_the_rm_asks_without_moving_the_case_and_the_replay_rechecks_the_logged_
         AdvisoryCase.replay("SME1091", log, lambda: sme1091)
 
 
+def test_a_scenario_is_logged_before_its_ask_and_the_replay_recomputes_it(sme1091):
+    case = computed_case(sme1091)
+    submit(case, SME1091_DRAFT)
+    assert case.fire("run_scenario", "rm-01", "rm", rule="N01", extension_days=60) == IN_REVIEW
+    answer = (
+        "Nếu được gia hạn {{EV-SME1091-S1-N01.extension_days}} ngày, nhu cầu vốn đi từ "
+        "{{EV-SME1091-C04.need}} còn {{EV-SME1091-S1-N01.need_after}} đồng."
+    )
+    case.fire("ask", "rm-01", "rm", question="Nếu gia hạn?", answer=answer, model=ASSISTANT, scenarios=[1])
+    run, asked = case.log[-2], case.log[-1]
+    assert run.event == "run_scenario" and run.evidence_ids == ("EV-SME1091-S1-N01",)
+    assert run.detail["assumptions"] == {"extension_days": 60, "share_pct": "100"}
+    assert asked.detail["passed"] and asked.detail["scenarios"] == [1]
+    assert asked.evidence_ids == ("EV-SME1091-S1-N01", "EV-SME1091-C04")
+    # The draft, its checks and what the customer reads are untouched.
+    assert case.draft == SME1091_DRAFT and all(c.passed for c in case.checks)
+    for role in ("tham_dinh", "khach_hang", "agent"):
+        with pytest.raises(Rejected, match="needs role rm"):
+            case.fire("run_scenario", "someone", role, rule="N01", extension_days=60)
+    with pytest.raises(Rejected, match="between 1 and 90"):
+        case.fire("run_scenario", "rm-01", "rm", rule="N01", extension_days=120)
+    with pytest.raises(Rejected, match="no scenarios"):
+        case.fire("ask", "rm-01", "rm", question="?", answer=answer, model=ASSISTANT, scenarios=[2])
+    case.fire("approve", "rm-01", "rm")
+    assert "S1" not in json.dumps(case.customer_view())
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert stored(rebuilt.log) == stored(case.log) and rebuilt.scenarios[0].evidence == "EV-SME1091-S1-N01"
+    # A stored scenario output the engine no longer computes does not replay.
+    log = stored(case.log)
+    i = next(n for n, e in enumerate(log) if e.event == "run_scenario" and e.accepted)
+    log[i] = replace(log[i], detail={**log[i].detail, "output": {**log[i].detail["output"], "need_after": 1}})
+    with pytest.raises(ValueError, match="did not reproduce"):
+        AdvisoryCase.replay("SME1091", log, lambda: sme1091)
+    # Without its run_scenario entry, the ask names a scenario the case does not hold.
+    log = [e for e in stored(case.log) if e.event != "run_scenario"]
+    with pytest.raises(Rejected, match="no scenarios"):
+        AdvisoryCase.replay("SME1091", log, lambda: sme1091)
+
+
 def test_no_question_is_asked_before_the_engine_ran_or_after_closing(sme1091):
     case = AdvisoryCase("SME1091")
     with pytest.raises(Rejected, match="not allowed"):

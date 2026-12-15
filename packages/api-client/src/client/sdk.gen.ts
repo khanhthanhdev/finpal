@@ -246,7 +246,9 @@ export const reopenCase = <ThrowOnError extends boolean = false>(options: Option
  * The RM asks the assistant about the engine's results. The answer is logged with its checks;
  * one that fails them is withheld and the RM gets the failed checks instead.
  *
- * As with drafting, the model is called outside _lock.
+ * As with drafting, the model is called outside _lock. What-if scenarios the assistant runs are
+ * computed by the engine on the immutable result, then logged as run_scenario events, each
+ * recomputed by the state machine from its assumptions, just before the ask that used them.
  */
 export const askAssistant = <ThrowOnError extends boolean = false>(options: Options<AskAssistantData, ThrowOnError>): RequestResult<AskAssistantResponses, AskAssistantErrors, ThrowOnError> => (options.client ?? client).post<AskAssistantResponses, AskAssistantErrors, ThrowOnError>({
   requestValidator: async (data) => await v.parseAsync(v.object({

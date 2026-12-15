@@ -2,7 +2,7 @@
 examples in samples/vi_du_tinh_huong.md, and values computed by hand from the data."""
 
 import csv
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -11,6 +11,7 @@ import pytest
 from engine import DataStore, evaluate, evaluate_case
 from engine.data import CaseData, Week
 from engine.decision import structural_blocks
+from engine.scenarios import ScenarioRefused, run_scenario
 
 ROOT = Path(__file__).resolve().parents[3]
 PRACTICE = ROOT / "practice_set"
@@ -421,6 +422,55 @@ def test_early_collection_of_confirmed_invoice_closes_the_need_cheaper_than_fact
     assert a.need_after == _need_with_shift(r.cash, a.amount, 3, 10) == 0
     factoring = next(o for o in r.offers if o.product_id == "P-VPB-FACT")
     assert a.cost < factoring.cost
+
+
+def test_a_scenario_reruns_n01_with_the_rms_extension_in_its_own_ledger(results):
+    # SME0009 with 60 days instead of 30: bill AP-SME0009-0037 moves from 25 Dec to 23 Feb, in
+    # week 12 (18-24 Feb), so weeks 4 to 11 rise by 5,779,504,000. The lowest balance is then
+    # week 13's -4,285,951,000 from the forecast; with the 345,848,000 buffer the need is
+    # 4,631,799,000, rounded up to 4,632,000,000.
+    r = results["SME0009"]
+    records, actions, decision = [asdict(e) for e in r.ledger.records()], list(r.actions), r.decision
+    s = run_scenario(r, 1, "N01", extension_days=60)
+    out = s.ledger[s.evidence].output
+    assert s.evidence == "EV-SME0009-S1-N01" and s.evidence not in r.ledger
+    assert (out["document"], out["to_date"]) == ("AP-SME0009-0037", "2027-02-23")
+    assert out["need_after"] == _need_with_shift(r.cash, 5_779_504_000, 4, 11) == 4_632_000_000
+    assert out["need_reduction"] == r.cash.need - 4_632_000_000
+    inputs = s.ledger[s.evidence].inputs
+    assert inputs["scenario.extension_days"] == 60 and "params.SUPPLIER_EXTENSION_DAYS" not in inputs
+    assert s.assumptions == {"extension_days": 60, "share_pct": "100"}
+    # The case's own ledger, actions and decision are as they were.
+    assert [asdict(e) for e in r.ledger.records()] == records and r.actions == actions and r.decision is decision
+    assert _action(r, "N01").need_after == 4_806_000_000
+
+
+def test_a_scenario_reruns_n02_with_a_share_and_a_discount(results):
+    # Half of AR-SME1091-0061 collected 56 days early at 8% a year: 2,759,500,000 x 0.08 x 56 / 365.
+    r = results["SME1091"]
+    s = run_scenario(r, 2, "N02", share_pct="50", discount_annual_pct=Decimal(8))
+    out = s.ledger[s.evidence].output
+    assert s.evidence == "EV-SME1091-S2-N02" and out["document"] == "AR-SME1091-0061"
+    assert (out["amount"], out["cost"]) == (2_759_500_000, 33_870_027)
+    assert out["need_after"] == _need_with_shift(r.cash, 2_759_500_000, 3, 10)
+    assert s.assumptions == {"share_pct": "50", "discount_annual_pct": "8"}
+
+
+@pytest.mark.parametrize(
+    ("sme_id", "rule", "assumptions", "reason"),
+    [
+        ("SME0009", "N01", {"extension_days": 91}, "between 1 and 90"),
+        ("SME0009", "N01", {"extension_days": 0}, "between 1 and 90"),
+        ("SME0009", "N01", {"share_pct": 5}, "between 10 and 100"),
+        ("SME1091", "N02", {"discount_annual_pct": 40}, "between 0 and 36"),
+        ("SME1091", "N02", {"extension_days": 60}, "N01 only"),
+        ("SME0009", "N02", {}, "no N02 action"),
+        ("SME0009", "D05", {}, "N01 or N02"),
+    ],
+)
+def test_a_scenario_out_of_range_or_without_its_action_is_refused(results, sme_id, rule, assumptions, reason):
+    with pytest.raises(ScenarioRefused, match=reason):
+        run_scenario(results[sme_id], 1, rule, **assumptions)
 
 
 def test_loss_making_case_gets_the_monthly_gap_to_close_instead(results):

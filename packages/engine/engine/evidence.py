@@ -27,9 +27,12 @@ class Evidence:
 
 
 class Ledger:
-    def __init__(self, case_id: str, data_date: str):
+    def __init__(self, case_id: str, data_date: str, scope: str | None = None):
+        """scope names a ledger apart from the case's own, such as what-if scenario S1, whose ids
+        then read EV-<case>-S1-<rule>."""
         self.case_id = case_id
         self.data_date = data_date
+        self.scope = scope
         self._records: dict[str, Evidence] = {}
 
     def add(
@@ -42,7 +45,7 @@ class Ledger:
         passed: bool | None = None,
         fix_hint: str | None = None,
     ) -> str:
-        evidence_id = "-".join(part for part in ("EV", self.case_id, rule_id, subject) if part)
+        evidence_id = "-".join(part for part in ("EV", self.case_id, self.scope, rule_id, subject) if part)
         if evidence_id in self._records:
             raise ValueError(f"duplicate evidence {evidence_id}")
         self._records[evidence_id] = Evidence(

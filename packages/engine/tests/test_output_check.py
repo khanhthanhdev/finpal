@@ -4,7 +4,8 @@ from dataclasses import replace
 
 import pytest
 from engine import DataStore, evaluate_case
-from engine.output_check import Draft, check_draft, render
+from engine.output_check import Draft, check_answer, check_draft, render
+from engine.scenarios import run_scenario
 
 FACT = "P-VPB-FACT"
 SME1091_TEXT = (
@@ -45,6 +46,15 @@ def test_valid_draft_passes_every_rule(sme1091):
     assert failed(SME1091_DRAFT, sme1091) == set()
     negated = SME1091_TEXT + " Tiền vay trả thẳng nhà cung cấp và không dùng để trả dư nợ hiện hữu."
     assert failed(replace(SME1091_DRAFT, text=negated), sme1091) == set()
+
+
+def test_an_answer_may_cite_a_scenario_but_a_draft_never_does(sme1091):
+    s = run_scenario(sme1091, 1, "N01", extension_days=60)
+    sentence = " Nếu được gia hạn thêm, nhu cầu còn {{" + s.evidence + ".need_after}}."
+    assert failed(replace(SME1091_DRAFT, text=SME1091_TEXT + sentence), sme1091) == {"O01"}
+    checks = {c.rule_id: c.passed for c in check_answer(sentence, sme1091, [s.ledger])}
+    assert checks == {"O01": True, "O04": True, "O06": True, "O08": True}
+    assert not next(c for c in check_answer(sentence, sme1091) if c.rule_id == "O01").passed
 
 
 def test_render_fills_figures_from_the_ledger(sme1091):

@@ -284,7 +284,9 @@ export const reopenCaseMutation = (options?: Partial<Options<ReopenCaseData>>): 
  * The RM asks the assistant about the engine's results. The answer is logged with its checks;
  * one that fails them is withheld and the RM gets the failed checks instead.
  *
- * As with drafting, the model is called outside _lock.
+ * As with drafting, the model is called outside _lock. What-if scenarios the assistant runs are
+ * computed by the engine on the immutable result, then logged as run_scenario events, each
+ * recomputed by the state machine from its assumptions, just before the ask that used them.
  */
 export const askAssistantMutation = (options?: Partial<Options<AskAssistantData>>): UseMutationOptions<AskAssistantResponse, AskAssistantError, Options<AskAssistantData>> => {
   const mutationOptions: UseMutationOptions<AskAssistantResponse, AskAssistantError, Options<AskAssistantData>> = {

@@ -19,13 +19,14 @@ from engine import CaseResult, DataStore, evaluate_case
 from engine.data import num
 from engine.evidence import Ledger
 from engine.output_check import PLACEHOLDER, Draft, render
+from engine.scenarios import Scenario
 from engine.workflow import APPROVED, COMPUTED, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from pydantic_ai import AgentRunError
 
 from .agent import template_draft, write_draft
-from .assistant import answer_question, mask_question
+from .assistant import AskDeps, answer_question, mask_question
 from .settings import settings
 from .store import CaseStore
 from .users import DemoUser, current_user
@@ -231,6 +232,22 @@ class CustomerAdvice(BaseModel):
     notice: str
 
 
+class ScenarioView(BaseModel):
+    """A what-if the assistant ran for a question: the engine's N01 or N02 rerun on the RM's
+    assumptions, in a ledger of its own. For the RM only; it changes no conclusion."""
+
+    number: int  # S<number> in its evidence ids
+    rule_id: str
+    evidence_id: str
+    document: str
+    extension_days: int | None  # N01
+    share_pct: str  # percent of the document moved
+    discount_annual_pct: str | None  # N02
+    need_before: Segment  # the case's C04 need
+    need_after: Segment
+    cost: Segment | None  # N02's discount cost
+
+
 class AnswerView(BaseModel):
     """One RM question to the assistant and its answer, as the ask event logged them."""
 
@@ -243,6 +260,7 @@ class AnswerView(BaseModel):
     segments: list[Segment]  # empty when withheld
     checks: list[CheckView]  # O01, O04, O06 and O08
     model: dict[str, Any]  # name, parameters, prompt_version and usage
+    scenarios: list[ScenarioView]  # the what-ifs run for this question, shown even when the text is withheld
 
 
 class Question(BaseModel):
@@ -426,6 +444,7 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
 def _conversation(case: AdvisoryCase) -> list[AnswerView]:
     """The accepted ask events; an answer that failed its checks is shown as its failed checks only."""
     out = []
+    ledgers = [case.result.ledger, *(s.ledger for s in case.scenarios)] if case.result else []
     for e in case.log:
         if e.event != "ask" or not e.accepted:
             continue
@@ -438,12 +457,34 @@ def _conversation(case: AdvisoryCase) -> list[AnswerView]:
                 question=d["question"],
                 passed=passed,
                 text=d["answer"] if passed else None,
-                segments=_segments(d["answer"], case.result.ledger) if passed else [],
+                segments=_segments(d["answer"], *ledgers) if passed else [],
                 checks=[CheckView(**c) for c in d["checks"]],
                 model=_plain(d["model"]),
+                scenarios=[_scenario(case, case.scenarios[n - 1]) for n in d["scenarios"]],
             )
         )
     return out
+
+
+def _scenario(case: AdvisoryCase, s: Scenario) -> ScenarioView:
+    """A scenario as the engine computed it; the figures are its evidence, rendered."""
+    c04 = case.result.cash.evidence["C04"]
+
+    def chip(evidence_id: str, ledger: Ledger, path: str) -> Segment:
+        return Segment(text=render("{{" + f"{evidence_id}.{path}" + "}}", ledger), evidence_id=evidence_id)
+
+    return ScenarioView(
+        number=s.number,
+        rule_id=s.rule_id,
+        evidence_id=s.evidence,
+        document=s.action.document,
+        extension_days=s.assumptions.get("extension_days"),
+        share_pct=s.assumptions["share_pct"],
+        discount_annual_pct=s.assumptions.get("discount_annual_pct"),
+        need_before=chip(c04, case.result.ledger, "need"),
+        need_after=chip(s.evidence, s.ledger, "need_after"),
+        cost=chip(s.evidence, s.ledger, "cost") if s.rule_id == "N02" else None,
+    )
 
 
 def _customer_advice(case: AdvisoryCase) -> CustomerAdvice:
@@ -549,13 +590,15 @@ def _evaluation(r: CaseResult) -> EvaluationView:
     )
 
 
-def _segments(text: str, ledger: Ledger) -> list[Segment]:
+def _segments(text: str, ledger: Ledger, *scenarios: Ledger) -> list[Segment]:
+    """The text in runs and placeholders; an assistant answer may also cite scenario ledgers."""
     out, pos = [], 0
     for m in PLACEHOLDER.finditer(text):
         if m.start() > pos:
             out.append(Segment(text=text[pos : m.start()]))
         try:
-            out.append(Segment(text=render(m.group(0), ledger), evidence_id=m.group(1)))
+            source = next((s for s in scenarios if m.group(1) in s), ledger)
+            out.append(Segment(text=render(m.group(0), source), evidence_id=m.group(1)))
         except KeyError:  # a draft that failed O01 can hold a placeholder with no record
             out.append(Segment(text=m.group(0)))
         pos = m.end()
@@ -671,7 +714,9 @@ def ask_assistant(sme_id: str, body: Question, user: User) -> AskResult:
     """The RM asks the assistant about the engine's results. The answer is logged with its checks;
     one that fails them is withheld and the RM gets the failed checks instead.
 
-    As with drafting, the model is called outside _lock."""
+    As with drafting, the model is called outside _lock. What-if scenarios the assistant runs are
+    computed by the engine on the immutable result, then logged as run_scenario events, each
+    recomputed by the state machine from its assumptions, just before the ask that used them."""
     with _changing(sme_id, user) as case:
         allowed = TRANSITIONS.get((case.state, "ask"))
         if allowed is None or allowed[0] != user.role:
@@ -679,15 +724,19 @@ def ask_assistant(sme_id: str, body: Question, user: User) -> AskResult:
             case.fire("ask", actor=user.id, role=user.role, question="", answer="", model={})
         result = case.result
         question = mask_question(body.question, result)
+        deps = AskDeps(result, list(case.scenarios))
     try:
-        text, model = answer_question(result, question)  # the engine's result is immutable, safe to read unlocked
+        text, model = answer_question(deps, question)  # the engine's result is immutable, safe to read unlocked
     except AgentRunError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the assistant model failed: {e}") from e
     with _changing(sme_id, user) as now:
-        if now is not case or now.result is not result:
+        if now is not case or now.result is not result or len(now.scenarios) != deps.held:
             raise HTTPException(status.HTTP_409_CONFLICT, "the case changed while the assistant answered; ask again")
-        # Another request may have moved the case on; the state machine decides whether ask still fits.
-        now.fire("ask", actor=user.id, role=user.role, question=question, answer=text, model=model)
+        # Another request may have moved the case on; the state machine decides whether these still fit.
+        for s in deps.new_scenarios:
+            now.fire("run_scenario", actor=user.id, role=user.role, rule=s.rule_id, **s.assumptions)
+        numbers = [s.number for s in deps.new_scenarios]
+        now.fire("ask", actor=user.id, role=user.role, question=question, answer=text, model=model, scenarios=numbers)
         conversation = _conversation(now)
     return AskResult(answer=conversation[-1], conversation=conversation)
 
@@ -696,9 +745,12 @@ def ask_assistant(sme_id: str, body: Question, user: User) -> AskResult:
 def get_evidence(sme_id: str, evidence_id: str, user: User) -> EvidenceView:
     _staff_only(user)
     case = _open(sme_id, user)
-    if case.result is None or evidence_id not in case.result.ledger:
+    # The case's own evidence, or a what-if scenario's (staff only, like this route).
+    ledgers = [case.result.ledger, *(s.ledger for s in case.scenarios)] if case.result else []
+    ledger = next((x for x in ledgers if evidence_id in x), None)
+    if ledger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"no evidence {evidence_id}")
-    return EvidenceView(**_plain(asdict(case.result.ledger[evidence_id])))
+    return EvidenceView(**_plain(asdict(ledger[evidence_id])))
 
 
 @router.get("/{sme_id}/audit")

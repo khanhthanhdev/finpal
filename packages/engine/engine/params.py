@@ -8,7 +8,7 @@ rationale for each one.
 
 from decimal import Decimal
 
-RULE_SET_VERSION = "0.4.0"
+RULE_SET_VERSION = "0.4.1"
 
 # C03: safety buffer = max(BUFFER_DAYS/30 of monthly operating cost, BUFFER_FLOOR_VND).
 BUFFER_DAYS = 14
@@ -101,6 +101,19 @@ SUPPLIER_EXTENSION_DAYS = 30
 # N02: annualised discount a buyer takes for paying a confirmed invoice early. 6% is the top
 # of the 3-6% range C2FO states for early-payment discounts (c2fo.com, read 2026-12-10).
 EARLY_PAYMENT_DISCOUNT_ANNUAL = Decimal("0.06")
+
+# What-if scenarios (engine.scenarios): the RM reruns N01 or N02, on the document the engine
+# picked, with assumptions of their own. They never change the decision; these ranges only keep
+# an assumption within what a counterparty could plausibly agree to. Inclusive bounds.
+# Days a supplier extends the bill: up to 90, the longest trade credit term commonly granted to
+# SMEs; a longer delay is a loan from the supplier, not an extension of the bill (team assumption).
+SCENARIO_EXTENSION_DAYS = (1, 90)
+# Percent of the document deferred or collected early: at most the whole document, and at least
+# 10%, the team's smallest part worth asking a counterparty for (team assumption).
+SCENARIO_SHARE_PCT = (Decimal(10), Decimal(100))
+# Annualised early-payment discount in percent: from none up to 36%, about what the steepest
+# common term, "2/10 net 30" (2% for paying 20 days early), comes to over a year.
+SCENARIO_DISCOUNT_ANNUAL_PCT = (Decimal(0), Decimal(36))
 
 # Workflow: after this many model drafts fail the O rules, the template drafts once; if it fails
 # too, the RM gets the engine's tables alone.

@@ -92,6 +92,10 @@ export type AnswerView = {
   model: {
     [key: string]: unknown;
   };
+  /**
+   * Scenarios
+   */
+  scenarios: Array<ScenarioView>;
 };
 
 /**
@@ -795,6 +799,46 @@ export type Return = {
    * Comment
    */
   comment: string;
+};
+
+/**
+ * ScenarioView
+ *
+ * A what-if the assistant ran for a question: the engine's N01 or N02 rerun on the RM's
+ * assumptions, in a ledger of its own. For the RM only; it changes no conclusion.
+ */
+export type ScenarioView = {
+  /**
+   * Number
+   */
+  number: number;
+  /**
+   * Rule Id
+   */
+  rule_id: string;
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
+  /**
+   * Document
+   */
+  document: string;
+  /**
+   * Extension Days
+   */
+  extension_days: number | null;
+  /**
+   * Share Pct
+   */
+  share_pct: string;
+  /**
+   * Discount Annual Pct
+   */
+  discount_annual_pct: string | null;
+  need_before: Segment;
+  need_after: Segment;
+  cost: Segment | null;
 };
 
 /**

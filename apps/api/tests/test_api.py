@@ -134,7 +134,13 @@ def test_the_rm_sees_each_negative_stretch_as_c02_reports_it(client, sme_id):
 def test_the_agent_drafts_and_the_draft_reaches_rm_review(client, sme_id):
     sign_in(client, "rm-01")
     case = client.post(f"/api/cases/{sme_id}/consent", json=CONSENT).json()
-    assert case["state"] == "cho_duyet" and case["allowed_events"] == ["approve", "return", "close", "ask"]
+    assert case["state"] == "cho_duyet" and case["allowed_events"] == [
+        "approve",
+        "return",
+        "close",
+        "ask",
+        "run_scenario",
+    ]
     assert case["checks"] and all(c["passed"] for c in case["checks"]) and not case["tables_only"]
     draft = case["draft"]
     result = evaluate_case(DataStore(), sme_id)
@@ -349,7 +355,7 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves(client):
     assert client.post("/api/cases/SME0009/approve", json={}).status_code == 409
     sign_in(client, "rm-01")
     approved = client.post("/api/cases/SME0009/approve", json={}).json()
-    assert approved["state"] == "da_duyet" and approved["allowed_events"] == ["reopen", "ask"]
+    assert approved["state"] == "da_duyet" and approved["allowed_events"] == ["reopen", "ask", "run_scenario"]
     assert approved["draft"]["edited_by_rm"] is False
 
     sign_in(client, "kh-sme0009")
@@ -664,6 +670,60 @@ def test_a_restart_rebuilds_the_conversation(client):
     restart()
     after = client.get("/api/cases/SME1091").json()
     assert after["state"] == "da_duyet" and after["conversation"] == before and len(before) == 2
+
+
+def test_a_what_if_question_gets_a_scenario_the_customer_never_sees_and_a_restart_rebuilds(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    before = client.get("/api/cases/SME0009").json()
+    r = client.post("/api/cases/SME0009/ask", json={"question": "Nếu nhà cung cấp gia hạn 60 ngày thì sao?"})
+    assert r.status_code == 200
+    answer = r.json()["answer"]
+    assert answer["passed"]
+    chips = {s["evidence_id"] for s in answer["segments"] if s["evidence_id"]}
+    assert {"EV-SME0009-S1-N01", "EV-SME0009-C04"} <= chips
+    shown = "".join(s["text"] for s in answer["segments"])
+    assert "4.632.000.000" in shown and "5.306.000.000" in shown and "60" in shown
+    [sc] = answer["scenarios"]
+    assert (sc["number"], sc["rule_id"], sc["evidence_id"], sc["document"]) == (
+        1,
+        "N01",
+        "EV-SME0009-S1-N01",
+        "AP-SME0009-0037",
+    )
+    assert (sc["extension_days"], sc["share_pct"], sc["discount_annual_pct"], sc["cost"]) == (60, "100", None, None)
+    assert sc["need_before"] == {"text": "5.306.000.000", "evidence_id": "EV-SME0009-C04"}
+    assert sc["need_after"] == {"text": "4.632.000.000", "evidence_id": "EV-SME0009-S1-N01"}
+    assert client.get("/api/cases/SME0009/evidence/EV-SME0009-S1-N01").json()["output"]["need_after"] == 4_632_000_000
+    log = client.get("/api/cases/SME0009/audit").json()
+    assert [(e["event"], e["role"], e["to_state"]) for e in log[-2:]] == [
+        ("run_scenario", "rm", "cho_duyet"),
+        ("ask", "rm", "cho_duyet"),
+    ]
+    assert log[-2]["detail"]["assumptions"] == {"extension_days": 60, "share_pct": "100"}
+    assert log[-1]["detail"]["scenarios"] == [1]
+    # The draft, the engine's tables and the decision are as before the scenario.
+    after = client.get("/api/cases/SME0009").json()
+    for key in ("draft", "evaluation", "cash", "checks"):
+        assert after[key] == before[key]
+    client.post("/api/cases/SME0009/approve", json={})
+    sign_in(client, "kh-sme0009")
+    customer = client.get("/api/cases/SME0009").json()
+    assert customer["conversation"] == [] and "4.632.000.000" not in json.dumps(customer)
+    assert client.get("/api/cases/SME0009/evidence/EV-SME0009-S1-N01").status_code == 403
+    sign_in(client, "rm-01")
+    conversation = client.get("/api/cases/SME0009").json()["conversation"]
+    restart()
+    assert client.get("/api/cases/SME0009").json()["conversation"] == conversation
+
+
+def test_an_out_of_range_what_if_is_refused_and_logs_no_scenario(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    answer = client.post("/api/cases/SME0009/ask", json={"question": "Nếu gia hạn 200 ngày?"}).json()["answer"]
+    assert answer["passed"] and answer["scenarios"] == []
+    assert "Engine không chạy được kịch bản" in answer["text"]
+    assert [e["event"] for e in client.get("/api/cases/SME0009/audit").json()][-2:] == ["check_passed", "ask"]
 
 
 def test_a_model_outage_while_answering_is_a_502_and_logs_nothing(client, monkeypatch):

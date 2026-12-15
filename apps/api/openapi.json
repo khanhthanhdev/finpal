@@ -538,7 +538,7 @@
           "cases"
         ],
         "summary": "Ask Assistant",
-        "description": "The RM asks the assistant about the engine's results. The answer is logged with its checks;\none that fails them is withheld and the RM gets the failed checks instead.\n\nAs with drafting, the model is called outside _lock.",
+        "description": "The RM asks the assistant about the engine's results. The answer is logged with its checks;\none that fails them is withheld and the RM gets the failed checks instead.\n\nAs with drafting, the model is called outside _lock. What-if scenarios the assistant runs are\ncomputed by the engine on the immutable result, then logged as run_scenario events, each\nrecomputed by the state machine from its assumptions, just before the ask that used them.",
         "operationId": "ask_assistant",
         "parameters": [
           {
@@ -853,6 +853,13 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Model"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioView"
+            },
+            "type": "array",
+            "title": "Scenarios"
           }
         },
         "type": "object",
@@ -865,7 +872,8 @@
           "text",
           "segments",
           "checks",
-          "model"
+          "model",
+          "scenarios"
         ],
         "title": "AnswerView",
         "description": "One RM question to the assistant and its answer, as the ask event logged them."
@@ -1984,6 +1992,83 @@
           "comment"
         ],
         "title": "Return"
+      },
+      "ScenarioView": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "document": {
+            "type": "string",
+            "title": "Document"
+          },
+          "extension_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extension Days"
+          },
+          "share_pct": {
+            "type": "string",
+            "title": "Share Pct"
+          },
+          "discount_annual_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Annual Pct"
+          },
+          "need_before": {
+            "$ref": "#/components/schemas/Segment"
+          },
+          "need_after": {
+            "$ref": "#/components/schemas/Segment"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Segment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "rule_id",
+          "evidence_id",
+          "document",
+          "extension_days",
+          "share_pct",
+          "discount_annual_pct",
+          "need_before",
+          "need_after",
+          "cost"
+        ],
+        "title": "ScenarioView",
+        "description": "A what-if the assistant ran for a question: the engine's N01 or N02 rerun on the RM's\nassumptions, in a ledger of its own. For the RM only; it changes no conclusion."
       },
       "Segment": {
         "properties": {

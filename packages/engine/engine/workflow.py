@@ -3,7 +3,8 @@
 TRANSITIONS is the only definition of who may do what in which state. An event outside it,
 from the wrong role, or failing its guard is rejected and still logged. The model drafts in
 one transition only, submit_draft, which the template takes over once the model's drafts keep
-failing; its other event, ask, answers an RM question and leaves the case where it is. Only the
+failing; its other event, ask, answers an RM question and leaves the case where it is, as does
+run_scenario, a what-if the engine computes for that question in a ledger of its own. Only the
 rm role can reach approved, and the customer view reads approved cases only. Nothing here
 lends, disburses or signs.
 """
@@ -18,6 +19,7 @@ from typing import Any
 
 from . import CaseResult, params
 from .output_check import PLACEHOLDER, CheckResult, Draft, check_answer, check_draft, render
+from .scenarios import Scenario, ScenarioRefused, run_scenario
 
 CREATED, CONSENTED, COMPUTED, DRAFTED, IN_REVIEW, APPROVED, CLOSED = (
     "moi_tao",
@@ -45,6 +47,11 @@ TRANSITIONS = {
     (COMPUTED, "ask"): ("rm", COMPUTED),
     (IN_REVIEW, "ask"): ("rm", IN_REVIEW),
     (APPROVED, "ask"): ("rm", APPROVED),
+    # A what-if the assistant ran for the RM's question, logged before that ask. RM only, and it
+    # changes nothing the customer, the draft or the decision reads.
+    (COMPUTED, "run_scenario"): ("rm", COMPUTED),
+    (IN_REVIEW, "run_scenario"): ("rm", IN_REVIEW),
+    (APPROVED, "run_scenario"): ("rm", APPROVED),
 }
 
 # The model name a template draft logs: deterministic text from the engine results, which drafts
@@ -93,6 +100,8 @@ class AdvisoryCase:
     failed_attempts: int = 0
     tables_only: bool = False
     approved_draft: Draft | None = None
+    # The RM's what-if scenarios, S1 first; for the RM only, so nothing else reads them.
+    scenarios: list[Scenario] = field(default_factory=list)
     _log: list[LogEntry] = field(default_factory=list)
 
     @property
@@ -157,9 +166,20 @@ class AdvisoryCase:
                 case.fire(e.event, e.actor, e.role, comment=d["comment"])
             elif e.event in ("close", "reopen"):
                 case.fire(e.event, e.actor, e.role, reason=d["reason"])
+            elif e.event == "run_scenario":
+                # Recomputed from the logged assumptions; its output must come out the same.
+                case.fire(e.event, e.actor, e.role, rule=d["rule"], **d["assumptions"])
             elif e.event == "ask":
                 # The logged answer, not a new one; its checks run again and must come out the same.
-                case.fire(e.event, e.actor, e.role, question=d["question"], answer=d["answer"], model=d["model"])
+                case.fire(
+                    e.event,
+                    e.actor,
+                    e.role,
+                    question=d["question"],
+                    answer=d["answer"],
+                    model=d["model"],
+                    scenarios=d["scenarios"],
+                )
             else:
                 raise ValueError(f"cannot replay event {e.event}")
         if [_comparable(e) for e in case.log] != [_comparable(e) for e in entries]:
@@ -276,24 +296,49 @@ class AdvisoryCase:
         self.approved_draft = None
         return "reopen", target, {"reason": reason}, ()
 
-    def _ask(self, target, *, question: str, answer: str, model: dict):
+    def _run_scenario(self, target, *, rule: str, **assumptions: Any):
+        number = len(self.scenarios) + 1
+        try:
+            scenario = run_scenario(self.result, number, rule, **assumptions)
+        except ScenarioRefused as e:
+            raise Rejected(f"scenario refused: {e}") from e
+        self.scenarios.append(scenario)
+        detail = {
+            "scenario": number,
+            "rule": rule,
+            "assumptions": scenario.assumptions,
+            "evidence_id": scenario.evidence,
+            "output": scenario.ledger[scenario.evidence].output,
+        }
+        return "run_scenario", target, detail, (scenario.evidence,)
+
+    def _ask(self, target, *, question: str, answer: str, model: dict, scenarios: Sequence[int] = ()):
+        """scenarios: the numbers of the what-ifs run for this question, logged just before it."""
         missing = {"name", "parameters", "prompt_version"} - model.keys()
         if missing:
             raise Rejected(f"model record lacks {sorted(missing)}")
         if not question.strip():
             raise Rejected("a question needs text")
+        unknown = [n for n in scenarios if not 1 <= n <= len(self.scenarios)]
+        if unknown:
+            raise Rejected(f"no scenarios {unknown} in this case")
         # The question is logged as it comes, so it must arrive masked.
         unmasked = next(c for c in check_answer(question, self.result) if c.rule_id == "O06")
         if not unmasked.passed:
             raise Rejected(f"the question holds {unmasked.detail}; mask it before asking")
         # The answer is logged whole for the audit; the RM reads it only when every check passed.
-        checks = check_answer(answer, self.result)
+        # Its figures may come from the case's ledger or from any of the RM's scenarios.
+        ledgers = [self.result.ledger, *(s.ledger for s in self.scenarios)]
+        checks = check_answer(answer, self.result, ledgers[1:])
         detail = {
             "question": question,
             "answer": answer,
             "model": model,
+            "scenarios": list(scenarios),
             "checks": [asdict(c) for c in checks],
             "passed": all(c.passed for c in checks),
         }
-        cited = dict.fromkeys(m.group(1) for m in PLACEHOLDER.finditer(answer) if m.group(1) in self.result.ledger)
+        cited = dict.fromkeys(
+            m.group(1) for m in PLACEHOLDER.finditer(answer) if any(m.group(1) in ledger for ledger in ledgers)
+        )
         return "ask", target, detail, tuple(cited)

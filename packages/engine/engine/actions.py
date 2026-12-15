@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
+from typing import Any
 
 from . import params
 from .cashflow import CashPosition, balance_path, need_for
@@ -50,8 +51,29 @@ def _need_after_move(
     return lowest, need_for(lowest, cash.buffer)
 
 
-def _supplier_deferral(data: CaseData, cash: CashPosition, ledger: Ledger) -> Action | None:
-    """N01: ask the supplier of the bill behind the shortage for more time."""
+def _share_of(amount: int, share: Decimal) -> int:
+    return int((Decimal(amount) * share).quantize(Decimal(1), ROUND_HALF_UP))
+
+
+def _method(name: str, value: Any, assumed: dict[str, Any] | None) -> dict[str, Any]:
+    """The inputs naming the method's assumptions: the parameter, or a what-if's assumptions as given."""
+    return {f"scenario.{k}": v for k, v in assumed.items()} if assumed is not None else {f"params.{name}": value}
+
+
+def _supplier_deferral(
+    data: CaseData,
+    cash: CashPosition,
+    ledger: Ledger,
+    days: int = params.SUPPLIER_EXTENSION_DAYS,
+    share: Decimal = Decimal(1),
+    assumed: dict[str, Any] | None = None,
+) -> Action | None:
+    """N01: ask the supplier of the bill behind the shortage for more time.
+
+    days and share (the part of the bill deferred) are the method's assumptions. A what-if
+    scenario (engine.scenarios) passes the RM's in assumed, as it logs them: they are then
+    recorded in inputs and output, and the result is recorded even when the need does not fall.
+    """
     outflows = [w.outflow for w in data.weeks]
     floor = min(outflows)
     due_by_trough = [
@@ -64,10 +86,11 @@ def _supplier_deferral(data: CaseData, cash: CashPosition, ledger: Ledger) -> Ac
         amount = bill["con_lai_vnd"]
         if outflows[week - 1] - floor < amount:
             return None
-        new_due = due + timedelta(days=params.SUPPLIER_EXTENSION_DAYS)
+        new_due = due + timedelta(days=days)
         new_week = _week_of(data, new_due)
-        lowest, need = _need_after_move(data, cash, "out", amount, week, new_week)
-        if need >= cash.need:
+        moved = _share_of(amount, share)
+        lowest, need = _need_after_move(data, cash, "out", moved, week, new_week)
+        if need >= cash.need and assumed is None:
             return None
         evidence = ledger.add(
             "N01",
@@ -77,26 +100,38 @@ def _supplier_deferral(data: CaseData, cash: CashPosition, ledger: Ledger) -> Ac
                 "accounts_payable.con_lai_vnd": amount,
                 f"weekly_cashflow_forecast.tuan_{week}.chi_ky_vong_vnd": outflows[week - 1],
                 "lowest_weekly_outflow": floor,
-                "params.SUPPLIER_EXTENSION_DAYS": params.SUPPLIER_EXTENSION_DAYS,
+                **_method("SUPPLIER_EXTENSION_DAYS", days, assumed),
                 f"{cash.evidence['C04']}.need": cash.need,
             },
             {
                 "document": bill["bill_id"],
                 "supplier": bill["supplier_id"],
-                "amount": amount,
+                "amount": moved,
                 "from_date": due.isoformat(),
                 "to_date": new_due.isoformat(),
                 "lowest_after": lowest,
                 "need_after": need,
                 "need_reduction": cash.need - need,
+                **(assumed or {}),
             },
         )
-        return Action("N01", bill["bill_id"], bill["supplier_id"], amount, due, new_due, None, need, evidence)
+        return Action("N01", bill["bill_id"], bill["supplier_id"], moved, due, new_due, None, need, evidence)
     return None
 
 
-def _early_collection(data: CaseData, cash: CashPosition, ledger: Ledger) -> Action | None:
-    """N02: ask the buyer of a confirmed invoice due after the shortage begins to pay early."""
+def _early_collection(
+    data: CaseData,
+    cash: CashPosition,
+    ledger: Ledger,
+    share: Decimal = Decimal(1),
+    rate: Decimal = params.EARLY_PAYMENT_DISCOUNT_ANNUAL,
+    assumed: dict[str, Any] | None = None,
+) -> Action | None:
+    """N02: ask the buyer of a confirmed invoice due after the shortage begins to pay early.
+
+    share (the part of the invoice collected early) and rate (the annual discount) are the
+    method's assumptions; assumed works as in N01.
+    """
     inflows = [w.inflow for w in data.weeks]
     floor = min(inflows)
     start_week = cash.first_below_buffer_week
@@ -114,12 +149,12 @@ def _early_collection(data: CaseData, cash: CashPosition, ledger: Ledger) -> Act
         amount = invoice["con_lai_vnd"]
         if inflows[week - 1] - floor < amount:
             return None
-        lowest, need = _need_after_move(data, cash, "in", amount, week, start_week)
-        if need >= cash.need:
+        moved = _share_of(amount, share)
+        lowest, need = _need_after_move(data, cash, "in", moved, week, start_week)
+        if need >= cash.need and assumed is None:
             return None
         days = (expected - target).days
-        rate = params.EARLY_PAYMENT_DISCOUNT_ANNUAL
-        cost = int((Decimal(amount) * rate * days / 365).quantize(Decimal(1), ROUND_HALF_UP))
+        cost = int((Decimal(moved) * rate * days / 365).quantize(Decimal(1), ROUND_HALF_UP))
         evidence = ledger.add(
             "N02",
             {
@@ -131,13 +166,13 @@ def _early_collection(data: CaseData, cash: CashPosition, ledger: Ledger) -> Act
                 f"weekly_cashflow_forecast.tuan_{week}.thu_ky_vong_vnd": inflows[week - 1],
                 "lowest_weekly_inflow": floor,
                 f"{cash.evidence['C04']}.first_below_buffer_week": start_week,
-                "params.EARLY_PAYMENT_DISCOUNT_ANNUAL": str(rate),
+                **_method("EARLY_PAYMENT_DISCOUNT_ANNUAL", str(rate), assumed),
             },
             {
                 "document": invoice["invoice_id"],
                 "customer": invoice["customer_id"],
                 "anchor_customer": invoice["la_anchor"] == "1",
-                "amount": amount,
+                "amount": moved,
                 "from_date": expected.isoformat(),
                 "to_date": target.isoformat(),
                 "days_earlier": days,
@@ -145,10 +180,11 @@ def _early_collection(data: CaseData, cash: CashPosition, ledger: Ledger) -> Act
                 "lowest_after": lowest,
                 "need_after": need,
                 "need_reduction": cash.need - need,
+                **(assumed or {}),
             },
         )
         return Action(
-            "N02", invoice["invoice_id"], invoice["customer_id"], amount, expected, target, cost, need, evidence
+            "N02", invoice["invoice_id"], invoice["customer_id"], moved, expected, target, cost, need, evidence
         )
     return None
 

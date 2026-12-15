@@ -35,6 +35,21 @@ Có ba tầng dự phòng:
 
 Model không gọi được thì hồ sơ giữ ở trạng thái đã tính cho đến khi RM yêu cầu soạn lại.
 
+### Trợ lý hỏi đáp cho RM
+
+Từ khi engine đã tính đến khi hồ sơ được duyệt, RM hỏi được một agent thứ hai về kết quả của engine, ở tab trợ lý. Trợ lý chỉ giải thích: con số là placeholder như bản nháp, và câu trả lời phải qua O01, O04, O06 và O08 (được tự sửa một lần). Câu trả lời không qua thì RM chỉ thấy các luật bị trượt. Câu hỏi được che tên doanh nghiệp, mã số thuế và số tài khoản trước khi gửi model và ghi nhật ký. Prompt nằm ở `apps/api/prompts/assistant.md`; mã hash của nó được ghi cùng mỗi câu trả lời.
+
+Mỗi câu hỏi là một sự kiện `ask` của RM, không đổi trạng thái hồ sơ. Chuyên viên thẩm định đọc được cuộc hỏi đáp; khách hàng không bao giờ thấy nó.
+
+### Kịch bản giả định (what-if)
+
+RM hỏi được "nếu nhà cung cấp gia hạn 60 ngày thì sao?" hay "nếu người mua trả sớm một nửa với chiết khấu 8%?". Trợ lý gọi công cụ `run_scenario`, và engine chạy lại N01 (nhà cung cấp gia hạn) hoặc N02 (người mua trả sớm) với giả định của RM: số ngày gia hạn, phần trăm chứng từ được lùi hoặc thu sớm, và mức chiết khấu năm.
+
+- **Giới hạn**: chỉ trên đúng chứng từ engine đã chọn cho N01 hoặc N02 của hồ sơ; hồ sơ không có hành động đó thì không chạy được. Giả định phải nằm trong khoảng ở `params.py` (gia hạn 1–90 ngày, 10–100% chứng từ, chiết khấu 0–36%/năm); ngoài khoảng thì engine từ chối và trợ lý nói lý do. Tối đa ba kịch bản cho một câu hỏi.
+- **Sổ bằng chứng riêng**: mỗi kịch bản ghi vào sổ của riêng nó, mã dạng `EV-SME0009-S1-N01`. Sổ bằng chứng của hồ sơ, hành động N và quyết định D không đổi. Câu trả lời trích được placeholder từ sổ của hồ sơ và của kịch bản; bản nháp gửi khách thì không (O01 trượt).
+- **Chỉ cho RM**: thẻ kịch bản hiện dưới câu trả lời, nhãn "Kịch bản giả định — chỉ để RM tham khảo, không đổi kết luận". Kịch bản không vào bản nháp, quyết định hay màn hình khách hàng.
+- **Sự kiện**: mỗi kịch bản là một sự kiện `run_scenario` của RM, không đổi trạng thái, ghi giả định và kết quả, đứng ngay trước sự kiện `ask` dùng nó (`ask` ghi số thứ tự kịch bản). Khi dựng lại hồ sơ, engine tính lại kịch bản từ giả định đã ghi, và kết quả phải khớp đúng bản đã lưu.
+
 ### Đăng nhập demo
 
 Không có mật khẩu và không có danh tính thật. Người dùng chọn một người dùng demo trong `apps/api/api/users.py`: một RM, một chuyên viên thẩm định, và bốn khách hàng ứng với bốn hồ sơ demo (SME0009, SME1091, SME0007, SME0071). Server ghi vai vào session cookie có ký; mọi route đọc vai từ session, client không tự khai vai.
@@ -131,7 +146,7 @@ Lệnh này chạy pytest cho engine (`packages/engine/tests`) rồi cho API (`a
 
 | File | Kiểm tra |
 |-|-|
-| `packages/engine/tests/test_engine.py` | Điều kiện sản phẩm khớp từng dòng trong `practice_set/practice_t1_eligibility.csv` (684 dòng, đúng luật E đầu tiên bị trượt theo Phụ lục A); số dư thấp nhất, tuần thấp nhất và tuần âm đầu tiên khớp `practice_t1_cashflow.csv`; mức an toàn và nhu cầu vốn khớp sáu ví dụ trong `samples/vi_du_tinh_huong.md`; bốn hồ sơ demo; chi phí factoring tính tay; thứ hạng phương án; phạm vi tư vấn; phương án VPBank thay thế; hành động N01–N03; giấy tờ theo từng phương án; mọi con số truy được về bằng chứng; cùng dữ liệu cho cùng bằng chứng |
+| `packages/engine/tests/test_engine.py` | Điều kiện sản phẩm khớp từng dòng trong `practice_set/practice_t1_eligibility.csv` (684 dòng, đúng luật E đầu tiên bị trượt theo Phụ lục A); số dư thấp nhất, tuần thấp nhất và tuần âm đầu tiên khớp `practice_t1_cashflow.csv`; mức an toàn và nhu cầu vốn khớp sáu ví dụ trong `samples/vi_du_tinh_huong.md`; bốn hồ sơ demo; chi phí factoring tính tay; thứ hạng phương án; phạm vi tư vấn; phương án VPBank thay thế; hành động N01–N03; kịch bản giả định N01/N02 tính lại trong sổ riêng (SME0009 gia hạn 60 ngày cho nhu cầu 4.632.000.000) và bị từ chối khi ngoài khoảng; giấy tờ theo từng phương án; mọi con số truy được về bằng chứng; cùng dữ liệu cho cùng bằng chứng |
 | `packages/engine/tests/test_workflow.py` | State machine: khách không thấy gì trước khi duyệt, sự kiện ngoài `TRANSITIONS` bị từ chối và vẫn được ghi, không có đồng ý thì không đọc dữ liệu, chuyển sang template sau hai bản nháp hỏng, bản RM sửa phải qua luật O, trả lại phải có nhận xét, mở lại, và chạy lại nhật ký dựng lại đúng hồ sơ (hoặc từ chối nếu không tái tạo được) |
 | `packages/engine/tests/test_output_check.py` | Luật O01–O08: bản nháp hợp lệ qua hết; mỗi bản nháp xấu (con số không có placeholder, sai kết luận hoặc sản phẩm, sản phẩm ngoài phạm vi, thiếu nguồn trả nợ, lời ngụ ý đã duyệt vay, thiếu phương án VPBank, lộ dữ liệu cá nhân hoặc hồ sơ khác, thiếu hành động không vay, dùng tiền vay trả nợ cũ) trượt đúng luật của nó |
 | `apps/api/tests/test_api.py` | Luồng qua API: cần session và mã truy cập, khách chỉ mở hồ sơ của mình, chỉ RM ghi nhận đồng ý, agent soạn rồi bản nháp đến RM, template và bảng engine khi model hỏng, model mất kết nối, duyệt, sửa, trả lại, đóng, mở lại, khởi động lại dựng hồ sơ từ nhật ký, nhật ký không sửa xóa được, không tên doanh nghiệp, mã số thuế hay số tài khoản nào đến model hoặc nhật ký |
@@ -151,7 +166,7 @@ Tám luật O01–O08:
 
 ### Bốn hồ sơ demo
 
-`test_demo_cases_match_expected_results` ghim luật D, số dư thấp nhất, tuần thấp nhất và nhu cầu vốn của cả bốn. Số dưới đây lấy từ engine với `RULE_SET_VERSION` 0.4.0. "Nhu cầu" là số tiền cần bơm để số dư không xuống dưới mức an toàn trong 26 tuần, làm tròn lên triệu đồng; số dư âm theo định nghĩa Phụ lục A được báo riêng.
+`test_demo_cases_match_expected_results` ghim luật D, số dư thấp nhất, tuần thấp nhất và nhu cầu vốn của cả bốn. Số dưới đây lấy từ engine với `RULE_SET_VERSION` 0.4.1. "Nhu cầu" là số tiền cần bơm để số dư không xuống dưới mức an toàn trong 26 tuần, làm tròn lên triệu đồng; số dư âm theo định nghĩa Phụ lục A được báo riêng.
 
 #### SME0009 — thiếu vốn, nhiều phương án (thị trường)
 
@@ -188,7 +203,7 @@ Tám luật O01–O08:
 
 ## Giả định và giới hạn
 
-- **Tham số phương pháp là của đội**, không phải điều kiện bắt buộc: mức an toàn, ngưỡng phủ 70%/45%, khối 4 tuần, hệ số chi đột biến, vị trí lãi suất theo nhóm CIC, mức vay tối thiểu, số ngày nhà cung cấp lùi hạn. Tất cả nằm trong `packages/engine/engine/params.py` kèm lý do. Phiên bản hiện tại là `RULE_SET_VERSION = "0.4.0"`. Đổi tham số thì phải tăng phiên bản, và hồ sơ ghi bằng phiên bản cũ sẽ từ chối chạy lại; khi đó xóa `var/app.sqlite` (hoặc file tại `H4B_APP_DB`).
+- **Tham số phương pháp là của đội**, không phải điều kiện bắt buộc: mức an toàn, ngưỡng phủ 70%/45%, khối 4 tuần, hệ số chi đột biến, vị trí lãi suất theo nhóm CIC, mức vay tối thiểu, số ngày nhà cung cấp lùi hạn. Tất cả nằm trong `packages/engine/engine/params.py` kèm lý do. Phiên bản hiện tại là `RULE_SET_VERSION = "0.4.1"`. Đổi tham số thì phải tăng phiên bản, và hồ sơ ghi bằng phiên bản cũ sẽ từ chối chạy lại; khi đó xóa `var/app.sqlite` (hoặc file tại `H4B_APP_DB`).
 - **Bảng giấy tờ theo sản phẩm (P09) là giả định của đội**, đang chờ xác nhận. Gói dữ liệu chỉ có giấy tờ chung của hồ sơ; giấy tờ riêng theo nguồn tài trợ được suy từ hồ sơ tín dụng theo Thông tư 39/2016/TT-NHNN.
 - **Lãi suất là minh họa**, trừ số được ghi là công khai trong `financing_products.co_so_lai_suat`. Đây không phải biểu phí.
 - **Dự báo**: engine dùng bảng dự báo 26 tuần có sẵn trong bộ dữ liệu, không tự dự báo.
