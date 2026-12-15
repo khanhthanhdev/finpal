@@ -177,6 +177,10 @@ def test_the_rm_sees_the_engine_tables_behind_the_advice(client):
     assert [doc["available"] for doc in ev["documents"]] == [
         doc["trang_thai"] != "thieu" for doc in result.data.documents
     ]
+    # The demo customer of this case opens it, without the tables.
+    sign_in(client, "kh-sme0071")
+    own = client.get("/api/cases/SME0071").json()
+    assert own["state"] == "cho_duyet" and own["evaluation"] is None
 
 
 def test_a_vpbank_case_compares_vpbank_products_only(client):

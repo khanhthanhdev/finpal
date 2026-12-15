@@ -30,6 +30,7 @@ DEMO_USERS = {
         DemoUser(id="kh-sme0009", name="Khách hàng SME0009", role="khach_hang", sme_id="SME0009"),
         DemoUser(id="kh-sme1091", name="Khách hàng SME1091", role="khach_hang", sme_id="SME1091"),
         DemoUser(id="kh-sme0007", name="Khách hàng SME0007", role="khach_hang", sme_id="SME0007"),
+        DemoUser(id="kh-sme0071", name="Khách hàng SME0071", role="khach_hang", sme_id="SME0071"),
     )
 }
 
