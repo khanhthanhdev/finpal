@@ -4,5 +4,6 @@
     "includes": ["apps/web/**", "packages/api-client/**", "!**/dist", "!packages/api-client/src/client"]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "css": { "parser": { "tailwindDirectives": true } },
   "javascript": { "formatter": { "quoteStyle": "single" } }
 }

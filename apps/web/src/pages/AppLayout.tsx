@@ -17,7 +17,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-6">
+        <div className="mx-auto flex h-12 max-w-7xl items-center justify-between px-6">
           <Link to="/" className="font-semibold text-emerald-700">
             Tư vấn vốn lưu động
           </Link>
@@ -31,7 +31,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-6">
+      <main className="mx-auto max-w-7xl px-6 py-6">
         <Outlet />
       </main>
     </div>
