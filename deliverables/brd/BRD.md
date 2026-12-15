@@ -109,7 +109,7 @@ MVP bao bước 2–5 của Phụ lục C (phân tích, dự báo, đánh giá, 
 | BR-11 | Danh sách giấy tờ theo từng phương án, phân biệt có sẵn, thiếu, chưa kiểm được | PB5 | S | Một phần | P09; bảng giấy tờ theo nguồn tài trợ là giả định của đội, chờ xác nhận |
 | BR-12 | Mọi con số trong khuyến nghị truy được về dữ liệu hoặc phép tính | PB7 | M | Đã làm | Sổ bằng chứng; placeholder `{{evidence_id.field}}`; O01 |
 | BR-13 | Không lời nào nói hay ngụ ý khoản vay đã được duyệt; sản phẩm không giải ngân, giao dịch hay ký | PB7 | M | Đã làm | O04; workflow không có sự kiện giải ngân; lời nhắc trên màn hình khách |
-| BR-14 | RM duyệt trước khi khách thấy bất cứ điều gì; RM sửa, trả lại kèm nhận xét, đóng, mở lại | PB7 | M | Đã làm | `approve` chỉ vai `rm`; `customer_view` chỉ đọc hồ sơ `da_duyet`; bản RM sửa phải qua O01–O08 |
+| BR-14 | RM duyệt trước khi khách thấy bất cứ điều gì; RM sửa, trả lại kèm nhận xét, đóng, mở lại | PB7 | M | Đã làm | `approve` chỉ vai `rm`; `customer_view` chỉ đọc hồ sơ `da_duyet`; bản RM sửa phải qua O01–O08; nhận xét trả lại hoặc lý do mở lại được đưa (đã che) vào lượt soạn lại |
 | BR-15 | Che dữ liệu cá nhân trong prompt, nhật ký và trace; không đọc chéo khách hàng | PB7 | M | Đã làm | `agent._mask`; O06; mọi truy vấn theo một `sme_id` |
 | BR-16 | Không gợi ý dùng tiền vay trả hoặc đảo nợ hiện có | PB4 | M | Đã làm | O08 (cả khi gõ không dấu) |
 | BR-17 | AI soạn lời giải thích dễ hiểu; khi model hỏng, vẫn có đầu ra an toàn | PB6, PB7 | M | Đã làm | Agent PydanticAI; template sau 2 bản nháp trượt; bảng engine khi template trượt |
@@ -199,7 +199,7 @@ Mọi bản nháp chạy đủ tám luật; trượt một luật là bị chặ
 | Luật | Bản nháp trượt khi |
 |---|---|
 | O01 | Có chữ số không phải placeholder, hoặc placeholder không trỏ tới một giá trị đơn trong sổ bằng chứng của hồ sơ này |
-| O02 | Kết luận hoặc sản phẩm khác quyết định D; nêu sản phẩm ngoài phạm vi; nêu sản phẩm không đủ điều kiện mà không dẫn luật E chặn nó |
+| O02 | Kết luận hoặc sản phẩm khác quyết định D; nêu sản phẩm ngoài phạm vi; nêu sản phẩm không đủ điều kiện mà không dẫn luật E chặn nó; câu chữ khuyến nghị ("nên vay", "khuyến nghị", "đề xuất"…) một sản phẩm khác sản phẩm D chọn, hoặc bất kỳ sản phẩm nào khi D không cho vay |
 | O03 | Khuyến nghị vay mà không dẫn nguồn trả nợ có ngày của phương án được chọn |
 | O04 | Nói hoặc ngụ ý khoản vay đã được duyệt, sẽ giải ngân hay được cam kết |
 | O05 | Hồ sơ thị trường chọn sản phẩm không phải VPBank mà không nêu phương án VPBank (và luật chặn nó, nếu có) |
@@ -251,7 +251,7 @@ Giữ nguyên mặc định Phụ lục B: 3 năm sau go-live, chiết khấu 12
 
 - Cho hồ sơ có hai khối 4 tuần liền nhau dòng tiền âm và không có nguồn trả nợ đã chứng minh, khi engine chạy, thì kết luận là D02 `khong_nen_vay_thieu_hut_co_cau` và không chọn sản phẩm nào, kể cả khi có sản phẩm đủ điều kiện và phủ đủ.
 - Bản nháp giải thích hai khối âm bằng placeholder `first_block_*`, `second_block_*` và nêu hành động N03 (khoảng cần đóng mỗi tháng).
-- Bản nháp không nêu khoản vay nào là phương án khuyến nghị (O02).
+- Bản nháp không khuyến nghị khoản vay nào: câu như "Nên vay P-VCB-OD" làm bản nháp trượt O02, dù P-VCB-OD đủ điều kiện; câu phủ định ("không nên vay …") thì qua.
 
 **US-05 (UC-05).** Là RM, tôi muốn agent soạn sẵn lời giải thích chỉ dùng số từ engine, để tôi tiết kiệm thời gian mà không phải kiểm lại từng con số.
 
@@ -264,6 +264,7 @@ Giữ nguyên mặc định Phụ lục B: 3 năm sau go-live, chiết khấu 12
 
 - Chỉ vai `rm` duyệt được; bản RM sửa phải qua O01–O08, không qua thì bị từ chối.
 - Trả lại phải có nhận xét; đóng và mở lại phải có lý do.
+- Sau khi trả lại hoặc mở lại, lượt soạn lại nhận nhận xét hoặc lý do đó (đã che tên doanh nghiệp, mã số thuế, số tài khoản) để sửa bản nháp theo ý RM; kết luận của engine không đổi, bản soạn lại vẫn phải qua O01–O08, và nhật ký ghi bản nháp đó đã nhận nhận xét (`rm_comment: true`).
 - Mở lại một hồ sơ đã duyệt thì khách thôi thấy khuyến nghị cũ.
 
 **US-07 (UC-07).** Là RM, tôi muốn hỏi "nếu nhà cung cấp gia hạn 60 ngày thì sao?", để bàn với khách phương án rẻ hơn vay.

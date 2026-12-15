@@ -48,12 +48,12 @@ Hành trình chụp theo đúng thứ tự một ca làm việc: RM đăng nhậ
 
 ![So sánh phương án](05-so-sanh-phuong-an.png)
 
-Phần bảng cuộn ngang trong khung; ảnh dưới là cột "Rủi ro · Giấy tờ" sau khi cuộn, với danh sách giấy tờ của phương án đề xuất đã mở ra:
+Bảng nằm gọn trong khung, không phải cuộn ngang: mỗi phương án có một dòng chính và một dòng phụ ngay dưới ghi rủi ro và giấy tờ. Ảnh dưới là phần đầu bảng phóng to, với danh sách giấy tờ của phương án đề xuất đã mở ra:
 
 ![Rủi ro và giấy tờ](05b-rui-ro-giay-to.png)
 
 - **Người dùng:** RM.
-- **Người dùng làm gì:** so sánh các sản phẩm đủ điều kiện, đã được engine xếp hạng: số tiền và tỷ lệ phủ nhu cầu, tổng chi phí, thời gian tiền về (kịp hạn chi hay không), thời gian dùng vốn, tài sản bảo đảm, nguồn trả nợ. Cột cuối có cờ rủi ro (P10: không chứng từ trả nợ, cần tài sản bảo đảm, chỉ phủ một phần nhu cầu, lãi suất minh họa) và danh sách giấy tờ (P09: ✓ có sẵn, ✗ còn thiếu, ? dữ liệu không theo dõi). Cuối tab là khung "Phương án VPBank gần nhất" (V01) và danh sách sản phẩm chưa đủ điều kiện.
+- **Người dùng làm gì:** so sánh các sản phẩm đủ điều kiện, đã được engine xếp hạng. Dòng chính có các cột: hạng và lớp, sản phẩm, số tiền và tỷ lệ phủ nhu cầu, tổng chi phí (lãi, phí), tiền về (ngày, số ngày, kịp hạn chi hay không), thời gian dùng vốn, và một cột gộp "Bảo đảm · Nguồn trả nợ". Dòng phụ dưới mỗi phương án có cờ rủi ro (P10: không chứng từ trả nợ, cần tài sản bảo đảm, chỉ phủ một phần nhu cầu, lãi suất minh họa) và danh sách giấy tờ thu gọn được (P09: ✓ có sẵn, ✗ còn thiếu, ? dữ liệu không theo dõi). Cuối tab là khung "Phương án VPBank gần nhất" (V01) và danh sách sản phẩm chưa đủ điều kiện.
 - **AI và con người:** engine lọc điều kiện (luật E theo Phụ lục A), tính chi phí và xếp hạng (luật P), chọn phương án VPBank thay thế (V01). AI không chọn sản phẩm. RM dùng bảng này để kiểm tra lại đề xuất trước khi duyệt.
 
 ## 06. Hành động phi tín dụng
@@ -77,7 +77,7 @@ Phần bảng cuộn ngang trong khung; ảnh dưới là cột "Rủi ro · Gi�
 ![Bản nháp và kiểm tra O](08-ban-nhap-kiem-tra-O.png)
 
 - **Người dùng:** RM.
-- **Người dùng làm gì:** đọc bản nháp khuyến nghị. Mỗi con số là một chip màu xanh, bấm vào để mở bằng chứng. Bên dưới là 8 nhãn kiểm tra O01–O08 (mọi con số có bằng chứng, đúng kết luận và phạm vi, nêu nguồn trả nợ, không ngụ ý đã duyệt vay, nêu phương án VPBank khi cần, đã che dữ liệu cá nhân, nêu hành động không vay, không dùng tiền vay trả nợ cũ). Các nút: Duyệt gửi khách hàng, Sửa nội dung, Trả lại để soạn lại, Đóng hồ sơ. Góc phải ghi tên mô hình và mã băm của prompt đã dùng.
+- **Người dùng làm gì:** đọc bản nháp khuyến nghị. Mỗi con số là một chip màu xanh, bấm vào để mở bằng chứng. Câu về VPBank viết như một lựa chọn của khách hàng: "Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, P-VPB-REV đáp ứng được với số tiền … và chi phí …, chi phí cao hơn phương án đề xuất …". Bên dưới là 8 nhãn kiểm tra O01–O08 (mọi con số có bằng chứng, đúng kết luận và phạm vi, nêu nguồn trả nợ, không ngụ ý đã duyệt vay, nêu phương án VPBank khi cần, đã che dữ liệu cá nhân, nêu hành động không vay, không dùng tiền vay trả nợ cũ). Các nút: Duyệt gửi khách hàng, Sửa nội dung, Trả lại để soạn lại, Đóng hồ sơ. Góc phải ghi tên mô hình và mã băm của prompt đã dùng.
 - **AI và con người:** đây là chỗ AI làm việc: agent soạn câu chữ, nhưng chỉ đặt số qua `{{EV-….field}}`. Phần mềm (không phải AI) chạy các luật O; bản nháp không qua thì bị thay bằng văn bản mẫu hoặc chỉ còn bảng số. RM là người quyết định duyệt, sửa hay trả lại.
 
 ## 09. Ngăn bằng chứng mở từ một chip
@@ -124,14 +124,14 @@ Phía khách hàng `kh-sme0009`:
 
 - **Người dùng:** RM.
 - **Người dùng làm gì:** thanh kết luận màu đỏ "Tạm dừng khuyến nghị vay: thiếu hụt có tính cơ cấu". Biểu đồ cho thấy số dư âm từ tuần 4 và còn âm đến hết kỳ. Bản nháp giải thích lý do (dòng tiền ròng âm liên tục, chưa chứng minh được nguồn trả nợ) và chỉ ra khoản chi lớn nhất cần rà soát (chi lương và bảo hiểm).
-- **AI và con người:** engine quyết định D02; AI không được phép biến kết luận này thành đề xuất vay (luật O02 kiểm tra đúng kết luận). RM duyệt nội dung khuyên khách xử lý vận hành trước.
+- **AI và con người:** engine quyết định D02; AI không được phép biến kết luận này thành đề xuất vay: luật O02 kiểm tra đúng kết luận và chặn mọi câu khuyến nghị một sản phẩm (ví dụ "Nên vay P-VCB-OD"), dù sản phẩm đó đủ điều kiện. RM duyệt nội dung khuyên khách xử lý vận hành trước.
 
 ## 14. SME1091: phạm vi chỉ VPBank
 
 ![SME1091 chỉ VPBank](14-sme1091-chi-vpbank.png)
 
 - **Người dùng:** RM.
-- **Người dùng làm gì:** nhãn "Chỉ VPBank" ở đầu trang. Bảng so sánh chỉ có sản phẩm VPBank (P-VPB-FACT bao thanh toán nội địa được đề xuất, nguồn trả nợ là khoản phải thu AR-SME1091-0061; sau đó là P-VPB-OD-HDDT, P-VPB-GROW, P-VPB-LIMIT). Bản nháp nêu thêm hai hành động phi tín dụng: nhà cung cấp gia hạn và người mua trả sớm.
+- **Người dùng làm gì:** nhãn "Chỉ VPBank" ở đầu trang. Bảng so sánh chỉ có sản phẩm VPBank (P-VPB-FACT bao thanh toán nội địa được đề xuất, nguồn trả nợ là khoản phải thu AR-SME1091-0061; sau đó là P-VPB-OD-HDDT, P-VPB-GROW, P-VPB-LIMIT). Bản nháp nêu thêm hai hành động phi tín dụng: nhà cung cấp gia hạn (nhu cầu vốn giảm) và người mua trả sớm. Người mua trả sớm lấp đủ thiếu hụt, nên bản nháp nói doanh nghiệp không cần vay nếu người mua đồng ý, và khoản vay đề xuất chỉ là phương án dự phòng.
 - **AI và con người:** engine áp phạm vi tư vấn khi lọc sản phẩm; luật O02 chặn bản nháp nhắc sản phẩm ngoài phạm vi. RM xác nhận đề xuất.
 
 ## 15. SME0071: khách hàng xem sau khi được duyệt
@@ -139,7 +139,7 @@ Phía khách hàng `kh-sme0009`:
 ![Khách hàng SME0071](15-khach-hang-sme0071.png)
 
 - **Người dùng:** khách hàng `kh-sme0071`.
-- **Người dùng làm gì:** đọc khuyến nghị đã được RM duyệt: nên tài trợ phần thiếu hụt bằng P-VCB-OD, kèm phương án VPBank gần nhất (P-VPB-REV) và hành động gia hạn hóa đơn nhà cung cấp. Hồ sơ này không còn thiếu giấy tờ nên không có mục "Giấy tờ cần bổ sung".
+- **Người dùng làm gì:** đọc khuyến nghị đã được RM duyệt: nên tài trợ phần thiếu hụt bằng P-VCB-OD; nếu doanh nghiệp muốn dùng sản phẩm của VPBank thì P-VPB-REV đáp ứng được, chi phí cao hơn phương án đề xuất; nếu nhà cung cấp đồng ý gia hạn hóa đơn thì doanh nghiệp không cần vay nữa, và khoản vay đề xuất chỉ là phương án dự phòng. Hồ sơ này không còn thiếu giấy tờ nên không có mục "Giấy tờ cần bổ sung".
 - **AI và con người:** như màn 12. Văn bản do AI soạn, RM duyệt, khách hàng chỉ đọc.
 
 ## 16. Nhật ký kiểm toán

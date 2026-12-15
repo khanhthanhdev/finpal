@@ -20,7 +20,7 @@ Một rule engine tính mọi con số và mọi kết luận: tiền thiếu ba
 2. **Engine**: tính dòng tiền (C), điều kiện sản phẩm theo Phụ lục A (E), chi phí (P), hành động không cần vay (N), quyết định (D), rồi phương án VPBank thay thế cho hồ sơ thị trường (V).
 3. **Soạn nháp**: agent viết lời khuyên từ kết quả engine, con số dạng placeholder.
 4. **Kiểm tra**: luật O chạy trên bản nháp. Không qua thì agent soạn lại.
-5. **RM xem xét**: RM xem bản nháp cạnh bảng số liệu và bằng chứng của engine, rồi sửa, duyệt, trả lại (kèm nhận xét, agent soạn lại), hoặc đóng hồ sơ. Bản RM sửa cũng phải qua đủ luật O. RM mở lại được hồ sơ đã duyệt hoặc đã đóng.
+5. **RM xem xét**: RM xem bản nháp cạnh bảng số liệu và bằng chứng của engine, rồi sửa, duyệt, trả lại (kèm nhận xét; agent soạn lại và nhận nhận xét đó, đã che, trong bản tóm tắt), hoặc đóng hồ sơ. Bản RM sửa cũng phải qua đủ luật O. RM mở lại được hồ sơ đã duyệt hoặc đã đóng; lý do mở lại cũng đến lượt soạn lại.
 6. **Khách hàng**: chỉ thấy hồ sơ của mình, chỉ sau khi RM duyệt, với con số đã điền từ sổ bằng chứng và lời nhắc rằng đây là tư vấn, không phải quyết định cấp tín dụng.
 
 Ai được làm gì ở trạng thái nào nằm trong bảng `TRANSITIONS` của `packages/engine/engine/workflow.py`. Mọi sự kiện, kể cả sự kiện bị từ chối, được ghi vào nhật ký kiểm toán chỉ-thêm.
@@ -156,7 +156,7 @@ Tám luật O01–O08:
 | Luật | Bản nháp trượt khi |
 |-|-|
 | O01 | Có con số không phải placeholder, hoặc placeholder không trỏ vào bằng chứng của hồ sơ này |
-| O02 | Kết luận hoặc sản phẩm khác quyết định D; nêu sản phẩm ngoài phạm vi; nêu sản phẩm không đủ điều kiện mà không dẫn luật E chặn nó |
+| O02 | Kết luận hoặc sản phẩm khác quyết định D; nêu sản phẩm ngoài phạm vi; nêu sản phẩm không đủ điều kiện mà không dẫn luật E chặn nó; câu chữ khuyến nghị một sản phẩm khác sản phẩm D chọn, hoặc bất kỳ sản phẩm nào khi D không cho vay ("Nên vay P-VCB-OD" ở SME0007) |
 | O03 | Khuyến nghị vay mà không dẫn nguồn trả nợ có ngày của phương án được chọn |
 | O04 | Có lời nói hoặc ngụ ý khoản vay đã được duyệt, sẽ giải ngân hay được cam kết |
 | O05 | Hồ sơ thị trường chọn sản phẩm không phải VPBank mà không nêu phương án VPBank gần nhất (và luật chặn nó, nếu có) |

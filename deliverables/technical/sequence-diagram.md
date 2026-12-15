@@ -1,6 +1,6 @@
 # Sơ đồ tuần tự — H4B Trợ lý tư vấn vốn lưu động
 
-Hai sơ đồ dưới đây mô tả tương tác giữa người dùng, ứng dụng, AI, rule engine, dữ liệu giả lập và nhật ký đúng như code tại commit `9d08b32` (`apps/api/api/cases.py`, `agent.py`, `assistant.py`; `packages/engine/engine/workflow.py`, `output_check.py`, `scenarios.py`). Mã nguồn Mermaid nằm ngay trong tài liệu và trong `seq-a-advice.mmd`, `seq-b-assistant.mmd`; ảnh được render bằng `@mermaid-js/mermaid-cli` ra SVG và PNG.
+Hai sơ đồ dưới đây mô tả tương tác giữa người dùng, ứng dụng, AI, rule engine, dữ liệu giả lập và nhật ký đúng như code tại commit `0a9f39e` (`apps/api/api/cases.py`, `agent.py`, `assistant.py`; `packages/engine/engine/workflow.py`, `output_check.py`, `scenarios.py`). Mã nguồn Mermaid nằm ngay trong tài liệu và trong `seq-a-advice.mmd`, `seq-b-assistant.mmd`; ảnh được render bằng `@mermaid-js/mermaid-cli` ra SVG và PNG.
 
 Người tham gia: RM, Khách hàng, Web (React), API (FastAPI), Rule engine (`packages/engine`), Agent soạn nháp, Trợ lý RM, Model (endpoint tương thích OpenAI, hoặc model giả lập khi `H4B_LLM=mock`), Bộ kiểm O (`output_check.py`), Nhật ký (bảng `audit_log` SQLite chỉ-thêm), Dữ liệu giả lập (`data/working_capital.sqlite`).
 
@@ -50,8 +50,8 @@ sequenceDiagram
     Note over API: nhả _lock
 
     loop tối đa 2 bản nháp của model (MAX_DRAFT_ATTEMPTS)
-        API->>AG: write_draft(result), ngoài _lock
-        AG->>AG: brief() + _mask() (che tên, MST, số TK)
+        API->>AG: write_draft(result, rm_comment), ngoài _lock
+        AG->>AG: brief() (+ rm_comment sau return/reopen)<br/>+ _mask() (che tên, MST, số TK)
         AG->>MD: system.md + bản tóm tắt JSON đã che
         opt cần đầu vào của một bằng chứng
             MD->>AG: get_evidence(evidence_id)
@@ -67,7 +67,7 @@ sequenceDiagram
             AG-->>API: lỗi
             API-->>Web: 502, hồ sơ giữ da_tinh (RM gọi POST /draft)
         else có bản nháp
-            AG-->>API: Draft + bản ghi model (prompt_version)
+            AG-->>API: Draft + bản ghi model (prompt_version, rm_comment)
             Note over API: lấy lại _lock, kiểm lại trạng thái,<br/>số lần trượt, độ dài nhật ký
             alt hồ sơ đã đổi trong lúc chờ
                 API-->>Web: bỏ bản nháp cũ, trả hồ sơ hiện tại
@@ -95,13 +95,13 @@ sequenceDiagram
         API->>LOG: approve: cho_duyet → da_duyet (hoặc từ chối → 409)
     else trả lại kèm nhận xét
         Web->>API: POST /return {comment}
-        API->>LOG: return: cho_duyet → da_tinh, rồi soạn lại qua POST /draft
+        API->>LOG: return: cho_duyet → da_tinh, rồi soạn lại qua POST /draft<br/>(comment vào bản tóm tắt thành rm_comment)
     else đóng hồ sơ
         Web->>API: POST /close {reason}
         API->>LOG: close: cho_duyet → da_dong
     else mở lại hồ sơ đã duyệt hoặc đã đóng
         Web->>API: POST /reopen {reason}
-        API->>LOG: reopen: → da_tinh, khách thôi thấy lời khuyên
+        API->>LOG: reopen: → da_tinh, khách thôi thấy lời khuyên<br/>(reason thành rm_comment khi soạn lại)
     end
 
     KH->>Web: Mở hồ sơ của mình
@@ -118,7 +118,7 @@ Ghi chú:
 
 - Bước 11–27 lặp tối đa `MAX_DRAFT_ATTEMPTS = 2` lần. Nhánh 502 kết thúc request; hồ sơ giữ `da_tinh` và RM gọi `POST /api/cases/{sme_id}/draft` khi model hoạt động lại.
 - Bước 28–31 chỉ chạy khi hai bản của model đều trượt luật O. Nếu template cũng trượt, hồ sơ vẫn sang `cho_duyet` với `tables_only = true` và không có bản nháp.
-- Sau `return` hoặc `reopen`, hồ sơ về `da_tinh` và vòng soạn nháp chạy lại khi RM gọi `POST /draft`.
+- Sau `return` hoặc `reopen`, hồ sơ về `da_tinh` và vòng soạn nháp chạy lại khi RM gọi `POST /draft`. Lượt soạn lại nhận nhận xét (`comment` của `return`) hoặc lý do (`reason` của `reopen`) trong bản tóm tắt dưới khóa `rm_comment`, đã che như mọi chuỗi gửi model; prompt bảo model sửa theo nhận xét mà không đổi kết luận, luật O vẫn chạy đủ, và bản ghi model của bản nháp mới có `rm_comment: true`.
 - Khách hàng chỉ mở được hồ sơ của mình (hồ sơ khác trả 404) và không bao giờ nhận bảng số liệu, bằng chứng, nhật ký hay hỏi đáp.
 
 ## (b) RM hỏi trợ lý, kể cả kịch bản giả định

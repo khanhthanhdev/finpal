@@ -29,8 +29,8 @@ sequenceDiagram
     Note over API: nhả _lock
 
     loop tối đa 2 bản nháp của model (MAX_DRAFT_ATTEMPTS)
-        API->>AG: write_draft(result), ngoài _lock
-        AG->>AG: brief() + _mask() (che tên, MST, số TK)
+        API->>AG: write_draft(result, rm_comment), ngoài _lock
+        AG->>AG: brief() (+ rm_comment sau return/reopen)<br/>+ _mask() (che tên, MST, số TK)
         AG->>MD: system.md + bản tóm tắt JSON đã che
         opt cần đầu vào của một bằng chứng
             MD->>AG: get_evidence(evidence_id)
@@ -46,7 +46,7 @@ sequenceDiagram
             AG-->>API: lỗi
             API-->>Web: 502, hồ sơ giữ da_tinh (RM gọi POST /draft)
         else có bản nháp
-            AG-->>API: Draft + bản ghi model (prompt_version)
+            AG-->>API: Draft + bản ghi model (prompt_version, rm_comment)
             Note over API: lấy lại _lock, kiểm lại trạng thái,<br/>số lần trượt, độ dài nhật ký
             alt hồ sơ đã đổi trong lúc chờ
                 API-->>Web: bỏ bản nháp cũ, trả hồ sơ hiện tại
@@ -74,13 +74,13 @@ sequenceDiagram
         API->>LOG: approve: cho_duyet → da_duyet (hoặc từ chối → 409)
     else trả lại kèm nhận xét
         Web->>API: POST /return {comment}
-        API->>LOG: return: cho_duyet → da_tinh, rồi soạn lại qua POST /draft
+        API->>LOG: return: cho_duyet → da_tinh, rồi soạn lại qua POST /draft<br/>(comment vào bản tóm tắt thành rm_comment)
     else đóng hồ sơ
         Web->>API: POST /close {reason}
         API->>LOG: close: cho_duyet → da_dong
     else mở lại hồ sơ đã duyệt hoặc đã đóng
         Web->>API: POST /reopen {reason}
-        API->>LOG: reopen: → da_tinh, khách thôi thấy lời khuyên
+        API->>LOG: reopen: → da_tinh, khách thôi thấy lời khuyên<br/>(reason thành rm_comment khi soạn lại)
     end
 
     KH->>Web: Mở hồ sơ của mình

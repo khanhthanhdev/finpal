@@ -47,7 +47,7 @@ Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code tại commi
 | `can_request_draft` | RM và hồ sơ ở `da_tinh` | |
 | `cash` | `CashView`: 26 tuần, số dư thấp nhất, đoạn âm, mức đệm, nhu cầu, mã bằng chứng | nhân viên |
 | `evaluation` | `EvaluationView`: quyết định D, phương án đã xếp hạng (chi phí, ngày giải ngân, nguồn trả nợ, giấy tờ P09, cờ rủi ro P10), sản phẩm và luật E trượt, hành động N, phương án VPBank, giấy tờ | nhân viên |
-| `draft` | `DraftView`: `text` có placeholder, `segments` đã điền số, `model` (tên, tham số, `prompt_version`, usage), `from_template`, `edited_by_rm` | nhân viên |
+| `draft` | `DraftView`: `text` có placeholder, `segments` đã điền số, `model` (tên, tham số, `prompt_version`, `rm_comment`, usage), `from_template`, `edited_by_rm` | nhân viên |
 | `checks` | kết quả O01–O08 của bản nháp gần nhất | nhân viên |
 | `tables_only` | bản nháp và template đều trượt; RM duyệt trên bảng engine | |
 | `customer_advice` | chỉ khi `da_duyet`: `outcome`, `product_id`, `advice` (đã điền số, `null` nếu duyệt bảng engine), `missing_documents`, `notice` | mọi vai |
@@ -60,11 +60,11 @@ Mọi route dạng `POST /api/cases/{sme_id}/<sự kiện>`. Lỗi chung: 401, 4
 | Route | Body | Sự kiện workflow | Kết quả chính | Lỗi riêng |
 |-|-|-|-|-|
 | `/consent` | `Consent {cic: bool, customer_data: bool}` | `record_consent` (rm) → `run_engine` (system) → soạn nháp (`submit_draft`, `run_checks`; tối đa hai bản của model, rồi template, rồi bảng engine) | `CaseDetail`, thường ở `cho_duyet` | 409 khi không phải RM hoặc một trong hai đồng ý là `false`; 502 model hỏng (hồ sơ ở `da_tinh`) |
-| `/draft` | | soạn lại như trên | `CaseDetail` | 409 (c); 502 |
+| `/draft` | | soạn lại như trên; sau `return` hoặc `reopen`, nhận xét (`comment`) hoặc lý do (`reason`) của RM được che rồi đưa vào bản tóm tắt gửi model (khóa `rm_comment`) | `CaseDetail`; `draft.model.rm_comment` là `true` khi lượt soạn nhận nhận xét | 409 (c); 502 |
 | `/approve` | `Approval {text?}`: bỏ trống để duyệt nguyên bản; có `text` khác bản nháp thì là bản RM sửa | `approve` | `CaseDetail` ở `da_duyet`; khách hàng bắt đầu thấy `customer_advice` | 409 khi bản sửa trượt luật O (detail liệt kê luật), không có gì để duyệt, sai vai/trạng thái |
-| `/return` | `Return {comment}` | `return` | `CaseDetail` ở `da_tinh`, bản nháp bị xóa | 409 khi `comment` rỗng |
+| `/return` | `Return {comment}` | `return` | `CaseDetail` ở `da_tinh`, bản nháp bị xóa; `comment` tới lượt soạn lại (`POST /draft`) | 409 khi `comment` rỗng |
 | `/close` | `Closure {reason}` | `close` | `CaseDetail` ở `da_dong` | 409 khi `reason` rỗng |
-| `/reopen` | `Reopening {reason}` | `reopen` | `CaseDetail` ở `da_tinh`; khách hàng thôi thấy lời khuyên | 409 khi `reason` rỗng |
+| `/reopen` | `Reopening {reason}` | `reopen` | `CaseDetail` ở `da_tinh`; khách hàng thôi thấy lời khuyên; `reason` tới lượt soạn lại (`POST /draft`) | 409 khi `reason` rỗng |
 | `/ask` | `Question {question}` (1–2000 ký tự, có ký tự khác khoảng trắng) | `run_scenario` (0–3, mỗi kịch bản what-if một sự kiện) rồi `ask`; trạng thái không đổi | `AskResult {answer, conversation}`. `AnswerView`: `seq`, `asked_by`, `asked_at`, `question` (đã che), `passed`, `text` và `segments` (rỗng khi bị giữ lại), `checks` (O01, O04, O06, O08), `model`, `scenarios` (`ScenarioView`: `number`, `rule_id`, `evidence_id`, `document`, giả định, `need_before`, `need_after`, `cost`) | 409 khi không phải RM hoặc trạng thái không cho hỏi (ghi nhật ký, trước khi gọi model), 409 (d); 502 model hỏng (không ghi gì) |
 
 Câu trả lời trượt luật O sau một lần tự sửa vẫn trả 200 với `passed: false`, `text: null` và danh sách luật trượt.
