@@ -42,7 +42,11 @@ function Ev({ id, children, className = '' }: { id: string | undefined; children
 }
 
 function Badge({ tone, children }: { tone: SemanticTone; children: ReactNode }) {
-  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${BADGE_TONES[tone]}`}>{children}</span>;
+  return (
+    <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${BADGE_TONES[tone]}`}>
+      {children}
+    </span>
+  );
 }
 
 const sourceText = (s: RepaymentSource) =>
@@ -78,8 +82,9 @@ function documentStatus(available: boolean | null): { mark: string; label: strin
 function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
   const missing = offer.documents.filter((d) => d.available === false).length;
   return (
-    <>
-      <p className="flex flex-wrap gap-1">
+    <div className="space-y-1.5">
+      <p className="flex flex-wrap items-center gap-1">
+        <span className={`mr-1 ${EYEBROW}`}>Rủi ro</span>
         {offer.risk_flags.length === 0 ? (
           <span className="text-slate-500">Không có cờ rủi ro</span>
         ) : (
@@ -90,12 +95,12 @@ function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
           ))
         )}
       </p>
-      <details className="mt-2">
-        <summary className="cursor-pointer whitespace-nowrap text-slate-600">
+      <details>
+        <summary className="cursor-pointer text-slate-600">
           <Ev id={offer.evidence.P09}>Giấy tờ ({offer.documents.length})</Ev>
           {missing > 0 && <span className="text-status-warn"> · thiếu {missing}</span>}
         </summary>
-        <ul className="mt-1 space-y-0.5">
+        <ul className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
           {offer.documents.map((d) => {
             const s = documentStatus(d.available);
             return (
@@ -107,7 +112,7 @@ function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
           })}
         </ul>
       </details>
-    </>
+    </div>
   );
 }
 
@@ -166,10 +171,10 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
 }
 
 function OfferTable({ offers }: { offers: OfferView[] }) {
-  const th = `px-2 py-2 ${EYEBROW}`;
+  const th = `whitespace-nowrap px-2 py-2 ${EYEBROW}`;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-xs tabular-nums">
+      <table className="w-full min-w-[44rem] text-xs tabular-nums">
         <thead className="bg-slate-100 text-left">
           <tr>
             <th className={th}>#</th>
@@ -178,24 +183,22 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
             <th className={`${th} text-right`}>Tổng chi phí</th>
             <th className={th}>Tiền về</th>
             <th className={`${th} text-right`}>Dùng vốn</th>
-            <th className={th}>Bảo đảm</th>
-            <th className={th}>Nguồn trả nợ</th>
-            <th className={th}>Rủi ro · giấy tờ</th>
+            <th className={th}>Bảo đảm · Nguồn trả nợ</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200">
-          {offers.map((o) => (
-            <tr
-              key={o.product_id}
-              className={`align-top ${o.chosen ? 'bg-emerald-50' : ''} ${o.excluded_by ? 'text-slate-400' : ''}`}
-            >
-              <td className="px-2 py-2">
+        {offers.map((o) => (
+          <tbody
+            key={o.product_id}
+            className={`border-t border-slate-200 ${o.chosen ? 'bg-emerald-50' : ''} ${o.excluded_by ? 'text-slate-400' : ''}`}
+          >
+            <tr className="align-top">
+              <td className="px-2 pt-2 pb-1">
                 <p className="font-semibold">{o.rank ?? '–'}</p>
                 <Ev id={o.evidence.P06} className="whitespace-nowrap text-slate-500">
                   <span title={TIER_LABELS[o.tier]}>Lớp {o.tier}</span>
                 </Ev>
               </td>
-              <td className="px-2 py-2">
+              <td className="min-w-44 px-2 pt-2 pb-1">
                 <p className="flex flex-wrap items-center gap-1">
                   <span className="font-mono font-medium">{o.product_id}</span>
                   {o.chosen && <Badge tone="ok">Đề xuất</Badge>}
@@ -209,13 +212,13 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
                   </Ev>
                 )}
               </td>
-              <td className="px-2 py-2 text-right">
+              <td className="px-2 pt-2 pb-1 text-right">
                 <Ev id={o.evidence.P01} className="whitespace-nowrap font-medium">
                   {formatVnd(o.amount)}
                 </Ev>
                 <p className="text-slate-500">phủ {formatPct(o.coverage)} nhu cầu</p>
               </td>
-              <td className="px-2 py-2 text-right">
+              <td className="px-2 pt-2 pb-1 text-right">
                 <Ev id={o.evidence.P04} className="whitespace-nowrap font-medium">
                   {formatVnd(o.cost)}
                 </Ev>
@@ -224,36 +227,40 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
                     lãi {formatPct(o.rate)}/năm
                   </Ev>
                 </p>
-                <p className="text-slate-500">phí {formatPct(o.fee_pct)}</p>
+                <p className="whitespace-nowrap text-slate-500">phí {formatPct(o.fee_pct)}</p>
               </td>
-              <td className="px-2 py-2">
-                <p className="whitespace-nowrap">
-                  {o.disbursement_days} ngày · {formatDate(o.disbursement_date)}
-                </p>
+              <td className="px-2 pt-2 pb-1">
+                <p className="whitespace-nowrap">{formatDate(o.disbursement_date)}</p>
+                <p className="whitespace-nowrap text-slate-500">sau {o.disbursement_days} ngày</p>
                 <Ev id={o.evidence.P05} className="mt-1 no-underline">
                   <Badge tone={o.on_time ? 'ok' : 'danger'}>{o.on_time ? 'Kịp hạn chi' : 'Trễ hạn chi'}</Badge>
                 </Ev>
               </td>
-              <td className="px-2 py-2 text-right">
+              <td className="px-2 pt-2 pb-1 text-right">
                 <Ev id={o.evidence.P02} className="whitespace-nowrap">
                   {o.days_of_use} ngày
                 </Ev>
                 <p className="whitespace-nowrap text-slate-500">tối đa {o.max_tenor_days}</p>
               </td>
-              <td className="px-2 py-2">{COLLATERAL_LABELS[o.collateral] ?? o.collateral}</td>
-              <td className="px-2 py-2">
-                {o.repayment_source ? (
-                  sourceText(o.repayment_source)
-                ) : (
-                  <span className="text-red-700">Chưa có nguồn trả nợ</span>
-                )}
+              <td className="min-w-36 px-2 pt-2 pb-1">
+                <p>{COLLATERAL_LABELS[o.collateral] ?? o.collateral}</p>
+                <p className="mt-1 text-slate-500">
+                  {o.repayment_source ? (
+                    sourceText(o.repayment_source)
+                  ) : (
+                    <span className="text-red-700">Chưa có nguồn trả nợ</span>
+                  )}
+                </p>
               </td>
-              <td className="min-w-48 px-2 py-2">
+            </tr>
+            <tr>
+              <td />
+              <td colSpan={6} className="px-2 pt-1 pb-3">
                 <OfferRisksAndDocuments offer={o} />
               </td>
             </tr>
-          ))}
-        </tbody>
+          </tbody>
+        ))}
       </table>
     </div>
   );
