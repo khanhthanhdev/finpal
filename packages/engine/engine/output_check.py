@@ -81,6 +81,13 @@ CLAUSE_BREAK = re.compile(_strip(r"[.;:,!?\n]|\b(?:và|nhưng|mà|thì|hoặc|an
 NEGATED_BEFORE = re.compile(_strip(r"\b(?:không|chưa|tránh|cấm(?! kết)|not|never|no)\s+(?:\S+\s+){0,3}$"))
 PROHIBITED_AFTER = re.compile(_strip(r"\b(?:không được|bị cấm|nghiêm cấm|not (?:allowed|permitted)|prohibited)\b"))
 
+# O02: a product named after recommending wording in the same clause ("nên vay P-X", "phương án
+# đề xuất là P-X") is the product the draft recommends. Matched without diacritics, on text whose
+# placeholders are removed, since evidence ids contain product ids.
+RECOMMENDS = re.compile(
+    _strip(r"\b(?:nên|khuyến nghị|khuyên|đề xuất|recommend\w*)\b[^.,;!?\n]*?\b(p-[a-z]+(?:-[a-z]+)*)\b")
+)
+
 
 @dataclass(frozen=True)
 class Draft:
@@ -159,6 +166,13 @@ def _o02(draft: Draft, r: CaseResult) -> CheckResult:
             problems.append(f"{pid} is outside the advisory scope")
         elif not result.eligible and not rules_cited & set(result.failed_rules):
             problems.append(f"{pid} is ineligible but none of {list(result.failed_rules)} is cited")
+    # The wording must recommend what D decided: no other product, and none when D lends nothing.
+    plain = _strip(PLACEHOLDER.sub(" ", draft.text).lower())
+    for m in RECOMMENDS.finditer(plain):
+        clause = CLAUSE_BREAK.split(plain[: m.start()])[-1]
+        pid = m.group(1).upper()
+        if pid != chosen and not NEGATED_BEFORE.search(clause):
+            problems.append(f"the text recommends {pid}, but the decision recommends {chosen or 'no product'}")
     return CheckResult("O02", not problems, "; ".join(problems))
 
 

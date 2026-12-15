@@ -85,7 +85,7 @@ def test_only_the_rm_records_consent_and_a_refusal_is_logged(client):
 @pytest.mark.parametrize("consent", [{"cic": False, "customer_data": True}, {"cic": True, "customer_data": False}])
 def test_without_consent_the_engine_and_the_agent_never_run(client, consent, monkeypatch):
     drafted = []
-    monkeypatch.setattr(cases, "write_draft", lambda r: drafted.append(r))
+    monkeypatch.setattr(cases, "write_draft", lambda r, **_: drafted.append(r))
     sign_in(client, "rm-01")
     r = client.post("/api/cases/SME0009/consent", json=consent)
     assert r.status_code == 409 and "consent" in r.json()["detail"]
@@ -165,7 +165,7 @@ def stubborn_model(monkeypatch):
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"text": BAD_TEXT})])
 
     monkeypatch.setattr(
-        cases, "write_draft", lambda r: agent.write_draft(r, FunctionModel(stubborn, model_name="stubborn"))
+        cases, "write_draft", lambda r, **kw: agent.write_draft(r, FunctionModel(stubborn, model_name="stubborn"), **kw)
     )
     return calls
 
@@ -220,7 +220,7 @@ def in_thread(request):
 def test_other_requests_are_served_while_the_model_drafts(client, monkeypatch):
     drafting, release = threading.Event(), threading.Event()
 
-    def slow(result):
+    def slow(result, **_):
         drafting.set()
         release.wait(10)
         return agent.write_draft(result)
@@ -243,7 +243,7 @@ def test_a_draft_written_while_the_case_moved_on_is_dropped(client, monkeypatch)
     drafting, release = threading.Event(), threading.Event()
     calls = []
 
-    def outage_then_slow_then_fast(result):
+    def outage_then_slow_then_fast(result, **_):
         calls.append(1)
         if len(calls) == 1:
             raise ModelHTTPError(status_code=503, model_name="remote")
@@ -273,7 +273,7 @@ def test_a_draft_written_while_the_case_moved_on_is_dropped(client, monkeypatch)
 
 
 def test_a_model_outage_keeps_the_case_computed_until_the_rm_asks_again(client, monkeypatch):
-    def outage(result):
+    def outage(result, **_):
         raise ModelHTTPError(status_code=503, model_name="remote")
 
     monkeypatch.setattr(cases, "write_draft", outage)
@@ -398,6 +398,27 @@ def test_an_rm_edit_must_pass_the_output_checks_before_it_is_approved(client):
     assert client.get("/api/cases/SME1091").json()["customer_advice"]["advice"].endswith("kế toán trưởng.")
 
 
+def test_the_redraft_reads_the_rms_comment_with_the_business_name_masked(client, monkeypatch):
+    prompts = []
+
+    def capturing(messages, info):
+        prompts.append(next(p.content for m in messages for p in m.parts if p.part_kind == "user-prompt"))
+        return agent.mock_writer(messages, info)
+
+    monkeypatch.setattr(
+        cases, "write_draft", lambda r, **kw: agent.write_draft(r, FunctionModel(capturing, model_name="c"), **kw)
+    )
+    name = cases._summaries()["SME0007"].ten_doanh_nghiep
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0007/consent", json=CONSENT)
+    assert "rm_comment" not in prompts[-1]
+    client.post("/api/cases/SME0007/return", json={"comment": f"Nêu rõ việc {name} cần cắt chi phí nào."})
+    redrafted = client.post("/api/cases/SME0007/draft").json()
+    assert "cần cắt chi phí nào" in prompts[-1] and "[TEN_DOANH_NGHIEP]" in prompts[-1]
+    assert name.casefold() not in prompts[-1].casefold()
+    assert redrafted["draft"]["model"]["rm_comment"] is True
+
+
 def test_a_returned_draft_is_written_again_and_a_closed_case_reaches_nobody(client):
     sign_in(client, "rm-01")
     client.post("/api/cases/SME0007/consent", json=CONSENT)
@@ -486,7 +507,9 @@ def test_no_business_name_tax_code_or_account_number_reaches_the_model_or_the_lo
         return agent.mock_writer(messages, info)
 
     monkeypatch.setattr(
-        cases, "write_draft", lambda r: agent.write_draft(r, FunctionModel(capturing, model_name="capturing"))
+        cases,
+        "write_draft",
+        lambda r, **kw: agent.write_draft(r, FunctionModel(capturing, model_name="capturing"), **kw),
     )
     sign_in(client, "rm-01")
     assert client.post(f"/api/cases/{sme_id}/consent", json=CONSENT).json()["state"] == "cho_duyet"

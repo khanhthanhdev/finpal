@@ -185,3 +185,26 @@ def test_do_not_borrow_draft_names_no_product(store):
     )
     assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, text), r) == set()
     assert failed(Draft("tai_tro_thieu_hut", "P-VCB-OD", text), r) == {"O02"}
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Nên vay P-VCB-OD để bù phần thiếu.",
+        "Phương án đề xuất là P-VCB-OD.",
+        "Doanh nghiep nen vay P-VCB-OD ngay.",  # without diacritics
+    ],
+)
+def test_wording_that_recommends_a_loan_fails_o02_when_the_decision_lends_nothing(store, sentence):
+    r = evaluate_case(store, "SME0007")
+    text = "Thay vào đó cần giảm chi phí khoảng {{EV-SME0007-N03.monthly_gap}} mỗi tháng. " + sentence
+    assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, text), r) == {"O02"}
+    # Ruling the product out is not recommending it.
+    ruled_out = text.replace(sentence, "Không nên vay P-VCB-OD lúc này.")
+    assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, ruled_out), r) == set()
+
+
+def test_recommending_another_product_than_the_decision_fails_o02(sme1091):
+    wrong = replace(SME1091_DRAFT, text=SME1091_DRAFT.text + " Nên vay P-VPB-REV thay vì bao thanh toán.")
+    [o02] = [c for c in check_draft(wrong, sme1091) if c.rule_id == "O02"]
+    assert not o02.passed and "recommends P-VPB-REV" in o02.detail

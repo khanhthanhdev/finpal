@@ -102,8 +102,12 @@ def enable_tracing(endpoint: str, api_key: SecretStr | None = None) -> None:
     _tracer = provider.get_tracer("h4b.agent")
 
 
-def write_draft(result: CaseResult, model: Model | None = None) -> tuple[Draft, dict[str, Any]]:
-    """Runs the agent once and returns the draft with the model record the audit log needs."""
+def write_draft(
+    result: CaseResult, model: Model | None = None, rm_comment: str | None = None
+) -> tuple[Draft, dict[str, Any]]:
+    """Runs the agent once and returns the draft with the model record the audit log needs.
+
+    rm_comment is the RM's note from returning or reopening the case, which the redraft must address."""
     model = model or _configured_model()
     params = {"temperature": settings().llm_temperature}
     span = (
@@ -112,12 +116,13 @@ def write_draft(result: CaseResult, model: Model | None = None) -> tuple[Draft, 
         else nullcontext()
     )
     with span as s:
-        run = agent.run_sync(case_prompt(result), model=model, deps=result, model_settings=params)
+        run = agent.run_sync(case_prompt(result, rm_comment), model=model, deps=result, model_settings=params)
     usage = run.usage
     record = {
         "name": model.model_name,
         "parameters": {**params, "output_mode": OUTPUT_MODE},
         "prompt_version": PROMPT_VERSION,
+        "rm_comment": rm_comment is not None,
         "usage": {"requests": usage.requests, "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens},
         # Links this audit entry to its trace in Phoenix.
         "trace_id": format(s.get_span_context().trace_id, "032x") if s else None,
@@ -125,9 +130,10 @@ def write_draft(result: CaseResult, model: Model | None = None) -> tuple[Draft, 
     return _draft(result, run.output.text), record
 
 
-def case_prompt(result: CaseResult) -> str:
-    """The case brief the model reads, with personal data masked."""
-    text = json.dumps(_mask(brief(result), result), ensure_ascii=False, indent=1)
+def case_prompt(result: CaseResult, rm_comment: str | None = None) -> str:
+    """The case brief the model reads, with personal data masked, and the RM's note when there is one."""
+    b = brief(result) if rm_comment is None else {**brief(result), "rm_comment": rm_comment}
+    text = json.dumps(_mask(b, result), ensure_ascii=False, indent=1)
     return "Bản tóm tắt hồ sơ:\n```json\n" + text + "\n```"
 
 
@@ -300,29 +306,38 @@ def template_text(b: dict[str, Any]) -> str:
         if alt["eligible"] and "blocking_rules" not in alt:
             out = ev[v01]["output"]
             compare = (
-                f"đắt hơn phương án đề xuất {_ph(v01, 'cost_gap')} đồng"
+                f"chi phí cao hơn phương án đề xuất {_ph(v01, 'cost_gap')} đồng"
                 if out["tier"] == out["chosen_tier"] and out["cost_gap"] > 0
-                else "xếp sau vì không kịp hạn chi hoặc không cấp đủ nhu cầu như phương án đề xuất"
+                else "nhưng tiền về không kịp hạn chi hoặc không đủ nhu cầu như phương án đề xuất"
             )
             s.append(
-                f"Phương án VPBank gần nhất là {alt['product']} với số tiền {_ph(v01, 'amount')} đồng và chi phí "
-                f"{_ph(v01, 'cost')} đồng, {compare}; {alt['product']} sẽ tốt hơn nếu khoảng chênh này được thu hẹp."
+                f"Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, {alt['product']} đáp ứng được với số tiền "
+                f"{_ph(v01, 'amount')} đồng và chi phí {_ph(v01, 'cost')} đồng, {compare}."
             )
         else:
             s.append(
-                f"Phương án VPBank gần nhất là {alt['product']}, hiện chưa dùng được (đủ điều kiện: {_ph(v01, 'eligible')}) "
-                f"vì {', '.join(alt['blocking_rules'])}; xử lý được các điều kiện này thì có thể cân nhắc lại."
+                f"Sản phẩm VPBank gần nhất là {alt['product']}, hiện chưa dùng được (đủ điều kiện: {_ph(v01, 'eligible')}) "
+                f"vì chưa đạt {', '.join(alt['blocking_rules'])}; khi đáp ứng các điều kiện này, doanh nghiệp có thể cân nhắc lại."
             )
+
+    # An action that closes the whole gap still needs the counterparty to agree, so a recommended
+    # loan stays the fallback; the text says so instead of "the need falls to 0" next to a loan.
+    def after(e: str) -> str:
+        if ev[e]["output"]["need_after"] > 0:
+            return f"nhu cầu vốn giảm còn {_ph(e, 'need_after')} đồng"
+        if d["product"]:
+            return "doanh nghiệp không cần vay nữa; khoản vay đề xuất ở trên chỉ là phương án dự phòng khi bên kia chưa đồng ý"
+        return "doanh nghiệp không còn thiếu vốn"
 
     for a in b["actions"]:
         e = a["evidence"]
         if a["rule"] == "N01":
             s.append(
-                f"Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {_ph(e, 'document')} đến {_ph(e, 'to_date')}, nhu cầu vốn giảm còn {_ph(e, 'need_after')} đồng."
+                f"Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {_ph(e, 'document')} đến {_ph(e, 'to_date')}, {after(e)}."
             )
         elif a["rule"] == "N02":
             s.append(
-                f"Nếu người mua đồng ý trả sớm hóa đơn {_ph(e, 'document')} vào {_ph(e, 'to_date')} với chiết khấu {_ph(e, 'cost')} đồng, nhu cầu vốn còn {_ph(e, 'need_after')} đồng."
+                f"Nếu người mua đồng ý trả sớm hóa đơn {_ph(e, 'document')} vào {_ph(e, 'to_date')} với chiết khấu {_ph(e, 'cost')} đồng, {after(e)}."
             )
         elif a["rule"] == "N03":
             s.append(

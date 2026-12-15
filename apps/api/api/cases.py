@@ -624,8 +624,11 @@ def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
                 case.fire("run_checks", actor="output-check", role="system")
                 continue
             result, attempts, logged = case.result, case.failed_attempts, len(case.log)
+            # The redraft answers the RM's note when the case came back by return or reopen.
+            last = next(e for e in reversed(case.log) if e.accepted and e.event in ("run_engine", "return", "reopen"))
+            note = last.detail.get("comment") or last.detail.get("reason")
         try:
-            draft, model = write_draft(result)  # the engine's result is immutable, safe to read unlocked
+            draft, model = write_draft(result, rm_comment=note)  # the engine's result is immutable
         except AgentRunError as e:
             # The case stays computed; the RM can ask for a draft again.
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the drafting model failed: {e}") from e
