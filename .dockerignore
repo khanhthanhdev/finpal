@@ -8,6 +8,7 @@
 .env
 var
 release
+deliverables
 # The engine reads only the SQLite file; the CSVs repeat it.
 data/*
 !data/working_capital.sqlite

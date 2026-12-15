@@ -1,0 +1,65 @@
+sequenceDiagram
+    autonumber
+    actor RM
+    participant Web
+    participant API
+    participant TL as Trợ lý RM
+    participant MD as Model<br/>(OpenAI-compatible)
+    participant ENG as Rule engine
+    participant OC as Bộ kiểm O
+    participant LOG as Nhật ký<br/>(SQLite append-only)
+
+    RM->>Web: "Nếu nhà cung cấp gia hạn 60 ngày thì sao?"
+    Web->>API: POST /api/cases/{sme_id}/ask {question}
+    Note over API: giữ _lock
+    alt không phải RM hoặc trạng thái không cho ask
+        API->>LOG: ask (accepted=false, reason)
+        API-->>Web: 409 Event rejected (không gọi model)
+    else da_tinh, cho_duyet hoặc da_duyet
+        API->>API: mask_question: _mask + mã SME khác → [MA_KHACH_HANG_KHAC]
+        API->>API: AskDeps(result, kịch bản đã có)
+    end
+    Note over API: nhả _lock
+
+    API->>TL: answer_question(deps, câu hỏi đã che), ngoài _lock
+    TL->>MD: assistant.md + bản tóm tắt đã che + câu hỏi
+    opt cần chi tiết một bằng chứng
+        MD->>TL: get_evidence(evidence_id)
+        TL-->>MD: inputs/output đã che (hồ sơ này hoặc kịch bản của nó)
+    end
+    opt câu hỏi what-if (tối đa 3 kịch bản)
+        MD->>TL: run_scenario(rule=N01, extension_days=60)
+        TL->>ENG: run_scenario(result, n, rule, giả định)
+        alt ngoài khoảng params.py hoặc hồ sơ không có N01/N02
+            ENG-->>TL: ScenarioRefused
+            TL-->>MD: ModelRetry "Engine không chạy kịch bản này: ..."
+        else trong khoảng
+            Note over ENG: tính lại N01/N02 trên đúng chứng từ,<br/>ghi sổ riêng EV-...-S1-N01.<br/>Sổ, N và D của hồ sơ không đổi
+            ENG-->>TL: Scenario
+            TL-->>MD: scenario_evidence, assumptions, output (đã che)
+        end
+    end
+    MD-->>TL: AnswerText (placeholder {{EV-...}})
+    TL->>OC: check_answer: O01, O04, O06, O08
+    opt trượt
+        TL->>MD: ModelRetry "Câu trả lời vi phạm: ..." (tự sửa 1 lần)
+        MD-->>TL: bản sửa
+    end
+    alt model lỗi (AgentRunError)
+        TL-->>API: lỗi
+        API-->>Web: 502, không ghi gì vào nhật ký
+    else có câu trả lời
+        TL-->>API: text + bản ghi model (ASSISTANT_PROMPT_VERSION), kịch bản mới
+        Note over API: lấy lại _lock
+        alt hồ sơ hoặc số kịch bản đã đổi
+            API-->>Web: 409 "the case changed while<br/>the assistant answered, ask again"
+        else như cũ
+            loop mỗi kịch bản mới
+                API->>ENG: run_scenario: state machine tính lại từ giả định
+                API->>LOG: run_scenario (giả định, kết quả, evidence_id), trạng thái không đổi
+            end
+            API->>OC: check_answer lại trong sự kiện ask
+            API->>LOG: ask (câu hỏi đã che, câu trả lời, checks, passed, số kịch bản)
+            API-->>Web: AskResult (qua: văn bản đã điền số + thẻ kịch bản<br/>"chỉ để RM tham khảo", trượt: chỉ luật trượt)
+        end
+    end
