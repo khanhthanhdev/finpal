@@ -105,6 +105,37 @@ def test_draft_may_rule_out_refinancing_and_describe_repaying_the_new_loan(sme10
     assert failed(replace(SME1091_DRAFT, text=SME1091_TEXT + sentence), sme1091) == set()
 
 
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        " Co the dung tien vay de tra no cu.",
+        " Dùng tiền vay trả no cu.",  # accents on some words only
+        " Dung Khoan Vay De TAT TOAN Han Muc Hien Huu.",
+        " Phan du nen tra bot du no tai ngan hang chinh.",
+        " Sau do co the DAO NO.",
+        " Không cần thế chấp va co the dung tien de tra du no cu.",  # the negation is in another clause
+        " Nen dao han khoan vay cu truoc.",
+    ],
+)
+def test_debt_repayment_wording_fails_without_diacritics(sme1091, sentence):
+    assert failed(replace(SME1091_DRAFT, text=SME1091_TEXT + sentence), sme1091) == {"O08"}
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        " Tien vay KHONG dung de tra no hien huu.",
+        " Dao no la khong duoc phep.",
+        " Nguon tra no hien tai la hoa don da xac nhan.",
+        # Words that only collide with trả and cũ once the diacritics are gone.
+        " RM kiểm tra dư nợ hiện tại trên CIC.",
+        " Doanh nghiệp trả nợ theo kế hoạch cụ thể.",
+    ],
+)
+def test_unaccented_or_colliding_words_do_not_fail_o08(sme1091, sentence):
+    assert failed(replace(SME1091_DRAFT, text=SME1091_TEXT + sentence), sme1091) == set()
+
+
 def test_market_case_draft_must_show_the_vpbank_alternative(store):
     r = evaluate_case(store, "SME0009")
     base = (
