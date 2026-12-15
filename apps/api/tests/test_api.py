@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import threading
 from xml.etree import ElementTree
 
 import pytest
@@ -9,6 +10,7 @@ from api.settings import settings
 from api.store import CaseStore
 from engine import DataStore, evaluate_case
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from pydantic_ai import ModelHTTPError, ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
@@ -41,6 +43,23 @@ def test_routes_need_a_session(client):
     assert client.get("/api/cases/SME0009").status_code == 401
 
 
+def test_without_an_access_code_set_anyone_signs_in(client):
+    assert client.get("/api/sign-in-options").json() == {"access_code_required": False}
+    assert client.post("/api/session", json={"user_id": "rm-01", "access_code": "anything"}).status_code == 200
+
+
+def test_with_an_access_code_set_signing_in_needs_it(client, monkeypatch):
+    monkeypatch.setattr(settings(), "demo_access_code", SecretStr("a long shared phrase"))
+    assert client.get("/api/sign-in-options").json() == {"access_code_required": True}
+    for body in ({"user_id": "rm-01"}, {"user_id": "rm-01", "access_code": "a long shared phras"}):
+        r = client.post("/api/session", json=body)
+        assert r.status_code == 401 and r.json()["detail"] == "wrong or missing access code"
+    assert client.get("/api/me").status_code == 401
+    r = client.post("/api/session", json={"user_id": "rm-01", "access_code": "a long shared phrase"})
+    assert r.status_code == 200
+    assert client.get("/api/me").json()["id"] == "rm-01"
+
+
 def test_customer_opens_only_their_own_case_and_sees_no_figures(client):
     sign_in(client, "rm-01")
     client.post("/api/cases/SME0009/consent", json=CONSENT)
@@ -63,6 +82,27 @@ def test_only_the_rm_records_consent_and_a_refusal_is_logged(client):
     assert [(e["event"], e["role"], e["accepted"]) for e in log] == [("record_consent", "tham_dinh", False)]
 
 
+@pytest.mark.parametrize("consent", [{"cic": False, "customer_data": True}, {"cic": True, "customer_data": False}])
+def test_without_consent_the_engine_and_the_agent_never_run(client, consent, monkeypatch):
+    drafted = []
+    monkeypatch.setattr(cases, "write_draft", lambda r: drafted.append(r))
+    sign_in(client, "rm-01")
+    r = client.post("/api/cases/SME0009/consent", json=consent)
+    assert r.status_code == 409 and "consent" in r.json()["detail"]
+    case = client.get("/api/cases/SME0009").json()
+    assert case["state"] == "moi_tao" and case["allowed_events"] == ["record_consent"]
+    assert case["cash"] is None and case["evaluation"] is None and case["draft"] is None and case["checks"] == []
+    assert drafted == []
+    evidence_id = evaluate_case(DataStore(), "SME0009").cash.evidence["C02"]
+    assert client.get(f"/api/cases/SME0009/evidence/{evidence_id}").status_code == 404
+    log = client.get("/api/cases/SME0009/audit").json()
+    assert [(e["event"], e["role"], e["accepted"], e["evidence_ids"]) for e in log] == [
+        ("record_consent", "rm", False, [])
+    ]
+    restart()
+    assert client.get("/api/cases/SME0009").json()["state"] == "moi_tao"
+
+
 def test_consent_runs_the_engine_and_figures_trace_to_evidence(client):
     sign_in(client, "rm-01")
     assert client.get("/api/cases/SME0009").json()["allowed_events"] == ["record_consent"]
@@ -77,6 +117,17 @@ def test_consent_runs_the_engine_and_figures_trace_to_evidence(client):
     assert [w["balance"] for w in cash["weeks"]] == list(expected.balances)
     evidence = client.get(f"/api/cases/SME0009/evidence/{cash['evidence']['C02']}").json()
     assert evidence["output"]["factual_deficit"] == expected.factual_deficit
+
+
+# SME0334 has two stretches that both recover; SME1328 has three, the last still negative at week 26.
+@pytest.mark.parametrize("sme_id", ["SME0334", "SME1328"])
+def test_the_rm_sees_each_negative_stretch_as_c02_reports_it(client, sme_id):
+    sign_in(client, "rm-01")
+    cash = client.post(f"/api/cases/{sme_id}/consent", json=CONSENT).json()["cash"]
+    result = evaluate_case(DataStore(), sme_id)
+    expected = result.ledger[result.cash.evidence["C02"]].output["negative_stretches"]
+    assert cash["negative_stretches"] == expected and len(expected) > 1
+    assert expected[-1]["open_at_end"] == (sme_id == "SME1328")
 
 
 @pytest.mark.parametrize("sme_id", ["SME0009", "SME1091", "SME0007", "SME1320"])
@@ -149,6 +200,69 @@ def test_when_the_template_fails_too_the_rm_has_the_engine_tables(client, stubbo
         "da_tinh",
         "da_soan",
         "cho_duyet",
+    ]
+
+
+def in_thread(request):
+    """Sends a request from another thread; join the thread, then read out["response"]."""
+    out = {}
+    thread = threading.Thread(target=lambda: out.update(response=request()), daemon=True)
+    thread.start()
+    return thread, out
+
+
+def test_other_requests_are_served_while_the_model_drafts(client, monkeypatch):
+    drafting, release = threading.Event(), threading.Event()
+
+    def slow(result):
+        drafting.set()
+        release.wait(10)
+        return agent.write_draft(result)
+
+    monkeypatch.setattr(cases, "write_draft", slow)
+    sign_in(client, "rm-01")
+    consent, drafted = in_thread(lambda: client.post("/api/cases/SME0009/consent", json=CONSENT))
+    try:
+        assert drafting.wait(10)
+        other, read = in_thread(lambda: client.get("/api/cases/SME1091"))
+        other.join(5)
+        assert not other.is_alive() and read["response"].status_code == 200
+    finally:
+        release.set()
+        consent.join(10)
+    assert drafted["response"].json()["state"] == "cho_duyet"
+
+
+def test_a_draft_written_while_the_case_moved_on_is_dropped(client, monkeypatch):
+    drafting, release = threading.Event(), threading.Event()
+    calls = []
+
+    def outage_then_slow_then_fast(result):
+        calls.append(1)
+        if len(calls) == 1:
+            raise ModelHTTPError(status_code=503, model_name="remote")
+        if len(calls) == 2:
+            drafting.set()
+            release.wait(10)
+        return agent.write_draft(result)
+
+    monkeypatch.setattr(cases, "write_draft", outage_then_slow_then_fast)
+    sign_in(client, "rm-01")
+    assert client.post("/api/cases/SME0009/consent", json=CONSENT).status_code == 502
+    slow, stale = in_thread(lambda: client.post("/api/cases/SME0009/draft"))
+    try:
+        assert drafting.wait(10)
+        # A second request drafts while the first waits on the model, and moves the case on.
+        assert client.post("/api/cases/SME0009/draft").json()["state"] == "cho_duyet"
+    finally:
+        release.set()
+        slow.join(10)
+    case = stale["response"].json()
+    assert stale["response"].status_code == 200 and case["state"] == "cho_duyet"
+    assert len(calls) == 3
+    assert events(client, "SME0009")[2:] == [
+        ("submit_draft", "agent", "da_soan"),
+        ("check_passed", "system", "cho_duyet"),
     ]
 
 
@@ -343,6 +457,42 @@ def test_the_prompt_masks_the_business_name_but_keeps_every_figure():
     assert result.data.case["ten_doanh_nghiep"].casefold() not in prompt.casefold()
     sent = json.loads(prompt.split("```json\n", 1)[1].rsplit("\n```", 1)[0])
     assert sent == agent._plain(agent.brief(result))
+
+
+def test_no_business_name_tax_code_or_account_number_reaches_the_model_or_the_log(client, monkeypatch):
+    sme_id = "SME0009"
+    data = DataStore()
+    name = next(c["ten_doanh_nghiep"] for c in data.case_summaries() if c["sme_id"] == sme_id)
+    tax_code = data.load_case(sme_id).case["ma_so_thue_gia_lap"]
+    accounts = [
+        r[0] for r in data._con.execute("SELECT so_tai_khoan_gia_lap FROM bank_accounts WHERE sme_id = ?", (sme_id,))
+    ]
+    secrets = [name, tax_code, *accounts]
+    assert name and tax_code and accounts
+    decision_evidence = evaluate_case(data, sme_id).decision.evidence
+    sent = []
+
+    def capturing(messages, info):
+        """Reads one evidence record through the tool, then writes as the mock model does."""
+        sent.append(repr(messages))
+        if not any(getattr(p, "part_kind", None) == "tool-return" for m in messages for p in m.parts):
+            return ModelResponse(parts=[ToolCallPart("get_evidence", {"evidence_id": decision_evidence})])
+        return agent.mock_writer(messages, info)
+
+    monkeypatch.setattr(
+        cases, "write_draft", lambda r: agent.write_draft(r, FunctionModel(capturing, model_name="capturing"))
+    )
+    sign_in(client, "rm-01")
+    assert client.post(f"/api/cases/{sme_id}/consent", json=CONSENT).json()["state"] == "cho_duyet"
+    assert client.post(f"/api/cases/{sme_id}/approve", json={}).json()["state"] == "da_duyet"
+    assert len(sent) == 2 and "ToolReturnPart(tool_name='get_evidence'" in sent[1] and decision_evidence in sent[1]
+
+    audit = json.dumps(client.get(f"/api/cases/{sme_id}/audit").json(), ensure_ascii=False)
+    rows = repr(cases.case_store()._con.execute("SELECT * FROM audit_log").fetchall())
+    assert "approve" in audit and sme_id in rows
+    for where, text in (("model", "\n".join(sent)), ("audit API", audit), ("audit table", rows)):
+        leaked = [s for s in secrets if s.casefold() in text.casefold()]
+        assert not leaked, f"{where} holds {leaked}"
 
 
 def test_robots_txt_points_crawlers_at_a_sitemap_of_public_pages_only(client, monkeypatch):

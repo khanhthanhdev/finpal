@@ -30,6 +30,27 @@
         }
       }
     },
+    "/api/sign-in-options": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Get Sign In Options",
+        "operationId": "get_sign_in_options",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/session": {
       "post": {
         "tags": [
@@ -968,6 +989,13 @@
             "type": "integer",
             "title": "Negative Weeks"
           },
+          "negative_stretches": {
+            "items": {
+              "$ref": "#/components/schemas/NegativeStretchView"
+            },
+            "type": "array",
+            "title": "Negative Stretches"
+          },
           "factual_deficit": {
             "type": "integer",
             "title": "Factual Deficit"
@@ -1007,6 +1035,7 @@
           "lowest_week",
           "first_negative_week",
           "negative_weeks",
+          "negative_stretches",
           "factual_deficit",
           "buffer",
           "need",
@@ -1442,6 +1471,66 @@
         ],
         "title": "Health"
       },
+      "NegativeStretchView": {
+        "properties": {
+          "from_week": {
+            "type": "integer",
+            "title": "From Week"
+          },
+          "to_week": {
+            "type": "integer",
+            "title": "To Week"
+          },
+          "lowest": {
+            "type": "integer",
+            "title": "Lowest"
+          },
+          "open_at_end": {
+            "type": "boolean",
+            "title": "Open At End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_week",
+          "to_week",
+          "lowest",
+          "open_at_end"
+        ],
+        "title": "NegativeStretchView",
+        "description": "One run of consecutive negative weeks, as rule C02 reports it."
+      },
+      "OfferDocument": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "available"
+        ],
+        "title": "OfferDocument",
+        "description": "A document an offer needs (P09). available is None when the data package does not track it."
+      },
       "OfferView": {
         "properties": {
           "rank": {
@@ -1544,6 +1633,20 @@
             ],
             "title": "Excluded By"
           },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/OfferDocument"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Risk Flags"
+          },
           "evidence": {
             "additionalProperties": {
               "type": "string"
@@ -1574,6 +1677,8 @@
           "tier",
           "repayment_source",
           "excluded_by",
+          "documents",
+          "risk_flags",
           "evidence"
         ],
         "title": "OfferView",
@@ -1745,6 +1850,17 @@
           "user_id": {
             "type": "string",
             "title": "User Id"
+          },
+          "access_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Code"
           }
         },
         "type": "object",
@@ -1752,6 +1868,19 @@
           "user_id"
         ],
         "title": "SignIn"
+      },
+      "SignInOptions": {
+        "properties": {
+          "access_code_required": {
+            "type": "boolean",
+            "title": "Access Code Required"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_code_required"
+        ],
+        "title": "SignInOptions"
       },
       "ValidationError": {
         "properties": {

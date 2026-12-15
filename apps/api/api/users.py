@@ -1,16 +1,20 @@
 """Demo sign-in: a signed session cookie names one demo user, and the server reads the role from it.
 
-There are no passwords; the sandbox has no real identities. What matters is that the client
+There are no passwords; the sandbox has no real identities. A public demo can ask for one shared
+access code, DEMO_ACCESS_CODE, before any sign-in. What matters is that the client
 never states its own role: every route takes the user from the session, so only an RM can fire
 RM events and a customer can open their own case only.
 """
 
 from __future__ import annotations
 
+import hmac
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel
+
+from .settings import settings
 
 Role = Literal["rm", "tham_dinh", "khach_hang"]
 
@@ -44,6 +48,11 @@ def current_user(request: Request) -> DemoUser:
 
 class SignIn(BaseModel):
     user_id: str
+    access_code: str | None = None  # required when the server sets DEMO_ACCESS_CODE
+
+
+class SignInOptions(BaseModel):
+    access_code_required: bool
 
 
 router = APIRouter(prefix="/api", tags=["session"])
@@ -54,8 +63,18 @@ def list_demo_users() -> list[DemoUser]:
     return list(DEMO_USERS.values())
 
 
+@router.get("/sign-in-options")
+def get_sign_in_options() -> SignInOptions:
+    return SignInOptions(access_code_required=settings().demo_access_code is not None)
+
+
 @router.post("/session")
 def sign_in(body: SignIn, request: Request) -> DemoUser:
+    code = settings().demo_access_code
+    if code is not None and not hmac.compare_digest(
+        (body.access_code or "").encode(), code.get_secret_value().encode()
+    ):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong or missing access code")
     user = DEMO_USERS.get(body.user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown demo user {body.user_id}")

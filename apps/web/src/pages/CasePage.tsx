@@ -1,13 +1,23 @@
 import { type CashView, type DemoUser, getAuditOptions, getCaseOptions, recordConsentMutation } from '@h4b/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceArea,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { errorText, refreshCase } from '../caseCache';
 import { CustomerView } from '../components/CustomerView';
 import { ActionList, DocumentList, OfferComparison, VerdictBar } from '../components/Evaluation';
 import { EvidenceDrawer } from '../components/EvidenceDrawer';
 import { ReviewPanel } from '../components/ReviewPanel';
-import { formatVnd, STATE_LABELS, shortVnd } from '../format';
+import { formatDate, formatVnd, STATE_LABELS, shortVnd } from '../format';
 import { useUi } from '../store';
 import { BADGE_TONES, CHART_COLORS, STATE_TONES } from '../tokens';
 
@@ -196,15 +206,34 @@ function CashChart({ cash }: { cash: CashView }) {
           <span className="text-emerald-600">━ Số dư</span>
           <span className="text-amber-600">┅ Mức đệm {shortVnd(cash.buffer)}</span>
           <span className="text-red-600">━ Mức 0</span>
+          {cash.negative_stretches.length > 0 && <span className="text-red-600">▮ Giai đoạn âm</span>}
         </p>
       </div>
       <div className="h-72">
         <ResponsiveContainer>
           <LineChart data={cash.weeks} margin={{ top: 16, right: 24, left: 8 }}>
             <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
-            <XAxis dataKey="week" tickFormatter={(w) => `T${w}`} fontSize={12} />
+            {/* Numeric so a one-week stretch still gets a band, half a week either side of its point. */}
+            <XAxis
+              dataKey="week"
+              type="number"
+              domain={['dataMin - 0.5', 'dataMax + 0.5']}
+              ticks={cash.weeks.map((w) => w.week)}
+              tickFormatter={(w) => `T${w}`}
+              fontSize={12}
+            />
             <YAxis tickFormatter={shortVnd} fontSize={12} width={70} />
             <Tooltip formatter={(value) => formatVnd(Number(value))} labelFormatter={(w) => `Tuần ${w}`} />
+            {cash.negative_stretches.map((s) => (
+              <ReferenceArea
+                key={s.from_week}
+                x1={s.from_week - 0.5}
+                x2={s.to_week + 0.5}
+                ifOverflow="hidden"
+                fill={CHART_COLORS.deficitFill}
+                fillOpacity={1}
+              />
+            ))}
             <ReferenceLine y={0} stroke={CHART_COLORS.zero} />
             <ReferenceLine y={cash.buffer} stroke={CHART_COLORS.buffer} strokeDasharray="6 4" />
             <Line
@@ -218,7 +247,54 @@ function CashChart({ cash }: { cash: CashView }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <NegativeStretches cash={cash} />
     </>
+  );
+}
+
+// Each run of negative weeks exactly as rule C02 reports it; the client only looks up the week dates.
+function NegativeStretches({ cash }: { cash: CashView }) {
+  const open = useUi((s) => s.openEvidence);
+  if (cash.negative_stretches.length === 0) return null;
+  const weekOf = (n: number) => cash.weeks.find((w) => w.week === n);
+  return (
+    <div className="mt-4">
+      <div className="flex items-center justify-between">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Giai đoạn số dư âm ({cash.negative_stretches.length})
+        </h3>
+        <button
+          type="button"
+          onClick={() => cash.evidence.C02 && open(cash.evidence.C02)}
+          className="font-mono text-[11px] text-emerald-700 hover:underline"
+        >
+          {cash.evidence.C02} ↗
+        </button>
+      </div>
+      <ul className="mt-2 divide-y divide-red-100 rounded-lg border border-red-200 bg-red-50 text-sm">
+        {cash.negative_stretches.map((s) => {
+          const from = weekOf(s.from_week);
+          const to = weekOf(s.to_week);
+          return (
+            <li key={s.from_week} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2">
+              <span className="tabular-nums text-slate-700">
+                Từ tuần {s.from_week}
+                {from && ` (${formatDate(from.start)})`} đến{' '}
+                {s.open_at_end ? (
+                  <span className="font-medium text-red-700">còn âm đến hết kỳ</span>
+                ) : (
+                  <>
+                    tuần {s.to_week}
+                    {to && ` (${formatDate(to.end)})`}
+                  </>
+                )}
+              </span>
+              <span className="tabular-nums text-red-700">Thấp nhất {formatVnd(s.lowest)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

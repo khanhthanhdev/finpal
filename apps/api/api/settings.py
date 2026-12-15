@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     h4b_app_db: Path = REPO_ROOT / "var" / "app.sqlite"
     # Built web app the API serves in production; absent in development, where Vite serves it.
     h4b_web_dist: Path = REPO_ROOT / "apps" / "web" / "dist"
+    # Shared code that signing in requires, for a demo reachable from the internet. Unset: no code.
+    demo_access_code: SecretStr | None = None
 
     h4b_llm: Literal["mock", "openai"] = "mock"
     llm_base_url: str | None = None

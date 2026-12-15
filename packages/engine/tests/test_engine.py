@@ -254,6 +254,63 @@ def test_market_case_with_non_vpbank_pick_shows_vpbank_alternative(results):
     assert d.vpbank_alternative["product"] == "P-VPB-REV"
 
 
+def test_market_case_excludes_vpbank_only_products(store):
+    # Problem.md 5.1 and Appendix A condition 1: a market case never sees pham_vi = tu_van_vpbank.
+    r = evaluate_case(store, "SME0009")
+    assert r.data.case["pham_vi_tu_van"] == "thi_truong"
+    vpbank_only = {p["ma_san_pham"] for p in store.products() if p["pham_vi"] == "tu_van_vpbank"}
+    assert vpbank_only
+    scope = {rec.subject: rec.passed for rec in r.ledger.records() if rec.rule_id == "E01a"}
+    assert {pid for pid, passed in scope.items() if not passed} == vpbank_only
+    assert not vpbank_only & {e.product_id for e in r.eligibility}
+    assert not vpbank_only & {o.product_id for o in r.offers}
+
+
+def _rev(store):
+    return next(p for p in store.products() if p["ma_san_pham"] == "P-VPB-REV")
+
+
+def test_market_case_whose_pick_is_not_vpbank_shows_the_eligible_vpbank_offer(store):
+    # P-VPB-REV is the only VPBank product in the market catalogue, so it is the alternative.
+    market_vpbank = [
+        p["ma_san_pham"] for p in store.products() if p["pham_vi"] == "thi_truong" and p["nha_cung_cap"] == "VPBank"
+    ]
+    assert market_vpbank == ["P-VPB-REV"]
+    # SME0008 meets every Appendix A condition for it: CIC 1, no overdue debt, 180 months, revenue
+    # 25 billion against the 8 billion minimum, and real estate as hard collateral (condition 10).
+    r = evaluate_case(store, "SME0008")
+    case, rev = r.data.case, _rev(store)
+    assert case["pham_vi_tu_van"] == "thi_truong" and case["loai_tsbd"] == "bat_dong_san"
+    assert int(case["nhom_no_cic"]) <= int(rev["cic_toi_da"]) and int(case["no_qua_han"]) == 0
+    assert int(case["so_thang_hoat_dong"]) >= int(rev["so_thang_hoat_dong_toi_thieu"])
+    assert int(case["doanh_thu_12_thang_vnd"]) >= int(rev["doanh_thu_toi_thieu_vnd"])
+    d = r.decision
+    assert not d.chosen.is_vpbank
+    alt = d.vpbank_alternative
+    assert (alt["product"], alt["eligible"]) == ("P-VPB-REV", True) and "blocking_rules" not in alt
+    rev_offer = next(o for o in r.offers if o.product_id == "P-VPB-REV")
+    # Ranked below the pick, so it costs more; the gap is what would make it the better choice.
+    assert alt["cost_gap"] == rev_offer.cost - d.chosen.cost > 0
+    assert r.ledger[alt["evidence"]].rule_id == "V01"
+
+
+def test_market_case_without_an_eligible_vpbank_product_names_the_blocking_rules(store):
+    # SME0216: 12-month revenue 7.18 billion is under P-VPB-REV's 8 billion minimum (condition 4),
+    # and with no collateral and CIC group 2 it fails condition 10 too. Nothing else blocks it.
+    r = evaluate_case(store, "SME0216")
+    case, rev = r.data.case, _rev(store)
+    assert case["pham_vi_tu_van"] == "thi_truong" and case["loai_tsbd"] == "khong"
+    assert int(case["doanh_thu_12_thang_vnd"]) < int(rev["doanh_thu_toi_thieu_vnd"])
+    assert int(case["nhom_no_cic"]) == 2 <= int(rev["cic_toi_da"]) and int(case["no_qua_han"]) == 0
+    assert int(case["so_thang_hoat_dong"]) >= int(rev["so_thang_hoat_dong_toi_thieu"])
+    assert int(case["doanh_thu_san_cho_ve_vnd"]) == 0
+    d = r.decision
+    assert not d.chosen.is_vpbank
+    alt = d.vpbank_alternative
+    assert (alt["product"], alt["eligible"], alt["blocking_rules"]) == ("P-VPB-REV", False, ["E04", "E10"])
+    assert alt["fix_hints"] and r.ledger[alt["evidence"]].rule_id == "V01"
+
+
 def test_every_decision_figure_traces_to_evidence(results):
     for r in results.values():
         assert r.decision.evidence in r.ledger
@@ -380,3 +437,76 @@ def test_no_shortage_proposes_no_cash_actions(results):
 def test_same_data_gives_same_evidence(store):
     first = evaluate_case(store, "SME0009").ledger.records()
     assert first == evaluate_case(store, "SME0009").ledger.records()
+
+
+def _offer(result, product_id):
+    return next(o for o in result.offers if o.product_id == product_id)
+
+
+def _availability(offer):
+    return {d["code"]: d["available"] for d in offer.documents}
+
+
+def test_documents_per_offer_follow_the_funding_source_and_the_credit_file(results, store):
+    # SME1091's credit_file_items: dk_kd and to_khai_thue 'thieu', uy_quyen_cic, sao_ke, bctc 'co_san'.
+    # Factoring lends against a receivable, so it adds the invoice and the buyer's confirmation,
+    # which the data package does not track (None).
+    fact = _offer(results["SME1091"], "P-VPB-FACT")
+    assert _availability(fact) == {
+        "dk_kd": False,
+        "uy_quyen_cic": True,
+        "bctc": True,
+        "to_khai_thue": False,
+        "sao_ke": True,
+        "phuong_an_su_dung_von": None,
+        "hoa_don_ban_hang": None,
+        "xac_nhan_cong_no": None,
+    }
+    p09 = results["SME1091"].ledger[fact.evidence["P09"]]
+    assert p09.output["missing"] == ["dk_kd", "to_khai_thue"]
+    # Drawing on an approved limit needs only the request and proof of use.
+    limit = _availability(_offer(results["SME1091"], "P-VPB-LIMIT"))
+    assert set(limit) == {"de_nghi_giai_ngan", "chung_tu_muc_dich_su_dung"}
+    # SME0071 has all five general documents; the hard-collateral overdraft adds the collateral file.
+    vcb = _availability(_offer(evaluate_case(store, "SME0071"), "P-VCB-OD"))
+    assert [c for c, ok in vcb.items() if ok is False] == []
+    assert vcb["ho_so_tsbd"] is None
+    # A household (SME1301) registers with dk_hkd instead of dk_kd; its sao_ke is 'thieu'.
+    hkd = _availability(_offer(evaluate_case(store, "SME1301"), "P-VPB-HKD"))
+    assert "dk_kd" not in hkd
+    assert (hkd["dk_hkd"], hkd["sao_ke"]) == (True, False)
+
+
+def test_risk_flags_per_offer_read_existing_evidence(results, store):
+    # SME1091 factoring: repaid by AR-SME1091-0061, covers all 4,035m, disburses in 4 days against
+    # 16 to the 19 Dec payment plus 7 days of self-bridging, 66 days within 180, no collateral; only
+    # the rate band is illustrative.
+    assert _offer(results["SME1091"], "P-VPB-FACT").risk_flags == ("lai_suat_minh_hoa",)
+    # The Hilo overdraft is unsecured and repaid from recovering cash, capped at 500m of the need,
+    # and its 1.7%/month is published, so the rate is not flagged.
+    assert _offer(results["SME1091"], "P-VPB-OD-HDDT").risk_flags == ("khong_chung_tu_tra_no", "phu_mot_phan")
+    sme0071 = evaluate_case(store, "SME0071")
+    # MB lends 40% of the 3,125m real estate: 1,250m of the 1,719m need, against collateral.
+    assert _offer(sme0071, "P-MB-WC").risk_flags == (
+        "khong_chung_tu_tra_no",
+        "phu_mot_phan",
+        "can_tsbd",
+        "lai_suat_minh_hoa",
+    )
+    # P-VPB-REV takes collateral as an option; SME0071 pledges real estate, so it is flagged.
+    assert "can_tsbd" in _offer(sme0071, "P-VPB-REV").risk_flags
+    assert _offer(sme0071, "P-TCB-OD").risk_flags == ("khong_chung_tu_tra_no", "lai_suat_minh_hoa")
+    # SME0007's cash never recovers: nothing repays, which P10 reports as no repayment document.
+    assert all("khong_chung_tu_tra_no" in o.risk_flags for o in results["SME0007"].offers)
+    for o in results["SME1091"].offers:
+        assert results["SME1091"].ledger[o.evidence["P10"]].output == list(o.risk_flags)
+
+
+def test_late_and_over_tenor_offers_are_flagged(store):
+    # A 20-day disbursement misses SME0071's 21 Dec payment (18 days away, no self-bridging). Cash
+    # is back at the buffer by 20 Jan, so the facility is used 28 days, past a 20-day tenor but
+    # within 1.5 times it, so P08 keeps it in the ranking.
+    changes = {"P-VPB-REV": {"so_ngay_giai_ngan": "20", "ky_han_toi_da_ngay": "20"}}
+    offer = _offer(_variant(store, "SME0071", product_changes=changes), "P-VPB-REV")
+    assert (offer.days_of_use, offer.excluded_by) == (28, None)
+    assert "tre_han_chi" in offer.risk_flags and "vuot_ky_han" in offer.risk_flags

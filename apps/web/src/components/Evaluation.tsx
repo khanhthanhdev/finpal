@@ -50,6 +50,67 @@ const sourceText = (s: RepaymentSource) =>
 
 const ruleText = (rule: string) => `${rule} ${RULE_LABELS[rule] ?? ''}`.trim();
 
+// P10 flags as the engine names them.
+const RISK_FLAG_LABELS: Record<string, string> = {
+  khong_chung_tu_tra_no: 'Không chứng từ trả nợ',
+  phu_mot_phan: 'Chỉ phủ một phần nhu cầu',
+  tre_han_chi: 'Tiền về sau hạn chi',
+  vuot_ky_han: 'Dùng vốn vượt kỳ hạn tối đa',
+  can_tsbd: 'Cần tài sản bảo đảm',
+  lai_suat_minh_hoa: 'Lãi suất minh họa',
+};
+const RISK_FLAG_TONES: Record<string, SemanticTone> = {
+  khong_chung_tu_tra_no: 'warn',
+  phu_mot_phan: 'warn',
+  tre_han_chi: 'danger',
+  vuot_ky_han: 'danger',
+  can_tsbd: 'neutral',
+  lai_suat_minh_hoa: 'neutral',
+};
+
+// P09: true available, false missing, null the data package does not track it.
+function documentStatus(available: boolean | null): { mark: string; label: string; className: string } {
+  if (available === true) return { mark: '✓', label: 'Có sẵn', className: 'text-status-ok' };
+  if (available === false) return { mark: '✗', label: 'Còn thiếu', className: 'text-status-warn' };
+  return { mark: '?', label: 'Cần khách hàng bổ sung, dữ liệu không theo dõi', className: 'text-slate-400' };
+}
+
+function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
+  const missing = offer.documents.filter((d) => d.available === false).length;
+  return (
+    <>
+      <p className="flex flex-wrap gap-1">
+        {offer.risk_flags.length === 0 ? (
+          <span className="text-slate-500">Không có cờ rủi ro</span>
+        ) : (
+          offer.risk_flags.map((flag) => (
+            <Ev key={flag} id={offer.evidence.P10} className="no-underline">
+              <Badge tone={RISK_FLAG_TONES[flag] ?? 'neutral'}>{RISK_FLAG_LABELS[flag] ?? flag}</Badge>
+            </Ev>
+          ))
+        )}
+      </p>
+      <details className="mt-2">
+        <summary className="cursor-pointer whitespace-nowrap text-slate-600">
+          <Ev id={offer.evidence.P09}>Giấy tờ ({offer.documents.length})</Ev>
+          {missing > 0 && <span className="text-status-warn"> · thiếu {missing}</span>}
+        </summary>
+        <ul className="mt-1 space-y-0.5">
+          {offer.documents.map((d) => {
+            const s = documentStatus(d.available);
+            return (
+              <li key={d.code} className="flex gap-1" title={s.label}>
+                <span className={`w-3 shrink-0 font-semibold ${s.className}`}>{s.mark}</span>
+                <span className={d.available === false ? 'text-status-warn' : ''}>{d.name}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+    </>
+  );
+}
+
 export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
   const { decision, offers } = evaluation;
   const chosen = offers.find((o) => o.chosen);
@@ -93,7 +154,8 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
           <p className="text-xs text-slate-500">
             Thứ tự do engine xếp: lớp 1 {TIER_LABELS[1]}, lớp 2 {TIER_LABELS[2]}, lớp 3 {TIER_LABELS[3]}; trong cùng
             lớp, phương án phủ nhiều hơn rồi tổng chi phí thấp hơn đứng trước. Lãi, phí và ngày giải ngân là số minh họa
-            của bộ dữ liệu.
+            của bộ dữ liệu. Danh sách giấy tờ theo loại nguồn tài trợ là giả định của nhóm; ✓ có sẵn, ✗ còn thiếu, ? dữ
+            liệu không theo dõi.
           </p>
         </>
       )}
@@ -118,6 +180,7 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
             <th className={`${th} text-right`}>Dùng vốn</th>
             <th className={th}>Bảo đảm</th>
             <th className={th}>Nguồn trả nợ</th>
+            <th className={th}>Rủi ro · giấy tờ</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200">
@@ -184,6 +247,9 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
                 ) : (
                   <span className="text-red-700">Chưa có nguồn trả nợ</span>
                 )}
+              </td>
+              <td className="min-w-48 px-2 py-2">
+                <OfferRisksAndDocuments offer={o} />
               </td>
             </tr>
           ))}

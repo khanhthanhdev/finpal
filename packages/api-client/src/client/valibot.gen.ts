@@ -150,6 +150,29 @@ export const vHealth = v.object({
 });
 
 /**
+ * NegativeStretchView
+ *
+ * One run of consecutive negative weeks, as rule C02 reports it.
+ */
+export const vNegativeStretchView = v.object({
+  from_week: v.pipe(v.number(), v.integer()),
+  to_week: v.pipe(v.number(), v.integer()),
+  lowest: v.pipe(v.number(), v.integer()),
+  open_at_end: v.boolean()
+});
+
+/**
+ * OfferDocument
+ *
+ * A document an offer needs (P09). available is None when the data package does not track it.
+ */
+export const vOfferDocument = v.object({
+  code: v.string(),
+  name: v.string(),
+  available: v.nullable(v.boolean())
+});
+
+/**
  * ProductView
  *
  * An in-scope product and the Appendix A conditions it fails, if any.
@@ -211,6 +234,8 @@ export const vOfferView = v.object({
   tier: v.pipe(v.number(), v.integer()),
   repayment_source: v.nullable(vRepaymentSource),
   excluded_by: v.nullable(v.string()),
+  documents: v.array(vOfferDocument),
+  risk_flags: v.array(v.string()),
   evidence: v.record(v.string(), v.string())
 });
 
@@ -248,7 +273,15 @@ export const vDraftView = v.object({
  * SignIn
  */
 export const vSignIn = v.object({
-  user_id: v.string()
+  user_id: v.string(),
+  access_code: v.nullish(v.string())
+});
+
+/**
+ * SignInOptions
+ */
+export const vSignInOptions = v.object({
+  access_code_required: v.boolean()
 });
 
 /**
@@ -323,6 +356,7 @@ export const vCashView = v.object({
   lowest_week: v.pipe(v.number(), v.integer()),
   first_negative_week: v.nullable(v.pipe(v.number(), v.integer())),
   negative_weeks: v.pipe(v.number(), v.integer()),
+  negative_stretches: v.array(vNegativeStretchView),
   factual_deficit: v.pipe(v.number(), v.integer()),
   buffer: v.pipe(v.number(), v.integer()),
   need: v.pipe(v.number(), v.integer()),
@@ -352,6 +386,11 @@ export const vCaseDetail = v.object({
  * Successful Response
  */
 export const vListDemoUsersResponse = v.array(vDemoUser);
+
+/**
+ * Successful Response
+ */
+export const vGetSignInOptionsResponse = vSignInOptions;
 
 /**
  * Successful Response

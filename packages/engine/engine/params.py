@@ -8,7 +8,7 @@ rationale for each one.
 
 from decimal import Decimal
 
-RULE_SET_VERSION = "0.3.0"
+RULE_SET_VERSION = "0.4.0"
 
 # C03: safety buffer = max(BUFFER_DAYS/30 of monthly operating cost, BUFFER_FLOOR_VND).
 BUFFER_DAYS = 14
@@ -37,6 +37,53 @@ WEEK1_MAX_DAYS_TO_CRITICAL = 4
 # P07, P08: an offer is dropped below this amount or above this multiple of the max tenor.
 MIN_AMOUNT_VND = 50_000_000
 TENOR_EXCLUDE_RATIO = Decimal("1.5")
+
+# P09: documents the customer supplies for an offer, by the product's funding source
+# (financing_products.nguon_tai_san). TEAM ASSUMPTION, to be confirmed by the Option Rules owner:
+# docs/DATA_DICTIONARY.md says the data package lists only the general documents of a case
+# (credit_file_items) and deliberately leaves out the documents of each product group. The table
+# follows the credit file of Circular 39/2016/TT-NHNN (Problem.md, step 5): legal papers, CIC
+# consent, financial position, then the repayment source and collateral of each source kind.
+# A drawdown on an approved limit needs only the request and proof of use. Codes found in the
+# case's credit_file_items are marked available or missing; the rest cannot be checked from the
+# data. A household's registration is dk_hkd instead of dk_kd (docs/business-context.md).
+_CREDIT_FILE = ("dk_kd", "uy_quyen_cic", "bctc", "to_khai_thue", "sao_ke", "phuong_an_su_dung_von")
+PRODUCT_DOCUMENTS = {
+    "han_muc_hien_huu": ("de_nghi_giai_ngan", "chung_tu_muc_dich_su_dung"),
+    "tin_chap": _CREDIT_FILE,
+    "tin_chap_co_dieu_kien": _CREDIT_FILE,
+    "tsbd_cung": (*_CREDIT_FILE, "ho_so_tsbd"),
+    "hang_ton_hoac_tsbd": (*_CREDIT_FILE, "ho_so_tsbd"),
+    "khoan_phai_thu": (*_CREDIT_FILE, "hoa_don_ban_hang", "xac_nhan_cong_no"),
+    "chuoi_cung_ung": (*_CREDIT_FILE, "xac_nhan_chuong_trinh_scf", "hoa_don_ban_hang", "xac_nhan_cong_no"),
+    "don_hang": (*_CREDIT_FILE, "hop_dong_mua_ban", "du_toan_chi_phi_don_hang"),
+    "chung_tu_xuat": (*_CREDIT_FILE, "hop_dong_xuat_khau", "bo_chung_tu_xuat"),
+    "san_tmdt": (*_CREDIT_FILE, "doi_soat_doanh_thu_san"),
+    "nong_san": (*_CREDIT_FILE, "ho_so_dat_kho_nong_san", "ke_hoach_mua_vu"),
+}
+# Name of every code; a code found in the case's credit_file_items keeps its ten_ho_so.
+DOCUMENT_NAMES = {
+    "dk_kd": "Giấy chứng nhận đăng ký doanh nghiệp",
+    "dk_hkd": "Giấy chứng nhận đăng ký hộ kinh doanh",
+    "uy_quyen_cic": "Giấy ủy quyền tra cứu CIC",
+    "bctc": "Báo cáo tài chính năm gần nhất và số liệu tạm",
+    "to_khai_thue": "Tờ khai thuế 12 tháng gần nhất",
+    "sao_ke": "Sao kê tài khoản thanh toán 12 tháng",
+    "phuong_an_su_dung_von": "Phương án sử dụng vốn",
+    "de_nghi_giai_ngan": "Giấy đề nghị giải ngân",
+    "chung_tu_muc_dich_su_dung": "Chứng từ chứng minh mục đích sử dụng vốn",
+    "ho_so_tsbd": "Giấy tờ sở hữu và định giá tài sản bảo đảm",
+    "hoa_don_ban_hang": "Hóa đơn bán hàng của khoản phải thu",
+    "xac_nhan_cong_no": "Biên bản xác nhận công nợ của người mua",
+    "xac_nhan_chuong_trinh_scf": "Xác nhận tham gia chương trình tài trợ chuỗi của người mua",
+    "hop_dong_mua_ban": "Hợp đồng hoặc đơn đặt hàng đã ký",
+    "du_toan_chi_phi_don_hang": "Dự toán chi phí thực hiện đơn hàng",
+    "hop_dong_xuat_khau": "Hợp đồng xuất khẩu",
+    "bo_chung_tu_xuat": "Bộ chứng từ xuất khẩu",
+    "doi_soat_doanh_thu_san": "Bảng đối soát doanh thu chờ thanh toán của sàn",
+    "ho_so_dat_kho_nong_san": "Giấy tờ đất hoặc kho nông sản",
+    "ke_hoach_mua_vu": "Kế hoạch mùa vụ và thu hoạch",
+}
 
 # D rules.
 FULL_COVERAGE = Decimal("0.70")

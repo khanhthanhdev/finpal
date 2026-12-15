@@ -9,7 +9,11 @@ The stack is the app (API plus built web app, cases in the `app-data` volume) be
 1. Install Docker with the Compose plugin: `curl -fsSL https://get.docker.com | sh`, then add the deploy user to the `docker` group.
 2. Make a deploy key and authorise it for that user:
    `ssh-keygen -t ed25519 -N '' -f h4b_deploy` and append `h4b_deploy.pub` to `~/.ssh/authorized_keys`.
-3. Create `~/h4b/.env` from `deploy/.env.example`. Set `H4B_SESSION_SECRET` (`openssl rand -base64 32`). With a domain pointing at the server, set `H4B_DOMAIN` and `H4B_COOKIE_SECURE=true`; without one, leave `H4B_DOMAIN` empty and keep `H4B_COOKIE_SECURE=false`.
+3. Create `~/h4b/.env` from `deploy/.env.example`. Set:
+   - `H4B_SESSION_SECRET` (`openssl rand -base64 32`).
+   - `H4B_DOMAIN` and `H4B_COOKIE_SECURE=true` with a domain pointing at the server; without one, leave `H4B_DOMAIN` empty and keep `H4B_COOKIE_SECURE=false`.
+   - `H4B_LLM=openai` with `LLM_MODEL`, `LLM_API_KEY` and, for an endpoint other than OpenAI's, `LLM_BASE_URL`, so a real model drafts; `mock` needs no key.
+   - `DEMO_ACCESS_CODE`, the code the login page asks for before anyone signs in. Sign-in has no rate limit, so use a long phrase such as four or five random words. Empty: anyone who reaches the site can sign in.
 4. Open ports 80 and 443 in the firewall.
 
 ## GitHub settings
@@ -45,3 +49,5 @@ An audit log entry for a draft records its `trace_id`; search for it in Phoenix 
 - Roll back: `H4B_TAG=<older commit> docker compose up -d --wait`
 - Back up cases: `docker compose cp app:/data/app.sqlite ./app-$(date +%F).sqlite`
 - The server keeps the GHCR login from the last deploy only for that job's token lifetime; a manual pull of a new tag needs `docker login ghcr.io` with a personal token that can read packages.
+
+After a deploy that bumps `RULE_SET_VERSION`, delete `app.sqlite` on the server volume (`docker compose exec app rm /data/app.sqlite`, then `docker compose restart app`), or old cases return 409 because they refuse to replay under another rule set.

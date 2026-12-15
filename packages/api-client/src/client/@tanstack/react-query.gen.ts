@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { approveAdvice, closeCase, getAudit, getCase, getEvidence, getMe, health, listCases, listDemoUsers, type Options, recordConsent, reopenCase, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
-import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { approveAdvice, closeCase, getAudit, getCase, getEvidence, getMe, getSignInOptions, health, listCases, listDemoUsers, type Options, recordConsent, reopenCase, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
+import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, GetSignInOptionsData, GetSignInOptionsResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -55,6 +55,24 @@ export const listDemoUsersOptions = (options?: Options<ListDemoUsersData>) => qu
     return data;
   },
   queryKey: listDemoUsersQueryKey(options)
+});
+
+export const getSignInOptionsQueryKey = (options?: Options<GetSignInOptionsData>) => createQueryKey('getSignInOptions', options);
+
+/**
+ * Get Sign In Options
+ */
+export const getSignInOptionsOptions = (options?: Options<GetSignInOptionsData>) => queryOptions<GetSignInOptionsResponse, DefaultError, GetSignInOptionsResponse, ReturnType<typeof getSignInOptionsQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => {
+    const { data } = await getSignInOptions({
+      ...options,
+      ...queryKey[0],
+      signal,
+      throwOnError: true
+    });
+    return data;
+  },
+  queryKey: getSignInOptionsQueryKey(options)
 });
 
 /**

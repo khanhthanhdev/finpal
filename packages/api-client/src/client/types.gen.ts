@@ -196,6 +196,10 @@ export type CashView = {
    */
   negative_weeks: number;
   /**
+   * Negative Stretches
+   */
+  negative_stretches: Array<NegativeStretchView>;
+  /**
    * Factual Deficit
    */
   factual_deficit: number;
@@ -490,6 +494,50 @@ export type Health = {
 };
 
 /**
+ * NegativeStretchView
+ *
+ * One run of consecutive negative weeks, as rule C02 reports it.
+ */
+export type NegativeStretchView = {
+  /**
+   * From Week
+   */
+  from_week: number;
+  /**
+   * To Week
+   */
+  to_week: number;
+  /**
+   * Lowest
+   */
+  lowest: number;
+  /**
+   * Open At End
+   */
+  open_at_end: boolean;
+};
+
+/**
+ * OfferDocument
+ *
+ * A document an offer needs (P09). available is None when the data package does not track it.
+ */
+export type OfferDocument = {
+  /**
+   * Code
+   */
+  code: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Available
+   */
+  available: boolean | null;
+};
+
+/**
  * OfferView
  *
  * One eligible product priced against the need. Offers come in the engine's ranking order.
@@ -572,6 +620,14 @@ export type OfferView = {
    * Excluded By
    */
   excluded_by: string | null;
+  /**
+   * Documents
+   */
+  documents: Array<OfferDocument>;
+  /**
+   * Risk Flags
+   */
+  risk_flags: Array<string>;
   /**
    * Evidence
    */
@@ -694,6 +750,20 @@ export type SignIn = {
    * User Id
    */
   user_id: string;
+  /**
+   * Access Code
+   */
+  access_code?: string | null;
+};
+
+/**
+ * SignInOptions
+ */
+export type SignInOptions = {
+  /**
+   * Access Code Required
+   */
+  access_code_required: boolean;
 };
 
 /**
@@ -819,6 +889,22 @@ export type ListDemoUsersResponses = {
 };
 
 export type ListDemoUsersResponse = ListDemoUsersResponses[keyof ListDemoUsersResponses];
+
+export type GetSignInOptionsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/sign-in-options';
+};
+
+export type GetSignInOptionsResponses = {
+  /**
+   * Successful Response
+   */
+  200: SignInOptions;
+};
+
+export type GetSignInOptionsResponse = GetSignInOptionsResponses[keyof GetSignInOptionsResponses];
 
 export type SignOutData = {
   body?: never;

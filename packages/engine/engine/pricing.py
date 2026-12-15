@@ -1,4 +1,5 @@
-"""P rules: amount, days of use, rate, cost, timing and ranking tier of each eligible product.
+"""P rules: amount, days of use, rate, cost, timing, ranking tier, documents and risk flags of
+each eligible product.
 
 These are the team's own method (case section 5.3), with starting values from
 docs/recommendation-logic.md. Only products that pass every E rule are priced.
@@ -13,7 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from . import params
 from .cashflow import CashPosition
 from .data import CaseData, num
-from .eligibility import SOURCE_COLUMN, ProductEligibility, is_secured_for_rev
+from .eligibility import HOUSEHOLD, SOURCE_COLUMN, ProductEligibility, is_secured_for_rev
 from .evidence import Ledger
 
 # Product source kinds repaid by one dated document; the rest are repaid from recovering cash flow.
@@ -26,6 +27,17 @@ SOURCE_DOCUMENT_KIND = {
     "nong_san": "nong_san",
 }
 EXISTING_LIMIT_PRODUCTS = {"P-EXIST", "P-VPB-LIMIT"}
+# P10: rates the catalogue does not take from a published rate table (co_so_lai_suat).
+ILLUSTRATIVE_RATE_BASES = {"minh_hoa", "mot_phan_cong_khai"}
+# P10 flags, in display order. Each comes from evidence an earlier P rule already recorded.
+RISK_FLAGS = (
+    "khong_chung_tu_tra_no",  # P02: no dated document repays it, only cash flow coming back (or nothing)
+    "phu_mot_phan",  # P01: the amount covers only part of the need
+    "tre_han_chi",  # P05: the money arrives after the critical payment
+    "vuot_ky_han",  # P02: days of use exceed the product's max tenor
+    "can_tsbd",  # the product takes collateral for this customer
+    "lai_suat_minh_hoa",  # P03: the rate comes from the catalogue's illustrative band
+)
 
 
 @dataclass(frozen=True)
@@ -43,6 +55,8 @@ class Offer:
     headroom: int  # the product cap left after this amount
     excluded_by: str | None  # P07 or P08 when the offer is dropped from ranking
     evidence: dict[str, str]
+    documents: tuple[dict, ...]  # P09: code, name, available (None: the data cannot tell)
+    risk_flags: tuple[str, ...]  # P10, in RISK_FLAGS order
 
     @property
     def product_id(self) -> str:
@@ -97,6 +111,8 @@ def price_offers(
     days_to_critical, critical_basis = _days_to_critical(data, cash)
     self_bridge = num(case, "so_ngay_co_the_tu_xoay")
     recovery_end = data.weeks[(cash.recovery_week or len(data.weeks)) - 1].end
+    on_file = {d["ma_ho_so"]: d for d in data.documents}
+    household = case["loai_hinh"] == HOUSEHOLD
 
     offers = []
     for result in eligibility:
@@ -237,7 +253,79 @@ def price_offers(
                 passed=False,
             )
 
+        # P09 documents for this product's funding source (params.PRODUCT_DOCUMENTS, a team
+        # assumption), each checked against the case's credit file where the data holds it.
+        codes = params.PRODUCT_DOCUMENTS.get(source_kind, ())
+        if household:
+            codes = tuple("dk_hkd" if c == "dk_kd" else c for c in codes)
+        documents = tuple(
+            {
+                "code": c,
+                "name": on_file[c]["ten_ho_so"] if c in on_file else params.DOCUMENT_NAMES[c],
+                "available": on_file[c]["trang_thai"] != "thieu" if c in on_file else None,
+            }
+            for c in codes
+        )
+        ev["P09"] = ledger.add(
+            "P09",
+            {
+                "financing_products.nguon_tai_san": source_kind,
+                "working_capital_cases.loai_hinh": case["loai_hinh"],
+                "credit_file_items": {c: on_file[c]["trang_thai"] for c in codes if c in on_file},
+            },
+            {
+                "documents": list(documents),
+                "missing": [d["code"] for d in documents if d["available"] is False],
+                "unchecked": [d["code"] for d in documents if d["available"] is None],
+            },
+            subject=pid,
+        )
+
+        # P10 risk flags, read off the evidence above; no threshold of its own.
+        collateral = p["yeu_cau_tsbd"]
+        needs_collateral = collateral != "khong" and (collateral != "tuy_chon" or is_secured_for_rev(case))
+        raised = {
+            "khong_chung_tu_tra_no": document is None,
+            "phu_mot_phan": coverage < 1,
+            "tre_han_chi": not on_time,
+            "vuot_ky_han": days > tenor,
+            "can_tsbd": needs_collateral,
+            "lai_suat_minh_hoa": p["co_so_lai_suat"] in ILLUSTRATIVE_RATE_BASES,
+        }
+        risk_flags = tuple(f for f in RISK_FLAGS if raised[f])
+        ev["P10"] = ledger.add(
+            "P10",
+            {
+                f"{ev['P02']}.repayment_source": repayment,
+                f"{ev['P01']}.coverage": str(coverage.quantize(Decimal("0.0001"))),
+                f"{ev['P05']}": on_time,
+                f"{ev['P02']}.days_of_use": days,
+                "financing_products.ky_han_toi_da_ngay": tenor,
+                "financing_products.yeu_cau_tsbd": collateral,
+                "working_capital_cases.loai_tsbd": case["loai_tsbd"],
+                "financing_products.co_so_lai_suat": p["co_so_lai_suat"],
+            },
+            list(risk_flags),
+            subject=pid,
+        )
+
         offers.append(
-            Offer(p, amount, coverage, disbursement, days, repayment, rate, cost, on_time, tier, headroom, excluded, ev)
+            Offer(
+                p,
+                amount,
+                coverage,
+                disbursement,
+                days,
+                repayment,
+                rate,
+                cost,
+                on_time,
+                tier,
+                headroom,
+                excluded,
+                ev,
+                documents,
+                risk_flags,
+            )
         )
     return sorted(offers, key=Offer.sort_key)

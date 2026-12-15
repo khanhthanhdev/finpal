@@ -61,6 +61,15 @@ class WeekView(BaseModel):
     balance: int
 
 
+class NegativeStretchView(BaseModel):
+    """One run of consecutive negative weeks, as rule C02 reports it."""
+
+    from_week: int
+    to_week: int
+    lowest: int
+    open_at_end: bool  # still negative at the last forecast week
+
+
 class CashView(BaseModel):
     opening: int
     weeks: list[WeekView]
@@ -68,6 +77,7 @@ class CashView(BaseModel):
     lowest_week: int
     first_negative_week: int | None
     negative_weeks: int
+    negative_stretches: list[NegativeStretchView]
     factual_deficit: int
     buffer: int
     need: int
@@ -115,6 +125,14 @@ class RepaymentSource(BaseModel):
     week: int | None = None
 
 
+class OfferDocument(BaseModel):
+    """A document an offer needs (P09). available is None when the data package does not track it."""
+
+    code: str
+    name: str
+    available: bool | None
+
+
 class OfferView(BaseModel):
     """One eligible product priced against the need. Offers come in the engine's ranking order."""
 
@@ -138,6 +156,8 @@ class OfferView(BaseModel):
     tier: int
     repayment_source: RepaymentSource | None
     excluded_by: str | None
+    documents: list[OfferDocument]  # P09
+    risk_flags: list[str]  # P10, in the engine's order
     evidence: dict[str, str]  # rule id -> evidence id
 
 
@@ -341,6 +361,7 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
             lowest_week=c.lowest_week,
             first_negative_week=c.first_negative_week,
             negative_weeks=c.negative_weeks,
+            negative_stretches=case.result.ledger[c.evidence["C02"]].output["negative_stretches"],
             factual_deficit=c.factual_deficit,
             buffer=c.buffer,
             need=c.need,
@@ -435,6 +456,8 @@ def _evaluation(r: CaseResult) -> EvaluationView:
                 tier=o.tier,
                 repayment_source=source(o.repayment_source),
                 excluded_by=o.excluded_by,
+                documents=[OfferDocument(**d) for d in o.documents],
+                risk_flags=list(o.risk_flags),
                 evidence=o.evidence,
             )
             for o in r.offers
@@ -492,21 +515,33 @@ def _segments(text: str, ledger: Ledger) -> list[Segment]:
     return out
 
 
-def _draft_until_reviewable(case: AdvisoryCase) -> None:
+def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
     """The agent drafts, then the template once the agent's drafts keep failing, and the O rules
-    check each, until the RM has a draft or the engine's tables."""
-    while case.state == COMPUTED:
-        if case.template_due:
-            draft, model = template_draft(case.result)
-            case.fire("submit_draft", actor="template-writer", role="agent", draft=draft, model=model)
-        else:
-            try:
-                draft, model = write_draft(case.result)
-            except AgentRunError as e:
-                # The case stays computed; the RM can ask for a draft again.
-                raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the drafting model failed: {e}") from e
-            case.fire("submit_draft", actor="drafting-agent", role="agent", draft=draft, model=model)
-        case.fire("run_checks", actor="output-check", role="system")
+    check each, until the RM has a draft or the engine's tables.
+
+    The model is called outside _lock, so a slow model holds up no other request. If the case
+    changed meanwhile, another request has moved it on: its draft is dropped and the case is
+    returned as it now stands."""
+    while True:
+        with _changing(sme_id, user) as case:
+            if case.state != COMPUTED:
+                return _detail(case, user)
+            if case.template_due:
+                draft, model = template_draft(case.result)
+                case.fire("submit_draft", actor="template-writer", role="agent", draft=draft, model=model)
+                case.fire("run_checks", actor="output-check", role="system")
+                continue
+            result, attempts, logged = case.result, case.failed_attempts, len(case.log)
+        try:
+            draft, model = write_draft(result)  # the engine's result is immutable, safe to read unlocked
+        except AgentRunError as e:
+            # The case stays computed; the RM can ask for a draft again.
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the drafting model failed: {e}") from e
+        with _changing(sme_id, user) as now:
+            if now is not case or now.state != COMPUTED or (now.failed_attempts, len(now.log)) != (attempts, logged):
+                return _detail(now, user)
+            now.fire("submit_draft", actor="drafting-agent", role="agent", draft=draft, model=model)
+            now.fire("run_checks", actor="output-check", role="system")
 
 
 @router.get("")
@@ -529,18 +564,16 @@ def record_consent(sme_id: str, body: Consent, user: User) -> CaseDetail:
     with _changing(sme_id, user) as case:
         case.fire("record_consent", actor=user.id, role=user.role, cic=body.cic, customer_data=body.customer_data)
         case.fire("run_engine", actor="rule-engine", role="system", result=_evaluate(sme_id))
-        _draft_until_reviewable(case)
-        return _detail(case, user)
+    return _draft_until_reviewable(sme_id, user)
 
 
 @router.post("/{sme_id}/draft")
 def request_draft(sme_id: str, user: User) -> CaseDetail:
     """The RM asks the agent again, after the drafting model failed."""
-    with _changing(sme_id, user) as case:
-        if user.role != "rm" or case.state != COMPUTED:
+    with _lock:
+        if user.role != "rm" or _open(sme_id, user).state != COMPUTED:
             raise HTTPException(status.HTTP_409_CONFLICT, f"a draft can be requested by the RM in {COMPUTED} only")
-        _draft_until_reviewable(case)
-        return _detail(case, user)
+    return _draft_until_reviewable(sme_id, user)
 
 
 # The review events below are refused by the state machine for anyone but the RM, and a
