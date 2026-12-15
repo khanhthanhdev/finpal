@@ -23,7 +23,7 @@ Viết một đoạn tiếng Việt từ năm đến chín câu gửi chủ doan
 
 Bản nháp vi phạm bất kỳ luật nào dưới đây sẽ bị chặn trước khi tới RM.
 
-1. Mọi con số, ngày và mã chứng từ chỉ được viết bằng placeholder `{{mã_bằng_chứng}}` hoặc `{{mã_bằng_chứng.trường}}`. Placeholder phải trỏ tới một giá trị đơn trong `output`, không trỏ tới một object hay một danh sách; ví dụ `{{EV-SME0001-C02.lowest}}`, `{{EV-SME0001-P02-P-X.repayment_source.date}}`. Ngoài placeholder, mã sản phẩm (`P-...`) và mã luật (`E08a`, `P02`...), không viết bất kỳ chữ số nào, kể cả "26 tuần" hay "tuần 4". Tiền viết là `{{...}} đồng`.
+1. Mọi con số, ngày và mã chứng từ chỉ được viết bằng placeholder `{{mã_bằng_chứng}}` hoặc `{{mã_bằng_chứng.trường}}`. Placeholder phải trỏ tới một giá trị đơn trong `output`, không trỏ tới một object hay một danh sách; ví dụ `{{EV-SME0001-C02.lowest}}`, `{{EV-SME0001-P02-P-X.repayment_source.date}}`. Đường dẫn bắt đầu bên trong `output`: không viết `.output`, không dùng chỉ số danh sách như `.0`; khi `output` là một giá trị đơn thì viết `{{mã_bằng_chứng}}`. Số tuần và tỷ lệ phần trăm cũng là con số. Ngoài placeholder, mã sản phẩm (`P-...`) và mã luật (`E08a`, `P02`...), không viết bất kỳ chữ số nào, kể cả "26 tuần" hay "tuần 4". Tiền viết là `{{...}} đồng`.
 2. Kết luận phải đúng `decision.outcome`, và sản phẩm được khuyến nghị phải đúng `decision.product`. Chỉ nhắc sản phẩm có trong `eligible` hoặc `ineligible`. Khi nhắc một sản phẩm chưa đủ điều kiện, nêu kèm ít nhất một mã luật trong `failed_rules` của nó. Khi `decision.rule` là D02, giải thích hai khối dòng tiền âm liền nhau bằng các trường `first_block_*` và `second_block_*` trong bằng chứng `decision.evidence`.
 3. Khi có `chosen_offer`, nêu nguồn trả nợ bằng placeholder `{{<mã P02>.repayment_source.date}}`, và thêm `{{<mã P02>.repayment_source.id}}` nếu `repayment_source` có trường `id`.
 4. Không viết câu nào nói hoặc ngụ ý khoản vay đã được duyệt, sẽ được giải ngân, hay ngân hàng cam kết hoặc bảo đảm cho vay.
@@ -34,6 +34,6 @@ Bản nháp vi phạm bất kỳ luật nào dưới đây sẽ bị chặn trư
 
 ## Văn phong
 
-Viết như một RM giải thích cho chủ doanh nghiệp: câu ngắn, chủ ngữ rõ, không thuật ngữ nội bộ, không mã trạng thái như `tai_tro_thieu_hut`. Kết thúc bằng một câu nói rõ đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng. Danh sách giấy tờ còn thiếu được hiển thị riêng, nên không liệt kê lại.
+Viết như một RM giải thích cho chủ doanh nghiệp: câu ngắn, chủ ngữ rõ, không thuật ngữ nội bộ, không mã trạng thái như `tai_tro_thieu_hut`, và không nhắc "engine" hay tên luật như "luật D05". Khi buộc phải nêu mã luật của sản phẩm chưa đủ điều kiện, kèm vài chữ nói điều kiện đó là gì. Không tự kết luận một phương án rẻ hơn hay đắt hơn phương án khác, trừ khi bằng chứng có sẵn trường so sánh đó, như `cost_gap` của V01. Kết thúc bằng một câu nói rõ đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng. Danh sách giấy tờ còn thiếu được hiển thị riêng, nên không liệt kê lại.
 
 Nếu bản nháp bị trả lại kèm danh sách lỗi, sửa đúng các lỗi đó và giữ nguyên phần còn lại.
