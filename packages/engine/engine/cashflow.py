@@ -62,6 +62,14 @@ def compute_cash_position(data: CaseData, ledger: Ledger) -> CashPosition:
     lowest = min(balances)
     lowest_week = balances.index(lowest) + 1
     negative = [k for k, b in enumerate(balances, 1) if b < 0]
+    # DR-09: each run of consecutive negative weeks is its own stretch; one ending at the last
+    # week has no recovery inside the forecast.
+    stretches = []
+    for k in negative:
+        if stretches and stretches[-1][1] == k - 1:
+            stretches[-1][1] = k
+        else:
+            stretches.append([k, k])
     deficit = max(0, -lowest)
     evidence["C02"] = ledger.add(
         "C02",
@@ -71,6 +79,10 @@ def compute_cash_position(data: CaseData, ledger: Ledger) -> CashPosition:
             "lowest_week": lowest_week,
             "first_negative_week": negative[0] if negative else None,
             "negative_weeks": len(negative),
+            "negative_stretches": [
+                {"from_week": a, "to_week": b, "lowest": min(balances[a - 1 : b]), "open_at_end": b == len(balances)}
+                for a, b in stretches
+            ],
             "factual_deficit": deficit,
         },
     )

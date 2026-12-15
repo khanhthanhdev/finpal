@@ -110,22 +110,44 @@ def test_overdue_debt_blocks_every_product(results):
     assert r.decision.outcome == "xu_ly_truoc_khi_vay"
 
 
-def test_loss_making_case_is_told_not_to_borrow_though_banks_would_lend(results):
-    # SME0007: gross margin 15.24% against operating cost 25.14% of revenue.
+def test_two_negative_blocks_without_repayment_source_pause_lending_though_banks_would_lend(results):
+    # SME0007: week 4 pays 2,164,833,000 against a median outflow of 556,591,000, so it is cut
+    # to the median for DR-10. Block 1 nets -1,717,010,000 + 1,608,242,000 = -108,768,000 and
+    # block 2 nets -40,567,000; the balance never recovers and no document repays a loan.
     r = results["SME0007"]
     assert r.decision.outcome == "khong_nen_vay_thieu_hut_co_cau"
     assert r.decision.chosen is None
     assert {"P-VCB-OD", "P-MB-WC", "P-VPB-REV"} <= {e.product_id for e in r.eligibility if e.eligible}
+    inputs = r.ledger[r.decision.evidence].inputs
+    assert inputs["spike_weeks"] == [4]
+    assert inputs["block_nets"][:2] == ["-108768000", "-40567000"]
+
+
+def test_negative_blocks_do_not_pause_lending_when_a_document_repays_it(results):
+    # SME1091: blocks 1 and 4-6 net negative, but the confirmed invoice AR-SME1091-0061 repays.
+    r = results["SME1091"]
+    assert r.ledger[r.decision.evidence].inputs["structural_trigger"] is True
+    assert r.decision.rule_id == "D05"
 
 
 def test_household_whose_cash_never_recovers_is_told_not_to_borrow(store):
-    # SME1301: margin covers operating cost, but the balance is still below the buffer at
-    # week 26 and only unsecured products pass, so nothing dated would repay a loan.
+    # SME1301: blocks 4 and 5 net negative, the balance is still below the buffer at week 26
+    # and only unsecured products pass, so nothing dated would repay a loan.
     r = evaluate_case(store, "SME1301")
     assert r.cash.recovery_week is None
     assert any(e.eligible for e in r.eligibility)
-    assert r.decision.outcome == "khong_nen_vay_khong_nguon_tra_no"
+    assert r.decision.outcome == "khong_nen_vay_thieu_hut_co_cau"
     assert r.decision.chosen is None
+
+
+def test_separate_negative_stretches_are_reported_one_by_one(store):
+    # SME0062: negative in weeks 2-8 (low -1,228,447,000 in week 7), back above zero until
+    # week 23, then negative again from week 24 to the end (-48,329,000 in week 26).
+    r = evaluate_case(store, "SME0062")
+    assert r.ledger[r.cash.evidence["C02"]].output["negative_stretches"] == [
+        {"from_week": 2, "to_week": 8, "lowest": -1_228_447_000, "open_at_end": False},
+        {"from_week": 24, "to_week": 26, "lowest": -48_329_000, "open_at_end": True},
+    ]
 
 
 def test_factoring_cost_for_sme1091_matches_hand_calculation(results):

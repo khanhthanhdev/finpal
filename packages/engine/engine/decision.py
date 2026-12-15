@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import statistics
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import pairwise
 
 from . import params
 from .cashflow import CashPosition
@@ -35,6 +37,24 @@ class Decision:
         return OUTCOMES[self.rule_id]
 
 
+def structural_blocks(data: CaseData) -> dict:
+    """DR-10: net cash flow of each full block, after cutting spike outflows to the median.
+
+    The cut applies to this test only; the forecast and the need keep the real outflows.
+    """
+    outflows = [w.outflow for w in data.weeks]
+    median = Decimal(statistics.median(outflows))
+    spikes = [w.week for w in data.weeks if w.outflow > params.SPIKE_MEDIAN_MULTIPLE * median]
+    adjusted = [min(Decimal(o), median) if w.week in spikes else Decimal(o) for w, o in zip(data.weeks, outflows)]
+    size = params.STRUCTURAL_BLOCK_WEEKS
+    nets = [
+        sum(w.inflow for w in data.weeks[i : i + size]) - sum(adjusted[i : i + size])
+        for i in range(0, len(data.weeks) - size + 1, size)
+    ]
+    triggered = any(a < 0 and b < 0 for a, b in pairwise(nets))
+    return {"median_outflow": median, "spike_weeks": spikes, "block_nets": nets, "triggered": triggered}
+
+
 def decide(
     data: CaseData,
     cash: CashPosition,
@@ -51,10 +71,13 @@ def decide(
     # climbs back to the buffer within 26 weeks and no dated receivable, order or harvest backs it.
     repayable = [o for o in ranked if o.repayment_source is not None]
     best_coverage = max((o.coverage for o in repayable), default=Decimal(0))
+    # D02 (DR-10): two adjacent negative blocks and nothing proven to repay a loan. The margin
+    # and operating cost ratio are recorded as descriptive evidence only, not as a condition.
+    structure = structural_blocks(data)
 
     if cash.need == 0:
         rule, chosen = "D01", None
-    elif margin < opex_ratio - params.STRUCTURAL_LOSS_GAP and cash.need > opex:
+    elif structure["triggered"] and not repayable:
         rule, chosen = "D02", None
     elif not any(r.eligible for r in eligibility):
         rule, chosen = "D03", None
@@ -74,6 +97,10 @@ def decide(
             "working_capital_cases.loi_nhuan_gop_pct": str(margin),
             "working_capital_cases.chi_phi_van_hanh_tren_doanh_thu": str(opex_ratio),
             "working_capital_cases.chi_phi_van_hanh_thang_vnd": opex,
+            "weekly_cashflow_forecast.median_outflow": str(structure["median_outflow"]),
+            "spike_weeks": structure["spike_weeks"],
+            "block_nets": [str(n) for n in structure["block_nets"]],
+            "structural_trigger": structure["triggered"],
             "eligible_products": [r.product_id for r in eligibility if r.eligible],
             f"{cash.evidence['C04']}.recovery_week": cash.recovery_week,
             "offers_with_repayment_source": [o.product_id for o in repayable],

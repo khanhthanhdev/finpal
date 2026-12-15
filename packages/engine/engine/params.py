@@ -8,7 +8,7 @@ rationale for each one.
 
 from decimal import Decimal
 
-RULE_SET_VERSION = "0.1.0"
+RULE_SET_VERSION = "0.2.0"
 
 # C03: safety buffer = max(BUFFER_DAYS/30 of monthly operating cost, BUFFER_FLOOR_VND).
 BUFFER_DAYS = 14
@@ -55,7 +55,11 @@ TENOR_EXCLUDE_RATIO = Decimal("1.5")
 # D rules.
 FULL_COVERAGE = Decimal("0.70")
 PARTIAL_COVERAGE = Decimal("0.45")
-STRUCTURAL_LOSS_GAP = Decimal("0.005")  # gross margin this far below the operating cost ratio
+# D02 (Decision Rules DR-10): the weeks are split into non-overlapping blocks from week 1, and
+# a week's outflow above SPIKE_MEDIAN_MULTIPLE x the 26-week median is cut to the median for
+# this test only. Two adjacent blocks with negative net cash flow trigger the structural review.
+STRUCTURAL_BLOCK_WEEKS = 4
+SPIKE_MEDIAN_MULTIPLE = 2
 
 # N rules, non-credit actions. Both are team assumptions; the data holds no supplier terms or
 # buyer discount offers, so every action is advice conditional on the counterparty agreeing.

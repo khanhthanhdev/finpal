@@ -244,7 +244,7 @@ def mock_text(b: dict[str, Any]) -> str:
     rule = d["rule"]
     if rule == "D02":
         s.append(
-            "Không nên vay: biên lợi nhuận gộp thấp hơn tỷ lệ chi phí vận hành, nên khoản vay chỉ bù cho khoản lỗ đang tiếp diễn và làm gánh nặng trả nợ lớn thêm."
+            "Tạm dừng khuyến nghị vay: dòng tiền ròng âm trong hai khối bốn tuần liền nhau và chưa có nguồn trả nợ được chứng minh, nên khoản vay có thể kéo dài tình trạng thiếu hụt; cần xử lý vận hành và rà lại."
         )
     elif rule == "D03":
         s.append(
