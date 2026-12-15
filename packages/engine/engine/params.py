@@ -8,7 +8,7 @@ rationale for each one.
 
 from decimal import Decimal
 
-RULE_SET_VERSION = "0.2.1"
+RULE_SET_VERSION = "0.3.0"
 
 # C03: safety buffer = max(BUFFER_DAYS/30 of monthly operating cost, BUFFER_FLOOR_VND).
 BUFFER_DAYS = 14
@@ -23,30 +23,16 @@ YOUNG_BUSINESS_YEARS = 3
 YOUNG_BUSINESS_POSITION_ADD = Decimal("0.10")
 
 # P01: cap on P-VPB-REV when it is granted only on CIC group and revenue, without assets.
-REV_UNSECURED_CAP_VND = 2_000_000_000
+# Source, checked by the team on 15/12/2026: VPBank's public page "Vay tín chấp cho doanh nghiệp
+# vừa và nhỏ" gives "hạn mức lên đến 5 tỷ đồng", and Techcombank BusinessOne Credit Plus lends
+# unsecured up to 5 billion. docs/recommendation-logic.md suggests 2 billion as guidance only.
+REV_UNSECURED_CAP_VND = 5_000_000_000
 
 # P05: a shortage starting in week 1 counts at most this many days to the critical payment.
 WEEK1_MAX_DAYS_TO_CRITICAL = 4
-LATE_TIMING_SCORE = Decimal("0.15")
 
-# P06: score weights. URGENT applies when the critical payment is URGENT_DAYS away or less
-# and the owner cannot bridge any days himself.
-WEIGHTS_NORMAL = {
-    "coverage": Decimal("0.34"),
-    "cost": Decimal("0.36"),
-    "timing": Decimal("0.16"),
-    "tenor": Decimal("0.14"),
-}
-WEIGHTS_URGENT = {
-    "coverage": Decimal("0.30"),
-    "cost": Decimal("0.16"),
-    "timing": Decimal("0.40"),
-    "tenor": Decimal("0.14"),
-}
-URGENT_DAYS = 4
-COST_CEILING = Decimal("0.10")  # a cost of 10% of the amount scores 0 on cost
-TENOR_PENALTY_RATIO = Decimal("1.25")
-TENOR_PENALTY_POINTS = Decimal(25)
+# P06 has no weights: Option Rules sections 7 and 10 rank offers on time and covering the need
+# first, then on time, then late, and by total cost within a tier (see Offer.sort_key).
 
 # P07, P08: an offer is dropped below this amount or above this multiple of the max tenor.
 MIN_AMOUNT_VND = 50_000_000

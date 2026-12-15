@@ -1,4 +1,4 @@
-"""P rules: amount, days of use, rate, cost, timing and score of each eligible product.
+"""P rules: amount, days of use, rate, cost, timing and ranking tier of each eligible product.
 
 These are the team's own method (case section 5.3), with starting values from
 docs/recommendation-logic.md. Only products that pass every E rule are priced.
@@ -39,7 +39,8 @@ class Offer:
     rate: Decimal
     cost: int
     on_time: bool
-    score: Decimal
+    tier: int  # P06: 1 on time and covers the need, 2 on time, 3 late
+    headroom: int  # the product cap left after this amount
     excluded_by: str | None  # P07 or P08 when the offer is dropped from ranking
     evidence: dict[str, str]
 
@@ -52,7 +53,10 @@ class Offer:
         return self.product["nha_cung_cap"] == "VPBank"
 
     def sort_key(self):
-        return (-self.score, self.cost, num(self.product, "so_ngay_giai_ngan"))
+        """Option Rules sections 7 and 10: tier, then lower total cost, then the simpler process
+        (fewer days to disburse), then more limit headroom. Costs compare only on the same amount,
+        so an offer covering more of the need goes first; in tier 1 every offer covers all of it."""
+        return (self.tier, -self.coverage, self.cost, num(self.product, "so_ngay_giai_ngan"), -self.headroom)
 
 
 def _days_to_critical(data: CaseData, cash: CashPosition) -> tuple[int, str]:
@@ -92,8 +96,6 @@ def price_offers(
     need = cash.need
     days_to_critical, critical_basis = _days_to_critical(data, cash)
     self_bridge = num(case, "so_ngay_co_the_tu_xoay")
-    urgent = days_to_critical <= params.URGENT_DAYS and self_bridge == 0
-    weights = params.WEIGHTS_URGENT if urgent else params.WEIGHTS_NORMAL
     recovery_end = data.weeks[(cash.recovery_week or len(data.weeks)) - 1].end
 
     offers = []
@@ -205,25 +207,21 @@ def price_offers(
             subject=pid,
         )
 
-        # P06 score, P07 and P08 exclusions
+        # P06 ranking tier (Option Rules section 7): on time and covering the need first, then on
+        # time, then late. Within a tier, sort_key orders by total cost.
         tenor = num(p, "ky_han_toi_da_ngay")
-        cost_ratio = Decimal(cost) / amount if amount > 0 else Decimal(0)
-        parts = {
-            "coverage": coverage,
-            "cost": min(max((params.COST_CEILING - cost_ratio) / params.COST_CEILING, Decimal(0)), Decimal(1)),
-            "timing": Decimal(1) if on_time else params.LATE_TIMING_SCORE,
-            "tenor": Decimal(1) if days <= tenor else Decimal(0),
-        }
-        penalty = params.TENOR_PENALTY_POINTS if days > tenor * params.TENOR_PENALTY_RATIO else Decimal(0)
-        score = (100 * sum(weights[k] * v for k, v in parts.items()) - penalty).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        tier = (1 if coverage == 1 else 2) if on_time else 3
+        headroom = cap - amount if cap is not None else 0
         ev["P06"] = ledger.add(
             "P06",
             {
-                "weights": "urgent" if urgent else "normal",
-                **{k: str(v.quantize(Decimal("0.0001"))) for k, v in parts.items()},
-                "tenor_penalty": str(penalty),
+                f"{ev['P05']}": on_time,
+                f"{ev['P01']}.coverage": str(coverage.quantize(Decimal("0.0001"))),
+                f"{ev['P04']}": cost,
+                "financing_products.so_ngay_giai_ngan": num(p, "so_ngay_giai_ngan"),
+                "headroom": headroom,
             },
-            str(score),
+            {"tier": tier, "cost": cost},
             subject=pid,
         )
         excluded = None
@@ -240,6 +238,6 @@ def price_offers(
             )
 
         offers.append(
-            Offer(p, amount, coverage, disbursement, days, repayment, rate, cost, on_time, score, excluded, ev)
+            Offer(p, amount, coverage, disbursement, days, repayment, rate, cost, on_time, tier, headroom, excluded, ev)
         )
     return sorted(offers, key=Offer.sort_key)

@@ -161,10 +161,10 @@ def _vpbank_alternative(
         result = {
             "product": offer.product_id,
             "eligible": True,
-            "score": str(offer.score),
+            "tier": offer.tier,
+            "chosen_tier": chosen.tier,
             "cost": offer.cost,
             "amount": offer.amount,
-            "score_gap": str(chosen.score - offer.score),
             "cost_gap": offer.cost - chosen.cost,
         }
     else:

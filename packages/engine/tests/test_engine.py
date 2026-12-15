@@ -227,6 +227,21 @@ def test_factoring_cost_for_sme1091_matches_hand_calculation(results):
     assert offer.cost == 116_097_452  # 4,035,000,000 x (0.137 x 66 / 365 + 0.004)
 
 
+def test_offers_rank_by_total_cost_after_timing_and_coverage(results, store):
+    # Option Rules section 7. SME0009: both cover the need on time; MB costs 247,268,322 and
+    # disburses in 10 days, VPBank 285,768,077 in 8, so the cheaper MB goes first.
+    top = [o for o in results["SME0009"].offers if o.excluded_by is None][:2]
+    assert [(o.product_id, o.tier) for o in top] == [("P-MB-WC", 1), ("P-VPB-REV", 1)]
+    # SME0004: factoring covers the need; of the partial offers, ACB covers 94% of it and costs
+    # 143,889,453, more than the fintech advances covering 42% and 32%, yet it goes first.
+    order = [o.product_id for o in evaluate_case(store, "SME0004").offers if o.excluded_by is None]
+    assert order == ["P-BIDV-FACT", "P-ACB-INV", "P-VLH-INV", "P-NV-FAST"]
+    # SME0203: VPBank would cover all of it but disburses after the critical payment, so the
+    # on-time partial overdraft and advance rank before it.
+    order = [o.product_id for o in evaluate_case(store, "SME0203").offers if o.excluded_by is None]
+    assert order == ["P-VCB-OD", "P-TCB-OD", "P-NV-FAST", "P-VPB-REV", "P-MB-WC"]
+
+
 def test_vpbank_scope_offers_only_vpbank_products(results):
     r = results["SME1091"]
     assert {o.product["nha_cung_cap"] for o in r.offers} == {"VPBank"}

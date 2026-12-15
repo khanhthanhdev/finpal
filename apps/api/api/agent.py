@@ -288,11 +288,11 @@ def mock_text(b: dict[str, Any]) -> str:
     if alt:
         v01 = alt["evidence"]
         if alt["eligible"] and "blocking_rules" not in alt:
-            gap = ev[v01]["output"]["cost_gap"]
+            out = ev[v01]["output"]
             compare = (
                 f"đắt hơn phương án đề xuất {_ph(v01, 'cost_gap')} đồng"
-                if gap > 0
-                else f"điểm tổng thấp hơn {_ph(v01, 'score_gap')} điểm"
+                if out["tier"] == out["chosen_tier"] and out["cost_gap"] > 0
+                else "xếp sau vì không kịp hạn chi hoặc không cấp đủ nhu cầu như phương án đề xuất"
             )
             s.append(
                 f"Phương án VPBank gần nhất là {alt['product']} với số tiền {_ph(v01, 'amount')} đồng và chi phí "

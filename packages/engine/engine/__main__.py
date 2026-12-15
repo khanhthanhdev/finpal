@@ -18,7 +18,7 @@ def _offer(o):
         "days_of_use": o.days_of_use,
         "cost": o.cost,
         "on_time": o.on_time,
-        "score": str(o.score),
+        "tier": o.tier,
         "excluded_by": o.excluded_by,
         "repayment_source": o.repayment_source,
     }
