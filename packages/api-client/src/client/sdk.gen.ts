@@ -4,8 +4,8 @@ import * as v from 'valibot';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRequestDraftPath, vRequestDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
+import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
+import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -143,6 +143,66 @@ export const requestDraft = <ThrowOnError extends boolean = false>(options: Opti
   responseValidator: async (data) => await v.parseAsync(vRequestDraftResponse, data),
   url: '/api/cases/{sme_id}/draft',
   ...options
+});
+
+/**
+ * Approve Advice
+ *
+ * The RM approves the advice for the customer; an edited text must pass the same O rules.
+ */
+export const approveAdvice = <ThrowOnError extends boolean = false>(options: Options<ApproveAdviceData, ThrowOnError>): RequestResult<ApproveAdviceResponses, ApproveAdviceErrors, ThrowOnError> => (options.client ?? client).post<ApproveAdviceResponses, ApproveAdviceErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vApproveAdviceBody,
+    path: vApproveAdvicePath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vApproveAdviceResponse, data),
+  url: '/api/cases/{sme_id}/approve',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Return Draft
+ *
+ * The RM sends the draft back with a comment; the case waits for a new draft.
+ */
+export const returnDraft = <ThrowOnError extends boolean = false>(options: Options<ReturnDraftData, ThrowOnError>): RequestResult<ReturnDraftResponses, ReturnDraftErrors, ThrowOnError> => (options.client ?? client).post<ReturnDraftResponses, ReturnDraftErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vReturnDraftBody,
+    path: vReturnDraftPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vReturnDraftResponse, data),
+  url: '/api/cases/{sme_id}/return',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Close Case
+ *
+ * The RM closes the case with a reason; nothing reaches the customer.
+ */
+export const closeCase = <ThrowOnError extends boolean = false>(options: Options<CloseCaseData, ThrowOnError>): RequestResult<CloseCaseResponses, CloseCaseErrors, ThrowOnError> => (options.client ?? client).post<CloseCaseResponses, CloseCaseErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vCloseCaseBody,
+    path: vCloseCasePath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vCloseCaseResponse, data),
+  url: '/api/cases/{sme_id}/close',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
 });
 
 /**

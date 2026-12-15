@@ -233,7 +233,8 @@ class AdvisoryCase:
     def _return(self, target, *, comment: str):
         if not comment.strip():
             raise Rejected("a returned case needs a comment for the redraft")
-        self.draft, self.tables_only, self.failed_attempts = None, False, 0
+        # The checks belonged to the draft that is now gone.
+        self.draft, self.checks, self.tables_only, self.failed_attempts = None, [], False, 0
         return "return", target, {"comment": comment}, ()
 
     def _close(self, target, *, reason: str):

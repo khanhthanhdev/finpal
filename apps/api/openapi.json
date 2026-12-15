@@ -299,6 +299,165 @@
         }
       }
     },
+    "/api/cases/{sme_id}/approve": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Approve Advice",
+        "description": "The RM approves the advice for the customer; an edited text must pass the same O rules.",
+        "operationId": "approve_advice",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approval"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/return": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Return Draft",
+        "description": "The RM sends the draft back with a comment; the case waits for a new draft.",
+        "operationId": "return_draft",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Return"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/close": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Close Case",
+        "description": "The RM closes the case with a reason; nothing reaches the customer.",
+        "operationId": "close_case",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Closure"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}/evidence/{evidence_id}": {
       "get": {
         "tags": [
@@ -420,6 +579,119 @@
   },
   "components": {
     "schemas": {
+      "ActionView": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "from_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Date"
+          },
+          "to_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Date"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "need_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need After"
+          },
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_id",
+          "document",
+          "counterparty",
+          "amount",
+          "from_date",
+          "to_date",
+          "cost",
+          "need_after",
+          "evidence_id"
+        ],
+        "title": "ActionView",
+        "description": "A non-credit action; every one needs a counterparty to agree."
+      },
+      "Approval": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "title": "Approval"
+      },
       "AuditEntry": {
         "properties": {
           "seq": {
@@ -512,6 +784,16 @@
               }
             ]
           },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "draft": {
             "anyOf": [
               {
@@ -532,6 +814,16 @@
           "tables_only": {
             "type": "boolean",
             "title": "Tables Only"
+          },
+          "customer_advice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerAdvice"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -541,9 +833,11 @@
           "allowed_events",
           "can_request_draft",
           "cash",
+          "evaluation",
           "draft",
           "checks",
-          "tables_only"
+          "tables_only",
+          "customer_advice"
         ],
         "title": "CaseDetail"
       },
@@ -691,6 +985,19 @@
         ],
         "title": "CheckView"
       },
+      "Closure": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "Closure"
+      },
       "Consent": {
         "properties": {
           "cic": {
@@ -708,6 +1015,92 @@
           "customer_data"
         ],
         "title": "Consent"
+      },
+      "CustomerAdvice": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "advice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advice"
+          },
+          "missing_documents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Documents"
+          },
+          "notice": {
+            "type": "string",
+            "title": "Notice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "product_id",
+          "advice",
+          "missing_documents",
+          "notice"
+        ],
+        "title": "CustomerAdvice",
+        "description": "What the customer reads once the RM has approved: rendered text, no placeholders."
+      },
+      "DecisionView": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_id",
+          "outcome",
+          "product_id",
+          "evidence_id"
+        ],
+        "title": "DecisionView"
       },
       "DemoUser": {
         "properties": {
@@ -748,6 +1141,29 @@
         ],
         "title": "DemoUser"
       },
+      "DocumentView": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "available"
+        ],
+        "title": "DocumentView"
+      },
       "DraftView": {
         "properties": {
           "outcome": {
@@ -765,6 +1181,10 @@
             ],
             "title": "Product Id"
           },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
           "segments": {
             "items": {
               "$ref": "#/components/schemas/Segment"
@@ -776,16 +1196,78 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Model"
+          },
+          "edited_by_rm": {
+            "type": "boolean",
+            "title": "Edited By Rm"
           }
         },
         "type": "object",
         "required": [
           "outcome",
           "product_id",
+          "text",
           "segments",
-          "model"
+          "model",
+          "edited_by_rm"
         ],
         "title": "DraftView"
+      },
+      "EvaluationView": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/DecisionView"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/OfferView"
+            },
+            "type": "array",
+            "title": "Offers"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductView"
+            },
+            "type": "array",
+            "title": "Products"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionView"
+            },
+            "type": "array",
+            "title": "Actions"
+          },
+          "vpbank_alternative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VpbankAlternative"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentView"
+            },
+            "type": "array",
+            "title": "Documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "offers",
+          "products",
+          "actions",
+          "vpbank_alternative",
+          "documents"
+        ],
+        "title": "EvaluationView",
+        "description": "The engine's tables behind the advice: what the RM compares before approving."
       },
       "EvidenceView": {
         "properties": {
@@ -902,6 +1384,266 @@
         ],
         "title": "Health"
       },
+      "OfferView": {
+        "properties": {
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "product_id": {
+            "type": "string",
+            "title": "Product Id"
+          },
+          "product_name": {
+            "type": "string",
+            "title": "Product Name"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "is_vpbank": {
+            "type": "boolean",
+            "title": "Is Vpbank"
+          },
+          "chosen": {
+            "type": "boolean",
+            "title": "Chosen"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "coverage": {
+            "type": "string",
+            "title": "Coverage"
+          },
+          "rate": {
+            "type": "string",
+            "title": "Rate"
+          },
+          "fee_pct": {
+            "type": "string",
+            "title": "Fee Pct"
+          },
+          "cost": {
+            "type": "integer",
+            "title": "Cost"
+          },
+          "disbursement_days": {
+            "type": "integer",
+            "title": "Disbursement Days"
+          },
+          "disbursement_date": {
+            "type": "string",
+            "title": "Disbursement Date"
+          },
+          "on_time": {
+            "type": "boolean",
+            "title": "On Time"
+          },
+          "days_of_use": {
+            "type": "integer",
+            "title": "Days Of Use"
+          },
+          "max_tenor_days": {
+            "type": "integer",
+            "title": "Max Tenor Days"
+          },
+          "collateral": {
+            "type": "string",
+            "title": "Collateral"
+          },
+          "tier": {
+            "type": "integer",
+            "title": "Tier"
+          },
+          "repayment_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepaymentSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "excluded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded By"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "product_id",
+          "product_name",
+          "provider",
+          "is_vpbank",
+          "chosen",
+          "amount",
+          "coverage",
+          "rate",
+          "fee_pct",
+          "cost",
+          "disbursement_days",
+          "disbursement_date",
+          "on_time",
+          "days_of_use",
+          "max_tenor_days",
+          "collateral",
+          "tier",
+          "repayment_source",
+          "excluded_by",
+          "evidence"
+        ],
+        "title": "OfferView",
+        "description": "One eligible product priced against the need. Offers come in the engine's ranking order."
+      },
+      "ProductView": {
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "title": "Product Id"
+          },
+          "product_name": {
+            "type": "string",
+            "title": "Product Name"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "is_vpbank": {
+            "type": "boolean",
+            "title": "Is Vpbank"
+          },
+          "eligible": {
+            "type": "boolean",
+            "title": "Eligible"
+          },
+          "failed_rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Failed Rules"
+          },
+          "fix_hints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fix Hints"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id",
+          "product_name",
+          "provider",
+          "is_vpbank",
+          "eligible",
+          "failed_rules",
+          "fix_hints",
+          "evidence"
+        ],
+        "title": "ProductView",
+        "description": "An in-scope product and the Appendix A conditions it fails, if any."
+      },
+      "RepaymentSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "date"
+        ],
+        "title": "RepaymentSource",
+        "description": "What repays a facility: a dated receivable, order or harvest, or cash back at the buffer."
+      },
+      "Return": {
+        "properties": {
+          "comment": {
+            "type": "string",
+            "title": "Comment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comment"
+        ],
+        "title": "Return"
+      },
       "Segment": {
         "properties": {
           "text": {
@@ -979,6 +1721,101 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VpbankAlternative": {
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "title": "Product Id"
+          },
+          "eligible": {
+            "type": "boolean",
+            "title": "Eligible"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "chosen_tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen Tier"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_gap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Gap"
+          },
+          "blocking_rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocking Rules",
+            "default": []
+          },
+          "fix_hints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fix Hints",
+            "default": []
+          },
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product_id",
+          "eligible",
+          "evidence_id"
+        ],
+        "title": "VpbankAlternative",
+        "description": "Case 6.3: the closest VPBank option when the chosen product is not VPBank's."
       },
       "WeekView": {
         "properties": {

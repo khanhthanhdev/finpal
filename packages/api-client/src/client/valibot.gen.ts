@@ -3,6 +3,30 @@
 import * as v from 'valibot';
 
 /**
+ * ActionView
+ *
+ * A non-credit action; every one needs a counterparty to agree.
+ */
+export const vActionView = v.object({
+  rule_id: v.string(),
+  document: v.nullable(v.string()),
+  counterparty: v.nullable(v.string()),
+  amount: v.pipe(v.number(), v.integer()),
+  from_date: v.nullable(v.string()),
+  to_date: v.nullable(v.string()),
+  cost: v.nullable(v.pipe(v.number(), v.integer())),
+  need_after: v.nullable(v.pipe(v.number(), v.integer())),
+  evidence_id: v.string()
+});
+
+/**
+ * Approval
+ */
+export const vApproval = v.object({
+  text: v.nullish(v.string())
+});
+
+/**
  * AuditEntry
  */
 export const vAuditEntry = v.object({
@@ -40,11 +64,41 @@ export const vCheckView = v.object({
 });
 
 /**
+ * Closure
+ */
+export const vClosure = v.object({
+  reason: v.string()
+});
+
+/**
  * Consent
  */
 export const vConsent = v.object({
   cic: v.boolean(),
   customer_data: v.boolean()
+});
+
+/**
+ * CustomerAdvice
+ *
+ * What the customer reads once the RM has approved: rendered text, no placeholders.
+ */
+export const vCustomerAdvice = v.object({
+  outcome: v.string(),
+  product_id: v.nullable(v.string()),
+  advice: v.nullable(v.string()),
+  missing_documents: v.array(v.string()),
+  notice: v.string()
+});
+
+/**
+ * DecisionView
+ */
+export const vDecisionView = v.object({
+  rule_id: v.string(),
+  outcome: v.string(),
+  product_id: v.nullable(v.string()),
+  evidence_id: v.string()
 });
 
 /**
@@ -59,6 +113,15 @@ export const vDemoUser = v.object({
     'khach_hang'
   ]),
   sme_id: v.nullish(v.string())
+});
+
+/**
+ * DocumentView
+ */
+export const vDocumentView = v.object({
+  code: v.string(),
+  name: v.string(),
+  available: v.boolean()
 });
 
 /**
@@ -87,6 +150,71 @@ export const vHealth = v.object({
 });
 
 /**
+ * ProductView
+ *
+ * An in-scope product and the Appendix A conditions it fails, if any.
+ */
+export const vProductView = v.object({
+  product_id: v.string(),
+  product_name: v.string(),
+  provider: v.string(),
+  is_vpbank: v.boolean(),
+  eligible: v.boolean(),
+  failed_rules: v.array(v.string()),
+  fix_hints: v.array(v.string()),
+  evidence: v.record(v.string(), v.string())
+});
+
+/**
+ * RepaymentSource
+ *
+ * What repays a facility: a dated receivable, order or harvest, or cash back at the buffer.
+ */
+export const vRepaymentSource = v.object({
+  kind: v.string(),
+  document_id: v.nullish(v.string()),
+  amount: v.nullish(v.pipe(v.number(), v.integer())),
+  date: v.string(),
+  week: v.nullish(v.pipe(v.number(), v.integer()))
+});
+
+/**
+ * OfferView
+ *
+ * One eligible product priced against the need. Offers come in the engine's ranking order.
+ */
+export const vOfferView = v.object({
+  rank: v.nullable(v.pipe(v.number(), v.integer())),
+  product_id: v.string(),
+  product_name: v.string(),
+  provider: v.string(),
+  is_vpbank: v.boolean(),
+  chosen: v.boolean(),
+  amount: v.pipe(v.number(), v.integer()),
+  coverage: v.string(),
+  rate: v.string(),
+  fee_pct: v.string(),
+  cost: v.pipe(v.number(), v.integer()),
+  disbursement_days: v.pipe(v.number(), v.integer()),
+  disbursement_date: v.string(),
+  on_time: v.boolean(),
+  days_of_use: v.pipe(v.number(), v.integer()),
+  max_tenor_days: v.pipe(v.number(), v.integer()),
+  collateral: v.string(),
+  tier: v.pipe(v.number(), v.integer()),
+  repayment_source: v.nullable(vRepaymentSource),
+  excluded_by: v.nullable(v.string()),
+  evidence: v.record(v.string(), v.string())
+});
+
+/**
+ * Return
+ */
+export const vReturn = v.object({
+  comment: v.string()
+});
+
+/**
  * Segment
  *
  * A run of draft text, or one placeholder with the value it renders to.
@@ -102,8 +230,10 @@ export const vSegment = v.object({
 export const vDraftView = v.object({
   outcome: v.string(),
   product_id: v.nullable(v.string()),
+  text: v.string(),
   segments: v.array(vSegment),
-  model: v.record(v.string(), v.unknown())
+  model: v.record(v.string(), v.unknown()),
+  edited_by_rm: v.boolean()
 });
 
 /**
@@ -129,6 +259,38 @@ export const vValidationError = v.object({
  */
 export const vHttpValidationError = v.object({
   detail: v.optional(v.array(vValidationError))
+});
+
+/**
+ * VpbankAlternative
+ *
+ * Case 6.3: the closest VPBank option when the chosen product is not VPBank's.
+ */
+export const vVpbankAlternative = v.object({
+  product_id: v.string(),
+  eligible: v.boolean(),
+  tier: v.nullish(v.pipe(v.number(), v.integer())),
+  chosen_tier: v.nullish(v.pipe(v.number(), v.integer())),
+  amount: v.nullish(v.pipe(v.number(), v.integer())),
+  cost: v.nullish(v.pipe(v.number(), v.integer())),
+  cost_gap: v.nullish(v.pipe(v.number(), v.integer())),
+  blocking_rules: v.optional(v.array(v.string()), []),
+  fix_hints: v.optional(v.array(v.string()), []),
+  evidence_id: v.string()
+});
+
+/**
+ * EvaluationView
+ *
+ * The engine's tables behind the advice: what the RM compares before approving.
+ */
+export const vEvaluationView = v.object({
+  decision: vDecisionView,
+  offers: v.array(vOfferView),
+  products: v.array(vProductView),
+  actions: v.array(vActionView),
+  vpbank_alternative: v.nullable(vVpbankAlternative),
+  documents: v.array(vDocumentView)
 });
 
 /**
@@ -169,9 +331,11 @@ export const vCaseDetail = v.object({
   allowed_events: v.array(v.string()),
   can_request_draft: v.boolean(),
   cash: v.nullable(vCashView),
+  evaluation: v.nullable(vEvaluationView),
   draft: v.nullable(vDraftView),
   checks: v.array(vCheckView),
-  tables_only: v.boolean()
+  tables_only: v.boolean(),
+  customer_advice: v.nullable(vCustomerAdvice)
 });
 
 /**
@@ -238,6 +402,39 @@ export const vRequestDraftPath = v.object({
  * Successful Response
  */
 export const vRequestDraftResponse = vCaseDetail;
+
+export const vApproveAdviceBody = vApproval;
+
+export const vApproveAdvicePath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vApproveAdviceResponse = vCaseDetail;
+
+export const vReturnDraftBody = vReturn;
+
+export const vReturnDraftPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vReturnDraftResponse = vCaseDetail;
+
+export const vCloseCaseBody = vClosure;
+
+export const vCloseCasePath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vCloseCaseResponse = vCaseDetail;
 
 export const vGetEvidencePath = v.object({
   sme_id: v.string(),

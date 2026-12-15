@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getAudit, getCase, getEvidence, getMe, health, listCases, listDemoUsers, type Options, recordConsent, requestDraft, signIn, signOut } from '../sdk.gen';
-import type { GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { approveAdvice, closeCase, getAudit, getCase, getEvidence, getMe, health, listCases, listDemoUsers, type Options, recordConsent, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
+import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -173,6 +173,63 @@ export const requestDraftMutation = (options?: Partial<Options<RequestDraftData>
   const mutationOptions: UseMutationOptions<RequestDraftResponse, RequestDraftError, Options<RequestDraftData>> = {
     mutationFn: async (fnOptions) => {
       const { data } = await requestDraft({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Approve Advice
+ *
+ * The RM approves the advice for the customer; an edited text must pass the same O rules.
+ */
+export const approveAdviceMutation = (options?: Partial<Options<ApproveAdviceData>>): UseMutationOptions<ApproveAdviceResponse, ApproveAdviceError, Options<ApproveAdviceData>> => {
+  const mutationOptions: UseMutationOptions<ApproveAdviceResponse, ApproveAdviceError, Options<ApproveAdviceData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await approveAdvice({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Return Draft
+ *
+ * The RM sends the draft back with a comment; the case waits for a new draft.
+ */
+export const returnDraftMutation = (options?: Partial<Options<ReturnDraftData>>): UseMutationOptions<ReturnDraftResponse, ReturnDraftError, Options<ReturnDraftData>> => {
+  const mutationOptions: UseMutationOptions<ReturnDraftResponse, ReturnDraftError, Options<ReturnDraftData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await returnDraft({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Close Case
+ *
+ * The RM closes the case with a reason; nothing reaches the customer.
+ */
+export const closeCaseMutation = (options?: Partial<Options<CloseCaseData>>): UseMutationOptions<CloseCaseResponse, CloseCaseError, Options<CloseCaseData>> => {
+  const mutationOptions: UseMutationOptions<CloseCaseResponse, CloseCaseError, Options<CloseCaseData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await closeCase({
         ...options,
         ...fnOptions,
         throwOnError: true

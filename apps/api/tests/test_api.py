@@ -136,6 +136,132 @@ def test_a_model_outage_keeps_the_case_computed_until_the_rm_asks_again(client, 
     assert client.post("/api/cases/SME0009/draft").json()["state"] == "cho_duyet"
 
 
+def test_the_rm_sees_the_engine_tables_behind_the_advice(client):
+    sign_in(client, "rm-01")
+    ev = client.post("/api/cases/SME0071/consent", json=CONSENT).json()["evaluation"]
+    result = evaluate_case(DataStore(), "SME0071")
+    d = result.decision
+    assert ev["decision"] == {
+        "rule_id": d.rule_id,
+        "outcome": d.outcome,
+        "product_id": d.chosen.product_id,
+        "evidence_id": d.evidence,
+    }
+    # Offers keep the engine's order; one dropped by P07 has no rank and is never the chosen one.
+    offers = ev["offers"]
+    assert [o["product_id"] for o in offers] == [o.product_id for o in result.offers]
+    assert [(o["amount"], o["cost"], o["rate"], o["tier"]) for o in offers] == [
+        (o.amount, o.cost, str(o.rate), o.tier) for o in result.offers
+    ]
+    assert [o["rank"] for o in offers] == [1, 2, 3, 4, 5, None] and offers[-1]["excluded_by"] == "P07"
+    assert [o["product_id"] for o in offers if o["chosen"]] == [d.chosen.product_id]
+    assert offers[0]["repayment_source"] == {
+        "kind": "dong_tien_hoi_phuc",
+        "document_id": None,
+        "amount": None,
+        "date": d.chosen.repayment_source["date"],
+        "week": result.cash.recovery_week,
+    }
+    # Section 6.3: the chosen product is not VPBank's, so the closest VPBank offer is compared with it.
+    alt = ev["vpbank_alternative"]
+    assert alt["product_id"] == "P-VPB-REV" and alt["eligible"] and alt["blocking_rules"] == []
+    assert alt["cost_gap"] == alt["cost"] - offers[0]["cost"] > 0
+    # A product that fails Appendix A names the rule, and the rule's evidence record shows it failed.
+    blocked = {p["product_id"]: p for p in ev["products"] if not p["eligible"]}
+    assert blocked["P-CTG-SCF"]["failed_rules"] == ["E07", "E09a"] and blocked["P-CTG-SCF"]["fix_hints"]
+    evidence = client.get(f"/api/cases/SME0071/evidence/{blocked['P-CTG-SCF']['evidence']['E07']}").json()
+    assert evidence["passed"] is False
+    assert [(a["rule_id"], a["need_after"]) for a in ev["actions"]] == [
+        (a.rule_id, a.need_after) for a in result.actions
+    ]
+    assert [doc["available"] for doc in ev["documents"]] == [
+        doc["trang_thai"] != "thieu" for doc in result.data.documents
+    ]
+
+
+def test_a_vpbank_case_compares_vpbank_products_only(client):
+    sign_in(client, "rm-01")
+    ev = client.post("/api/cases/SME1091/consent", json=CONSENT).json()["evaluation"]
+    assert ev["products"] and all(p["is_vpbank"] for p in ev["products"])
+    assert ev["offers"] and all(o["is_vpbank"] for o in ev["offers"])
+    assert ev["vpbank_alternative"] is None
+    assert ev["offers"][0]["repayment_source"]["document_id"] == "AR-SME1091-0061"
+
+
+def test_the_customer_reads_the_advice_only_after_the_rm_approves(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    sign_in(client, "kh-sme0009")
+    waiting = client.get("/api/cases/SME0009").json()
+    assert waiting["customer_advice"] is None and waiting["evaluation"] is None
+    r = client.post("/api/cases/SME0009/approve", json={})
+    assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
+
+    sign_in(client, "td-01")
+    assert client.post("/api/cases/SME0009/approve", json={}).status_code == 409
+    sign_in(client, "rm-01")
+    approved = client.post("/api/cases/SME0009/approve", json={}).json()
+    assert approved["state"] == "da_duyet" and approved["allowed_events"] == []
+    assert approved["draft"]["edited_by_rm"] is False
+
+    sign_in(client, "kh-sme0009")
+    own = client.get("/api/cases/SME0009").json()
+    advice = own["customer_advice"]
+    result = evaluate_case(DataStore(), "SME0009")
+    assert advice["product_id"] == result.decision.chosen.product_id
+    # Figures are rendered from the ledger: no placeholder is left, and the need reads as an amount.
+    assert "{{" not in advice["advice"] and f"{result.cash.need:,}".replace(",", ".") in advice["advice"]
+    assert "không phải quyết định cấp tín dụng" in advice["notice"]
+    assert advice["missing_documents"] == [d["ten_ho_so"] for d in result.missing_documents]
+    # The working figures, the checks and the audit log stay with the staff.
+    assert own["cash"] is None and own["evaluation"] is None and own["draft"] is None and own["checks"] == []
+
+    sign_in(client, "rm-01")
+    assert [(e["event"], e["role"], e["accepted"]) for e in client.get("/api/cases/SME0009/audit").json()][-3:] == [
+        ("approve", "khach_hang", False),
+        ("approve", "tham_dinh", False),
+        ("approve", "rm", True),
+    ]
+
+
+def test_an_rm_edit_must_pass_the_output_checks_before_it_is_approved(client):
+    sign_in(client, "rm-01")
+    text = client.post("/api/cases/SME1091/consent", json=CONSENT).json()["draft"]["text"]
+    r = client.post("/api/cases/SME1091/approve", json={"text": text + " Khoản vay đã được duyệt."})
+    assert r.status_code == 409 and "O04" in r.json()["detail"]
+    assert client.get("/api/cases/SME1091").json()["state"] == "cho_duyet"
+    # A figure typed by hand has no evidence behind it.
+    r = client.post("/api/cases/SME1091/approve", json={"text": text + " Nên vay thêm 500 triệu đồng."})
+    assert r.status_code == 409 and "O01" in r.json()["detail"]
+
+    edited = text + " RM đã trao đổi với kế toán trưởng."
+    approved = client.post("/api/cases/SME1091/approve", json={"text": edited}).json()
+    assert approved["state"] == "da_duyet"
+    assert approved["draft"]["text"] == edited and approved["draft"]["edited_by_rm"] is True
+    restart()
+    assert client.get("/api/cases/SME1091").json() == approved
+    sign_in(client, "kh-sme1091")
+    assert client.get("/api/cases/SME1091").json()["customer_advice"]["advice"].endswith("kế toán trưởng.")
+
+
+def test_a_returned_draft_is_written_again_and_a_closed_case_reaches_nobody(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0007/consent", json=CONSENT)
+    assert client.post("/api/cases/SME0007/return", json={"comment": " "}).status_code == 409
+    returned = client.post("/api/cases/SME0007/return", json={"comment": "Nêu rõ hơn việc cần làm thay cho vay."})
+    assert returned.json()["state"] == "da_tinh" and returned.json()["draft"] is None
+    # No draft is left, so no check result of the returned one is shown as if it still held.
+    assert returned.json()["checks"] == [] and returned.json()["can_request_draft"]
+    assert client.post("/api/cases/SME0007/draft").json()["state"] == "cho_duyet"
+
+    assert client.post("/api/cases/SME0007/close", json={"reason": ""}).status_code == 409
+    closed = client.post("/api/cases/SME0007/close", json={"reason": "Khách hàng rút yêu cầu."}).json()
+    assert closed["state"] == "da_dong" and closed["allowed_events"] == [] and closed["customer_advice"] is None
+    assert client.post("/api/cases/SME0007/approve", json={}).status_code == 409
+    sign_in(client, "kh-sme0007")
+    assert client.get("/api/cases/SME0007").json()["customer_advice"] is None
+
+
 def test_a_restart_rebuilds_each_case_from_its_stored_log(client):
     sign_in(client, "td-01")
     client.post("/api/cases/SME1091/consent", json=CONSENT)  # refused, and logged

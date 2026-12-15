@@ -5,6 +5,60 @@ export type ClientOptions = {
 };
 
 /**
+ * ActionView
+ *
+ * A non-credit action; every one needs a counterparty to agree.
+ */
+export type ActionView = {
+  /**
+   * Rule Id
+   */
+  rule_id: string;
+  /**
+   * Document
+   */
+  document: string | null;
+  /**
+   * Counterparty
+   */
+  counterparty: string | null;
+  /**
+   * Amount
+   */
+  amount: number;
+  /**
+   * From Date
+   */
+  from_date: string | null;
+  /**
+   * To Date
+   */
+  to_date: string | null;
+  /**
+   * Cost
+   */
+  cost: number | null;
+  /**
+   * Need After
+   */
+  need_after: number | null;
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
+};
+
+/**
+ * Approval
+ */
+export type Approval = {
+  /**
+   * Text
+   */
+  text?: string | null;
+};
+
+/**
  * AuditEntry
  */
 export type AuditEntry = {
@@ -70,6 +124,7 @@ export type CaseDetail = {
    */
   can_request_draft: boolean;
   cash: CashView | null;
+  evaluation: EvaluationView | null;
   draft: DraftView | null;
   /**
    * Checks
@@ -79,6 +134,7 @@ export type CaseDetail = {
    * Tables Only
    */
   tables_only: boolean;
+  customer_advice: CustomerAdvice | null;
 };
 
 /**
@@ -182,6 +238,16 @@ export type CheckView = {
 };
 
 /**
+ * Closure
+ */
+export type Closure = {
+  /**
+   * Reason
+   */
+  reason: string;
+};
+
+/**
  * Consent
  */
 export type Consent = {
@@ -193,6 +259,56 @@ export type Consent = {
    * Customer Data
    */
   customer_data: boolean;
+};
+
+/**
+ * CustomerAdvice
+ *
+ * What the customer reads once the RM has approved: rendered text, no placeholders.
+ */
+export type CustomerAdvice = {
+  /**
+   * Outcome
+   */
+  outcome: string;
+  /**
+   * Product Id
+   */
+  product_id: string | null;
+  /**
+   * Advice
+   */
+  advice: string | null;
+  /**
+   * Missing Documents
+   */
+  missing_documents: Array<string>;
+  /**
+   * Notice
+   */
+  notice: string;
+};
+
+/**
+ * DecisionView
+ */
+export type DecisionView = {
+  /**
+   * Rule Id
+   */
+  rule_id: string;
+  /**
+   * Outcome
+   */
+  outcome: string;
+  /**
+   * Product Id
+   */
+  product_id: string | null;
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
 };
 
 /**
@@ -218,6 +334,24 @@ export type DemoUser = {
 };
 
 /**
+ * DocumentView
+ */
+export type DocumentView = {
+  /**
+   * Code
+   */
+  code: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Available
+   */
+  available: boolean;
+};
+
+/**
  * DraftView
  */
 export type DraftView = {
@@ -230,6 +364,10 @@ export type DraftView = {
    */
   product_id: string | null;
   /**
+   * Text
+   */
+  text: string;
+  /**
    * Segments
    */
   segments: Array<Segment>;
@@ -239,6 +377,36 @@ export type DraftView = {
   model: {
     [key: string]: unknown;
   };
+  /**
+   * Edited By Rm
+   */
+  edited_by_rm: boolean;
+};
+
+/**
+ * EvaluationView
+ *
+ * The engine's tables behind the advice: what the RM compares before approving.
+ */
+export type EvaluationView = {
+  decision: DecisionView;
+  /**
+   * Offers
+   */
+  offers: Array<OfferView>;
+  /**
+   * Products
+   */
+  products: Array<ProductView>;
+  /**
+   * Actions
+   */
+  actions: Array<ActionView>;
+  vpbank_alternative: VpbankAlternative | null;
+  /**
+   * Documents
+   */
+  documents: Array<DocumentView>;
 };
 
 /**
@@ -318,6 +486,177 @@ export type Health = {
 };
 
 /**
+ * OfferView
+ *
+ * One eligible product priced against the need. Offers come in the engine's ranking order.
+ */
+export type OfferView = {
+  /**
+   * Rank
+   */
+  rank: number | null;
+  /**
+   * Product Id
+   */
+  product_id: string;
+  /**
+   * Product Name
+   */
+  product_name: string;
+  /**
+   * Provider
+   */
+  provider: string;
+  /**
+   * Is Vpbank
+   */
+  is_vpbank: boolean;
+  /**
+   * Chosen
+   */
+  chosen: boolean;
+  /**
+   * Amount
+   */
+  amount: number;
+  /**
+   * Coverage
+   */
+  coverage: string;
+  /**
+   * Rate
+   */
+  rate: string;
+  /**
+   * Fee Pct
+   */
+  fee_pct: string;
+  /**
+   * Cost
+   */
+  cost: number;
+  /**
+   * Disbursement Days
+   */
+  disbursement_days: number;
+  /**
+   * Disbursement Date
+   */
+  disbursement_date: string;
+  /**
+   * On Time
+   */
+  on_time: boolean;
+  /**
+   * Days Of Use
+   */
+  days_of_use: number;
+  /**
+   * Max Tenor Days
+   */
+  max_tenor_days: number;
+  /**
+   * Collateral
+   */
+  collateral: string;
+  /**
+   * Tier
+   */
+  tier: number;
+  repayment_source: RepaymentSource | null;
+  /**
+   * Excluded By
+   */
+  excluded_by: string | null;
+  /**
+   * Evidence
+   */
+  evidence: {
+    [key: string]: string;
+  };
+};
+
+/**
+ * ProductView
+ *
+ * An in-scope product and the Appendix A conditions it fails, if any.
+ */
+export type ProductView = {
+  /**
+   * Product Id
+   */
+  product_id: string;
+  /**
+   * Product Name
+   */
+  product_name: string;
+  /**
+   * Provider
+   */
+  provider: string;
+  /**
+   * Is Vpbank
+   */
+  is_vpbank: boolean;
+  /**
+   * Eligible
+   */
+  eligible: boolean;
+  /**
+   * Failed Rules
+   */
+  failed_rules: Array<string>;
+  /**
+   * Fix Hints
+   */
+  fix_hints: Array<string>;
+  /**
+   * Evidence
+   */
+  evidence: {
+    [key: string]: string;
+  };
+};
+
+/**
+ * RepaymentSource
+ *
+ * What repays a facility: a dated receivable, order or harvest, or cash back at the buffer.
+ */
+export type RepaymentSource = {
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Document Id
+   */
+  document_id?: string | null;
+  /**
+   * Amount
+   */
+  amount?: number | null;
+  /**
+   * Date
+   */
+  date: string;
+  /**
+   * Week
+   */
+  week?: number | null;
+};
+
+/**
+ * Return
+ */
+export type Return = {
+  /**
+   * Comment
+   */
+  comment: string;
+};
+
+/**
  * Segment
  *
  * A run of draft text, or one placeholder with the value it renders to.
@@ -369,6 +708,54 @@ export type ValidationError = {
   ctx?: {
     [key: string]: unknown;
   };
+};
+
+/**
+ * VpbankAlternative
+ *
+ * Case 6.3: the closest VPBank option when the chosen product is not VPBank's.
+ */
+export type VpbankAlternative = {
+  /**
+   * Product Id
+   */
+  product_id: string;
+  /**
+   * Eligible
+   */
+  eligible: boolean;
+  /**
+   * Tier
+   */
+  tier?: number | null;
+  /**
+   * Chosen Tier
+   */
+  chosen_tier?: number | null;
+  /**
+   * Amount
+   */
+  amount?: number | null;
+  /**
+   * Cost
+   */
+  cost?: number | null;
+  /**
+   * Cost Gap
+   */
+  cost_gap?: number | null;
+  /**
+   * Blocking Rules
+   */
+  blocking_rules?: Array<string>;
+  /**
+   * Fix Hints
+   */
+  fix_hints?: Array<string>;
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
 };
 
 /**
@@ -601,6 +988,96 @@ export type RequestDraftResponses = {
 };
 
 export type RequestDraftResponse = RequestDraftResponses[keyof RequestDraftResponses];
+
+export type ApproveAdviceData = {
+  body: Approval;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/approve';
+};
+
+export type ApproveAdviceErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ApproveAdviceError = ApproveAdviceErrors[keyof ApproveAdviceErrors];
+
+export type ApproveAdviceResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type ApproveAdviceResponse = ApproveAdviceResponses[keyof ApproveAdviceResponses];
+
+export type ReturnDraftData = {
+  body: Return;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/return';
+};
+
+export type ReturnDraftErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ReturnDraftError = ReturnDraftErrors[keyof ReturnDraftErrors];
+
+export type ReturnDraftResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type ReturnDraftResponse = ReturnDraftResponses[keyof ReturnDraftResponses];
+
+export type CloseCaseData = {
+  body: Closure;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/close';
+};
+
+export type CloseCaseErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type CloseCaseError = CloseCaseErrors[keyof CloseCaseErrors];
+
+export type CloseCaseResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type CloseCaseResponse = CloseCaseResponses[keyof CloseCaseResponses];
 
 export type GetEvidenceData = {
   body?: never;

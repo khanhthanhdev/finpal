@@ -11,14 +11,15 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
+from decimal import Decimal
 from functools import cache
 from typing import Annotated, Any
 
-from engine import DataStore, evaluate_case
+from engine import CaseResult, DataStore, evaluate_case
 from engine.data import num
 from engine.evidence import Ledger
-from engine.output_check import PLACEHOLDER, render
-from engine.workflow import COMPUTED, TRANSITIONS, AdvisoryCase
+from engine.output_check import PLACEHOLDER, Draft, render
+from engine.workflow import APPROVED, COMPUTED, TRANSITIONS, AdvisoryCase
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from pydantic_ai import AgentRunError
@@ -90,8 +91,122 @@ class CheckView(BaseModel):
 class DraftView(BaseModel):
     outcome: str
     product_id: str | None
+    text: str  # with its {{evidence}} placeholders, for the RM to edit
     segments: list[Segment]
     model: dict[str, Any]  # name, parameters, prompt_version and usage, as logged at submit_draft
+    edited_by_rm: bool  # the approved text is the RM's edit, not the agent's draft
+
+
+class DecisionView(BaseModel):
+    rule_id: str
+    outcome: str
+    product_id: str | None
+    evidence_id: str
+
+
+class RepaymentSource(BaseModel):
+    """What repays a facility: a dated receivable, order or harvest, or cash back at the buffer."""
+
+    kind: str
+    document_id: str | None = None
+    amount: int | None = None
+    date: str
+    week: int | None = None
+
+
+class OfferView(BaseModel):
+    """One eligible product priced against the need. Offers come in the engine's ranking order."""
+
+    rank: int | None  # None: dropped from the ranking by excluded_by
+    product_id: str
+    product_name: str
+    provider: str
+    is_vpbank: bool
+    chosen: bool
+    amount: int
+    coverage: str
+    rate: str
+    fee_pct: str
+    cost: int
+    disbursement_days: int
+    disbursement_date: str
+    on_time: bool
+    days_of_use: int
+    max_tenor_days: int
+    collateral: str
+    tier: int
+    repayment_source: RepaymentSource | None
+    excluded_by: str | None
+    evidence: dict[str, str]  # rule id -> evidence id
+
+
+class ProductView(BaseModel):
+    """An in-scope product and the Appendix A conditions it fails, if any."""
+
+    product_id: str
+    product_name: str
+    provider: str
+    is_vpbank: bool
+    eligible: bool
+    failed_rules: list[str]
+    fix_hints: list[str]
+    evidence: dict[str, str]  # rule id -> evidence id
+
+
+class ActionView(BaseModel):
+    """A non-credit action; every one needs a counterparty to agree."""
+
+    rule_id: str
+    document: str | None
+    counterparty: str | None
+    amount: int
+    from_date: str | None
+    to_date: str | None
+    cost: int | None
+    need_after: int | None
+    evidence_id: str
+
+
+class VpbankAlternative(BaseModel):
+    """Case 6.3: the closest VPBank option when the chosen product is not VPBank's."""
+
+    product_id: str
+    eligible: bool
+    tier: int | None = None
+    chosen_tier: int | None = None
+    amount: int | None = None
+    cost: int | None = None
+    cost_gap: int | None = None
+    blocking_rules: list[str] = []
+    fix_hints: list[str] = []
+    evidence_id: str
+
+
+class DocumentView(BaseModel):
+    code: str
+    name: str
+    available: bool
+
+
+class EvaluationView(BaseModel):
+    """The engine's tables behind the advice: what the RM compares before approving."""
+
+    decision: DecisionView
+    offers: list[OfferView]
+    products: list[ProductView]
+    actions: list[ActionView]
+    vpbank_alternative: VpbankAlternative | None
+    documents: list[DocumentView]
+
+
+class CustomerAdvice(BaseModel):
+    """What the customer reads once the RM has approved: rendered text, no placeholders."""
+
+    outcome: str
+    product_id: str | None
+    advice: str | None  # None: the RM approved the engine's tables, with no draft text
+    missing_documents: list[str]
+    notice: str
 
 
 class CaseDetail(BaseModel):
@@ -100,14 +215,29 @@ class CaseDetail(BaseModel):
     allowed_events: list[str]  # events the signed-in user may fire in this state
     can_request_draft: bool  # the RM may ask the agent for a draft again
     cash: CashView | None
+    evaluation: EvaluationView | None  # staff only
     draft: DraftView | None
     checks: list[CheckView]  # the O rules on the latest draft
     tables_only: bool  # drafts kept failing, so the RM reviews the engine's tables alone
+    customer_advice: CustomerAdvice | None  # approved cases only
 
 
 class Consent(BaseModel):
     cic: bool
     customer_data: bool
+
+
+class Approval(BaseModel):
+    # The RM's edit of the draft, placeholders included; omitted to approve the draft as it stands.
+    text: str | None = None
+
+
+class Return(BaseModel):
+    comment: str
+
+
+class Closure(BaseModel):
+    reason: str
 
 
 class EvidenceView(BaseModel):
@@ -213,15 +343,18 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
             evidence=c.evidence,
         )
     staff = user.role != "khach_hang"
-    shown = case.draft or case.approved_draft
+    # Once approved, the text that counts is the approved one, which the RM may have edited.
+    shown = case.approved_draft or case.draft
     draft = None
     if shown and staff:
         model = next(e.detail["model"] for e in reversed(case.log) if e.event == "submit_draft" and e.accepted)
         draft = DraftView(
             outcome=shown.outcome,
             product_id=shown.product_id,
+            text=shown.text,
             segments=_segments(shown.text, case.result.ledger),
             model=_plain(model),
+            edited_by_rm=any(e.event == "approve" and e.accepted and e.detail["edited_by_rm"] for e in case.log),
         )
     return CaseDetail(
         summary=_summaries()[case.case_id],
@@ -229,9 +362,112 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
         allowed_events=events,
         can_request_draft=user.role == "rm" and case.state == COMPUTED,
         cash=cash,
+        evaluation=_evaluation(case.result) if case.result and staff else None,
         draft=draft,
         checks=[CheckView(rule_id=c.rule_id, passed=c.passed, detail=c.detail) for c in case.checks] if staff else [],
         tables_only=case.tables_only,
+        customer_advice=_customer_advice(case) if case.state == APPROVED else None,
+    )
+
+
+def _customer_advice(case: AdvisoryCase) -> CustomerAdvice:
+    view = case.customer_view()
+    return CustomerAdvice(
+        outcome=view["outcome"],
+        product_id=view["product"],
+        advice=view["advice"],
+        missing_documents=view["missing_documents"],
+        notice=view["notice"],
+    )
+
+
+def _evaluation(r: CaseResult) -> EvaluationView:
+    """The engine's results as they are: no figure is computed or reordered here."""
+    d = r.decision
+    # An offer's rank is its place among the offers the engine kept in the ranking.
+    ranks = {o.product_id: i for i, o in enumerate((o for o in r.offers if o.excluded_by is None), 1)}
+
+    def named(product: dict) -> dict[str, Any]:
+        return {
+            "product_id": product["ma_san_pham"],
+            "product_name": product["ten_san_pham"],
+            "provider": product["nha_cung_cap"],
+            "is_vpbank": product["nha_cung_cap"] == "VPBank",
+        }
+
+    def source(s: dict | None) -> RepaymentSource | None:
+        if s is None:
+            return None
+        return RepaymentSource(
+            kind=s["kind"], document_id=s.get("id"), amount=s.get("amount"), date=s["date"], week=s.get("week")
+        )
+
+    alt = d.vpbank_alternative
+    return EvaluationView(
+        decision=DecisionView(
+            rule_id=d.rule_id,
+            outcome=d.outcome,
+            product_id=d.chosen.product_id if d.chosen else None,
+            evidence_id=d.evidence,
+        ),
+        offers=[
+            OfferView(
+                **named(o.product),
+                rank=ranks.get(o.product_id),
+                chosen=o is d.chosen,
+                amount=o.amount,
+                coverage=str(o.coverage.quantize(Decimal("0.0001"))),
+                rate=str(o.rate),
+                fee_pct=o.product["phi_khoan_vay_pct"],
+                cost=o.cost,
+                disbursement_days=num(o.product, "so_ngay_giai_ngan"),
+                disbursement_date=o.disbursement_date.isoformat(),
+                on_time=o.on_time,
+                days_of_use=o.days_of_use,
+                max_tenor_days=num(o.product, "ky_han_toi_da_ngay"),
+                collateral=o.product["yeu_cau_tsbd"],
+                tier=o.tier,
+                repayment_source=source(o.repayment_source),
+                excluded_by=o.excluded_by,
+                evidence=o.evidence,
+            )
+            for o in r.offers
+        ],
+        products=[
+            ProductView(
+                **named(e.product),
+                eligible=e.eligible,
+                failed_rules=list(e.failed_rules),
+                fix_hints=list(e.fix_hints),
+                evidence=e.evidence,
+            )
+            for e in r.eligibility
+        ],
+        actions=[
+            ActionView(
+                rule_id=a.rule_id,
+                document=a.document,
+                counterparty=a.counterparty,
+                amount=a.amount,
+                from_date=a.from_date.isoformat() if a.from_date else None,
+                to_date=a.to_date.isoformat() if a.to_date else None,
+                cost=a.cost,
+                need_after=a.need_after,
+                evidence_id=a.evidence,
+            )
+            for a in r.actions
+        ],
+        vpbank_alternative=VpbankAlternative(
+            product_id=alt["product"],
+            evidence_id=alt["evidence"],
+            **{k: v for k, v in alt.items() if k not in ("product", "evidence")},
+        )
+        if alt
+        else None,
+        documents=[
+            DocumentView(code=doc["ma_ho_so"], name=doc["ten_ho_so"], available=doc["trang_thai"] != "thieu")
+            for doc in r.data.documents
+        ],
     )
 
 
@@ -293,6 +529,38 @@ def request_draft(sme_id: str, user: User) -> CaseDetail:
         if user.role != "rm" or case.state != COMPUTED:
             raise HTTPException(status.HTTP_409_CONFLICT, f"a draft can be requested by the RM in {COMPUTED} only")
         _draft_until_reviewable(case)
+        return _detail(case, user)
+
+
+# The three review events below are refused by the state machine for anyone but the RM, and a
+# refusal is logged before the 409 goes out.
+
+
+@router.post("/{sme_id}/approve")
+def approve_advice(sme_id: str, body: Approval, user: User) -> CaseDetail:
+    """The RM approves the advice for the customer; an edited text must pass the same O rules."""
+    with _changing(sme_id, user) as case:
+        payload = {}
+        if body.text is not None and case.result and (case.draft is None or body.text != case.draft.text):
+            d = case.result.decision
+            payload["draft"] = Draft(d.outcome, d.chosen.product_id if d.chosen else None, body.text)
+        case.fire("approve", actor=user.id, role=user.role, **payload)
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/return")
+def return_draft(sme_id: str, body: Return, user: User) -> CaseDetail:
+    """The RM sends the draft back with a comment; the case waits for a new draft."""
+    with _changing(sme_id, user) as case:
+        case.fire("return", actor=user.id, role=user.role, comment=body.comment)
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/close")
+def close_case(sme_id: str, body: Closure, user: User) -> CaseDetail:
+    """The RM closes the case with a reason; nothing reaches the customer."""
+    with _changing(sme_id, user) as case:
+        case.fire("close", actor=user.id, role=user.role, reason=body.reason)
         return _detail(case, user)
 
 
