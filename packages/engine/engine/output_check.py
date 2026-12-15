@@ -39,6 +39,16 @@ APPROVAL_CLAIM = re.compile(
     r"|\bapproved\b|\bguaranteed\b)"
 )
 
+# Decision Rules DR-14 (Thông tư 39/2016 Điều 8 khoản 5–6): a loan pays the obligation behind
+# the shortage, not existing bank debt. Wording that suggests repaying or settling debt fails
+# unless "không", "chưa" or "tránh" negates it earlier in the same clause.
+REFINANCE_CLAIM = re.compile(
+    r"đảo nợ|tất toán"
+    r"|trả (?:bớt |hết |lại )?(?:dư nợ|nợ cũ|khoản vay (?:cũ|hiện hữu|hiện có|đang có)|nợ ngân hàng)"
+    r"|refinanc"
+)
+NEGATION = re.compile(r"\b(?:không|chưa|tránh)\b")
+
 
 @dataclass(frozen=True)
 class Draft:
@@ -174,7 +184,18 @@ def _o07(draft: Draft, r: CaseResult) -> CheckResult:
     return CheckResult("O07", not missing, f"actions not shown: {missing}" if missing else "")
 
 
-RULES = (_o01, _o02, _o03, _o04, _o05, _o06, _o07)
+def _o08(draft: Draft, r: CaseResult) -> CheckResult:
+    """DR-14: the draft never suggests using the loan to repay or settle existing debt."""
+    text = unicodedata.normalize("NFC", draft.text.lower())
+    found = []
+    for m in REFINANCE_CLAIM.finditer(text):
+        clause = re.split(r"[.;:,]", text[: m.start()])[-1]
+        if not NEGATION.search(clause):
+            found.append(m.group(0))
+    return CheckResult("O08", not found, f"debt repayment wording: {found}" if found else "")
+
+
+RULES = (_o01, _o02, _o03, _o04, _o05, _o06, _o07, _o08)
 
 
 def check_draft(draft: Draft, result: CaseResult) -> list[CheckResult]:

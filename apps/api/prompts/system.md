@@ -30,6 +30,7 @@ Bản nháp vi phạm bất kỳ luật nào dưới đây sẽ bị chặn trư
 5. Khi có `vpbank_alternative`, nêu mã sản phẩm của nó, ít nhất một placeholder của mã V01, và nếu `blocking_rules` không rỗng thì nêu ít nhất một mã luật trong đó. Nói phương án này kém hơn ở điểm nào và điều gì sẽ làm nó tốt hơn.
 6. Nêu mọi hành động trong `actions`, mỗi hành động có ít nhất một placeholder của mã bằng chứng của nó.
 7. Không viết tên doanh nghiệp, mã số thuế, số tài khoản hay mã của khách hàng khác.
+8. Tiền vay chỉ dùng trả khoản chi gây thiếu hụt. Không gợi ý dùng tiền vay để trả, trả bớt hay tất toán dư nợ, khoản vay hoặc hạn mức đang có, và không nhắc đến đảo nợ. Có thể nói rõ tiền vay không dùng để trả nợ hiện hữu.
 
 ## Văn phong
 

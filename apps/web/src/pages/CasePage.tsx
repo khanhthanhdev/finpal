@@ -109,6 +109,7 @@ const CHECK_LABELS: Record<string, string> = {
   O05: 'Nêu phương án VPBank khi cần',
   O06: 'Đã che dữ liệu cá nhân',
   O07: 'Nêu hành động không vay',
+  O08: 'Không dùng tiền vay trả nợ cũ',
 };
 
 function DraftSection({ smeId, detail }: { smeId: string; detail: CaseDetail }) {

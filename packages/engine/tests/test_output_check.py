@@ -1,4 +1,4 @@
-"""O rules: a valid draft passes all six, and each kind of bad draft fails the rule meant for it."""
+"""O rules: a valid draft passes every rule, and each kind of bad draft fails the rule meant for it."""
 
 from dataclasses import replace
 
@@ -43,6 +43,8 @@ def failed(draft, result):
 
 def test_valid_draft_passes_every_rule(sme1091):
     assert failed(SME1091_DRAFT, sme1091) == set()
+    negated = SME1091_TEXT + " Tiền vay trả thẳng nhà cung cấp và không dùng để trả dư nợ hiện hữu."
+    assert failed(replace(SME1091_DRAFT, text=negated), sme1091) == set()
 
 
 def test_render_fills_figures_from_the_ledger(sme1091):
@@ -69,6 +71,9 @@ def test_render_fills_figures_from_the_ledger(sme1091):
         ({"text": SME1091_TEXT + " Tiền sẽ được giải ngân trước hạn."}, {"O04"}),
         ({"text": SME1091_TEXT + " Khách hàng: Công ty TNHH MTV Thịnh Nguyên Đồng Bằng."}, {"O06"}),
         ({"text": SME1091_TEXT + " MST SYN0001091."}, {"O01", "O06"}),
+        ({"text": SME1091_TEXT + " Có thể dùng khoản vay để tất toán hạn mức hiện hữu."}, {"O08"}),
+        ({"text": SME1091_TEXT + " Một phần tiền vay nên trả bớt dư nợ tại ngân hàng chính."}, {"O08"}),
+        ({"text": SME1091_TEXT + " Tiền vay không trả nợ ngân hàng, nhưng có thể đảo nợ sau."}, {"O08"}),
     ],
 )
 def test_each_bad_draft_fails_its_rule(sme1091, change, expected):

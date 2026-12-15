@@ -150,6 +150,25 @@ def test_separate_negative_stretches_are_reported_one_by_one(store):
     ]
 
 
+@pytest.mark.parametrize(
+    "sme_id, rule, lowest, lowest_week, need, deferred_need",
+    [
+        # The four demo cases, figures from Expected Results Phần 2 (bảng bốn ca demo).
+        ("SME0009", "D05", -4_959_512_000, 4, 5_306_000_000, 4_806_000_000),
+        ("SME1091", "D05", -3_157_704_000, 4, 4_035_000_000, None),
+        ("SME0007", "D02", -3_076_525_000, 26, 3_349_000_000, None),
+        ("SME0071", "D05", -1_433_614_000, 4, 1_719_000_000, 0),
+    ],
+)
+def test_demo_cases_match_expected_results(store, sme_id, rule, lowest, lowest_week, need, deferred_need):
+    r = evaluate_case(store, sme_id)
+    assert (r.decision.rule_id, r.cash.lowest, r.cash.lowest_week, r.cash.need) == (rule, lowest, lowest_week, need)
+    if deferred_need is not None:  # supplier grants 30 days on the bill behind the shortage
+        assert next(a for a in r.actions if a.rule_id == "N01").need_after == deferred_need
+    if r.data.case["pham_vi_tu_van"] == "chi_vpbank":
+        assert {e.product["nha_cung_cap"] for e in r.eligibility} == {"VPBank"}
+
+
 def test_factoring_cost_for_sme1091_matches_hand_calculation(results):
     # Need 4,035m < 80% of the 5,519m confirmed invoice AR-SME1091-0061, due 2027-02-11.
     # Disbursed 2026-12-07 (4 days), so 66 days of use. CIC 2: 0.115 + 0.55 x 0.04 = 0.137.
