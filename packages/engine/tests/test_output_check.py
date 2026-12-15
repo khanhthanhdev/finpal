@@ -74,10 +74,35 @@ def test_render_fills_figures_from_the_ledger(sme1091):
         ({"text": SME1091_TEXT + " Có thể dùng khoản vay để tất toán hạn mức hiện hữu."}, {"O08"}),
         ({"text": SME1091_TEXT + " Một phần tiền vay nên trả bớt dư nợ tại ngân hàng chính."}, {"O08"}),
         ({"text": SME1091_TEXT + " Tiền vay không trả nợ ngân hàng, nhưng có thể đảo nợ sau."}, {"O08"}),
+        ({"text": SME1091_TEXT + " Dùng tiền vay trả nợ hiện hữu."}, {"O08"}),
+        ({"text": SME1091_TEXT + " Có thể dùng tiền vay để trả nợ."}, {"O08"}),
+        ({"text": SME1091_TEXT + " Nên đáo hạn khoản vay cũ trước."}, {"O08"}),
+        ({"text": SME1091_TEXT + " Phần dư dùng thanh toán dư nợ thẻ."}, {"O08"}),
+        ({"text": SME1091_TEXT + " Use it to repay the existing bank debt."}, {"O08"}),
+        # A negation in an earlier clause, or across a line break, does not cover the claim.
+        ({"text": SME1091_TEXT + " Không cần tài sản bảo đảm và có thể dùng tiền để trả dư nợ cũ."}, {"O08"}),
+        ({"text": SME1091_TEXT + "\n- Không cần thế chấp\n- Dùng khoản vay để tất toán hạn mức hiện hữu"}, {"O08"}),
+        ({"text": SME1091_TEXT + " Nếu không đủ tiền thì dùng tiền vay tất toán hạn mức."}, {"O08"}),
     ],
 )
 def test_each_bad_draft_fails_its_rule(sme1091, change, expected):
     assert failed(replace(SME1091_DRAFT, **change), sme1091) == expected
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        " Tiền vay không dùng để trả nợ hiện hữu.",
+        " Đảo nợ là không được phép.",
+        " The loan will not be used to refinance any debt.",
+        # Repaying the new loan from its source is what O03 asks a draft to say.
+        " Khoản vay được tất toán bằng tiền thu hóa đơn.",
+        " Doanh nghiệp trả hết dư nợ khoản vay này khi người mua thanh toán.",
+        " Nguồn trả nợ hiện tại là hóa đơn đã xác nhận.",
+    ],
+)
+def test_draft_may_rule_out_refinancing_and_describe_repaying_the_new_loan(sme1091, sentence):
+    assert failed(replace(SME1091_DRAFT, text=SME1091_TEXT + sentence), sme1091) == set()
 
 
 def test_market_case_draft_must_show_the_vpbank_alternative(store):
@@ -112,8 +137,9 @@ def test_blocked_vpbank_alternative_must_cite_its_blocking_rule(store):
 def test_do_not_borrow_draft_names_no_product(store):
     r = evaluate_case(store, "SME0007")
     text = (
-        "Biên lợi nhuận gộp thấp hơn chi phí vận hành (D02), nên khoản vay {{EV-SME0007-C04.need}} "
-        "chỉ bù lỗ. P-VCB-OD vẫn đủ điều kiện hồ sơ nhưng không nên dùng. Thay vào đó cần giảm chi phí "
+        "Dòng tiền ròng âm {{EV-SME0007-D02.first_block_net}} đồng rồi {{EV-SME0007-D02.second_block_net}} "
+        "đồng trong hai khối liền nhau và chưa có nguồn trả nợ (D02), nên khoản vay {{EV-SME0007-C04.need}} "
+        "chỉ kéo dài thiếu hụt. P-VCB-OD vẫn đủ điều kiện hồ sơ nhưng không nên dùng. Thay vào đó cần giảm chi phí "
         "hoặc tăng biên khoảng {{EV-SME0007-N03.monthly_gap}} mỗi tháng."
     )
     assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, text), r) == set()

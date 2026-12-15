@@ -8,7 +8,7 @@ rationale for each one.
 
 from decimal import Decimal
 
-RULE_SET_VERSION = "0.2.0"
+RULE_SET_VERSION = "0.2.1"
 
 # C03: safety buffer = max(BUFFER_DAYS/30 of monthly operating cost, BUFFER_FLOOR_VND).
 BUFFER_DAYS = 14

@@ -41,18 +41,28 @@ def structural_blocks(data: CaseData) -> dict:
     """DR-10: net cash flow of each full block, after cutting spike outflows to the median.
 
     The cut applies to this test only; the forecast and the need keep the real outflows.
+    Weeks after the last full block are not tested. `pair` is the first two adjacent negative
+    blocks, or None.
     """
     outflows = [w.outflow for w in data.weeks]
     median = Decimal(statistics.median(outflows))
     spikes = [w.week for w in data.weeks if w.outflow > params.SPIKE_MEDIAN_MULTIPLE * median]
     adjusted = [min(Decimal(o), median) if w.week in spikes else Decimal(o) for w, o in zip(data.weeks, outflows)]
     size = params.STRUCTURAL_BLOCK_WEEKS
-    nets = [
-        sum(w.inflow for w in data.weeks[i : i + size]) - sum(adjusted[i : i + size])
+    blocks = [
+        {
+            "from_week": data.weeks[i].week,
+            "to_week": data.weeks[i + size - 1].week,
+            "net": sum(w.inflow for w in data.weeks[i : i + size]) - sum(adjusted[i : i + size]),
+        }
         for i in range(0, len(data.weeks) - size + 1, size)
     ]
-    triggered = any(a < 0 and b < 0 for a, b in pairwise(nets))
-    return {"median_outflow": median, "spike_weeks": spikes, "block_nets": nets, "triggered": triggered}
+    pair = next(((a, b) for a, b in pairwise(blocks) if a["net"] < 0 and b["net"] < 0), None)
+    return {"median_outflow": median, "spike_weeks": spikes, "blocks": blocks, "pair": pair}
+
+
+def _whole(amount: Decimal | None) -> int | None:
+    return None if amount is None else int(amount.to_integral_value())
 
 
 def decide(
@@ -71,13 +81,18 @@ def decide(
     # climbs back to the buffer within 26 weeks and no dated receivable, order or harvest backs it.
     repayable = [o for o in ranked if o.repayment_source is not None]
     best_coverage = max((o.coverage for o in repayable), default=Decimal(0))
-    # D02 (DR-10): two adjacent negative blocks and nothing proven to repay a loan. The margin
+    # D02 (DR-10): two adjacent negative blocks and nothing proven to repay a loan: no dated
+    # receivable, order or harvest, and cash never back at the buffer. Proof does not depend on
+    # which products are eligible, so a case that fails eligibility still reaches D03. The margin
     # and operating cost ratio are recorded as descriptive evidence only, not as a condition.
     structure = structural_blocks(data)
+    pair = structure["pair"]
+    first, second = pair or ({}, {})
+    source_proven = cash.recovery_week is not None or bool(data.sources)
 
     if cash.need == 0:
         rule, chosen = "D01", None
-    elif structure["triggered"] and not repayable:
+    elif pair and not source_proven:
         rule, chosen = "D02", None
     elif not any(r.eligible for r in eligibility):
         rule, chosen = "D03", None
@@ -97,16 +112,30 @@ def decide(
             "working_capital_cases.loi_nhuan_gop_pct": str(margin),
             "working_capital_cases.chi_phi_van_hanh_tren_doanh_thu": str(opex_ratio),
             "working_capital_cases.chi_phi_van_hanh_thang_vnd": opex,
+            "params.STRUCTURAL_BLOCK_WEEKS": params.STRUCTURAL_BLOCK_WEEKS,
+            "params.SPIKE_MEDIAN_MULTIPLE": params.SPIKE_MEDIAN_MULTIPLE,
             "weekly_cashflow_forecast.median_outflow": str(structure["median_outflow"]),
             "spike_weeks": structure["spike_weeks"],
-            "block_nets": [str(n) for n in structure["block_nets"]],
-            "structural_trigger": structure["triggered"],
+            "blocks": [{**b, "net": str(b["net"])} for b in structure["blocks"]],
             "eligible_products": [r.product_id for r in eligibility if r.eligible],
             f"{cash.evidence['C04']}.recovery_week": cash.recovery_week,
+            "source_documents": sorted(data.sources),
             "offers_with_repayment_source": [o.product_id for o in repayable],
             "best_coverage": str(best_coverage.quantize(Decimal("0.0001"))),
         },
-        {"outcome": OUTCOMES[rule], "product": chosen.product_id if chosen else None},
+        {
+            "outcome": OUTCOMES[rule],
+            "product": chosen.product_id if chosen else None,
+            "repayment_source_proven": source_proven,
+            "structural_trigger": pair is not None,
+            # Scalars, so a draft can cite the two adjacent negative blocks.
+            "first_block_from_week": first.get("from_week"),
+            "first_block_to_week": first.get("to_week"),
+            "first_block_net": _whole(first.get("net")),
+            "second_block_from_week": second.get("from_week"),
+            "second_block_to_week": second.get("to_week"),
+            "second_block_net": _whole(second.get("net")),
+        },
     )
     return Decision(rule, chosen, _vpbank_alternative(data, eligibility, offers, repayable, chosen, ledger), evidence)
 

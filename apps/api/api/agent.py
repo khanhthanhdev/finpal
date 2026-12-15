@@ -173,7 +173,12 @@ def brief(r: CaseResult) -> dict[str, Any]:
             "industry": case["nganh"],
             "critical_payment_date": case["ngay_chi_trong_yeu"] or None,
         },
-        "decision": {"rule": d.rule_id, "outcome": d.outcome, "product": d.chosen.product_id if d.chosen else None},
+        "decision": {
+            "rule": d.rule_id,
+            "outcome": d.outcome,
+            "product": d.chosen.product_id if d.chosen else None,
+            "evidence": d.evidence,
+        },
         "cash": cash,
         "chosen_offer": chosen,
         "vpbank_alternative": alt,
@@ -243,8 +248,13 @@ def mock_text(b: dict[str, Any]) -> str:
 
     rule = d["rule"]
     if rule == "D02":
+        dv = d["evidence"]
         s.append(
-            "Tạm dừng khuyến nghị vay: dòng tiền ròng âm trong hai khối bốn tuần liền nhau và chưa có nguồn trả nợ được chứng minh, nên khoản vay có thể kéo dài tình trạng thiếu hụt; cần xử lý vận hành và rà lại."
+            f"Tạm dừng khuyến nghị vay: dòng tiền ròng âm {_ph(dv, 'first_block_net')} đồng từ tuần "
+            f"{_ph(dv, 'first_block_from_week')} đến tuần {_ph(dv, 'first_block_to_week')} và tiếp tục âm "
+            f"{_ph(dv, 'second_block_net')} đồng từ tuần {_ph(dv, 'second_block_from_week')} đến tuần "
+            f"{_ph(dv, 'second_block_to_week')}, trong khi chưa có nguồn trả nợ được chứng minh, nên khoản vay "
+            "có thể kéo dài tình trạng thiếu hụt; cần xử lý vận hành và rà lại."
         )
     elif rule == "D03":
         s.append(
@@ -253,7 +263,7 @@ def mock_text(b: dict[str, Any]) -> str:
         s += [f"{p['product']} chưa đủ điều kiện theo {', '.join(p['failed_rules'])}." for p in b["ineligible"][:3]]
     elif rule == "D04":
         s.append(
-            "Không nên vay lúc này: trong kỳ dự báo chưa có khoản phải thu, đơn hàng hay vụ thu hoạch có ngày cụ thể để trả nợ, và dòng tiền không trở lại mức đệm."
+            "Không nên vay lúc này: không sản phẩm đủ điều kiện nào gắn được với khoản phải thu, đơn hàng hay vụ thu hoạch có ngày cụ thể để trả nợ, và dòng tiền không trở lại mức đệm."
         )
     elif rule == "D07":
         s.append(

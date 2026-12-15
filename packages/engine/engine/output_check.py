@@ -40,14 +40,28 @@ APPROVAL_CLAIM = re.compile(
 )
 
 # Decision Rules DR-14 (Thông tư 39/2016 Điều 8 khoản 5–6): a loan pays the obligation behind
-# the shortage, not existing bank debt. Wording that suggests repaying or settling debt fails
-# unless "không", "chưa" or "tránh" negates it earlier in the same clause.
+# the shortage, not existing debt. A draft fails when it mentions đảo nợ or refinancing, when
+# it says the loan pays a debt, or when it pairs a repay/settle verb with existing debt. Repaying
+# the new loan itself ("khoản vay được tất toán bằng tiền thu hóa đơn") is the repayment source
+# O03 asks for and passes.
+_PAY = r"(?:trả(?: bớt| hết| lại| dứt)?|thanh toán|tất toán|tat toan|đáo hạn|repay|pay (?:off|down)|settle)"
+_DEBT = r"(?:dư nợ|nợ|khoản vay|hạn mức|loans?|debts?|overdrafts?|credit lines?)"
+_EXISTING = r"(?:cũ|hiện hữu|hiện có|đang có|hiện tại|ngân hàng|existing|current|old|outstanding|other banks?)"
+_W = r"(?:\w+\s+)"
 REFINANCE_CLAIM = re.compile(
-    r"đảo nợ|tất toán"
-    r"|trả (?:bớt |hết |lại )?(?:dư nợ|nợ cũ|khoản vay (?:cũ|hiện hữu|hiện có|đang có)|nợ ngân hàng)"
-    r"|refinanc"
+    r"đảo nợ|\bdao no\b|refinanc|cơ cấu lại (?:khoản )?nợ"
+    rf"|{_PAY}\s+(?:dư nợ thẻ|thẻ tín dụng|credit cards?)"
+    rf"|(?:tiền vay|vốn vay|khoản vay mới|the loan|loan proceeds)\s+(?:(?:để|sẽ|được|dùng|to|be|used|will)\s+){{0,3}}"
+    rf"{_PAY}\s+{_W}{{0,1}}?{_DEBT}\b"
+    # Not "nguồn trả nợ hiện tại" or "khả năng trả nợ": there trả nợ names the new loan's repayment.
+    rf"|(?<!nguồn )(?<!năng )(?<!lịch )\b{_PAY}\s+{_W}{{0,3}}?"
+    rf"(?:{_DEBT}(?:\s+\w+){{0,3}}?\s+{_EXISTING}|{_EXISTING}(?:\s+\w+){{0,2}}?\s+{_DEBT})\b"
 )
-NEGATION = re.compile(r"\b(?:không|chưa|tránh)\b")
+# A clause ends at punctuation, a line break or a conjunction; a negation counts only within
+# three words before the claim in the same clause, or as a prohibition after it.
+CLAUSE_BREAK = re.compile(r"[.;:,!?\n]|\b(?:và|nhưng|mà|thì|hoặc|and|but|or)\b")
+NEGATED_BEFORE = re.compile(r"\b(?:không|chưa|tránh|cấm|not|never|no)\s+(?:\S+\s+){0,3}$")
+PROHIBITED_AFTER = re.compile(r"\b(?:không được|bị cấm|nghiêm cấm|not (?:allowed|permitted)|prohibited)\b")
 
 
 @dataclass(frozen=True)
@@ -189,8 +203,9 @@ def _o08(draft: Draft, r: CaseResult) -> CheckResult:
     text = unicodedata.normalize("NFC", draft.text.lower())
     found = []
     for m in REFINANCE_CLAIM.finditer(text):
-        clause = re.split(r"[.;:,]", text[: m.start()])[-1]
-        if not NEGATION.search(clause):
+        before = CLAUSE_BREAK.split(text[: m.start()])[-1]
+        after = CLAUSE_BREAK.split(text[m.end() :])[0]
+        if not NEGATED_BEFORE.search(before) and not PROHIBITED_AFTER.search(after):
             found.append(m.group(0))
     return CheckResult("O08", not found, f"debt repayment wording: {found}" if found else "")
 

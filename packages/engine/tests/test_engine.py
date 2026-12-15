@@ -3,11 +3,14 @@ examples in samples/vi_du_tinh_huong.md, and values computed by hand from the da
 
 import csv
 from dataclasses import replace
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from engine import DataStore, evaluate, evaluate_case
+from engine.data import CaseData, Week
+from engine.decision import structural_blocks
 
 ROOT = Path(__file__).resolve().parents[3]
 PRACTICE = ROOT / "practice_set"
@@ -118,16 +121,60 @@ def test_two_negative_blocks_without_repayment_source_pause_lending_though_banks
     assert r.decision.outcome == "khong_nen_vay_thieu_hut_co_cau"
     assert r.decision.chosen is None
     assert {"P-VCB-OD", "P-MB-WC", "P-VPB-REV"} <= {e.product_id for e in r.eligibility if e.eligible}
-    inputs = r.ledger[r.decision.evidence].inputs
-    assert inputs["spike_weeks"] == [4]
-    assert inputs["block_nets"][:2] == ["-108768000", "-40567000"]
+    evidence = r.ledger[r.decision.evidence]
+    assert evidence.inputs["spike_weeks"] == [4]
+    out = evidence.output
+    assert out["repayment_source_proven"] is False
+    assert (out["first_block_from_week"], out["first_block_to_week"], out["first_block_net"]) == (1, 4, -108_768_000)
+    assert (out["second_block_from_week"], out["second_block_to_week"], out["second_block_net"]) == (5, 8, -40_567_000)
 
 
 def test_negative_blocks_do_not_pause_lending_when_a_document_repays_it(results):
     # SME1091: blocks 1 and 4-6 net negative, but the confirmed invoice AR-SME1091-0061 repays.
     r = results["SME1091"]
-    assert r.ledger[r.decision.evidence].inputs["structural_trigger"] is True
+    assert r.ledger[r.decision.evidence].output["structural_trigger"] is True
     assert r.decision.rule_id == "D05"
+
+
+def test_overdue_debt_with_recovering_cash_is_handled_before_lending_not_paused(store):
+    # SME0062 fails E02a on every product, but its cash is back at the buffer in week 9, so a
+    # repayment source is proven whatever the eligibility: D03, not D02.
+    r = evaluate_case(store, "SME0062")
+    assert r.cash.recovery_week is not None
+    assert r.ledger[r.decision.evidence].output["structural_trigger"] is True
+    assert r.decision.rule_id == "D03"
+
+
+def _weekly(outflows: list[int]) -> CaseData:
+    """Weeks with an inflow of 100 each and the given outflows."""
+    start = date(2027, 1, 4)
+    weeks = tuple(
+        Week(i + 1, start + timedelta(weeks=i), start + timedelta(weeks=i, days=6), 100, out)
+        for i, out in enumerate(outflows)
+    )
+    return CaseData({}, weeks, {}, ())
+
+
+@pytest.mark.parametrize(
+    "outflows, pair",
+    [
+        # Blocks 1 and 3 negative, block 2 positive: not adjacent.
+        ([110] * 4 + [90] * 4 + [110] * 4 + [100] * 4, None),
+        # Weeks 3-6 run negative across blocks 1 and 2, which net 0 each: blocks do not overlap.
+        ([50, 50, 150, 150, 150, 150, 50, 50] + [100] * 8, None),
+        # Blocks 2 and 3 negative: the pair is found wherever it sits.
+        ([90] * 4 + [110] * 8 + [90] * 4, ((5, 8), (9, 12))),
+        # Week 2 at exactly 2x the median (100) is not a spike, so block 1 stays negative.
+        ([100, 200, 100, 100] + [110] * 4 + [100] * 8, ((1, 4), (5, 8))),
+        # Week 2 above 2x the median is cut to it, so block 1 nets zero.
+        ([100, 900, 100, 100] + [110] * 4 + [100] * 8, None),
+        # Block 5 is negative, but weeks 21-22 do not make a full block and are not tested.
+        ([90] * 16 + [110] * 6, None),
+    ],
+)
+def test_structural_blocks_pair_adjacent_whole_blocks(outflows, pair):
+    found = structural_blocks(_weekly(outflows))["pair"]
+    assert (found and tuple((b["from_week"], b["to_week"]) for b in found)) == pair
 
 
 def test_household_whose_cash_never_recovers_is_told_not_to_borrow(store):
