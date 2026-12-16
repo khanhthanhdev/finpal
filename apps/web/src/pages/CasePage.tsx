@@ -80,11 +80,21 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="chip">{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</span>
-            <span className={`chip ${BADGE_TONES[stateTone]}`}>
-              <span className={`dot ${STATE_DOTS[state] ?? 'bg-ink-faint'}`} />
-              {STATE_LABELS[state] ?? state}
-            </span>
+            {me.role === 'khach_hang' ? (
+              // Customers see two plain states, not the internal workflow.
+              <span className={`chip ${BADGE_TONES[state === 'da_duyet' ? 'ok' : 'warn']}`}>
+                <span className={`dot ${state === 'da_duyet' ? 'bg-mint-ink' : 'bg-butter-ink'}`} />
+                {state === 'da_duyet' ? 'Đã có khuyến nghị' : 'Đang xử lý'}
+              </span>
+            ) : (
+              <>
+                <span className="chip">{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</span>
+                <span className={`chip ${BADGE_TONES[stateTone]}`}>
+                  <span className={`dot ${STATE_DOTS[state] ?? 'bg-ink-faint'}`} />
+                  {STATE_LABELS[state] ?? state}
+                </span>
+              </>
+            )}
             {me.role !== 'khach_hang' && computed && (
               <button
                 type="button"
