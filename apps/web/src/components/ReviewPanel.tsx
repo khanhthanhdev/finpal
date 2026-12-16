@@ -65,152 +65,174 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
   const pending = redraft.isPending || approve.isPending || sendBack.isPending || close.isPending || reopen.isPending;
 
   const { draft, checks, tables_only, can_request_draft, allowed_events, state } = detail;
-  if (!draft && !tables_only && !can_request_draft) return null;
+  if (!draft && !tables_only && !can_request_draft) {
+    return <p className="px-5 py-6 text-sm text-ink-muted">Chưa có bản nháp khuyến nghị cho hồ sơ này.</p>;
+  }
   const can = (event: string) => allowed_events.includes(event);
+  const hasActions = can('approve') || (Object.keys(NOTE_FORMS) as NoteEvent[]).some(can) || can_request_draft;
 
   return (
-    <section className="card p-6">
-      <h2 className="display text-xl">Bản nháp khuyến nghị</h2>
-      {draft && (
-        <p className="mt-1 font-mono text-[10px] text-ink-faint">
-          {String(draft.model.name)} · {String(draft.model.prompt_version)}
-        </p>
-      )}
-      {state === 'da_duyet' && (
-        <p className={`mt-3 rounded-xl px-3 py-2 text-xs ${BADGE_TONES.ok}`}>
-          {draft?.edited_by_rm
-            ? 'RM đã sửa và duyệt nội dung này. Khách hàng đang thấy bản dưới đây.'
-            : 'RM đã duyệt nội dung này. Khách hàng đang thấy bản dưới đây.'}
-        </p>
-      )}
-      {draft?.from_template && (
-        <p className={`mt-3 rounded-xl px-3 py-2 text-xs ${BADGE_TONES.warn}`}>
-          Bản nháp của agent không qua kiểm tra sau số lần cho phép, nên nội dung dưới đây lấy từ văn bản mẫu cố định,
-          điền số liệu của engine. RM nên đọc kỹ và sửa câu chữ nếu cần.
-        </p>
-      )}
-      {draft && editedText === null && (
-        <p className="mt-4 text-[15px] leading-7 text-ink-soft">
-          {draft.segments.map((s, i) => {
-            const id = s.evidence_id;
-            return id ? (
-              <button
-                // biome-ignore lint/suspicious/noArrayIndexKey: a draft's segments are fixed and never reorder
-                key={i}
-                type="button"
-                title={id}
-                onClick={() => open(id)}
-                className="ev"
-              >
-                {s.text}
-              </button>
-            ) : (
-              // biome-ignore lint/suspicious/noArrayIndexKey: as above
-              <span key={i}>{s.text}</span>
-            );
-          })}
-        </p>
-      )}
-      {editedText !== null && (
-        <label className="mt-3 block text-xs text-ink-muted">
-          Giữ nguyên các mã {'{{EV-…}}'}: con số gõ tay không có bằng chứng và sẽ bị chặn khi duyệt.
-          <textarea
-            value={editedText}
-            onChange={(e) => setEditedText(e.target.value)}
-            rows={14}
-            className="field mt-1 font-mono text-xs"
-          />
-        </label>
-      )}
-      {can_request_draft && !draft && (
-        <p className="mt-3 text-sm text-ink-soft">Hồ sơ chưa có bản nháp. Yêu cầu agent soạn lại để tiếp tục duyệt.</p>
-      )}
-      {tables_only && (
-        <p className={`mt-3 rounded-xl p-3 text-sm ${BADGE_TONES.warn}`}>
-          Cả bản nháp của agent lẫn văn bản mẫu đều không qua kiểm tra. RM duyệt trên bảng số liệu của engine; khách
-          hàng sẽ nhận kết luận mà không có phần diễn giải.
-        </p>
-      )}
-      {checks.length > 0 && <CheckSummary checks={checks} />}
+    <section className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1 space-y-4 px-5 py-4 xl:scroll-quiet">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="display text-base">Bản nháp khuyến nghị</h3>
+          {draft && (
+            <span className="chip font-mono text-[10px]">
+              {String(draft.model.name)} · {String(draft.model.prompt_version)}
+            </span>
+          )}
+        </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {can('approve') && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
-            className={`${PRIMARY} disabled:opacity-40`}
-          >
-            {editedText === null ? 'Duyệt gửi khách hàng' : 'Duyệt bản đã sửa'}
-          </button>
+        {state === 'da_duyet' && (
+          <p className={`rounded-xl px-3 py-2 text-xs ${BADGE_TONES.ok}`}>
+            {draft?.edited_by_rm
+              ? 'RM đã sửa và duyệt nội dung này. Khách hàng đang thấy bản dưới đây.'
+              : 'RM đã duyệt nội dung này. Khách hàng đang thấy bản dưới đây.'}
+          </p>
         )}
-        {can('approve') && draft && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => setEditedText(editedText === null ? draft.text : null)}
-            className={SECONDARY}
-          >
-            {editedText === null ? 'Sửa nội dung' : 'Bỏ phần sửa'}
-          </button>
+
+        {draft?.from_template && (
+          <p className={`rounded-xl px-3 py-2 text-xs ${BADGE_TONES.warn}`}>
+            Bản nháp của agent không qua kiểm tra sau số lần cho phép, nên nội dung dưới đây lấy từ văn bản mẫu cố định,
+            điền số liệu của engine. RM nên đọc kỹ và sửa câu chữ nếu cần.
+          </p>
         )}
-        {(Object.keys(NOTE_FORMS) as NoteEvent[]).filter(can).map((event) => (
-          <button
-            key={event}
-            type="button"
-            disabled={pending}
-            onClick={() => setNote({ event, text: '' })}
-            className={SECONDARY}
-          >
-            {NOTE_FORMS[event].button}
-          </button>
-        ))}
-        {can_request_draft && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => redraft.mutate(path)}
-            className={`${PRIMARY} disabled:opacity-40`}
-          >
-            Yêu cầu agent soạn lại
-          </button>
+
+        {draft && editedText === null && (
+          <div className="rounded-xl border border-line bg-paper-sunken/70 p-4">
+            <p className="whitespace-pre-line text-[14.5px] leading-7 text-ink-soft">
+              {draft.segments.map((s, i) => {
+                const id = s.evidence_id;
+                return id ? (
+                  <button
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a draft's segments are fixed and never reorder
+                    key={i}
+                    type="button"
+                    title={id}
+                    onClick={() => open(id)}
+                    className="ev"
+                  >
+                    {s.text}
+                  </button>
+                ) : (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: as above
+                  <span key={i}>{s.text}</span>
+                );
+              })}
+            </p>
+          </div>
         )}
-      </div>
-      {note && (
-        <div className="mt-3 rounded-xl bg-paper-sunken/60 p-3">
-          <label className="block text-xs text-ink-soft">
-            {NOTE_FORMS[note.event].label}
+
+        {editedText !== null && (
+          <label className="block text-xs text-ink-muted">
+            Giữ nguyên các mã {'{{EV-…}}'}: con số gõ tay không có bằng chứng và sẽ bị chặn khi duyệt.
             <textarea
-              value={note.text}
-              onChange={(e) => setNote({ ...note, text: e.target.value })}
-              rows={3}
-              className="field mt-1"
+              value={editedText}
+              onChange={(e) => setEditedText(e.target.value)}
+              rows={13}
+              className="field mt-1.5 font-mono text-xs leading-relaxed"
             />
           </label>
-          <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              disabled={pending || !note.text.trim()}
-              onClick={() => {
-                if (note.event === 'return') sendBack.mutate({ ...path, body: { comment: note.text } });
-                else if (note.event === 'close') close.mutate({ ...path, body: { reason: note.text } });
-                else reopen.mutate({ ...path, body: { reason: note.text } });
-              }}
-              className={`${PRIMARY} disabled:opacity-40`}
-            >
-              {NOTE_FORMS[note.event].confirm}
-            </button>
-            <button type="button" onClick={() => setNote(null)} className={SECONDARY}>
-              Hủy
-            </button>
-          </div>
+        )}
+
+        {can_request_draft && !draft && (
+          <p className="rounded-xl border border-line bg-paper-sunken p-4 text-sm text-ink-soft">
+            Hồ sơ chưa có bản nháp. Yêu cầu agent soạn lại để tiếp tục duyệt.
+          </p>
+        )}
+
+        {tables_only && (
+          <p className={`rounded-xl p-3 text-sm ${BADGE_TONES.warn}`}>
+            Cả bản nháp của agent lẫn văn bản mẫu đều không qua kiểm tra. RM duyệt trên bảng số liệu của engine; khách
+            hàng sẽ nhận kết luận mà không có phần diễn giải.
+          </p>
+        )}
+
+        {checks.length > 0 && <CheckSummary checks={checks} />}
+      </div>
+
+      {(hasActions || note || error) && (
+        <div className="shrink-0 space-y-3 border-t border-line bg-paper px-5 py-3.5">
+          {note && (
+            <div className="rounded-xl border border-line bg-paper-sunken p-3">
+              <label className="block text-xs font-medium text-ink-soft">
+                {NOTE_FORMS[note.event].label}
+                <textarea
+                  value={note.text}
+                  onChange={(e) => setNote({ ...note, text: e.target.value })}
+                  rows={3}
+                  className="field mt-1.5"
+                />
+              </label>
+              <div className="mt-2.5 flex gap-2">
+                <button
+                  type="button"
+                  disabled={pending || !note.text.trim()}
+                  onClick={() => {
+                    if (note.event === 'return') sendBack.mutate({ ...path, body: { comment: note.text } });
+                    else if (note.event === 'close') close.mutate({ ...path, body: { reason: note.text } });
+                    else reopen.mutate({ ...path, body: { reason: note.text } });
+                  }}
+                  className={`${PRIMARY} py-1.5 text-xs`}
+                >
+                  {NOTE_FORMS[note.event].confirm}
+                </button>
+                <button type="button" onClick={() => setNote(null)} className={`${SECONDARY} py-1.5 text-xs`}>
+                  Hủy
+                </button>
+              </div>
+            </div>
+          )}
+
+          {error && <p className="rounded-xl bg-rose px-3 py-2 text-xs text-rose-ink">Chưa thực hiện được: {error}</p>}
+
+          {hasActions && (
+            <div className="flex flex-wrap gap-2">
+              {can('approve') && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
+                  className={PRIMARY}
+                >
+                  {editedText === null ? 'Duyệt gửi khách hàng' : 'Duyệt bản đã sửa'}
+                </button>
+              )}
+              {can('approve') && draft && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => setEditedText(editedText === null ? draft.text : null)}
+                  className={SECONDARY}
+                >
+                  {editedText === null ? 'Sửa nội dung' : 'Bỏ phần sửa'}
+                </button>
+              )}
+              {(Object.keys(NOTE_FORMS) as NoteEvent[]).filter(can).map((event) => (
+                <button
+                  key={event}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => setNote({ event, text: '' })}
+                  className={SECONDARY}
+                >
+                  {NOTE_FORMS[event].button}
+                </button>
+              ))}
+              {can_request_draft && (
+                <button type="button" disabled={pending} onClick={() => redraft.mutate(path)} className={PRIMARY}>
+                  Yêu cầu agent soạn lại
+                </button>
+              )}
+            </div>
+          )}
+
+          {can('approve') && (
+            <p className="text-[11px] leading-relaxed text-ink-muted">
+              Duyệt ở đây là duyệt nội dung tư vấn gửi khách hàng, không phải quyết định cấp tín dụng.
+            </p>
+          )}
         </div>
-      )}
-      {error && <p className="mt-3 text-sm text-rose-ink">Chưa thực hiện được: {error}</p>}
-      {can('approve') && (
-        <p className="mt-4 text-xs text-ink-muted">
-          Duyệt ở đây là duyệt nội dung tư vấn gửi khách hàng, không phải quyết định cấp tín dụng.
-        </p>
       )}
     </section>
   );
@@ -222,12 +244,12 @@ function CheckSummary({ checks }: { checks: CheckView[] }) {
   return (
     <details
       open={failed > 0}
-      className={`mt-4 rounded-xl px-3 py-2 text-xs ${failed ? BADGE_TONES.danger : 'bg-paper-sunken text-ink-soft'}`}
+      className={`rounded-xl px-3.5 py-2.5 text-xs ${failed ? BADGE_TONES.danger : BADGE_TONES.ok}`}
     >
       <summary className="cursor-pointer font-medium">
         {failed
           ? `${failed}/${checks.length} kiểm tra không đạt`
-          : `${checks.length}/${checks.length} kiểm tra đầu ra đạt`}
+          : `✓ ${checks.length}/${checks.length} kiểm tra đầu ra đạt`}
       </summary>
       <ul className="mt-2 space-y-1">
         {checks.map((c) => (

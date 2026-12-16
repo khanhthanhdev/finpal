@@ -15,6 +15,12 @@ import { CHECK_LABELS } from './ReviewPanel';
 
 const askedAt = (iso: string) => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
+const STARTER_QUESTIONS = [
+  'Vì sao nhu cầu vốn lớn hơn thâm hụt thực tế?',
+  'Phương án nào kịp hạn chi và có tổng chi phí thấp nhất?',
+  'Có thể kết hợp hành động phi tín dụng nào để giảm nhu cầu vốn?',
+];
+
 /** The RM's questions to the assistant. The case page shows it only when allowed_events holds ask. */
 export function AssistantPanel({ smeId, conversation }: { smeId: string; conversation: AnswerView[] }) {
   const queryClient = useQueryClient();
@@ -30,62 +36,88 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
     onSettled: () => refreshCase(queryClient, smeId, undefined),
   });
 
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="display text-lg">Hỏi trợ lý về kết quả của engine</h2>
-        <span className="chip">Chỉ RM thấy cuộc hỏi đáp này</span>
-      </div>
-      <p className="mt-1 text-xs text-ink-muted">
-        Trợ lý chỉ giải thích con số và kết luận engine đã tính; mọi con số mở được bằng chứng. Câu trả lời không phải
-        quyết định cấp tín dụng.
-      </p>
+  const submitQuestion = () => {
+    if (question.trim() && !ask.isPending) {
+      ask.mutate({ path: { sme_id: smeId }, body: { question } });
+    }
+  };
 
-      {conversation.length === 0 && <p className="mt-5 text-sm text-ink-muted">Chưa có câu hỏi nào.</p>}
-      {/* Distill's thread: a dot per message joined by a hairline, the time on the right. */}
-      <ol className="mt-5">
-        {conversation.map((a) => (
-          <li key={a.seq} className="relative space-y-3 pb-6 pl-7 last:pb-0">
-            <span className="absolute top-3 bottom-0 left-[7px] w-px bg-line-strong" />
-            <span className="absolute top-2 left-0 h-[15px] w-[15px] rounded-full border-2 border-paper-raised bg-sand-strong" />
-            <div className="flex items-start justify-between gap-3">
-              <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-paper-sunken px-4 py-2.5 text-sm text-ink">
-                {a.question}
-              </p>
-              <p className="shrink-0 pt-2.5 text-right font-mono text-[11px] text-ink-faint">
-                {a.asked_by}
-                <br />
-                {askedAt(a.asked_at)}
-              </p>
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1 px-5 py-4 xl:scroll-quiet">
+        <div className="rounded-xl border border-line bg-paper-sunken px-3.5 py-2.5">
+          <h3 className="text-xs font-semibold text-ink">Hỏi đáp về kết quả</h3>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-ink-muted">
+            Mọi con số mở được bằng chứng. Câu trả lời không phải quyết định cấp tín dụng, và chỉ RM thấy cuộc hỏi đáp
+            này.
+          </p>
+        </div>
+
+        {conversation.length === 0 ? (
+          <div className="mt-5 space-y-2.5">
+            <p className="eyebrow">Gợi ý câu hỏi nhanh</p>
+            <div className="flex flex-col items-start gap-2">
+              {STARTER_QUESTIONS.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setQuestion(q)}
+                  className="rounded-xl border border-line bg-paper px-3.5 py-2 text-left text-xs text-ink-soft transition-colors hover:border-line-strong hover:bg-paper-sunken hover:text-ink"
+                >
+                  {q}
+                </button>
+              ))}
             </div>
-            <Answer answer={a} />
-          </li>
-        ))}
-      </ol>
+          </div>
+        ) : (
+          <ol className="mt-5 space-y-5">
+            {conversation.map((a) => (
+              <li key={a.seq} className="space-y-2.5">
+                <div className="flex flex-col items-end">
+                  <p className="max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-sand px-3.5 py-2.5 text-sm text-ink">
+                    {a.question}
+                  </p>
+                  <p className="mt-1 font-mono text-[10px] text-ink-faint">
+                    {a.asked_by} · {askedAt(a.asked_at)}
+                  </p>
+                </div>
+                <Answer answer={a} />
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
 
       <form
-        className="mt-6"
+        className="shrink-0 border-t border-line bg-paper px-4 py-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (question.trim()) ask.mutate({ path: { sme_id: smeId }, body: { question } });
+          submitQuestion();
         }}
       >
-        <label className="flex items-end gap-2 rounded-3xl border border-line bg-white py-2 pr-2 pl-5 shadow-float focus-within:border-brand">
+        <label className="flex items-end gap-2 rounded-2xl border border-line-strong bg-paper-sunken/50 py-1.5 pr-1.5 pl-3.5 transition-colors focus-within:border-brand focus-within:bg-paper">
           <span className="sr-only">Câu hỏi</span>
           <textarea
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              // Not while an input method is composing: a Vietnamese IME may use Enter to commit a word.
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submitQuestion();
+              }
+            }}
             rows={2}
             maxLength={2000}
-            placeholder="Ví dụ: Vì sao nhu cầu vốn lớn hơn thâm hụt thực tế?"
-            className="flex-1 resize-none bg-transparent py-1.5 text-sm text-ink outline-none placeholder:text-ink-faint"
+            placeholder="Đặt câu hỏi về số liệu hoặc kịch bản…"
+            className="flex-1 resize-none bg-transparent py-1 text-sm text-ink outline-none placeholder:text-ink-faint"
           />
           <button
             type="submit"
             disabled={ask.isPending || !question.trim()}
             aria-label="Gửi câu hỏi"
             title="Gửi câu hỏi"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-opacity disabled:opacity-30"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand text-paper transition-opacity hover:bg-brand-hover disabled:bg-ink disabled:opacity-25"
           >
             <svg
               aria-hidden="true"
@@ -99,12 +131,12 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             </svg>
           </button>
         </label>
-        <p className="mt-2 px-5 text-xs text-ink-muted">
+        <p className="mt-1.5 px-1 text-[11px] text-ink-muted">
           {ask.isPending
             ? 'Trợ lý đang trả lời…'
             : 'Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký.'}
         </p>
-        {ask.isError && <p className="mt-1 px-5 text-sm text-rose-ink">Chưa hỏi được: {errorText(ask.error)}</p>}
+        {ask.isError && <p className="mt-1 px-1 text-xs text-rose-ink">Chưa hỏi được: {errorText(ask.error)}</p>}
       </form>
     </div>
   );
@@ -114,9 +146,9 @@ function Answer({ answer }: { answer: AnswerView }) {
   const open = useUi((s) => s.openEvidence);
   const failed = answer.checks.filter((c) => !c.passed);
   return (
-    <div className="card max-w-[92%] px-4 py-3">
+    <div className="card px-4 py-3">
       {answer.passed ? (
-        <p className="text-sm leading-7 text-ink-soft">
+        <p className="whitespace-pre-line text-sm leading-7 text-ink-soft">
           {answer.segments.map((s, i) => {
             const id = s.evidence_id;
             return id ? (
@@ -154,7 +186,7 @@ function Answer({ answer }: { answer: AnswerView }) {
       {answer.scenarios.map((s) => (
         <ScenarioCard key={s.number} scenario={s} />
       ))}
-      <p className="mt-2 font-mono text-[11px] text-ink-faint">
+      <p className="mt-2 font-mono text-[10px] text-ink-faint">
         Trợ lý · {String(answer.model.name)} · {String(answer.model.prompt_version)}
       </p>
     </div>

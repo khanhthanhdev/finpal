@@ -43,6 +43,20 @@ export const OUTCOME_TONES: Record<string, SemanticTone> = {
   chua_du_nguon_tin_dung: 'warn',
 };
 
+// Workflow states in the order the RM should look at them: the one waiting on the RM first, finished ones last.
+export const STATE_ORDER = ['cho_duyet', 'da_soan', 'da_tinh', 'da_dong_y', 'moi_tao', 'da_duyet', 'da_dong'] as const;
+
+// A distinct dot per workflow state (tokens.css --color-state-*), for places that show the state by colour alone.
+export const STATE_DOTS: Record<string, string> = {
+  moi_tao: 'bg-state-new',
+  da_dong_y: 'bg-state-consented',
+  da_tinh: 'bg-state-computed',
+  da_soan: 'bg-state-drafted',
+  cho_duyet: 'bg-state-review',
+  da_duyet: 'bg-state-approved',
+  da_dong: 'bg-state-closed',
+};
+
 export const STATE_TONES: Record<string, SemanticTone> = {
   moi_tao: 'neutral',
   da_dong_y: 'neutral',

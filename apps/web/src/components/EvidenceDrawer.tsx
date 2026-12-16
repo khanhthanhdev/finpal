@@ -8,6 +8,16 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
   const { evidenceId, closeEvidence } = useUi();
   // Leaving the case closes the drawer, so no evidence id carries over to another case or user.
   useEffect(() => closeEvidence, [closeEvidence]);
+
+  useEffect(() => {
+    if (evidenceId === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeEvidence();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [evidenceId, closeEvidence]);
+
   const evidence = useQuery({
     ...getEvidenceOptions({ path: { sme_id: smeId, evidence_id: evidenceId ?? '' } }),
     enabled: evidenceId !== null,
@@ -21,13 +31,19 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
         type="button"
         aria-label="Đóng bằng chứng"
         onClick={closeEvidence}
-        className="fixed inset-0 z-10 cursor-default bg-ink/10"
+        className="fixed inset-0 z-40 cursor-default bg-ink/20 backdrop-blur-[1px]"
       />
-      <aside className="fixed top-3 right-3 bottom-3 z-20 w-[28rem] overflow-y-auto rounded-card border border-line bg-paper-raised p-6 shadow-float">
-        <div className="flex items-start justify-between gap-3">
+      <aside
+        aria-label="Bằng chứng của engine"
+        className="fixed top-3 right-3 bottom-3 left-3 z-50 flex flex-col overflow-hidden rounded-card border border-line bg-paper-raised shadow-float sm:left-auto sm:w-[28rem]"
+      >
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line bg-paper px-6 py-4">
           <div>
             <p className="eyebrow">Bằng chứng của engine</p>
-            <h2 className="mt-1 font-mono text-sm font-semibold">{evidenceId}</h2>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <h2 className="font-mono text-sm font-semibold text-ink">{evidenceId}</h2>
+              {evidence.data && <span className="chip font-mono text-[11px]">{evidence.data.rule_id}</span>}
+            </div>
           </div>
           <button type="button" onClick={closeEvidence} className="icon-btn" aria-label="Đóng" title="Đóng">
             <svg
@@ -42,20 +58,22 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
             </svg>
           </button>
         </div>
-        {evidence.isPending && <p className="mt-6 text-sm text-ink-muted">Đang tải…</p>}
-        {evidence.data && (
-          <>
-            <p className="mt-4 flex flex-wrap gap-2">
-              <span className="chip font-mono">{evidence.data.rule_id}</span>
-              <span className="chip">phiên bản {evidence.data.rule_set_version}</span>
-              <span className="chip">dữ liệu ngày {evidence.data.data_date}</span>
-            </p>
-            <h3 className="section-title mt-6">Đầu vào</h3>
-            <Fields value={evidence.data.inputs} />
-            <h3 className="section-title mt-6">Kết quả</h3>
-            <Fields value={evidence.data.output} />
-          </>
-        )}
+
+        <div className="min-h-0 flex-1 scroll-quiet px-6 py-5">
+          {evidence.isPending && <p className="text-sm text-ink-muted">Đang tải…</p>}
+          {evidence.data && (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <span className="chip">phiên bản {evidence.data.rule_set_version}</span>
+                <span className="chip">dữ liệu ngày {evidence.data.data_date}</span>
+              </div>
+              <h3 className="section-title mt-6">Đầu vào</h3>
+              <Fields value={evidence.data.inputs} />
+              <h3 className="section-title mt-6">Kết quả</h3>
+              <Fields value={evidence.data.output} />
+            </>
+          )}
+        </div>
       </aside>
     </>
   );

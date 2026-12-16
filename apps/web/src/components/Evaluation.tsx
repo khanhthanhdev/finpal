@@ -82,9 +82,9 @@ function documentStatus(available: boolean | null): { mark: string; label: strin
 function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
   const missing = offer.documents.filter((d) => d.available === false).length;
   return (
-    <div className="space-y-1.5">
-      <p className="flex flex-wrap items-center gap-1">
-        <span className={`mr-1 ${EYEBROW}`}>Rủi ro</span>
+    <div className="space-y-1.5 text-xs">
+      <p className="flex flex-wrap items-center gap-1.5">
+        <span className={`mr-0.5 ${EYEBROW}`}>Rủi ro</span>
         {offer.risk_flags.length === 0 ? (
           <span className="text-ink-muted">Không có cờ rủi ro</span>
         ) : (
@@ -100,13 +100,13 @@ function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
           <Ev id={offer.evidence.P09}>Giấy tờ ({offer.documents.length})</Ev>
           {missing > 0 && <span className="text-butter-ink"> · thiếu {missing}</span>}
         </summary>
-        <ul className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
+        <ul className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
           {offer.documents.map((d) => {
             const s = documentStatus(d.available);
             return (
-              <li key={d.code} className="flex gap-1" title={s.label}>
+              <li key={d.code} className="flex gap-1.5" title={s.label}>
                 <span className={`w-3 shrink-0 font-semibold ${s.className}`}>{s.mark}</span>
-                <span className={d.available === false ? 'text-butter-ink' : ''}>{d.name}</span>
+                <span className={d.available === false ? 'text-butter-ink' : 'text-ink-soft'}>{d.name}</span>
               </li>
             );
           })}
@@ -121,25 +121,40 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
   const chosen = offers.find((o) => o.chosen);
   const tone = OUTCOME_TONES[decision.outcome] ?? 'neutral';
   return (
-    <section className="card p-6">
-      <p className="flex items-center gap-2 text-sm text-ink-muted">
-        <span className={`dot ${DOT_TONES[tone]}`} />
-        Kết luận của engine
-        <Ev id={decision.evidence_id} className="font-mono text-xs">
+    <section className="card p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+          <span className={`dot ${DOT_TONES[tone]}`} />
+          Kết luận của engine
+        </p>
+        <Ev id={decision.evidence_id} className="chip font-mono text-[11px] no-underline hover:bg-sand-strong">
           {decision.rule_id} ↗
         </Ev>
-      </p>
-      <h2 className="display mt-2 text-[1.75rem] leading-tight">
+      </div>
+      <h2 className="display mt-2 text-xl leading-snug sm:text-2xl">
         {OUTCOME_LABELS[decision.outcome] ?? decision.outcome}
       </h2>
       {chosen && (
-        <p className="mt-3 text-sm text-ink-soft tabular-nums">
-          <span className="font-mono font-medium">{chosen.product_id}</span> · {chosen.product_name} ({chosen.provider})
-          · {formatVnd(chosen.amount)} · chi phí ước tính {formatVnd(chosen.cost)}
-        </p>
-      )}
-      {chosen?.repayment_source && (
-        <p className="mt-1 text-sm text-ink-soft">Nguồn trả nợ: {sourceText(chosen.repayment_source)}</p>
+        <div className="mt-4 grid gap-3 rounded-xl border border-line bg-paper-sunken px-4 py-3 text-sm sm:grid-cols-3">
+          <div className="min-w-0">
+            <p className={EYEBROW}>Phương án đề xuất</p>
+            <p className="mt-1 font-medium text-ink">
+              <span className="font-mono text-xs">{chosen.product_id}</span> · {chosen.product_name}
+            </p>
+            <p className="text-xs text-ink-muted">{chosen.provider}</p>
+          </div>
+          <div className="min-w-0 tabular-nums">
+            <p className={EYEBROW}>Số tiền · Chi phí ước tính</p>
+            <p className="mt-1 font-medium text-ink">{formatVnd(chosen.amount)}</p>
+            <p className="text-xs text-ink-muted">Chi phí ước tính {formatVnd(chosen.cost)}</p>
+          </div>
+          <div className="min-w-0">
+            <p className={EYEBROW}>Nguồn trả nợ</p>
+            <p className="mt-1 text-ink-soft">
+              {chosen.repayment_source ? sourceText(chosen.repayment_source) : 'Chưa có nguồn trả nợ'}
+            </p>
+          </div>
+        </div>
       )}
     </section>
   );
@@ -149,7 +164,7 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
   const { decision, offers, products, vpbank_alternative } = evaluation;
   const blocked = products.filter((p) => !p.eligible);
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {offers.length === 0 ? (
         <p className="text-sm text-ink-muted">Engine không định giá phương án vay nào cho hồ sơ này.</p>
       ) : (
@@ -160,7 +175,7 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
             </p>
           )}
           <OfferTable offers={offers} />
-          <p className="text-xs text-ink-muted">
+          <p className="text-xs leading-relaxed text-ink-muted">
             Thứ tự do engine xếp: lớp 1 {TIER_LABELS[1]}, lớp 2 {TIER_LABELS[2]}, lớp 3 {TIER_LABELS[3]}; trong cùng
             lớp, phương án phủ nhiều hơn rồi tổng chi phí thấp hơn đứng trước. Lãi, phí và ngày giải ngân là số minh họa
             của bộ dữ liệu. Danh sách giấy tờ theo loại nguồn tài trợ là giả định của nhóm; ✓ có sẵn, ✗ còn thiếu, ? dữ
@@ -175,80 +190,80 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
 }
 
 function OfferTable({ offers }: { offers: OfferView[] }) {
-  const th = `px-2 py-2 align-bottom ${EYEBROW}`;
+  const th = `px-3 py-2.5 align-bottom ${EYEBROW}`;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[44rem] text-xs tabular-nums">
-        <thead className="border-b border-line text-left">
+    <div className="overflow-x-auto rounded-xl border border-line">
+      <table className="w-full text-[13px] tabular-nums">
+        <thead className="border-b border-line bg-paper-sunken/70 text-left">
           <tr>
             <th className={th}>#</th>
             <th className={th}>Sản phẩm</th>
             <th className={`${th} text-right`}>Số tiền</th>
             <th className={`${th} text-right`}>Tổng chi phí</th>
-            <th className={th}>Tiền về</th>
-            <th className={`${th} text-right`}>Dùng vốn</th>
+            <th className={th}>Tiền về · Dùng vốn</th>
             <th className={th}>Bảo đảm · Nguồn trả nợ</th>
           </tr>
         </thead>
         {offers.map((o) => (
           <tbody
             key={o.product_id}
-            className={`border-t border-line ${o.chosen ? 'bg-sky/60' : ''} ${o.excluded_by ? 'text-ink-faint' : ''}`}
+            className={`border-t border-line first:border-t-0 ${o.chosen ? 'bg-sky/50' : ''} ${o.excluded_by ? 'text-ink-faint' : ''}`}
           >
             <tr className="align-top">
-              <td className="px-2 pt-2 pb-1">
-                <p className="font-semibold">{o.rank ?? '–'}</p>
-                <Ev id={o.evidence.P06} className="whitespace-nowrap text-ink-muted">
+              <td className="px-3 pt-3 pb-1.5">
+                <p className="font-semibold text-ink">{o.rank ?? '–'}</p>
+                <Ev id={o.evidence.P06} className="whitespace-nowrap text-xs text-ink-muted">
                   <span title={TIER_LABELS[o.tier]}>Lớp {o.tier}</span>
                 </Ev>
               </td>
-              <td className="min-w-44 px-2 pt-2 pb-1">
-                <p className="flex flex-wrap items-center gap-1">
-                  <span className="font-mono font-medium">{o.product_id}</span>
+              <td className="min-w-40 px-3 pt-3 pb-1.5">
+                <p className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-xs font-medium">{o.product_id}</span>
                   {o.chosen && <Badge tone="info">Đề xuất</Badge>}
                   {o.is_vpbank && <Badge tone="neutral">VPBank</Badge>}
                 </p>
-                <p className="mt-0.5 text-ink-muted">{o.product_name}</p>
-                {!o.is_vpbank && <p className="text-ink-muted">{o.provider}</p>}
+                <p className="mt-0.5 text-xs text-ink-muted">{o.product_name}</p>
+                {!o.is_vpbank && <p className="text-xs text-ink-muted">{o.provider}</p>}
                 {o.excluded_by && (
-                  <Ev id={o.evidence[o.excluded_by]} className="mt-1 text-left text-rose-ink">
+                  <Ev id={o.evidence[o.excluded_by]} className="mt-1 inline-block text-left text-xs text-rose-ink">
                     Loại khỏi xếp hạng: {ruleText(o.excluded_by)}
                   </Ev>
                 )}
               </td>
-              <td className="px-2 pt-2 pb-1 text-right">
+              <td className="px-3 pt-3 pb-1.5 text-right">
                 <Ev id={o.evidence.P01} className="whitespace-nowrap font-medium">
                   {formatVnd(o.amount)}
                 </Ev>
-                <p className="text-ink-muted">phủ {formatPct(o.coverage)} nhu cầu</p>
+                <p className="text-xs text-ink-muted">phủ {formatPct(o.coverage)} nhu cầu</p>
               </td>
-              <td className="px-2 pt-2 pb-1 text-right">
+              <td className="px-3 pt-3 pb-1.5 text-right">
                 <Ev id={o.evidence.P04} className="whitespace-nowrap font-medium">
                   {formatVnd(o.cost)}
                 </Ev>
-                <p className="text-ink-muted">
+                <p className="text-xs text-ink-muted">
                   <Ev id={o.evidence.P03} className="whitespace-nowrap">
                     lãi {formatPct(o.rate)}/năm
                   </Ev>
                 </p>
-                <p className="whitespace-nowrap text-ink-muted">phí {formatPct(o.fee_pct)}</p>
+                <p className="whitespace-nowrap text-xs text-ink-muted">phí {formatPct(o.fee_pct)}</p>
               </td>
-              <td className="px-2 pt-2 pb-1">
+              <td className="px-3 pt-3 pb-1.5">
                 <p className="whitespace-nowrap">{formatDate(o.disbursement_date)}</p>
-                <p className="whitespace-nowrap text-ink-muted">sau {o.disbursement_days} ngày</p>
-                <Ev id={o.evidence.P05} className="mt-1 no-underline">
+                <p className="whitespace-nowrap text-xs text-ink-muted">sau {o.disbursement_days} ngày</p>
+                <Ev id={o.evidence.P05} className="mt-1 inline-block no-underline">
                   <Badge tone={o.on_time ? 'neutral' : 'danger'}>{o.on_time ? 'Kịp hạn chi' : 'Trễ hạn chi'}</Badge>
                 </Ev>
+                <p className="mt-1.5 whitespace-nowrap text-xs">
+                  dùng{' '}
+                  <Ev id={o.evidence.P02} className="whitespace-nowrap">
+                    {o.days_of_use} ngày
+                  </Ev>
+                </p>
+                <p className="whitespace-nowrap text-xs text-ink-muted">tối đa {o.max_tenor_days}</p>
               </td>
-              <td className="px-2 pt-2 pb-1 text-right">
-                <Ev id={o.evidence.P02} className="whitespace-nowrap">
-                  {o.days_of_use} ngày
-                </Ev>
-                <p className="whitespace-nowrap text-ink-muted">tối đa {o.max_tenor_days}</p>
-              </td>
-              <td className="min-w-36 px-2 pt-2 pb-1">
+              <td className="min-w-36 px-3 pt-3 pb-1.5">
                 <p>{COLLATERAL_LABELS[o.collateral] ?? o.collateral}</p>
-                <p className="mt-1 text-ink-muted">
+                <p className="mt-1 text-xs text-ink-muted">
                   {o.repayment_source ? (
                     sourceText(o.repayment_source)
                   ) : (
@@ -259,7 +274,7 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
             </tr>
             <tr>
               <td />
-              <td colSpan={6} className="px-2 pt-1 pb-3">
+              <td colSpan={5} className="px-3 pt-1 pb-3">
                 <OfferRisksAndDocuments offer={o} />
               </td>
             </tr>
@@ -283,7 +298,7 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
       </p>
       {blocking.length > 0 ? (
         <>
-          <p className="mt-1">
+          <p className="mt-1.5">
             <span className="font-mono font-medium">{alt.product_id}</span> chưa dùng được vì{' '}
             {blocking.map(ruleText).join(', ')}.
           </p>
@@ -295,7 +310,7 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
         </>
       ) : (
         <>
-          <p className="mt-1">
+          <p className="mt-1.5">
             <span className="font-mono font-medium">{alt.product_id}</span>
             {alt.amount != null && <> · {formatVnd(alt.amount)}</>}
             {alt.cost != null && <> · chi phí {formatVnd(alt.cost)}</>}
@@ -324,16 +339,16 @@ function BlockedProducts({ products }: { products: ProductView[] }) {
   return (
     <details className="rounded-xl border border-line p-4 text-xs">
       <summary className="cursor-pointer text-sm font-medium">Sản phẩm chưa đủ điều kiện ({products.length})</summary>
-      <ul className="mt-2 divide-y divide-line">
+      <ul className="mt-3 divide-y divide-line">
         {products.map((p) => (
-          <li key={p.product_id} className="py-2">
+          <li key={p.product_id} className="py-2.5 first:pt-0 last:pb-0">
             <p>
               <span className="font-mono font-medium">{p.product_id}</span>{' '}
               <span className="text-ink-muted">
                 {p.product_name} · {p.provider}
               </span>
             </p>
-            <p className="mt-1 flex flex-wrap gap-1">
+            <p className="mt-1.5 flex flex-wrap gap-1.5">
               {p.failed_rules.map((rule) => (
                 <Ev key={rule} id={p.evidence[rule]} className="no-underline">
                   <Badge tone="danger">{ruleText(rule)}</Badge>
@@ -341,7 +356,7 @@ function BlockedProducts({ products }: { products: ProductView[] }) {
               ))}
             </p>
             {p.fix_hints.map((hint) => (
-              <p key={hint} className="mt-1 text-ink-soft">
+              <p key={hint} className="mt-1.5 text-ink-soft">
                 Việc cần làm: {hint}
               </p>
             ))}
@@ -364,29 +379,49 @@ export function ActionList({ actions }: { actions: ActionView[] }) {
   return (
     <ul className="space-y-3">
       {actions.map((a) => (
-        <li key={a.rule_id} className="rounded-xl border border-line p-5 text-sm tabular-nums">
-          <p className="font-medium">
-            {ACTION_TITLES[a.rule_id] ?? a.rule_id}{' '}
+        <li key={a.rule_id} className="rounded-xl border border-line bg-paper p-5 text-sm tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium text-ink">{ACTION_TITLES[a.rule_id] ?? a.rule_id}</p>
             <Ev id={a.evidence_id} className="chip font-mono text-[11px] no-underline hover:bg-sand-strong">
               {a.rule_id} ↗
             </Ev>
-          </p>
+          </div>
           {a.document ? (
             <>
-              <p className="mt-1 text-ink-soft">
-                <span className="font-mono">{a.document}</span> · {a.counterparty} · {formatVnd(a.amount)}
-                {a.from_date && a.to_date && ` · dời từ ${formatDate(a.from_date)} sang ${formatDate(a.to_date)}`}
-              </p>
-              <p className="mt-1 text-ink-soft">
-                {a.cost != null ? `Chiết khấu ước tính ${formatVnd(a.cost)}` : 'Chi phí: dữ liệu chưa có'}
-                {a.need_after != null && ` · nhu cầu vốn sau hành động ${formatVnd(a.need_after)}`}
-              </p>
-              <p className="mt-2 text-xs text-ink-muted">
+              <dl className="mt-3 grid gap-3 rounded-xl border border-line bg-paper-sunken px-4 py-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <dt className={EYEBROW}>Chứng từ · Đối tác</dt>
+                  <dd className="mt-1 text-sm text-ink">
+                    <span className="font-mono text-xs">{a.document}</span>
+                    {a.counterparty && <span className="block text-xs text-ink-muted">{a.counterparty}</span>}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={EYEBROW}>Giá trị</dt>
+                  <dd className="mt-1 text-sm font-medium text-ink">{formatVnd(a.amount)}</dd>
+                </div>
+                <div>
+                  <dt className={EYEBROW}>Điều chỉnh thời hạn</dt>
+                  <dd className="mt-1 text-sm text-ink-soft">
+                    {a.from_date && a.to_date ? `${formatDate(a.from_date)} → ${formatDate(a.to_date)}` : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className={EYEBROW}>Chi phí · Nhu cầu sau</dt>
+                  <dd className="mt-1 text-sm text-ink-soft">
+                    {a.cost != null ? formatVnd(a.cost) : 'Chưa có dữ liệu'}
+                    {a.need_after != null && (
+                      <span className="block text-xs text-ink-muted">Còn lại {formatVnd(a.need_after)}</span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+              <p className="mt-2.5 text-xs text-ink-muted">
                 Chỉ có hiệu lực khi đối tác đồng ý. Kết luận của engine vẫn tính trên dự báo gốc.
               </p>
             </>
           ) : (
-            <p className="mt-1 text-ink-soft">Mỗi tháng chi vượt thu {formatVnd(a.amount)}.</p>
+            <p className="mt-2 text-ink-soft">Mỗi tháng chi vượt thu {formatVnd(a.amount)}.</p>
           )}
         </li>
       ))}
@@ -395,12 +430,21 @@ export function ActionList({ actions }: { actions: ActionView[] }) {
 }
 
 export function DocumentList({ documents }: { documents: DocumentView[] }) {
+  const availableCount = documents.filter((d) => d.available).length;
+  const missingCount = documents.length - availableCount;
   return (
     <div>
-      <ul className="divide-y divide-line text-sm">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper-sunken px-4 py-2.5 text-xs">
+        <span className="font-medium text-ink-soft">Tổng hợp hồ sơ pháp lý & tài chính ({documents.length})</span>
+        <div className="flex items-center gap-2">
+          <Badge tone="ok">Có sẵn {availableCount}</Badge>
+          {missingCount > 0 && <Badge tone="warn">Còn thiếu {missingCount}</Badge>}
+        </div>
+      </div>
+      <ul className="divide-y divide-line rounded-xl border border-line text-sm">
         {documents.map((d) => (
-          <li key={d.code} className="flex items-center justify-between py-2">
-            <span>{d.name}</span>
+          <li key={d.code} className="flex items-center justify-between gap-4 px-4 py-2.5">
+            <span className="text-ink-soft">{d.name}</span>
             <Badge tone={d.available ? 'ok' : 'warn'}>{d.available ? 'Có sẵn' : 'Còn thiếu'}</Badge>
           </li>
         ))}

@@ -21,112 +21,214 @@ import { EvidenceDrawer } from '../components/EvidenceDrawer';
 import { ReviewPanel } from '../components/ReviewPanel';
 import { formatAmount, formatDate, formatVnd, STATE_LABELS, shortVnd } from '../format';
 import { useUi } from '../store';
-import { BADGE_TONES, CHART_COLORS, DOT_TONES, STATE_TONES } from '../tokens';
+import { BADGE_TONES, CHART_COLORS, STATE_DOTS, STATE_TONES } from '../tokens';
 
-const TABS = [
-  ['cash', 'Dòng tiền 26 tuần'],
-  ['offers', 'So sánh phương án'],
-  ['actions', 'Phi tín dụng'],
-  ['documents', 'Hồ sơ'],
-  ['assistant', 'Hỏi trợ lý'],
-  ['audit', 'Nhật ký'],
-] as const;
-type Tab = (typeof TABS)[number][0];
+type Tab = 'cash' | 'offers' | 'actions' | 'documents' | 'audit';
 
 export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const detail = useQuery(getCaseOptions({ path: { sme_id: smeId } }));
-  const [selected, setTab] = useState<Tab>('cash');
+  const [tab, setTab] = useState<Tab>('cash');
+  const [aiTab, setAiTab] = useState<'draft' | 'ask'>('draft');
+  const [aiOpen, setAiOpen] = useState(true);
 
-  if (detail.isPending) return <p className="text-ink-muted">Đang tải…</p>;
-  if (detail.isError) return <p className="text-rose-ink">{errorText(detail.error)}</p>;
+  if (detail.isPending) {
+    return <div className="mx-auto max-w-6xl px-4 py-10 text-sm text-ink-muted sm:px-6 lg:px-8">Đang tải hồ sơ…</div>;
+  }
+  if (detail.isError) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-10 text-sm text-rose-ink sm:px-6 lg:px-8">
+        {errorText(detail.error)}
+      </div>
+    );
+  }
+
   const { summary, state, allowed_events, cash, evaluation, conversation } = detail.data;
-  // The assistant tab exists only while the API allows this user to ask.
+  // The assistant exists only while the API allows this user to ask.
   const canAsk = allowed_events.includes('ask');
-  const tabs = TABS.filter(([id]) => id !== 'assistant' || canAsk);
-  const tab = selected === 'assistant' && !canAsk ? 'cash' : selected;
-
+  const ai = aiTab === 'ask' && !canAsk ? 'draft' : aiTab;
+  const computed = Boolean(cash && evaluation);
   const stateTone = STATE_TONES[state] ?? 'neutral';
-  const header = (
-    <header>
-      {me.role !== 'khach_hang' && (
-        <nav className="flex items-center gap-2 text-sm text-ink-muted">
-          <Link to="/cases" search={{ q: '' }} className="hover:text-ink">
-            Hồ sơ khách hàng
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="font-mono text-xs text-ink">{summary.sme_id}</span>
-        </nav>
-      )}
-      <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="display text-3xl">{summary.ten_doanh_nghiep}</h1>
-          <p className="mt-2 font-mono text-xs text-ink-muted">
-            {summary.sme_id} · {summary.loai_hinh} · {summary.nganh} · ngày chi trọng yếu{' '}
-            {summary.ngay_chi_trong_yeu ? formatDate(summary.ngay_chi_trong_yeu) : 'không có'}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <span className="chip">{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</span>
-          <span className={`chip ${BADGE_TONES[stateTone]}`}>
-            <span className={`dot ${DOT_TONES[stateTone]}`} />
-            {STATE_LABELS[state] ?? state}
-          </span>
+
+  const subHeader = (
+    <header className="border-b border-line bg-paper">
+      <div className="px-4 py-4 sm:px-6 lg:px-8">
+        {me.role !== 'khach_hang' && (
+          <nav className="flex items-center gap-2 text-xs text-ink-muted">
+            <Link to="/cases" search={{ q: '' }} className="hover:text-ink">
+              Hồ sơ khách hàng
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="font-mono text-ink">{summary.sme_id}</span>
+          </nav>
+        )}
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="display truncate text-2xl sm:text-[1.65rem]">{summary.ten_doanh_nghiep}</h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-ink-muted">
+              <span>{summary.sme_id}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-sans">{summary.loai_hinh}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-sans">{summary.nganh}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-sans">
+                Ngày chi trọng yếu:{' '}
+                <span className="font-mono">
+                  {summary.ngay_chi_trong_yeu ? formatDate(summary.ngay_chi_trong_yeu) : 'không có'}
+                </span>
+              </span>
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="chip">{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</span>
+            <span className={`chip ${BADGE_TONES[stateTone]}`}>
+              <span className={`dot ${STATE_DOTS[state] ?? 'bg-ink-faint'}`} />
+              {STATE_LABELS[state] ?? state}
+            </span>
+            {me.role !== 'khach_hang' && computed && (
+              <button
+                type="button"
+                onClick={() => setAiOpen((v) => !v)}
+                className="btn btn-secondary hidden py-1 text-xs xl:inline-flex"
+              >
+                <SparkIcon />
+                {aiOpen ? 'Ẩn Trợ lý AI' : 'Mở Trợ lý AI'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </header>
   );
 
-  if (me.role === 'khach_hang')
+  if (me.role === 'khach_hang') {
     return (
-      <div className="mx-auto max-w-3xl space-y-6">
-        {header}
-        <CustomerView detail={detail.data} />
+      <div>
+        {subHeader}
+        <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
+          <CustomerView detail={detail.data} />
+        </div>
       </div>
     );
+  }
+
+  const tabs: ReadonlyArray<readonly [Tab, string, number | null]> = [
+    ['cash', 'Dòng tiền 26 tuần', null],
+    ['offers', 'So sánh phương án', evaluation?.offers.length ?? 0],
+    ['actions', 'Phi tín dụng', evaluation?.actions.length ?? 0],
+    ['documents', 'Hồ sơ', evaluation?.documents.length ?? 0],
+    ['audit', 'Nhật ký', null],
+  ];
+
+  const splitActive = computed && aiOpen;
 
   return (
-    <div className="space-y-6">
-      {header}
-      {allowed_events.includes('record_consent') && <ConsentCard smeId={smeId} />}
-      {evaluation && <VerdictBar evaluation={evaluation} />}
-      {cash && <KpiCards cash={cash} />}
-      {cash && evaluation ? (
-        <div className="grid items-start gap-6 lg:grid-cols-12">
-          <section className="lg:col-span-8">
-            <div role="tablist" className="segmented">
-              {tabs.map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === id}
-                  onClick={() => setTab(id)}
-                  className="segment"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div role="tabpanel" className="card mt-3 p-5">
-              {tab === 'cash' && <CashChart cash={cash} />}
-              {tab === 'offers' && <OfferComparison evaluation={evaluation} />}
-              {tab === 'actions' && <ActionList actions={evaluation.actions} />}
-              {tab === 'documents' && <DocumentList documents={evaluation.documents} />}
-              {tab === 'assistant' && <AssistantPanel smeId={smeId} conversation={conversation} />}
-              {tab === 'audit' && <AuditLog smeId={smeId} />}
-            </div>
-          </section>
-          <div className="lg:sticky lg:top-6 lg:col-span-4">
-            <ReviewPanel smeId={smeId} detail={detail.data} />
-          </div>
+    <div>
+      {subHeader}
+      <div
+        className={
+          splitActive ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_26.5rem]' : ''
+        }
+      >
+        <div className={`${splitActive ? '' : 'mx-auto max-w-6xl '}min-w-0 space-y-5 px-4 py-6 sm:px-6 lg:px-8`}>
+          {allowed_events.includes('record_consent') && <ConsentCard smeId={smeId} />}
+          {evaluation && <VerdictBar evaluation={evaluation} />}
+          {cash && <KpiCards cash={cash} compact={splitActive} />}
+          {computed && cash && evaluation ? (
+            <section className="card overflow-hidden">
+              <div role="tablist" aria-label="Chi tiết phân tích" className="tabs-bar bg-paper px-3 sm:px-5">
+                {tabs.map(([id, label, count]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === id}
+                    onClick={() => setTab(id)}
+                    className="tab-item"
+                  >
+                    <span>{label}</span>
+                    {count !== null && (
+                      <span className="rounded-full bg-sand px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-muted">
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div role="tabpanel" className="p-5 sm:p-6">
+                {tab === 'cash' && <CashChart cash={cash} />}
+                {tab === 'offers' && <OfferComparison evaluation={evaluation} />}
+                {tab === 'actions' && <ActionList actions={evaluation.actions} />}
+                {tab === 'documents' && <DocumentList documents={evaluation.documents} />}
+                {tab === 'audit' && <AuditLog smeId={smeId} />}
+              </div>
+            </section>
+          ) : (
+            <section className="card p-5 sm:p-6">
+              <AuditLog smeId={smeId} />
+            </section>
+          )}
         </div>
-      ) : (
-        <section className="card p-5">
-          <AuditLog smeId={smeId} />
-        </section>
-      )}
+
+        {splitActive && (
+          <aside className="flex flex-col border-t border-line bg-paper xl:sticky xl:top-0 xl:h-screen xl:border-t-0 xl:border-l">
+            <div className="shrink-0 border-b border-line px-5 py-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <SparkIcon />
+                  Trợ lý AI
+                </h2>
+                {canAsk && (
+                  <div role="tablist" className="segmented">
+                    {(
+                      [
+                        ['draft', 'Bản nháp'],
+                        ['ask', 'Hỏi đáp'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={ai === id}
+                        onClick={() => setAiTab(id)}
+                        className="segment flex items-center gap-1.5 py-1 text-xs"
+                      >
+                        <span>{label}</span>
+                        {id === 'ask' && conversation.length > 0 && (
+                          <span className="rounded-full bg-sand-strong px-1.5 py-0.2 font-mono text-[10px] text-ink-soft">
+                            {conversation.length}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <p className="mt-1 text-xs text-ink-muted">
+                Chỉ diễn giải kết quả của engine · RM duyệt trước khi khách hàng thấy.
+              </p>
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col">
+              {ai === 'draft' ? (
+                <ReviewPanel smeId={smeId} detail={detail.data} />
+              ) : (
+                <AssistantPanel smeId={smeId} conversation={conversation} />
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
       <EvidenceDrawer smeId={smeId} />
     </div>
+  );
+}
+
+function SparkIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-brand" fill="currentColor">
+      <path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4L8 1.5zM12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4z" />
+    </svg>
   );
 }
 
@@ -142,36 +244,39 @@ function ConsentCard({ smeId }: { smeId: string }) {
   });
 
   return (
-    <section className="card p-6">
-      <h2 className="display text-xl">Ghi nhận đồng ý của khách hàng</h2>
+    <section className="card p-5 sm:p-6">
+      <p className="eyebrow">Bước 1 · Xác nhận đồng ý</p>
+      <h2 className="display mt-1 text-xl">Ghi nhận đồng ý của khách hàng</h2>
       <p className="mt-1 text-sm text-ink-muted">
         Bắt buộc trước khi tra cứu CIC và phân tích dữ liệu khách hàng (giả định đã có trong sandbox).
       </p>
-      <label className="mt-4 flex items-center gap-2.5 text-sm text-ink">
-        <input
-          type="checkbox"
-          checked={cic}
-          onChange={(e) => setCic(e.target.checked)}
-          className="h-4 w-4 accent-brand"
-        />{' '}
-        Đồng ý tra cứu thông tin tín dụng CIC
-      </label>
-      <label className="mt-2 flex items-center gap-2.5 text-sm text-ink">
-        <input
-          type="checkbox"
-          checked={customerData}
-          onChange={(e) => setCustomerData(e.target.checked)}
-          className="h-4 w-4 accent-brand"
-        />{' '}
-        Đồng ý sử dụng dữ liệu tài khoản, công nợ, hoá đơn
-      </label>
+      <div className="mt-4 space-y-2">
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-paper-sunken px-3.5 py-2.5 text-sm text-ink transition-colors hover:border-line-strong">
+          <input
+            type="checkbox"
+            checked={cic}
+            onChange={(e) => setCic(e.target.checked)}
+            className="h-4 w-4 accent-brand"
+          />
+          <span>Đồng ý tra cứu thông tin tín dụng CIC</span>
+        </label>
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-paper-sunken px-3.5 py-2.5 text-sm text-ink transition-colors hover:border-line-strong">
+          <input
+            type="checkbox"
+            checked={customerData}
+            onChange={(e) => setCustomerData(e.target.checked)}
+            className="h-4 w-4 accent-brand"
+          />
+          <span>Đồng ý sử dụng dữ liệu tài khoản, công nợ, hoá đơn</span>
+        </label>
+      </div>
       <button
         type="button"
         disabled={!cic || !customerData || consent.isPending}
         onClick={() => consent.mutate({ ...path, body: { cic, customer_data: customerData } })}
         className="btn btn-primary mt-5"
       >
-        Ghi nhận đồng ý và chạy phân tích
+        {consent.isPending ? 'Đang chạy phân tích…' : 'Ghi nhận đồng ý và chạy phân tích'}
       </button>
       {consent.isError && <p className="mt-2 text-sm text-rose-ink">{errorText(consent.error)}</p>}
     </section>
@@ -195,8 +300,11 @@ function Vnd({ value }: { value: number }) {
   );
 }
 
-function KpiCards({ cash }: { cash: CashView }) {
+function KpiCards({ cash, compact }: { cash: CashView; compact: boolean }) {
   const open = useUi((s) => s.openEvidence);
+  // Colour marks meaning, not the card: the icon takes the figure's tone, and a figure that is bad news turns rose.
+  const short = cash.factual_deficit > 0;
+  const quiet = 'bg-sand text-ink-soft';
   const kpis = [
     {
       label: 'Thâm hụt thực tế',
@@ -204,6 +312,8 @@ function KpiCards({ cash }: { cash: CashView }) {
       note: 'Số dư thấp nhất dưới 0, theo Phụ lục A',
       ev: cash.evidence.C02,
       icon: 'deficit',
+      tint: short ? 'bg-rose text-rose-ink' : quiet,
+      alert: short,
     },
     {
       label: 'Mức đệm an toàn',
@@ -211,6 +321,8 @@ function KpiCards({ cash }: { cash: CashView }) {
       note: 'Phương pháp của đội, tách khỏi thâm hụt',
       ev: cash.evidence.C03,
       icon: 'buffer',
+      tint: 'bg-mint text-mint-ink',
+      alert: false,
     },
     {
       label: 'Nhu cầu vốn',
@@ -218,6 +330,8 @@ function KpiCards({ cash }: { cash: CashView }) {
       note: 'Để số dư thấp nhất không dưới mức đệm',
       ev: cash.evidence.C04,
       icon: 'need',
+      tint: 'bg-sky text-brand',
+      alert: false,
     },
     {
       label: 'Tuần bắt đầu âm',
@@ -225,36 +339,43 @@ function KpiCards({ cash }: { cash: CashView }) {
       note: `${cash.negative_weeks} tuần âm · thấp nhất tuần ${cash.lowest_week}`,
       ev: cash.evidence.C02,
       icon: 'week',
+      tint: cash.first_negative_week ? 'bg-butter text-butter-ink' : quiet,
+      alert: false,
     },
   ] as const;
 
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className={`grid grid-cols-1 gap-3.5 sm:grid-cols-2 ${compact ? '2xl:grid-cols-4' : 'lg:grid-cols-4'}`}>
       {kpis.map((k) => (
         <button
           key={k.label}
           type="button"
           onClick={() => k.ev && open(k.ev)}
-          className="card group flex flex-col p-5 text-left transition-colors hover:border-line-strong"
+          className="card group flex flex-col p-4 text-left transition-colors hover:border-line-strong"
         >
-          <p className="flex items-center gap-2.5 text-sm text-ink-muted">
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-sand text-ink-soft">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                className="h-3.5 w-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              >
-                <path d={KPI_ICONS[k.icon]} strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+          {/* The label gets the whole header row; the evidence id sits at the foot so it never truncates the label. */}
+          <div className="flex w-full items-center">
+            <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-ink-muted">
+              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${k.tint}`}>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  className="h-3.5 w-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <path d={KPI_ICONS[k.icon]} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+              <span>{k.label}</span>
             </span>
-            {k.label}
+          </div>
+          <p className={`mt-3 text-xl font-semibold leading-tight ${k.alert ? 'text-rose-ink' : 'text-ink'}`}>
+            {k.figure}
           </p>
-          <p className="mt-3 text-[1.75rem] leading-tight text-ink">{k.figure}</p>
-          <p className="mt-1 flex-1 text-xs text-ink-muted">{k.note}</p>
-          <span className="mt-4 self-start font-mono text-[11px] text-ink-faint group-hover:text-brand">{k.ev} ↗</span>
+          <p className="mt-1.5 flex-1 text-xs leading-relaxed text-ink-muted">{k.note}</p>
+          <span className="mt-3 font-mono text-[11px] text-ink-faint group-hover:text-brand">{k.ev} ↗</span>
         </button>
       ))}
     </div>
@@ -264,7 +385,7 @@ function KpiCards({ cash }: { cash: CashView }) {
 function CashChart({ cash }: { cash: CashView }) {
   return (
     <>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="display text-lg">Số dư cuối tuần, 26 tuần</h2>
         <p className="flex flex-wrap gap-4 text-xs text-ink-muted">
           <Legend color={CHART_COLORS.balance}>Số dư</Legend>
@@ -279,9 +400,9 @@ function CashChart({ cash }: { cash: CashView }) {
           )}
         </p>
       </div>
-      <div className="mt-3 h-72">
+      <div className="mt-4 h-72 sm:h-80">
         <ResponsiveContainer>
-          <LineChart data={cash.weeks} margin={{ top: 16, right: 24, left: 8 }}>
+          <LineChart data={cash.weeks} margin={{ top: 16, right: 20, left: 8 }}>
             <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
             {/* Numeric so a one-week stretch still gets a band, half a week either side of its point. */}
             <XAxis
@@ -308,8 +429,9 @@ function CashChart({ cash }: { cash: CashView }) {
               labelFormatter={(w) => `Tuần ${w}`}
               contentStyle={{
                 borderRadius: 12,
-                border: '1px solid rgba(0,0,0,0.08)',
-                background: '#f8f6f1',
+                border: '1px solid #eceef2',
+                background: '#ffffff',
+                boxShadow: '0 4px 16px rgba(30, 30, 42, 0.08)',
                 fontSize: 12,
               }}
             />
@@ -356,7 +478,7 @@ function NegativeStretches({ cash }: { cash: CashView }) {
   if (cash.negative_stretches.length === 0) return null;
   const weekOf = (n: number) => cash.weeks.find((w) => w.week === n);
   return (
-    <div className="mt-5">
+    <div className="mt-6">
       <div className="flex items-center gap-3">
         <h3 className="section-title flex-1">Giai đoạn số dư âm ({cash.negative_stretches.length})</h3>
         <button
@@ -399,6 +521,7 @@ function AuditLog({ smeId }: { smeId: string }) {
   return (
     <>
       <h2 className="display text-lg">Nhật ký kiểm toán</h2>
+      {audit.isPending && <p className="mt-2 text-sm text-ink-muted">Đang tải nhật ký…</p>}
       {audit.data?.length === 0 && <p className="mt-2 text-sm text-ink-muted">Chưa có sự kiện.</p>}
       {/* A timeline in the manner of Distill: a dot per event joined by a hairline. */}
       <ol className="mt-4">
