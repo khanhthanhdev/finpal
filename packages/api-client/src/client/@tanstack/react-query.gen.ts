@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { approveAdvice, askAssistant, closeCase, getAudit, getCase, getEvidence, getMe, getSignInOptions, health, listCases, listDemoUsers, type Options, recordConsent, reopenCase, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
-import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, AskAssistantData, AskAssistantError, AskAssistantResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, GetSignInOptionsData, GetSignInOptionsResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { approveAdvice, askAssistant, closeCase, getAudit, getCase, getEvidence, getMe, getSignInOptions, health, listCases, listDemoUsers, listRecentCases, type Options, recordConsent, reopenCase, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
+import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, AskAssistantData, AskAssistantError, AskAssistantResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, GetSignInOptionsData, GetSignInOptionsResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, ListRecentCasesData, ListRecentCasesResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -143,6 +143,28 @@ export const listCasesOptions = (options?: Options<ListCasesData>) => queryOptio
     return data;
   },
   queryKey: listCasesQueryKey(options)
+});
+
+export const listRecentCasesQueryKey = (options?: Options<ListRecentCasesData>) => createQueryKey('listRecentCases', options);
+
+/**
+ * List Recent Cases
+ *
+ * Every case with at least one logged event and the state its log ends in, for the staff sidebar.
+ *
+ * Not truncated: the sidebar searches and filters this list itself, which is only right on the whole of it.
+ */
+export const listRecentCasesOptions = (options?: Options<ListRecentCasesData>) => queryOptions<ListRecentCasesResponse, DefaultError, ListRecentCasesResponse, ReturnType<typeof listRecentCasesQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => {
+    const { data } = await listRecentCases({
+      ...options,
+      ...queryKey[0],
+      signal,
+      throwOnError: true
+    });
+    return data;
+  },
+  queryKey: listRecentCasesQueryKey(options)
 });
 
 export const getCaseQueryKey = (options: Options<GetCaseData>) => createQueryKey('getCase', options);

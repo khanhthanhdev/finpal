@@ -55,6 +55,19 @@ class CaseStore:
             for seq, cid, ev, actor, role, frm, to, ok, detail, ids, at in rows
         ]
 
+    def latest(self) -> list[tuple[str, str, str]]:
+        """Each case that has a log, as (case_id, state, recorded_at) from its last entry, most recent first.
+
+        A refused event keeps its from_state as to_state, so the last entry always holds the case's state.
+        """
+        with self._lock:
+            sql = (
+                "SELECT case_id, to_state, recorded_at FROM audit_log a"
+                " WHERE seq = (SELECT MAX(seq) FROM audit_log WHERE case_id = a.case_id)"
+                " ORDER BY recorded_at DESC, case_id"
+            )
+            return self._con.execute(sql).fetchall()
+
     def append(self, entries: list[LogEntry]) -> None:
         rows = []
         for e in entries:

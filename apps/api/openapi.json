@@ -182,6 +182,32 @@
         }
       }
     },
+    "/api/cases/recent": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "List Recent Cases",
+        "description": "Every case with at least one logged event and the state its log ends in, for the staff sidebar.\n\nNot truncated: the sidebar searches and filters this list itself, which is only right on the whole of it.",
+        "operationId": "list_recent_cases",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecentCase"
+                  },
+                  "type": "array",
+                  "title": "Response List Recent Cases"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}": {
       "get": {
         "tags": [
@@ -1914,6 +1940,34 @@
           "question"
         ],
         "title": "Question"
+      },
+      "RecentCase": {
+        "properties": {
+          "sme_id": {
+            "type": "string",
+            "title": "Sme Id"
+          },
+          "ten_doanh_nghiep": {
+            "type": "string",
+            "title": "Ten Doanh Nghiep"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sme_id",
+          "ten_doanh_nghiep",
+          "state",
+          "updated_at"
+        ],
+        "title": "RecentCase"
       },
       "Reopening": {
         "properties": {

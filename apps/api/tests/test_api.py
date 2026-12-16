@@ -469,6 +469,23 @@ def test_a_restart_rebuilds_each_case_from_its_stored_log(client):
     assert [e["accepted"] for e in log_before][:2] == [False, True]
 
 
+def test_staff_see_each_logged_case_in_the_state_its_log_ends_in(client):
+    sign_in(client, "rm-01")
+    assert client.get("/api/cases/recent").json() == []
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    client.post("/api/cases/SME1091/consent", json={"cic": False, "customer_data": True})
+    sign_in(client, "td-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)  # refused: the case stays where it was
+    recent = {c["sme_id"]: c["state"] for c in client.get("/api/cases/recent").json()}
+    assert recent == {
+        "SME0009": client.get("/api/cases/SME0009").json()["state"],
+        "SME1091": client.get("/api/cases/SME1091").json()["state"],
+    }
+    assert recent["SME0009"] == "cho_duyet" and recent["SME1091"] != "cho_duyet"
+    sign_in(client, "kh-sme0009")
+    assert client.get("/api/cases/recent").status_code == 403
+
+
 def test_the_stored_log_cannot_be_edited_or_deleted(client):
     sign_in(client, "rm-01")
     client.post("/api/cases/SME0009/consent", json=CONSENT)

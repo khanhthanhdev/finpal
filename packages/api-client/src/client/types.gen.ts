@@ -754,6 +754,28 @@ export type Question = {
 };
 
 /**
+ * RecentCase
+ */
+export type RecentCase = {
+  /**
+   * Sme Id
+   */
+  sme_id: string;
+  /**
+   * Ten Doanh Nghiep
+   */
+  ten_doanh_nghiep: string;
+  /**
+   * State
+   */
+  state: string;
+  /**
+   * Updated At
+   */
+  updated_at: string;
+};
+
+/**
  * Reopening
  */
 export type Reopening = {
@@ -1113,6 +1135,24 @@ export type ListCasesResponses = {
 };
 
 export type ListCasesResponse = ListCasesResponses[keyof ListCasesResponses];
+
+export type ListRecentCasesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/cases/recent';
+};
+
+export type ListRecentCasesResponses = {
+  /**
+   * Response List Recent Cases
+   *
+   * Successful Response
+   */
+  200: Array<RecentCase>;
+};
+
+export type ListRecentCasesResponse = ListRecentCasesResponses[keyof ListRecentCasesResponses];
 
 export type GetCaseData = {
   body?: never;

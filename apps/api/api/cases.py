@@ -54,6 +54,13 @@ class CaseSummary(BaseModel):
     ngay_chi_trong_yeu: str
 
 
+class RecentCase(BaseModel):
+    sme_id: str
+    ten_doanh_nghiep: str
+    state: str
+    updated_at: str
+
+
 class WeekView(BaseModel):
     week: int
     start: str
@@ -646,6 +653,21 @@ def list_cases(user: User, q: str = "", limit: int = 50) -> list[CaseSummary]:
         rows = [r for r in rows if r.sme_id == user.sme_id]
     needle = q.strip().lower()
     return [r for r in rows if needle in r.sme_id.lower() or needle in r.ten_doanh_nghiep.lower()][:limit]
+
+
+@router.get("/recent")
+def list_recent_cases(user: User) -> list[RecentCase]:
+    """Every case with at least one logged event and the state its log ends in, for the staff sidebar.
+
+    Not truncated: the sidebar searches and filters this list itself, which is only right on the whole of it.
+    """
+    _staff_only(user)
+    names = _summaries()
+    return [
+        RecentCase(sme_id=sme_id, ten_doanh_nghiep=names[sme_id].ten_doanh_nghiep, state=state, updated_at=at)
+        for sme_id, state, at in case_store().latest()
+        if sme_id in names
+    ]
 
 
 @router.get("/{sme_id}")

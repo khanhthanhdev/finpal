@@ -196,6 +196,16 @@ export const vQuestion = v.object({
 });
 
 /**
+ * RecentCase
+ */
+export const vRecentCase = v.object({
+  sme_id: v.string(),
+  ten_doanh_nghiep: v.string(),
+  state: v.string(),
+  updated_at: v.string()
+});
+
+/**
  * Reopening
  */
 export const vReopening = v.object({
@@ -473,6 +483,13 @@ export const vListCasesQuery = v.object({
  * Successful Response
  */
 export const vListCasesResponse = v.array(vCaseSummary);
+
+/**
+ * Response List Recent Cases
+ *
+ * Successful Response
+ */
+export const vListRecentCasesResponse = v.array(vRecentCase);
 
 export const vGetCasePath = v.object({
   sme_id: v.string()
