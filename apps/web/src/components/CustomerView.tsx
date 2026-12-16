@@ -11,26 +11,24 @@ export function CustomerView({ detail }: { detail: CaseDetail }) {
   const advice = detail.customer_advice;
   return (
     <>
-      <p className={`rounded-xl p-4 text-sm ${BADGE_TONES.warn}`}>{advice?.notice ?? NOTICE}</p>
-      <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm">
+      <p className={`rounded-card p-4 text-sm ${BADGE_TONES.warn}`}>{advice?.notice ?? NOTICE}</p>
+      <section className="card p-6 text-sm">
         {advice ? (
           <>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Khuyến nghị đã được RM duyệt
-            </p>
-            <h2 className="mt-1 text-base font-semibold">{OUTCOME_LABELS[advice.outcome] ?? advice.outcome}</h2>
+            <p className="eyebrow">Khuyến nghị đã được RM duyệt</p>
+            <h2 className="display mt-2 text-2xl">{OUTCOME_LABELS[advice.outcome] ?? advice.outcome}</h2>
             {advice.product_id && (
-              <p className="mt-1 text-slate-600">
-                Sản phẩm được nêu: <span className="font-mono">{advice.product_id}</span>
+              <p className="mt-2 text-ink-soft">
+                Sản phẩm được nêu: <span className="chip font-mono">{advice.product_id}</span>
               </p>
             )}
-            <p className="mt-3 leading-7 text-slate-700 tabular-nums">
+            <p className="mt-4 text-[15px] leading-7 text-ink-soft tabular-nums">
               {advice.advice ?? 'RM chưa gửi kèm phần diễn giải. Vui lòng liên hệ RM để được giải thích chi tiết.'}
             </p>
             {advice.missing_documents.length > 0 && (
               <>
-                <h3 className="mt-4 font-medium">Giấy tờ cần bổ sung</h3>
-                <ul className="mt-1 list-disc pl-5 text-slate-600">
+                <h3 className="section-title mt-6">Giấy tờ cần bổ sung</h3>
+                <ul className="mt-2 list-disc pl-5 text-ink-soft">
                   {advice.missing_documents.map((name) => (
                     <li key={name}>{name}</li>
                   ))}

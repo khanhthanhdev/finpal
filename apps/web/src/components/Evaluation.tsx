@@ -19,11 +19,11 @@ import {
   TIER_LABELS,
 } from '../format';
 import { useUi } from '../store';
-import { BADGE_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
+import { BADGE_TONES, DOT_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
 
 // The engine's tables as the API returns them. Nothing here computes or reorders a figure.
 
-const EYEBROW = 'text-[11px] font-semibold uppercase tracking-wider text-slate-500';
+const EYEBROW = 'eyebrow';
 
 /** A figure or rule id that opens the evidence record behind it. */
 function Ev({ id, children, className = '' }: { id: string | undefined; children: ReactNode; className?: string }) {
@@ -34,7 +34,7 @@ function Ev({ id, children, className = '' }: { id: string | undefined; children
       type="button"
       title={id}
       onClick={() => open(id)}
-      className={`underline decoration-dotted underline-offset-4 hover:text-emerald-700 ${className}`}
+      className={`underline decoration-ink-faint decoration-dotted underline-offset-4 hover:decoration-ink ${className}`}
     >
       {children}
     </button>
@@ -64,8 +64,8 @@ const RISK_FLAG_LABELS: Record<string, string> = {
   lai_suat_minh_hoa: 'Lãi suất minh họa',
 };
 const RISK_FLAG_TONES: Record<string, SemanticTone> = {
-  khong_chung_tu_tra_no: 'warn',
-  phu_mot_phan: 'warn',
+  khong_chung_tu_tra_no: 'neutral',
+  phu_mot_phan: 'neutral',
   tre_han_chi: 'danger',
   vuot_ky_han: 'danger',
   can_tsbd: 'neutral',
@@ -74,9 +74,9 @@ const RISK_FLAG_TONES: Record<string, SemanticTone> = {
 
 // P09: true available, false missing, null the data package does not track it.
 function documentStatus(available: boolean | null): { mark: string; label: string; className: string } {
-  if (available === true) return { mark: '✓', label: 'Có sẵn', className: 'text-status-ok' };
-  if (available === false) return { mark: '✗', label: 'Còn thiếu', className: 'text-status-warn' };
-  return { mark: '?', label: 'Cần khách hàng bổ sung, dữ liệu không theo dõi', className: 'text-slate-400' };
+  if (available === true) return { mark: '✓', label: 'Có sẵn', className: 'text-mint-ink' };
+  if (available === false) return { mark: '✗', label: 'Còn thiếu', className: 'text-butter-ink' };
+  return { mark: '?', label: 'Cần khách hàng bổ sung, dữ liệu không theo dõi', className: 'text-ink-faint' };
 }
 
 function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
@@ -86,7 +86,7 @@ function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
       <p className="flex flex-wrap items-center gap-1">
         <span className={`mr-1 ${EYEBROW}`}>Rủi ro</span>
         {offer.risk_flags.length === 0 ? (
-          <span className="text-slate-500">Không có cờ rủi ro</span>
+          <span className="text-ink-muted">Không có cờ rủi ro</span>
         ) : (
           offer.risk_flags.map((flag) => (
             <Ev key={flag} id={offer.evidence.P10} className="no-underline">
@@ -96,9 +96,9 @@ function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
         )}
       </p>
       <details>
-        <summary className="cursor-pointer text-slate-600">
+        <summary className="cursor-pointer text-ink-soft">
           <Ev id={offer.evidence.P09}>Giấy tờ ({offer.documents.length})</Ev>
-          {missing > 0 && <span className="text-status-warn"> · thiếu {missing}</span>}
+          {missing > 0 && <span className="text-butter-ink"> · thiếu {missing}</span>}
         </summary>
         <ul className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
           {offer.documents.map((d) => {
@@ -106,7 +106,7 @@ function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
             return (
               <li key={d.code} className="flex gap-1" title={s.label}>
                 <span className={`w-3 shrink-0 font-semibold ${s.className}`}>{s.mark}</span>
-                <span className={d.available === false ? 'text-status-warn' : ''}>{d.name}</span>
+                <span className={d.available === false ? 'text-butter-ink' : ''}>{d.name}</span>
               </li>
             );
           })}
@@ -119,23 +119,27 @@ function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
 export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
   const { decision, offers } = evaluation;
   const chosen = offers.find((o) => o.chosen);
+  const tone = OUTCOME_TONES[decision.outcome] ?? 'neutral';
   return (
-    <section className={`rounded-xl p-5 ${BADGE_TONES[OUTCOME_TONES[decision.outcome] ?? 'neutral']}`}>
-      <p className={EYEBROW}>
-        Kết luận của engine ·{' '}
-        <Ev id={decision.evidence_id} className="font-mono">
+    <section className="card p-6">
+      <p className="flex items-center gap-2 text-sm text-ink-muted">
+        <span className={`dot ${DOT_TONES[tone]}`} />
+        Kết luận của engine
+        <Ev id={decision.evidence_id} className="font-mono text-xs">
           {decision.rule_id} ↗
         </Ev>
       </p>
-      <h2 className="mt-1 text-base font-semibold">{OUTCOME_LABELS[decision.outcome] ?? decision.outcome}</h2>
+      <h2 className="display mt-2 text-[1.75rem] leading-tight">
+        {OUTCOME_LABELS[decision.outcome] ?? decision.outcome}
+      </h2>
       {chosen && (
-        <p className="mt-2 text-sm text-slate-700 tabular-nums">
+        <p className="mt-3 text-sm text-ink-soft tabular-nums">
           <span className="font-mono font-medium">{chosen.product_id}</span> · {chosen.product_name} ({chosen.provider})
           · {formatVnd(chosen.amount)} · chi phí ước tính {formatVnd(chosen.cost)}
         </p>
       )}
       {chosen?.repayment_source && (
-        <p className="mt-1 text-sm text-slate-700">Nguồn trả nợ: {sourceText(chosen.repayment_source)}</p>
+        <p className="mt-1 text-sm text-ink-soft">Nguồn trả nợ: {sourceText(chosen.repayment_source)}</p>
       )}
     </section>
   );
@@ -147,16 +151,16 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
   return (
     <div className="space-y-4">
       {offers.length === 0 ? (
-        <p className="text-sm text-slate-500">Engine không định giá phương án vay nào cho hồ sơ này.</p>
+        <p className="text-sm text-ink-muted">Engine không định giá phương án vay nào cho hồ sơ này.</p>
       ) : (
         <>
           {!decision.product_id && (
-            <p className={`rounded-lg p-3 text-sm ${BADGE_TONES.warn}`}>
+            <p className={`rounded-xl p-3 text-sm ${BADGE_TONES.warn}`}>
               Engine không đề xuất phương án vay nào ở hồ sơ này. Bảng dưới chỉ để RM đối chiếu.
             </p>
           )}
           <OfferTable offers={offers} />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-muted">
             Thứ tự do engine xếp: lớp 1 {TIER_LABELS[1]}, lớp 2 {TIER_LABELS[2]}, lớp 3 {TIER_LABELS[3]}; trong cùng
             lớp, phương án phủ nhiều hơn rồi tổng chi phí thấp hơn đứng trước. Lãi, phí và ngày giải ngân là số minh họa
             của bộ dữ liệu. Danh sách giấy tờ theo loại nguồn tài trợ là giả định của nhóm; ✓ có sẵn, ✗ còn thiếu, ? dữ
@@ -171,11 +175,11 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
 }
 
 function OfferTable({ offers }: { offers: OfferView[] }) {
-  const th = `whitespace-nowrap px-2 py-2 ${EYEBROW}`;
+  const th = `px-2 py-2 align-bottom ${EYEBROW}`;
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[44rem] text-xs tabular-nums">
-        <thead className="bg-slate-100 text-left">
+        <thead className="border-b border-line text-left">
           <tr>
             <th className={th}>#</th>
             <th className={th}>Sản phẩm</th>
@@ -189,25 +193,25 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
         {offers.map((o) => (
           <tbody
             key={o.product_id}
-            className={`border-t border-slate-200 ${o.chosen ? 'bg-emerald-50' : ''} ${o.excluded_by ? 'text-slate-400' : ''}`}
+            className={`border-t border-line ${o.chosen ? 'bg-sky/60' : ''} ${o.excluded_by ? 'text-ink-faint' : ''}`}
           >
             <tr className="align-top">
               <td className="px-2 pt-2 pb-1">
                 <p className="font-semibold">{o.rank ?? '–'}</p>
-                <Ev id={o.evidence.P06} className="whitespace-nowrap text-slate-500">
+                <Ev id={o.evidence.P06} className="whitespace-nowrap text-ink-muted">
                   <span title={TIER_LABELS[o.tier]}>Lớp {o.tier}</span>
                 </Ev>
               </td>
               <td className="min-w-44 px-2 pt-2 pb-1">
                 <p className="flex flex-wrap items-center gap-1">
                   <span className="font-mono font-medium">{o.product_id}</span>
-                  {o.chosen && <Badge tone="ok">Đề xuất</Badge>}
+                  {o.chosen && <Badge tone="info">Đề xuất</Badge>}
                   {o.is_vpbank && <Badge tone="neutral">VPBank</Badge>}
                 </p>
-                <p className="mt-0.5 text-slate-500">{o.product_name}</p>
-                {!o.is_vpbank && <p className="text-slate-500">{o.provider}</p>}
+                <p className="mt-0.5 text-ink-muted">{o.product_name}</p>
+                {!o.is_vpbank && <p className="text-ink-muted">{o.provider}</p>}
                 {o.excluded_by && (
-                  <Ev id={o.evidence[o.excluded_by]} className="mt-1 text-left text-red-700">
+                  <Ev id={o.evidence[o.excluded_by]} className="mt-1 text-left text-rose-ink">
                     Loại khỏi xếp hạng: {ruleText(o.excluded_by)}
                   </Ev>
                 )}
@@ -216,39 +220,39 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
                 <Ev id={o.evidence.P01} className="whitespace-nowrap font-medium">
                   {formatVnd(o.amount)}
                 </Ev>
-                <p className="text-slate-500">phủ {formatPct(o.coverage)} nhu cầu</p>
+                <p className="text-ink-muted">phủ {formatPct(o.coverage)} nhu cầu</p>
               </td>
               <td className="px-2 pt-2 pb-1 text-right">
                 <Ev id={o.evidence.P04} className="whitespace-nowrap font-medium">
                   {formatVnd(o.cost)}
                 </Ev>
-                <p className="text-slate-500">
+                <p className="text-ink-muted">
                   <Ev id={o.evidence.P03} className="whitespace-nowrap">
                     lãi {formatPct(o.rate)}/năm
                   </Ev>
                 </p>
-                <p className="whitespace-nowrap text-slate-500">phí {formatPct(o.fee_pct)}</p>
+                <p className="whitespace-nowrap text-ink-muted">phí {formatPct(o.fee_pct)}</p>
               </td>
               <td className="px-2 pt-2 pb-1">
                 <p className="whitespace-nowrap">{formatDate(o.disbursement_date)}</p>
-                <p className="whitespace-nowrap text-slate-500">sau {o.disbursement_days} ngày</p>
+                <p className="whitespace-nowrap text-ink-muted">sau {o.disbursement_days} ngày</p>
                 <Ev id={o.evidence.P05} className="mt-1 no-underline">
-                  <Badge tone={o.on_time ? 'ok' : 'danger'}>{o.on_time ? 'Kịp hạn chi' : 'Trễ hạn chi'}</Badge>
+                  <Badge tone={o.on_time ? 'neutral' : 'danger'}>{o.on_time ? 'Kịp hạn chi' : 'Trễ hạn chi'}</Badge>
                 </Ev>
               </td>
               <td className="px-2 pt-2 pb-1 text-right">
                 <Ev id={o.evidence.P02} className="whitespace-nowrap">
                   {o.days_of_use} ngày
                 </Ev>
-                <p className="whitespace-nowrap text-slate-500">tối đa {o.max_tenor_days}</p>
+                <p className="whitespace-nowrap text-ink-muted">tối đa {o.max_tenor_days}</p>
               </td>
               <td className="min-w-36 px-2 pt-2 pb-1">
                 <p>{COLLATERAL_LABELS[o.collateral] ?? o.collateral}</p>
-                <p className="mt-1 text-slate-500">
+                <p className="mt-1 text-ink-muted">
                   {o.repayment_source ? (
                     sourceText(o.repayment_source)
                   ) : (
-                    <span className="text-red-700">Chưa có nguồn trả nợ</span>
+                    <span className="text-rose-ink">Chưa có nguồn trả nợ</span>
                   )}
                 </p>
               </td>
@@ -270,7 +274,7 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
   const blocking = alt.blocking_rules ?? [];
   const gap = alt.cost_gap ?? 0;
   return (
-    <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm tabular-nums">
+    <div className="rounded-xl border border-line bg-paper-sunken p-4 text-sm tabular-nums">
       <p className={EYEBROW}>
         Phương án VPBank gần nhất ·{' '}
         <Ev id={alt.evidence_id} className="font-mono">
@@ -284,7 +288,7 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
             {blocking.map(ruleText).join(', ')}.
           </p>
           {(alt.fix_hints ?? []).map((hint) => (
-            <p key={hint} className="mt-1 text-slate-600">
+            <p key={hint} className="mt-1 text-ink-soft">
               Việc cần làm: {hint}
             </p>
           ))}
@@ -304,7 +308,7 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
             .
           </p>
           {alt.tier != null && alt.chosen_tier != null && (
-            <p className="mt-1 text-slate-600">
+            <p className="mt-1 text-ink-soft">
               {alt.tier === alt.chosen_tier
                 ? `Cùng lớp ${alt.tier} (${TIER_LABELS[alt.tier]}) với phương án đề xuất.`
                 : `Xếp lớp ${alt.tier} (${TIER_LABELS[alt.tier]}); phương án đề xuất ở lớp ${alt.chosen_tier} (${TIER_LABELS[alt.chosen_tier]}).`}
@@ -318,14 +322,14 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
 
 function BlockedProducts({ products }: { products: ProductView[] }) {
   return (
-    <details className="rounded-lg border border-slate-200 p-3 text-xs">
+    <details className="rounded-xl border border-line p-4 text-xs">
       <summary className="cursor-pointer text-sm font-medium">Sản phẩm chưa đủ điều kiện ({products.length})</summary>
-      <ul className="mt-2 divide-y divide-slate-200">
+      <ul className="mt-2 divide-y divide-line">
         {products.map((p) => (
           <li key={p.product_id} className="py-2">
             <p>
               <span className="font-mono font-medium">{p.product_id}</span>{' '}
-              <span className="text-slate-500">
+              <span className="text-ink-muted">
                 {p.product_name} · {p.provider}
               </span>
             </p>
@@ -337,7 +341,7 @@ function BlockedProducts({ products }: { products: ProductView[] }) {
               ))}
             </p>
             {p.fix_hints.map((hint) => (
-              <p key={hint} className="mt-1 text-slate-600">
+              <p key={hint} className="mt-1 text-ink-soft">
                 Việc cần làm: {hint}
               </p>
             ))}
@@ -356,33 +360,33 @@ const ACTION_TITLES: Record<string, string> = {
 
 export function ActionList({ actions }: { actions: ActionView[] }) {
   if (actions.length === 0)
-    return <p className="text-sm text-slate-500">Engine không nêu hành động phi tín dụng nào cho hồ sơ này.</p>;
+    return <p className="text-sm text-ink-muted">Engine không nêu hành động phi tín dụng nào cho hồ sơ này.</p>;
   return (
     <ul className="space-y-3">
       {actions.map((a) => (
-        <li key={a.rule_id} className="rounded-lg border border-slate-200 p-4 text-sm tabular-nums">
+        <li key={a.rule_id} className="rounded-xl border border-line p-5 text-sm tabular-nums">
           <p className="font-medium">
             {ACTION_TITLES[a.rule_id] ?? a.rule_id}{' '}
-            <Ev id={a.evidence_id} className="font-mono text-xs text-emerald-700">
+            <Ev id={a.evidence_id} className="chip font-mono text-[11px] no-underline hover:bg-sand-strong">
               {a.rule_id} ↗
             </Ev>
           </p>
           {a.document ? (
             <>
-              <p className="mt-1 text-slate-600">
+              <p className="mt-1 text-ink-soft">
                 <span className="font-mono">{a.document}</span> · {a.counterparty} · {formatVnd(a.amount)}
                 {a.from_date && a.to_date && ` · dời từ ${formatDate(a.from_date)} sang ${formatDate(a.to_date)}`}
               </p>
-              <p className="mt-1 text-slate-600">
+              <p className="mt-1 text-ink-soft">
                 {a.cost != null ? `Chiết khấu ước tính ${formatVnd(a.cost)}` : 'Chi phí: dữ liệu chưa có'}
                 {a.need_after != null && ` · nhu cầu vốn sau hành động ${formatVnd(a.need_after)}`}
               </p>
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-ink-muted">
                 Chỉ có hiệu lực khi đối tác đồng ý. Kết luận của engine vẫn tính trên dự báo gốc.
               </p>
             </>
           ) : (
-            <p className="mt-1 text-slate-600">Mỗi tháng chi vượt thu {formatVnd(a.amount)}.</p>
+            <p className="mt-1 text-ink-soft">Mỗi tháng chi vượt thu {formatVnd(a.amount)}.</p>
           )}
         </li>
       ))}
@@ -393,7 +397,7 @@ export function ActionList({ actions }: { actions: ActionView[] }) {
 export function DocumentList({ documents }: { documents: DocumentView[] }) {
   return (
     <div>
-      <ul className="divide-y divide-slate-200 text-sm">
+      <ul className="divide-y divide-line text-sm">
         {documents.map((d) => (
           <li key={d.code} className="flex items-center justify-between py-2">
             <span>{d.name}</span>
@@ -401,7 +405,7 @@ export function DocumentList({ documents }: { documents: DocumentView[] }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-ink-muted">
         Bộ dữ liệu chỉ có giấy tờ chung của hồ sơ; giấy tờ riêng theo từng sản phẩm không được cung cấp.
       </p>
     </div>

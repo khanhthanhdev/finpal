@@ -1,6 +1,7 @@
 import {
   approveAdviceMutation,
   type CaseDetail,
+  type CheckView,
   closeCaseMutation,
   reopenCaseMutation,
   requestDraftMutation,
@@ -35,8 +36,8 @@ const NOTE_FORMS = {
 } as const;
 type NoteEvent = keyof typeof NOTE_FORMS;
 
-const PRIMARY = 'rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800';
-const SECONDARY = 'rounded-lg border border-slate-300 px-3 py-2 text-sm hover:border-slate-400';
+const PRIMARY = 'btn btn-primary';
+const SECONDARY = 'btn btn-secondary';
 
 /** The draft, its O checks and the RM's review actions. Which actions show comes from allowed_events alone. */
 export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
@@ -68,32 +69,28 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
   const can = (event: string) => allowed_events.includes(event);
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-2">
-        <h2 className="text-sm font-semibold">Bản nháp khuyến nghị của agent</h2>
-        {draft && (
-          <span className="text-right font-mono text-[11px] text-slate-500">
-            {String(draft.model.name)}
-            <br />
-            {String(draft.model.prompt_version)}
-          </span>
-        )}
-      </div>
+    <section className="card p-6">
+      <h2 className="display text-xl">Bản nháp khuyến nghị</h2>
+      {draft && (
+        <p className="mt-1 font-mono text-[10px] text-ink-faint">
+          {String(draft.model.name)} · {String(draft.model.prompt_version)}
+        </p>
+      )}
       {state === 'da_duyet' && (
-        <p className={`mt-3 rounded-lg px-3 py-2 text-xs ${BADGE_TONES.ok}`}>
+        <p className={`mt-3 rounded-xl px-3 py-2 text-xs ${BADGE_TONES.ok}`}>
           {draft?.edited_by_rm
             ? 'RM đã sửa và duyệt nội dung này. Khách hàng đang thấy bản dưới đây.'
             : 'RM đã duyệt nội dung này. Khách hàng đang thấy bản dưới đây.'}
         </p>
       )}
       {draft?.from_template && (
-        <p className={`mt-3 rounded-lg px-3 py-2 text-xs ${BADGE_TONES.warn}`}>
+        <p className={`mt-3 rounded-xl px-3 py-2 text-xs ${BADGE_TONES.warn}`}>
           Bản nháp của agent không qua kiểm tra sau số lần cho phép, nên nội dung dưới đây lấy từ văn bản mẫu cố định,
           điền số liệu của engine. RM nên đọc kỹ và sửa câu chữ nếu cần.
         </p>
       )}
       {draft && editedText === null && (
-        <p className="mt-3 text-sm leading-7 text-slate-700">
+        <p className="mt-4 text-[15px] leading-7 text-ink-soft">
           {draft.segments.map((s, i) => {
             const id = s.evidence_id;
             return id ? (
@@ -103,7 +100,7 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
                 type="button"
                 title={id}
                 onClick={() => open(id)}
-                className="rounded bg-emerald-50 px-1 font-medium text-emerald-800 tabular-nums underline decoration-dotted underline-offset-4 hover:bg-emerald-100"
+                className="ev"
               >
                 {s.text}
               </button>
@@ -115,38 +112,26 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
         </p>
       )}
       {editedText !== null && (
-        <label className="mt-3 block text-xs text-slate-500">
+        <label className="mt-3 block text-xs text-ink-muted">
           Giữ nguyên các mã {'{{EV-…}}'}: con số gõ tay không có bằng chứng và sẽ bị chặn khi duyệt.
           <textarea
             value={editedText}
             onChange={(e) => setEditedText(e.target.value)}
             rows={14}
-            className="mt-1 w-full rounded-lg border border-slate-300 p-2 font-mono text-xs text-slate-800"
+            className="field mt-1 font-mono text-xs"
           />
         </label>
       )}
       {can_request_draft && !draft && (
-        <p className="mt-3 text-sm text-slate-600">Hồ sơ chưa có bản nháp. Yêu cầu agent soạn lại để tiếp tục duyệt.</p>
+        <p className="mt-3 text-sm text-ink-soft">Hồ sơ chưa có bản nháp. Yêu cầu agent soạn lại để tiếp tục duyệt.</p>
       )}
       {tables_only && (
-        <p className={`mt-3 rounded-lg p-3 text-sm ${BADGE_TONES.warn}`}>
+        <p className={`mt-3 rounded-xl p-3 text-sm ${BADGE_TONES.warn}`}>
           Cả bản nháp của agent lẫn văn bản mẫu đều không qua kiểm tra. RM duyệt trên bảng số liệu của engine; khách
           hàng sẽ nhận kết luận mà không có phần diễn giải.
         </p>
       )}
-      {checks.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-1.5 text-xs">
-          {checks.map((c) => (
-            <li
-              key={c.rule_id}
-              title={c.detail}
-              className={`rounded-full px-2 py-0.5 ${c.passed ? BADGE_TONES.ok : BADGE_TONES.danger}`}
-            >
-              {c.passed ? '✓' : '✗'} {c.rule_id} {CHECK_LABELS[c.rule_id] ?? ''}
-            </li>
-          ))}
-        </ul>
-      )}
+      {checks.length > 0 && <CheckSummary checks={checks} />}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {can('approve') && (
@@ -192,14 +177,14 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
         )}
       </div>
       {note && (
-        <div className="mt-3 rounded-lg bg-slate-50 p-3">
-          <label className="block text-xs text-slate-600">
+        <div className="mt-3 rounded-xl bg-paper-sunken/60 p-3">
+          <label className="block text-xs text-ink-soft">
             {NOTE_FORMS[note.event].label}
             <textarea
               value={note.text}
               onChange={(e) => setNote({ ...note, text: e.target.value })}
               rows={3}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-800"
+              className="field mt-1"
             />
           </label>
           <div className="mt-2 flex gap-2">
@@ -221,12 +206,36 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
           </div>
         </div>
       )}
-      {error && <p className="mt-3 text-sm text-red-700">Chưa thực hiện được: {error}</p>}
+      {error && <p className="mt-3 text-sm text-rose-ink">Chưa thực hiện được: {error}</p>}
       {can('approve') && (
-        <p className="mt-4 text-xs text-slate-500">
+        <p className="mt-4 text-xs text-ink-muted">
           Duyệt ở đây là duyệt nội dung tư vấn gửi khách hàng, không phải quyết định cấp tín dụng.
         </p>
       )}
     </section>
+  );
+}
+
+/** The O checks in one line; the list opens on its own when any check failed. */
+function CheckSummary({ checks }: { checks: CheckView[] }) {
+  const failed = checks.filter((c) => !c.passed).length;
+  return (
+    <details
+      open={failed > 0}
+      className={`mt-4 rounded-xl px-3 py-2 text-xs ${failed ? BADGE_TONES.danger : 'bg-paper-sunken text-ink-soft'}`}
+    >
+      <summary className="cursor-pointer font-medium">
+        {failed
+          ? `${failed}/${checks.length} kiểm tra không đạt`
+          : `${checks.length}/${checks.length} kiểm tra đầu ra đạt`}
+      </summary>
+      <ul className="mt-2 space-y-1">
+        {checks.map((c) => (
+          <li key={c.rule_id} title={c.detail} className={c.passed ? '' : 'font-medium text-rose-ink'}>
+            {c.passed ? '✓' : '✗'} <span className="font-mono">{c.rule_id}</span> {CHECK_LABELS[c.rule_id] ?? ''}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

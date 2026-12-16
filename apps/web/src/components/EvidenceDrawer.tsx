@@ -16,39 +16,75 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
   if (evidenceId === null) return null;
 
   return (
-    <aside className="fixed top-12 bottom-0 right-0 w-[28rem] overflow-y-auto border-l border-slate-200 bg-white p-6 shadow-xl">
-      <div className="flex items-center justify-between">
-        <h2 className="font-mono text-sm font-semibold">{evidenceId}</h2>
-        <button type="button" onClick={closeEvidence} className="text-slate-500 hover:text-slate-900">
-          Đóng
-        </button>
-      </div>
-      {evidence.data && (
-        <dl className="mt-4 space-y-3 text-sm">
+    <>
+      <button
+        type="button"
+        aria-label="Đóng bằng chứng"
+        onClick={closeEvidence}
+        className="fixed inset-0 z-10 cursor-default bg-ink/10"
+      />
+      <aside className="fixed top-3 right-3 bottom-3 z-20 w-[28rem] overflow-y-auto rounded-card border border-line bg-paper-raised p-6 shadow-float">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <dt className="text-xs text-slate-500">Luật · phiên bản</dt>
-            <dd>
-              {evidence.data.rule_id} · {evidence.data.rule_set_version} · dữ liệu ngày {evidence.data.data_date}
-            </dd>
+            <p className="eyebrow">Bằng chứng của engine</p>
+            <h2 className="mt-1 font-mono text-sm font-semibold">{evidenceId}</h2>
           </div>
-          <div>
-            <dt className="text-xs text-slate-500">Đầu vào</dt>
-            <dd>
-              <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 text-xs">
-                {JSON.stringify(evidence.data.inputs, null, 2)}
+          <button type="button" onClick={closeEvidence} className="icon-btn" aria-label="Đóng" title="Đóng">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            >
+              <path d="m4 4 8 8M12 4l-8 8" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        {evidence.isPending && <p className="mt-6 text-sm text-ink-muted">Đang tải…</p>}
+        {evidence.data && (
+          <>
+            <p className="mt-4 flex flex-wrap gap-2">
+              <span className="chip font-mono">{evidence.data.rule_id}</span>
+              <span className="chip">phiên bản {evidence.data.rule_set_version}</span>
+              <span className="chip">dữ liệu ngày {evidence.data.data_date}</span>
+            </p>
+            <h3 className="section-title mt-6">Đầu vào</h3>
+            <Fields value={evidence.data.inputs} />
+            <h3 className="section-title mt-6">Kết quả</h3>
+            <Fields value={evidence.data.output} />
+          </>
+        )}
+      </aside>
+    </>
+  );
+}
+
+/** A record's top-level fields as rows; nested values stay as the JSON the engine wrote. */
+function Fields({ value }: { value: unknown }) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return (
+      <pre className="mt-3 overflow-x-auto rounded-xl bg-paper-sunken p-3 text-xs">
+        {JSON.stringify(value, null, 2)}
+      </pre>
+    );
+  return (
+    <dl className="mt-3 divide-y divide-line text-sm">
+      {Object.entries(value).map(([key, v]) => (
+        <div key={key} className="py-2">
+          <dt className="font-mono text-[11px] text-ink-muted">{key}</dt>
+          <dd className="mt-0.5 tabular-nums">
+            {v !== null && typeof v === 'object' ? (
+              <pre className="mt-1 overflow-x-auto rounded-xl bg-paper-sunken p-3 text-xs">
+                {JSON.stringify(v, null, 2)}
               </pre>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Kết quả</dt>
-            <dd>
-              <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 text-xs">
-                {JSON.stringify(evidence.data.output, null, 2)}
-              </pre>
-            </dd>
-          </div>
-        </dl>
-      )}
-    </aside>
+            ) : (
+              <span className="font-mono text-xs text-ink">{JSON.stringify(v)}</span>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

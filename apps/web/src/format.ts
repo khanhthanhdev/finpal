@@ -1,6 +1,9 @@
 const vnd = new Intl.NumberFormat('vi-VN');
 
-export const formatVnd = (value: number) => `${vnd.format(value)} ₫`;
+// The figure alone, for layouts that set the ₫ sign apart: 3044578000 -> "3.044.578.000".
+export const formatAmount = (value: number) => vnd.format(value);
+
+export const formatVnd = (value: number) => `${formatAmount(value)} ₫`;
 
 // Short axis labels: 1.250.000.000 -> "1,3 tỷ", 85.000.000 -> "85 tr".
 export function shortVnd(value: number) {
