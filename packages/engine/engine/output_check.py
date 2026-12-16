@@ -113,11 +113,16 @@ def resolve(ledger: Ledger, evidence_id: str, path: str | None) -> Any:
     return value
 
 
+ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+
+
 def _format(value: Any) -> str:
     if isinstance(value, bool):
         return "có" if value else "không"
     if isinstance(value, int):
         return f"{value:,}".replace(",", ".")
+    if isinstance(value, str) and (m := ISO_DATE.fullmatch(value)):
+        return f"{m[3]}/{m[2]}/{m[1]}"  # the ledger keeps ISO dates; readers in Vietnam read dd/mm/yyyy
     return "—" if value is None else str(value)
 
 

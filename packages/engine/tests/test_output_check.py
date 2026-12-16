@@ -60,6 +60,7 @@ def test_an_answer_may_cite_a_scenario_but_a_draft_never_does(sme1091):
 def test_render_fills_figures_from_the_ledger(sme1091):
     text = render(SME1091_TEXT, sme1091.ledger)
     assert "-3.157.704.000" in text and "116.097.452" in text and "AR-SME1091-0061" in text
+    assert "thu ngày 11/02/2027." in text  # an ISO date in the ledger reads as dd/mm/yyyy
     assert "{{" not in text
 
 
