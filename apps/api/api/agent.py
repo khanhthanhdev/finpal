@@ -19,6 +19,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
+import httpx2  # the HTTP library of the openai client
 from engine import CaseResult
 from engine.output_check import ACCOUNT_NUMBER, TAX_CODE, Draft, check_draft
 from engine.workflow import TEMPLATE_WRITER
@@ -216,7 +217,40 @@ def _configured_model(mock: Any = None, mock_name: str = "mock-writer") -> Model
     from pydantic_ai.providers.openai import OpenAIProvider
 
     key = s.llm_api_key.get_secret_value() if s.llm_api_key else None
-    return OpenAIChatModel(s.llm_model, provider=OpenAIProvider(base_url=s.llm_base_url, api_key=key))
+    provider = OpenAIProvider(base_url=s.llm_base_url, api_key=key, http_client=_http_client())
+    return OpenAIChatModel(s.llm_model, provider=provider)
+
+
+class _CompletionLabel(httpx2.AsyncBaseTransport):
+    """Some OpenAI-compatible gateways, such as UnoRouter, label a whole (not streamed) completion
+    "chat.completion.chunk", which the OpenAI client refuses. This relabels it; a stream, sent as
+    text/event-stream, passes through untouched."""
+
+    def __init__(self) -> None:
+        self._inner = httpx2.AsyncHTTPTransport()
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        request.headers["Accept-Encoding"] = "identity"  # so the body can be read and relabelled here
+        response = await self._inner.handle_async_request(request)
+        if "application/json" not in response.headers.get("content-type", ""):
+            return response
+        body = (await response.aread()).replace(b'"object":"chat.completion.chunk"', b'"object":"chat.completion"', 1)
+        headers = [(k, v) for k, v in response.headers.items() if k.lower() != "content-length"]
+        return httpx2.Response(response.status_code, headers=headers, content=body, request=request)
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
+def _http_client() -> httpx2.AsyncClient:
+    """A client for one model, kept apart from every other: run_sync (POST /ask, drafts) and the
+    streamed answer run on different event loops, and a connection pooled on one fails on another.
+    No connection outlives its response, so a client dropped after its run holds none open."""
+    return httpx2.AsyncClient(
+        transport=_CompletionLabel(),
+        timeout=httpx2.Timeout(600, connect=5),
+        limits=httpx2.Limits(max_keepalive_connections=0),
+    )
 
 
 # --- Template: deterministic text from the same brief a real model gets. The mock model writes it
