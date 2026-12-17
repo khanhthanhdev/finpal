@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ROLE_LABELS, STATE_LABELS } from '../format';
+import { useUi } from '../store';
 import { STATE_DOTS, STATE_ORDER } from '../tokens';
 
 // A vertical sidebar in the manner of Research and Distill: no fill of its own, a hairline to the right, the
@@ -10,6 +11,17 @@ import { STATE_DOTS, STATE_ORDER } from '../tokens';
 const NAV_ITEM =
   'flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-soft transition-colors hover:bg-sand';
 const NAV_ACTIVE = { className: 'bg-sand font-medium text-ink' };
+const RAIL_ITEM = 'grid h-9 w-9 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-sand';
+
+/** A panel outline with the side that opens or closes shaded: the sidebar's and the AI column's toggle. */
+export function PanelIcon({ side }: { side: 'left' | 'right' }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <rect x="2" y="2.5" width="12" height="11" rx="2" />
+      <path d={side === 'left' ? 'M6 2.5v11' : 'M10 2.5v11'} />
+    </svg>
+  );
+}
 
 export function AppLayout({ me }: { me: DemoUser }) {
   const queryClient = useQueryClient();
@@ -22,14 +34,36 @@ export function AppLayout({ me }: { me: DemoUser }) {
     },
   });
 
+  const folded = !useUi((s) => s.sidebarOpen);
+  const toggleSidebar = useUi((s) => s.toggleSidebar);
+  // Below lg the sidebar stacks on top of the page and never folds; from lg it folds to a 3.5rem rail of icons.
+  const wide = folded ? 'lg:hidden' : '';
+  const rail = folded ? 'hidden lg:flex' : 'hidden';
+  const toggleLabel = folded ? 'Mở thanh bên' : 'Thu gọn thanh bên';
+
   return (
-    <div className="min-h-screen bg-paper-sunken lg:pl-64">
-      <aside className="flex flex-col border-b border-line bg-paper px-3 py-4 lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 lg:border-r lg:border-b-0">
-        <Link to="/" className="flex items-center gap-2.5 px-2.5">
-          <Logo />
-          <span className="text-sm font-semibold tracking-tight">Tư vấn vốn lưu động</span>
-        </Link>
-        <nav className="mt-6 min-h-0 lg:flex-1 lg:scroll-quiet">
+    <div className={`min-h-screen bg-paper-sunken ${folded ? 'lg:pl-14' : 'lg:pl-56'}`}>
+      <aside
+        className={`flex flex-col border-b border-line bg-paper px-3 pb-4 lg:fixed lg:inset-y-0 lg:left-0 lg:border-r lg:border-b-0 ${folded ? 'lg:w-14 lg:px-2' : 'lg:w-56'}`}
+      >
+        {/* As tall as the case header, so the brand and the case name sit on one line across the page. */}
+        <div className="flex h-14 shrink-0 items-center gap-1 lg:justify-center">
+          <Link to="/" className={`flex min-w-0 flex-1 items-center gap-2.5 px-2.5 ${wide}`}>
+            <Logo />
+            <span className="truncate text-sm font-semibold tracking-tight">Tư vấn vốn lưu động</span>
+          </Link>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title={toggleLabel}
+            aria-label={toggleLabel}
+            aria-expanded={!folded}
+            className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-sand hover:text-ink lg:grid"
+          >
+            <PanelIcon side="left" />
+          </button>
+        </div>
+        <nav className={`mt-2 min-h-0 lg:flex-1 lg:scroll-quiet ${wide}`}>
           {me.role === 'khach_hang' && me.sme_id ? (
             <Link to="/cases/$smeId" params={{ smeId: me.sme_id }} className={NAV_ITEM} activeProps={NAV_ACTIVE}>
               <FolderIcon />
@@ -39,11 +73,43 @@ export function AppLayout({ me }: { me: DemoUser }) {
             <CasesNav />
           )}
         </nav>
-        <div className="mt-4 flex items-center gap-2.5 border-t border-line px-2.5 pt-4">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sand text-xs font-medium text-ink-soft">
+        {/* The folded rail keeps the one destination, as an icon. */}
+        <nav className={`mt-2 flex-1 flex-col items-center ${rail}`}>
+          {me.role === 'khach_hang' && me.sme_id ? (
+            <Link
+              to="/cases/$smeId"
+              params={{ smeId: me.sme_id }}
+              className={RAIL_ITEM}
+              activeProps={NAV_ACTIVE}
+              title="Hồ sơ của tôi"
+              aria-label="Hồ sơ của tôi"
+            >
+              <FolderIcon />
+            </Link>
+          ) : (
+            <Link
+              to="/cases"
+              search={{ q: '' }}
+              className={RAIL_ITEM}
+              activeProps={NAV_ACTIVE}
+              activeOptions={{ exact: true, includeSearch: false }}
+              title="Hồ sơ"
+              aria-label="Hồ sơ"
+            >
+              <FolderIcon />
+            </Link>
+          )}
+        </nav>
+        <div
+          className={`mt-4 flex items-center gap-2.5 border-t border-line px-2.5 pt-4 ${folded ? 'lg:flex-col lg:px-0' : ''}`}
+        >
+          <span
+            title={`${me.name} · ${ROLE_LABELS[me.role]}`}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sand text-xs font-medium text-ink-soft"
+          >
             {me.name.slice(0, 1)}
           </span>
-          <span className="min-w-0 flex-1">
+          <span className={`min-w-0 flex-1 ${wide}`}>
             <span className="block truncate text-sm font-medium">{me.name}</span>
             <span className="block truncate text-xs text-ink-muted">{ROLE_LABELS[me.role]}</span>
           </span>
@@ -116,7 +182,7 @@ function CasesNav() {
           activeOptions={{ exact: true, includeSearch: false }}
         >
           <FolderIcon />
-          Hồ sơ khách hàng
+          <span className="truncate">Hồ sơ</span>
         </Link>
         <button
           type="button"
@@ -124,7 +190,7 @@ function CasesNav() {
           aria-expanded={open}
           aria-controls="recent-cases"
           aria-label={open ? 'Thu gọn hồ sơ đã xử lý' : 'Mở hồ sơ đã xử lý'}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-faint transition-colors hover:bg-sand hover:text-ink"
+          className="grid h-7 w-6 shrink-0 place-items-center rounded-lg text-ink-faint transition-colors hover:bg-sand hover:text-ink"
         >
           <svg
             aria-hidden="true"

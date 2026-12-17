@@ -34,7 +34,12 @@ function Ev({ id, children, className = '' }: { id: string | undefined; children
       type="button"
       title={id}
       onClick={() => open(id)}
-      className={`underline decoration-ink-faint decoration-dotted underline-offset-4 hover:decoration-ink ${className}`}
+      // A chip passes no-underline: it is already visibly clickable, and a second line under it is noise.
+      className={
+        className.includes('no-underline')
+          ? className
+          : `underline decoration-ink-faint decoration-dotted underline-offset-4 hover:decoration-ink ${className}`
+      }
     >
       {children}
     </button>
@@ -89,8 +94,13 @@ function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
           <span className="text-ink-muted">Không có cờ rủi ro</span>
         ) : (
           offer.risk_flags.map((flag) => (
-            <Ev key={flag} id={offer.evidence.P10} className="no-underline">
-              <Badge tone={RISK_FLAG_TONES[flag] ?? 'neutral'}>{RISK_FLAG_LABELS[flag] ?? flag}</Badge>
+            <Ev
+              key={flag}
+              id={offer.evidence.P10}
+              className="no-underline inline-flex items-center gap-1.5 text-ink-soft hover:text-ink"
+            >
+              <span className={`dot ${DOT_TONES[RISK_FLAG_TONES[flag] ?? 'neutral']}`} />
+              {RISK_FLAG_LABELS[flag] ?? flag}
             </Ev>
           ))
         )}
@@ -135,7 +145,7 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
         {OUTCOME_LABELS[decision.outcome] ?? decision.outcome}
       </h2>
       {chosen && (
-        <div className="mt-4 grid gap-3 rounded-xl border border-line bg-paper-sunken px-4 py-3 text-sm sm:grid-cols-3">
+        <div className="mt-5 grid gap-4 border-t border-line pt-4 text-sm sm:grid-cols-3">
           <div className="min-w-0">
             <p className={EYEBROW}>Phương án đề xuất</p>
             <p className="mt-1 font-medium text-ink">
@@ -192,9 +202,10 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
 function OfferTable({ offers }: { offers: OfferView[] }) {
   const th = `px-3 py-2.5 align-bottom ${EYEBROW}`;
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
-      <table className="w-full text-[13px] tabular-nums">
-        <thead className="border-b border-line bg-paper-sunken/70 text-left">
+    // Edge to edge in the tab card, so the rows' dividers are the only lines: no frame inside the frame.
+    <div className="-mx-5 overflow-x-auto border-b border-line sm:-mx-6">
+      <table className="w-full text-[13px] tabular-nums [&_td:first-child]:pl-5 sm:[&_td:first-child]:pl-6 [&_th:first-child]:pl-5 sm:[&_th:first-child]:pl-6 [&_td:last-child]:pr-5 sm:[&_td:last-child]:pr-6 [&_th:last-child]:pr-5 sm:[&_th:last-child]:pr-6">
+        <thead className="border-b border-line text-left">
           <tr>
             <th className={th}>#</th>
             <th className={th}>Sản phẩm</th>
@@ -216,7 +227,7 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
                   <span title={TIER_LABELS[o.tier]}>Lớp {o.tier}</span>
                 </Ev>
               </td>
-              <td className="min-w-40 px-3 pt-3 pb-1.5">
+              <td className="min-w-36 px-3 pt-3 pb-1.5">
                 <p className="flex flex-wrap items-center gap-1.5">
                   <span className="font-mono text-xs font-medium">{o.product_id}</span>
                   {o.chosen && <Badge tone="info">Đề xuất</Badge>}
@@ -261,7 +272,7 @@ function OfferTable({ offers }: { offers: OfferView[] }) {
                 </p>
                 <p className="whitespace-nowrap text-xs text-ink-muted">tối đa {o.max_tenor_days}</p>
               </td>
-              <td className="min-w-36 px-3 pt-3 pb-1.5">
+              <td className="min-w-32 px-3 pt-3 pb-1.5">
                 <p>{COLLATERAL_LABELS[o.collateral] ?? o.collateral}</p>
                 <p className="mt-1 text-xs text-ink-muted">
                   {o.repayment_source ? (
@@ -289,7 +300,7 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
   const blocking = alt.blocking_rules ?? [];
   const gap = alt.cost_gap ?? 0;
   return (
-    <div className="rounded-xl border border-line bg-paper-sunken p-4 text-sm tabular-nums">
+    <div className="border-t border-line pt-5 text-sm tabular-nums">
       <p className={EYEBROW}>
         Phương án VPBank gần nhất ·{' '}
         <Ev id={alt.evidence_id} className="font-mono">
@@ -337,7 +348,7 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
 
 function BlockedProducts({ products }: { products: ProductView[] }) {
   return (
-    <details className="rounded-xl border border-line p-4 text-xs">
+    <details className="border-t border-line pt-5 text-xs">
       <summary className="cursor-pointer text-sm font-medium">Sản phẩm chưa đủ điều kiện ({products.length})</summary>
       <ul className="mt-3 divide-y divide-line">
         {products.map((p) => (
@@ -377,9 +388,9 @@ export function ActionList({ actions }: { actions: ActionView[] }) {
   if (actions.length === 0)
     return <p className="text-sm text-ink-muted">Engine không nêu hành động phi tín dụng nào cho hồ sơ này.</p>;
   return (
-    <ul className="space-y-3">
+    <ul className="divide-y divide-line">
       {actions.map((a) => (
-        <li key={a.rule_id} className="rounded-xl border border-line bg-paper p-5 text-sm tabular-nums">
+        <li key={a.rule_id} className="py-5 text-sm tabular-nums first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-medium text-ink">{ACTION_TITLES[a.rule_id] ?? a.rule_id}</p>
             <Ev id={a.evidence_id} className="chip font-mono text-[11px] no-underline hover:bg-sand-strong">
@@ -388,7 +399,7 @@ export function ActionList({ actions }: { actions: ActionView[] }) {
           </div>
           {a.document ? (
             <>
-              <dl className="mt-3 grid gap-3 rounded-xl border border-line bg-paper-sunken px-4 py-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              <dl className="mt-3 grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <dt className={EYEBROW}>Chứng từ · Đối tác</dt>
                   <dd className="mt-1 text-sm text-ink">
@@ -434,16 +445,16 @@ export function DocumentList({ documents }: { documents: DocumentView[] }) {
   const missingCount = documents.length - availableCount;
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper-sunken px-4 py-2.5 text-xs">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="font-medium text-ink-soft">Tổng hợp hồ sơ pháp lý & tài chính ({documents.length})</span>
         <div className="flex items-center gap-2">
           <Badge tone="ok">Có sẵn {availableCount}</Badge>
           {missingCount > 0 && <Badge tone="warn">Còn thiếu {missingCount}</Badge>}
         </div>
       </div>
-      <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+      <ul className="divide-y divide-line border-y border-line text-sm">
         {documents.map((d) => (
-          <li key={d.code} className="flex items-center justify-between gap-4 px-4 py-2.5">
+          <li key={d.code} className="flex items-center justify-between gap-4 py-2.5">
             <span className="text-ink-soft">{d.name}</span>
             <Badge tone={d.available ? 'ok' : 'warn'}>{d.available ? 'Có sẵn' : 'Còn thiếu'}</Badge>
           </li>

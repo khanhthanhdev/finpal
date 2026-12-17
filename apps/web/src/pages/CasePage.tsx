@@ -22,6 +22,7 @@ import { ReviewPanel } from '../components/ReviewPanel';
 import { formatAmount, formatDate, formatVnd, STATE_LABELS, shortVnd } from '../format';
 import { useUi } from '../store';
 import { BADGE_TONES, CHART_COLORS, STATE_DOTS, STATE_TONES } from '../tokens';
+import { PanelIcon } from './AppLayout';
 
 type Tab = 'cash' | 'offers' | 'actions' | 'documents' | 'audit';
 
@@ -49,63 +50,65 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const computed = Boolean(cash && evaluation);
   const stateTone = STATE_TONES[state] ?? 'neutral';
 
+  const staff = me.role !== 'khach_hang';
+  const meta = [
+    summary.loai_hinh,
+    summary.nganh,
+    `Chi trọng yếu ${summary.ngay_chi_trong_yeu ? formatDate(summary.ngay_chi_trong_yeu) : 'không có'}`,
+  ].join(' · ');
+
+  // One row, 3.5rem tall from xl, pinned while the page scrolls; the AI column sticks just below it.
+  // Narrower screens wrap it into a second line.
   const subHeader = (
-    <header className="border-b border-line bg-paper">
-      <div className="px-4 py-4 sm:px-6 lg:px-8">
-        {me.role !== 'khach_hang' && (
-          <nav className="flex items-center gap-2 text-xs text-ink-muted">
-            <Link to="/cases" search={{ q: '' }} className="hover:text-ink">
-              Hồ sơ khách hàng
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="font-mono text-ink">{summary.sme_id}</span>
-          </nav>
-        )}
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="display truncate text-2xl sm:text-[1.65rem]">{summary.ten_doanh_nghiep}</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-ink-muted">
-              <span>{summary.sme_id}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-sans">{summary.loai_hinh}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-sans">{summary.nganh}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-sans">
-                Ngày chi trọng yếu:{' '}
-                <span className="font-mono">
-                  {summary.ngay_chi_trong_yeu ? formatDate(summary.ngay_chi_trong_yeu) : 'không có'}
-                </span>
+    <header className="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:px-8 xl:h-[calc(3.5rem-1px)] xl:flex-nowrap xl:py-0">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 lg:flex-nowrap">
+          {staff && (
+            <>
+              <Link to="/cases" search={{ q: '' }} className="shrink-0 text-sm text-ink-muted hover:text-ink">
+                Hồ sơ
+              </Link>
+              <span aria-hidden="true" className="text-ink-faint">
+                /
               </span>
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {me.role === 'khach_hang' ? (
-              // Customers see two plain states, not the internal workflow.
-              <span className={`chip ${BADGE_TONES[state === 'da_duyet' ? 'ok' : 'warn']}`}>
-                <span className={`dot ${state === 'da_duyet' ? 'bg-mint-ink' : 'bg-butter-ink'}`} />
-                {state === 'da_duyet' ? 'Đã có khuyến nghị' : 'Đang xử lý'}
+            </>
+          )}
+          {/* The name keeps its width up to 32rem; the details beside it give way first. */}
+          <h1 className="display min-w-0 truncate text-lg lg:max-w-lg lg:shrink-0" title={summary.ten_doanh_nghiep}>
+            {summary.ten_doanh_nghiep}
+          </h1>
+          <span className="chip shrink-0 font-mono text-[11px]">{summary.sme_id}</span>
+          <p className="min-w-0 basis-full truncate text-xs text-ink-muted lg:basis-auto" title={meta}>
+            {meta}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {staff ? (
+            <>
+              <span className="chip">{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</span>
+              <span className={`chip ${BADGE_TONES[stateTone]}`}>
+                <span className={`dot ${STATE_DOTS[state] ?? 'bg-ink-faint'}`} />
+                {STATE_LABELS[state] ?? state}
               </span>
-            ) : (
-              <>
-                <span className="chip">{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</span>
-                <span className={`chip ${BADGE_TONES[stateTone]}`}>
-                  <span className={`dot ${STATE_DOTS[state] ?? 'bg-ink-faint'}`} />
-                  {STATE_LABELS[state] ?? state}
-                </span>
-              </>
-            )}
-            {me.role !== 'khach_hang' && computed && (
-              <button
-                type="button"
-                onClick={() => setAiOpen((v) => !v)}
-                className="btn btn-secondary hidden py-1 text-xs xl:inline-flex"
-              >
-                <SparkIcon />
-                {aiOpen ? 'Ẩn Trợ lý AI' : 'Mở Trợ lý AI'}
-              </button>
-            )}
-          </div>
+            </>
+          ) : (
+            // Customers see two plain states, not the internal workflow.
+            <span className={`chip ${BADGE_TONES[state === 'da_duyet' ? 'ok' : 'warn']}`}>
+              <span className={`dot ${state === 'da_duyet' ? 'bg-mint-ink' : 'bg-butter-ink'}`} />
+              {state === 'da_duyet' ? 'Đã có khuyến nghị' : 'Đang xử lý'}
+            </span>
+          )}
+          {/* The column closes from its own header; this brings it back. */}
+          {staff && computed && !aiOpen && (
+            <button
+              type="button"
+              onClick={() => setAiOpen(true)}
+              className="btn btn-secondary hidden py-1 text-xs xl:inline-flex"
+            >
+              <SparkIcon />
+              Mở Trợ lý AI
+            </button>
+          )}
         </div>
       </div>
     </header>
@@ -181,39 +184,50 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
         </div>
 
         {splitActive && (
-          <aside className="flex flex-col border-t border-line bg-paper xl:sticky xl:top-0 xl:h-screen xl:border-t-0 xl:border-l">
+          <aside className="flex flex-col border-t border-line bg-paper xl:sticky xl:top-14 xl:h-[calc(100vh-3.5rem)] xl:border-t-0 xl:border-l">
             <div className="shrink-0 border-b border-line px-5 py-3.5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <SparkIcon />
                   Trợ lý AI
                 </h2>
-                {canAsk && (
-                  <div role="tablist" className="segmented">
-                    {(
-                      [
-                        ['draft', 'Bản nháp'],
-                        ['ask', 'Hỏi đáp'],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        role="tab"
-                        aria-selected={ai === id}
-                        onClick={() => setAiTab(id)}
-                        className="segment flex items-center gap-1.5 py-1 text-xs"
-                      >
-                        <span>{label}</span>
-                        {id === 'ask' && conversation.length > 0 && (
-                          <span className="rounded-full bg-sand-strong px-1.5 py-0.2 font-mono text-[10px] text-ink-soft">
-                            {conversation.length}
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {canAsk && (
+                    <div role="tablist" className="segmented">
+                      {(
+                        [
+                          ['draft', 'Bản nháp'],
+                          ['ask', 'Hỏi đáp'],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="tab"
+                          aria-selected={ai === id}
+                          onClick={() => setAiTab(id)}
+                          className="segment flex items-center gap-1.5 py-1 text-xs"
+                        >
+                          <span>{label}</span>
+                          {id === 'ask' && conversation.length > 0 && (
+                            <span className="rounded-full bg-sand-strong px-1.5 py-0.2 font-mono text-[10px] text-ink-soft">
+                              {conversation.length}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAiOpen(false)}
+                    title="Đóng Trợ lý AI"
+                    aria-label="Đóng Trợ lý AI"
+                    className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-sand hover:text-ink xl:grid"
+                  >
+                    <PanelIcon side="right" />
+                  </button>
+                </div>
               </div>
               <p className="mt-1 text-xs text-ink-muted">
                 Chỉ diễn giải kết quả của engine · RM duyệt trước khi khách hàng thấy.
@@ -499,12 +513,12 @@ function NegativeStretches({ cash }: { cash: CashView }) {
           {cash.evidence.C02} ↗
         </button>
       </div>
-      <ul className="mt-3 divide-y divide-line rounded-xl border border-line text-sm">
+      <ul className="mt-3 divide-y divide-line border-y border-line text-sm">
         {cash.negative_stretches.map((s) => {
           const from = weekOf(s.from_week);
           const to = weekOf(s.to_week);
           return (
-            <li key={s.from_week} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2.5">
+            <li key={s.from_week} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
               <span className="tabular-nums text-ink">
                 Từ tuần {s.from_week}
                 {from && ` (${formatDate(from.start)})`} đến{' '}

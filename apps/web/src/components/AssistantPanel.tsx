@@ -45,7 +45,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 px-5 py-4 xl:scroll-quiet">
-        <div className="rounded-xl border border-line bg-paper-sunken px-3.5 py-2.5">
+        <div>
           <h3 className="text-xs font-semibold text-ink">Hỏi đáp về kết quả</h3>
           <p className="mt-0.5 text-[11px] leading-relaxed text-ink-muted">
             Mọi con số mở được bằng chứng. Câu trả lời không phải quyết định cấp tín dụng, và chỉ RM thấy cuộc hỏi đáp
@@ -70,9 +70,9 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             </div>
           </div>
         ) : (
-          <ol className="mt-5 space-y-5">
+          <ol className="mt-5 divide-y divide-line">
             {conversation.map((a) => (
-              <li key={a.seq} className="space-y-2.5">
+              <li key={a.seq} className="space-y-2.5 py-5 first:pt-0 last:pb-0">
                 <div className="flex flex-col items-end">
                   <p className="max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-sand px-3.5 py-2.5 text-sm text-ink">
                     {a.question}
@@ -146,7 +146,7 @@ function Answer({ answer }: { answer: AnswerView }) {
   const open = useUi((s) => s.openEvidence);
   const failed = answer.checks.filter((c) => !c.passed);
   return (
-    <div className="card px-4 py-3">
+    <div>
       {answer.passed ? (
         <p className="whitespace-pre-line text-sm leading-7 text-ink-soft">
           {answer.segments.map((s, i) => {
@@ -217,7 +217,7 @@ function ScenarioCard({ scenario: s }: { scenario: ScenarioView }) {
     s.discount_annual_pct != null && `chiết khấu ${s.discount_annual_pct}%/năm`,
   ].filter(Boolean);
   return (
-    <div className="mt-3 rounded-xl border border-line bg-paper-sunken p-3 text-sm text-ink">
+    <div className="mt-3 border-t border-line pt-3 text-sm text-ink">
       <p className="text-xs font-medium text-ink-muted">Kịch bản giả định — chỉ để RM tham khảo, không đổi kết luận</p>
       <p className="mt-1">
         <span className="font-mono text-xs">{s.rule_id}</span> {SCENARIO_RULES[s.rule_id] ?? ''} ·{' '}
