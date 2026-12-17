@@ -78,6 +78,21 @@ def test_render_fills_figures_from_the_ledger(sme1091):
     assert "{{" not in text
 
 
+def test_a_figure_recorded_only_as_an_input_is_cited_by_its_key_and_rates_read_as_percent(store, sme1091):
+    p04 = f"EV-SME1091-P04-{FACT}"
+    text = f"Lãi suất năm {{{{{p04}.rate}}}}, phí {{{{{p04}.financing_products.phi_khoan_vay_pct}}}}."
+    assert {c.rule_id for c in check_answer(text, sme1091) if not c.passed} == set()
+    # The ledger keeps 0.1370 and 0.004; the cost stays a sum of money.
+    assert render(text, sme1091.ledger) == "Lãi suất năm 13,7%, phí 0,4%."
+    assert render(f"{{{{{p04}}}}}", sme1091.ledger) == "116.097.452"
+    mb = "EV-SME0009-P04-P-MB-WC"
+    both = f"{{{{EV-SME0009-P03-P-MB-WC}}}} {{{{{mb}.rate}}}} {{{{{mb}.financing_products.phi_khoan_vay_pct}}}}"
+    assert render(both, evaluate_case(store, "SME0009").ledger) == "10,36% 10,36% 0,8%"
+    for key in ("phi_khoan_vay_pct", "financing_products.lai_suat", "rate.value"):
+        bad = text.replace("financing_products.phi_khoan_vay_pct", key)
+        assert "O01" in {c.rule_id for c in check_answer(bad, sme1091) if not c.passed}, key
+
+
 @pytest.mark.parametrize(
     "change, expected",
     [

@@ -85,7 +85,9 @@ class TextPiece(BaseModel):
 class EvidenceRef(BaseModel):
     evidence_id: str = Field(description="Mã bằng chứng, ví dụ EV-SME0000-C04.")
     field: str | None = Field(
-        None, description="Trường trong đầu ra của bằng chứng, ví dụ need; bỏ trống khi đầu ra là một giá trị đơn."
+        None,
+        description="Trường trong đầu ra của bằng chứng, ví dụ need; hoặc khóa đầu vào ghi đúng như bằng chứng, "
+        "ví dụ financing_products.phi_khoan_vay_pct; bỏ trống khi đầu ra là một giá trị đơn.",
     )
 
 

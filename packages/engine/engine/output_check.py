@@ -11,6 +11,7 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any
 
 from .evidence import Ledger
@@ -106,11 +107,25 @@ class CheckResult:
 
 
 def resolve(ledger: Ledger, evidence_id: str, path: str | None) -> Any:
-    """The value a placeholder stands for: the evidence output, or a field inside it."""
-    value = ledger[evidence_id].output
+    """The value a placeholder stands for: the evidence output, or a field inside it. A field the
+    output lacks may name an input instead, by its key as recorded (P04's `rate`, or
+    `financing_products.phi_khoan_vay_pct`), or a field inside one."""
+    record = ledger[evidence_id]
+    try:
+        return _field(record.output, path)
+    except KeyError:
+        if path in record.inputs:
+            return record.inputs[path]
+        try:
+            return _field(record.inputs, path)
+        except KeyError:
+            raise KeyError(f"{evidence_id}.{path}") from None
+
+
+def _field(value: Any, path: str | None) -> Any:
     for key in path.split(".") if path else ():
         if not isinstance(value, dict) or key not in value:
-            raise KeyError(f"{evidence_id}.{path}")
+            raise KeyError(path)
         value = value[key]
     return value
 
@@ -128,9 +143,34 @@ def _format(value: Any) -> str:
     return "—" if value is None else str(value)
 
 
+# Rates the ledger keeps as fractions ("0.1370") and people read as percent ("13,7%"), by rule and
+# field (None for the whole output).
+RATES = {
+    ("P03", None),
+    ("P03", "financing_products.lai_suat_nam_toi_thieu"),
+    ("P03", "financing_products.lai_suat_nam_toi_da"),
+    ("P03", "working_capital_cases.lai_suat_han_muc_hien_huu"),
+    ("P04", "rate"),
+    ("P04", "financing_products.phi_khoan_vay_pct"),
+}
+
+
+def _percent(value: Any) -> str:
+    """As the web app's formatPct: at most two decimals, no trailing zeros, a decimal comma."""
+    pct = (Decimal(str(value)) * 100).quantize(Decimal("0.01"), ROUND_HALF_UP).normalize()
+    return f"{pct:f}".replace(".", ",") + "%"
+
+
 def render(text: str, ledger: Ledger) -> str:
     """Fills each placeholder with its value. Call only on drafts that passed O01."""
-    return PLACEHOLDER.sub(lambda m: _format(resolve(ledger, m.group(1), m.group(2))), text)
+
+    def fill(m: re.Match[str]) -> str:
+        value = resolve(ledger, m.group(1), m.group(2))
+        if (ledger[m.group(1)].rule_id, m.group(2)) in RATES:
+            return _percent(value)
+        return _format(value)
+
+    return PLACEHOLDER.sub(fill, text)
 
 
 def _documents(ledgers: Sequence[Ledger]) -> set[str]:
