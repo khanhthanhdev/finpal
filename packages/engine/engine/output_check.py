@@ -20,8 +20,10 @@ if TYPE_CHECKING:
 
 PLACEHOLDER = re.compile(r"\{\{\s*(EV-[A-Za-z0-9-]+)(?:\.([A-Za-z_][A-Za-z0-9_.]*))?\s*\}\}")
 PRODUCT_ID = re.compile(r"\bP-[A-Z]+(?:-[A-Z]+)*\b")
-RULE_ID = re.compile(r"\b[CEPDOV]\d{2}[a-c]?\b")
+RULE_ID = re.compile(r"\b[CEPNDOV]\d{2}[a-c]?\b")
 CASE_ID = re.compile(r"\bSME\d{4}\b")
+# A document of the case, such as AR-SME0002-0061 (a receivable) or NCC-SME0001-01 (a supplier).
+DOCUMENT_ID = re.compile(r"\b[A-Z]{2,3}-SME\d{4}-\d+\b")
 TAX_CODE = re.compile(r"\bSYN\d+\b")
 ACCOUNT_NUMBER = re.compile(r"\b880\d{4,}\b")
 DIGITS = re.compile(r"\S*\d\S*")
@@ -131,11 +133,34 @@ def render(text: str, ledger: Ledger) -> str:
     return PLACEHOLDER.sub(lambda m: _format(resolve(ledger, m.group(1), m.group(2))), text)
 
 
-def _o01(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = ()) -> CheckResult:
+def _documents(ledgers: Sequence[Ledger]) -> set[str]:
+    """The document ids the evidence names, in its inputs or its outputs."""
+    found: set[str] = set()
+
+    def walk(v: Any) -> None:
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                walk(x)
+        elif isinstance(v, str):
+            found.update(DOCUMENT_ID.findall(v))
+
+    for ledger in ledgers:
+        for e in ledger.records():
+            walk(e.inputs)
+            walk(e.output)
+    return found
+
+
+def _o01(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = (), *, documents: bool = False) -> CheckResult:
     """Every figure is a placeholder that resolves to a scalar in this case's ledger.
 
     Only an assistant answer passes scenarios: the ledgers of the RM's what-if scenarios, which it
-    may cite too. A draft never does.
+    may cite too. A draft never does. An answer may also name a document of the case as it is
+    (documents=True), when the evidence names that document; a draft, which the customer reads,
+    gives document ids as placeholders.
     """
     bad = []
     for m in PLACEHOLDER.finditer(draft.text):
@@ -148,6 +173,10 @@ def _o01(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = ()) -> Check
         if isinstance(value, (dict, list, tuple)):
             bad.append(m.group(0))
     stripped = PLACEHOLDER.sub(" ", draft.text)
+    if documents:
+        known = _documents((r.ledger, *scenarios))
+        # Before the case id goes, which would leave the document's digits behind ("AR- -0061").
+        stripped = DOCUMENT_ID.sub(lambda m: " " if m.group(0) in known else m.group(0), stripped)
     for pattern in (PRODUCT_ID, RULE_ID):
         stripped = pattern.sub(" ", stripped)
     stripped = re.sub(rf"\b{r.data.case_id}\b", " ", stripped)
@@ -265,7 +294,11 @@ ANSWER_RULES = (_o01, _o04, _o06, _o08)
 
 
 def check_answer(text: str, result: CaseResult, scenarios: Sequence[Ledger] = ()) -> list[CheckResult]:
-    """The answer rules; O01 also resolves placeholders in the scenario ledgers given."""
+    """The answer rules; O01 also resolves placeholders in the scenario ledgers given, and lets the
+    answer name the case's documents as they are."""
     d = result.decision
     answer = Draft(d.outcome, d.chosen.product_id if d.chosen else None, text)
-    return [rule(answer, result, scenarios) if rule is _o01 else rule(answer, result) for rule in ANSWER_RULES]
+    return [
+        rule(answer, result, scenarios, documents=True) if rule is _o01 else rule(answer, result)
+        for rule in ANSWER_RULES
+    ]

@@ -57,6 +57,20 @@ def test_an_answer_may_cite_a_scenario_but_a_draft_never_does(sme1091):
     assert not next(c for c in check_answer(sentence, sme1091) if c.rule_id == "O01").passed
 
 
+def test_an_answer_may_name_the_cases_documents_and_any_rule_but_a_draft_names_documents_by_placeholder(sme1091):
+    def answer_fails(text):
+        return {c.rule_id for c in check_answer(text, sme1091) if not c.passed}
+
+    named = "Theo N02, người mua có thể trả sớm hóa đơn AR-SME1091-0061."
+    assert answer_fails(named) == set()
+    # A document the evidence never names is an untraced figure, and another customer's is masked data too.
+    assert answer_fails("Hóa đơn AR-SME1091-9999 trả sớm được.") == {"O01"}
+    assert answer_fails("Hóa đơn AR-SME0002-0061 trả sớm được.") == {"O01", "O06"}
+    # A draft, which the customer reads, may name a rule N.. but gives its documents as placeholders.
+    assert failed(replace(SME1091_DRAFT, text=SME1091_TEXT + " Xem thêm N02."), sme1091) == set()
+    assert failed(replace(SME1091_DRAFT, text=SME1091_TEXT + " " + named), sme1091) == {"O01"}
+
+
 def test_render_fills_figures_from_the_ledger(sme1091):
     text = render(SME1091_TEXT, sme1091.ledger)
     assert "-3.157.704.000" in text and "116.097.452" in text and "AR-SME1091-0061" in text
