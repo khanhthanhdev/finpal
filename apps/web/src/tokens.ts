@@ -43,6 +43,12 @@ export const OUTCOME_TONES: Record<string, SemanticTone> = {
   chua_du_nguon_tin_dung: 'warn',
 };
 
+export const OPINION_TONES: Record<string, SemanticTone> = {
+  dong_y: 'ok',
+  luu_y: 'warn',
+  khong_dong_y: 'danger',
+};
+
 // Workflow states in the order the RM should look at them: the one waiting on the RM first, finished ones last.
 export const STATE_ORDER = ['cho_duyet', 'da_soan', 'da_tinh', 'da_dong_y', 'moi_tao', 'da_duyet', 'da_dong'] as const;
 

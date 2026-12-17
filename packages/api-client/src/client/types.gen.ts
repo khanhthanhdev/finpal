@@ -200,6 +200,10 @@ export type CaseDetail = {
    * Conversation
    */
   conversation: Array<AnswerView>;
+  /**
+   * Opinions
+   */
+  opinions: Array<OpinionView>;
 };
 
 /**
@@ -699,6 +703,52 @@ export type OfferView = {
   evidence: {
     [key: string]: string;
   };
+};
+
+/**
+ * Opinion
+ */
+export type Opinion = {
+  /**
+   * Stance
+   */
+  stance: string;
+  /**
+   * Note
+   */
+  note?: string;
+};
+
+/**
+ * OpinionView
+ *
+ * One appraiser opinion, as the record_opinion event logged it.
+ */
+export type OpinionView = {
+  /**
+   * Seq
+   */
+  seq: number;
+  /**
+   * By
+   */
+  by: string;
+  /**
+   * By Name
+   */
+  by_name: string;
+  /**
+   * Recorded At
+   */
+  recorded_at: string;
+  /**
+   * Stance
+   */
+  stance: string;
+  /**
+   * Note
+   */
+  note: string;
 };
 
 /**
@@ -1363,6 +1413,36 @@ export type ReopenCaseResponses = {
 };
 
 export type ReopenCaseResponse = ReopenCaseResponses[keyof ReopenCaseResponses];
+
+export type RecordOpinionData = {
+  body: Opinion;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/opinion';
+};
+
+export type RecordOpinionErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RecordOpinionError = RecordOpinionErrors[keyof RecordOpinionErrors];
+
+export type RecordOpinionResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type RecordOpinionResponse = RecordOpinionResponses[keyof RecordOpinionResponses];
 
 export type AskAssistantData = {
   body: Question;

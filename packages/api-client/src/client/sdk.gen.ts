@@ -4,8 +4,8 @@ import * as v from 'valibot';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, AskAssistantData, AskAssistantErrors, AskAssistantResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, GetSignInOptionsData, GetSignInOptionsResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, ListRecentCasesData, ListRecentCasesResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vAskAssistantBody, vAskAssistantPath, vAskAssistantResponse, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vGetSignInOptionsResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vListRecentCasesResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
+import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, AskAssistantData, AskAssistantErrors, AskAssistantResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, GetSignInOptionsData, GetSignInOptionsResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, ListRecentCasesData, ListRecentCasesResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RecordOpinionData, RecordOpinionErrors, RecordOpinionResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
+import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vAskAssistantBody, vAskAssistantPath, vAskAssistantResponse, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vGetSignInOptionsResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vListRecentCasesResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRecordOpinionBody, vRecordOpinionPath, vRecordOpinionResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -251,6 +251,27 @@ export const reopenCase = <ThrowOnError extends boolean = false>(options: Option
   }), data),
   responseValidator: async (data) => await v.parseAsync(vReopenCaseResponse, data),
   url: '/api/cases/{sme_id}/reopen',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Record Opinion
+ *
+ * The appraiser records an opinion on the draft for the RM to read before approving. The note
+ * is masked before it is logged; the customer never sees it.
+ */
+export const recordOpinion = <ThrowOnError extends boolean = false>(options: Options<RecordOpinionData, ThrowOnError>): RequestResult<RecordOpinionResponses, RecordOpinionErrors, ThrowOnError> => (options.client ?? client).post<RecordOpinionResponses, RecordOpinionErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vRecordOpinionBody,
+    path: vRecordOpinionPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vRecordOpinionResponse, data),
+  url: '/api/cases/{sme_id}/opinion',
   ...options,
   headers: {
     'Content-Type': 'application/json',

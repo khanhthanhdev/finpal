@@ -701,6 +701,41 @@ def test_the_business_name_in_a_question_is_masked_before_the_model_and_the_log(
         assert not leaked, f"{where} holds {leaked}"
 
 
+def test_the_appraiser_records_an_opinion_the_rm_reads_and_the_customer_never_sees(client):
+    name = next(c["ten_doanh_nghiep"] for c in DataStore().case_summaries() if c["sme_id"] == "SME0009")
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    assert "record_opinion" not in client.get("/api/cases/SME0009").json()["allowed_events"]
+    assert client.post("/api/cases/SME0009/opinion", json={"stance": "dong_y"}).status_code == 409
+
+    sign_in(client, "td-01")
+    assert client.get("/api/cases/SME0009").json()["allowed_events"] == ["record_opinion"]
+    assert client.post("/api/cases/SME0009/opinion", json={"stance": "luu_y", "note": " "}).status_code == 409
+    r = client.post("/api/cases/SME0009/opinion", json={"stance": "luu_y", "note": f"{name} cần thêm hóa đơn."})
+    assert r.status_code == 200
+    [opinion] = r.json()["opinions"]
+    assert opinion["by_name"] == "Chuyên viên thẩm định 01" and opinion["stance"] == "luu_y"
+    assert opinion["note"] == "[TEN_DOANH_NGHIEP] cần thêm hóa đơn." and r.json()["state"] == "cho_duyet"
+
+    sign_in(client, "rm-01")
+    assert client.get("/api/cases/SME0009").json()["opinions"] == r.json()["opinions"]
+    client.post("/api/cases/SME0009/approve", json={})
+    restart()
+    assert client.get("/api/cases/SME0009").json()["opinions"] == r.json()["opinions"]
+    sign_in(client, "kh-sme0009")
+    customer = client.get("/api/cases/SME0009").json()
+    assert customer["opinions"] == [] and "hóa đơn." not in json.dumps(customer, ensure_ascii=False)
+    sign_in(client, "rm-01")
+    # A reopened case waits for a new draft, so the opinions on the old one no longer show.
+    client.post("/api/cases/SME0009/reopen", json={"reason": "Khách hàng gửi hóa đơn mới."})
+    assert client.get("/api/cases/SME0009").json()["opinions"] == []
+    assert [(e[0], e[1]) for e in events(client, "SME0009") if e[0] == "record_opinion"] == [
+        ("record_opinion", "rm"),
+        ("record_opinion", "tham_dinh"),
+        ("record_opinion", "tham_dinh"),
+    ]
+
+
 def test_a_restart_rebuilds_the_conversation(client):
     sign_in(client, "rm-01")
     client.post("/api/cases/SME1091/consent", json=CONSENT)

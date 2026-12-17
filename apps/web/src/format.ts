@@ -20,6 +20,20 @@ export const formatPct = (ratio: string) =>
 // "2027-04-28" -> "28/04/2027".
 export const formatDate = (iso: string) => iso.split('-').reverse().join('/');
 
+// A logged ISO timestamp in local time: "17/12/2026 14:05".
+export function formatDateTime(iso: string) {
+  const d = new Date(iso);
+  const date = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return `${date} ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+// The appraiser's stances, in the order the form offers them (engine.workflow.OPINION_STANCES).
+export const OPINION_LABELS: Record<string, string> = {
+  dong_y: 'Đồng ý',
+  luu_y: 'Có lưu ý',
+  khong_dong_y: 'Không đồng ý',
+};
+
 export const OUTCOME_LABELS: Record<string, string> = {
   khong_can_von: 'Chưa cần thêm vốn',
   khong_nen_vay_thieu_hut_co_cau: 'Tạm dừng khuyến nghị vay: thiếu hụt có tính cơ cấu',

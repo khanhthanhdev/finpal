@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { approveAdvice, askAssistant, closeCase, getAudit, getCase, getEvidence, getMe, getSignInOptions, health, listCases, listDemoUsers, listRecentCases, type Options, recordConsent, reopenCase, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
-import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, AskAssistantData, AskAssistantError, AskAssistantResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, GetSignInOptionsData, GetSignInOptionsResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, ListRecentCasesData, ListRecentCasesResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { approveAdvice, askAssistant, closeCase, getAudit, getCase, getEvidence, getMe, getSignInOptions, health, listCases, listDemoUsers, listRecentCases, type Options, recordConsent, recordOpinion, reopenCase, requestDraft, returnDraft, signIn, signOut } from '../sdk.gen';
+import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, AskAssistantData, AskAssistantError, AskAssistantResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, GetSignInOptionsData, GetSignInOptionsResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, ListRecentCasesData, ListRecentCasesResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RecordOpinionData, RecordOpinionError, RecordOpinionResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -290,6 +290,26 @@ export const reopenCaseMutation = (options?: Partial<Options<ReopenCaseData>>): 
   const mutationOptions: UseMutationOptions<ReopenCaseResponse, ReopenCaseError, Options<ReopenCaseData>> = {
     mutationFn: async (fnOptions) => {
       const { data } = await reopenCase({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Record Opinion
+ *
+ * The appraiser records an opinion on the draft for the RM to read before approving. The note
+ * is masked before it is logged; the customer never sees it.
+ */
+export const recordOpinionMutation = (options?: Partial<Options<RecordOpinionData>>): UseMutationOptions<RecordOpinionResponse, RecordOpinionError, Options<RecordOpinionData>> => {
+  const mutationOptions: UseMutationOptions<RecordOpinionResponse, RecordOpinionError, Options<RecordOpinionData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await recordOpinion({
         ...options,
         ...fnOptions,
         throwOnError: true

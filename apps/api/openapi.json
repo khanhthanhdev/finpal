@@ -558,6 +558,59 @@
         }
       }
     },
+    "/api/cases/{sme_id}/opinion": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Record Opinion",
+        "description": "The appraiser records an opinion on the draft for the RM to read before approving. The note\nis masked before it is logged; the customer never sees it.",
+        "operationId": "record_opinion",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Opinion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}/ask": {
       "post": {
         "tags": [
@@ -1080,6 +1133,13 @@
             },
             "type": "array",
             "title": "Conversation"
+          },
+          "opinions": {
+            "items": {
+              "$ref": "#/components/schemas/OpinionView"
+            },
+            "type": "array",
+            "title": "Opinions"
           }
         },
         "type": "object",
@@ -1094,7 +1154,8 @@
           "checks",
           "tables_only",
           "customer_advice",
-          "conversation"
+          "conversation",
+          "opinions"
         ],
         "title": "CaseDetail"
       },
@@ -1866,6 +1927,63 @@
         ],
         "title": "OfferView",
         "description": "One eligible product priced against the need. Offers come in the engine's ranking order."
+      },
+      "Opinion": {
+        "properties": {
+          "stance": {
+            "type": "string",
+            "title": "Stance"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "stance"
+        ],
+        "title": "Opinion"
+      },
+      "OpinionView": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "by_name": {
+            "type": "string",
+            "title": "By Name"
+          },
+          "recorded_at": {
+            "type": "string",
+            "title": "Recorded At"
+          },
+          "stance": {
+            "type": "string",
+            "title": "Stance"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "by",
+          "by_name",
+          "recorded_at",
+          "stance",
+          "note"
+        ],
+        "title": "OpinionView",
+        "description": "One appraiser opinion, as the record_opinion event logged it."
       },
       "ProductView": {
         "properties": {

@@ -3,6 +3,8 @@ import {
   type CaseDetail,
   type CheckView,
   closeCaseMutation,
+  type OpinionView,
+  recordOpinionMutation,
   reopenCaseMutation,
   requestDraftMutation,
   returnDraftMutation,
@@ -10,8 +12,9 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorText, refreshCase } from '../caseCache';
+import { formatDateTime, OPINION_LABELS } from '../format';
 import { useUi } from '../store';
-import { BADGE_TONES } from '../tokens';
+import { BADGE_TONES, DOT_TONES, OPINION_TONES } from '../tokens';
 
 export const CHECK_LABELS: Record<string, string> = {
   O01: 'Mọi con số có bằng chứng',
@@ -64,12 +67,13 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
   const reopen = useMutation({ ...reopenCaseMutation(), ...handlers });
   const pending = redraft.isPending || approve.isPending || sendBack.isPending || close.isPending || reopen.isPending;
 
-  const { draft, checks, tables_only, can_request_draft, allowed_events, state } = detail;
+  const { draft, checks, tables_only, can_request_draft, allowed_events, state, opinions } = detail;
   if (!draft && !tables_only && !can_request_draft) {
     return <p className="px-5 py-6 text-sm text-ink-muted">Chưa có bản nháp khuyến nghị cho hồ sơ này.</p>;
   }
   const can = (event: string) => allowed_events.includes(event);
   const hasActions = can('approve') || (Object.keys(NOTE_FORMS) as NoteEvent[]).some(can) || can_request_draft;
+  const canOpine = can('record_opinion');
 
   return (
     <section className="flex h-full min-h-0 flex-col">
@@ -91,6 +95,8 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
           </p>
         )}
 
+        {(opinions.length > 0 || state === 'cho_duyet') && <Opinions opinions={opinions} />}
+
         {draft?.from_template && (
           <p className={`rounded-xl px-3 py-2 text-xs ${BADGE_TONES.warn}`}>
             Bản nháp của agent không qua kiểm tra sau số lần cho phép, nên nội dung dưới đây lấy từ văn bản mẫu cố định,
@@ -99,7 +105,7 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
         )}
 
         {draft && editedText === null && (
-          <div className="rounded-xl border border-line bg-paper-sunken/70 p-4">
+          <div>
             <p className="whitespace-pre-line text-[14.5px] leading-7 text-ink-soft">
               {draft.segments.map((s, i) => {
                 const id = s.evidence_id;
@@ -136,9 +142,7 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
         )}
 
         {can_request_draft && !draft && (
-          <p className="rounded-xl border border-line bg-paper-sunken p-4 text-sm text-ink-soft">
-            Hồ sơ chưa có bản nháp. Yêu cầu agent soạn lại để tiếp tục duyệt.
-          </p>
+          <p className="text-sm text-ink-soft">Hồ sơ chưa có bản nháp. Yêu cầu agent soạn lại để tiếp tục duyệt.</p>
         )}
 
         {tables_only && (
@@ -151,10 +155,12 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
         {checks.length > 0 && <CheckSummary checks={checks} />}
       </div>
 
+      {canOpine && <OpinionForm smeId={smeId} />}
+
       {(hasActions || note || error) && (
         <div className="shrink-0 space-y-3 border-t border-line bg-paper px-5 py-3.5">
           {note && (
-            <div className="rounded-xl border border-line bg-paper-sunken p-3">
+            <div>
               <label className="block text-xs font-medium text-ink-soft">
                 {NOTE_FORMS[note.event].label}
                 <textarea
@@ -235,6 +241,96 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
         </div>
       )}
     </section>
+  );
+}
+
+/** The appraiser's opinions on the current draft, for the RM to read before approving. */
+function Opinions({ opinions }: { opinions: OpinionView[] }) {
+  return (
+    // Ruled off from the draft below it, not boxed: the panel is already the frame.
+    <div className="border-b border-line pb-4">
+      <h4 className="text-xs font-semibold tracking-wide text-ink-soft uppercase">Ý kiến thẩm định</h4>
+      {opinions.length === 0 ? (
+        <p className="mt-1.5 text-xs text-ink-muted">Chưa có ý kiến. RM vẫn có thể duyệt khi cần.</p>
+      ) : (
+        <ul className="mt-2 space-y-2.5">
+          {opinions.map((o) => {
+            const tone = OPINION_TONES[o.stance] ?? 'neutral';
+            return (
+              <li key={o.seq}>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className={`chip ${BADGE_TONES[tone]}`}>
+                    <span className={`dot ${DOT_TONES[tone]}`} />
+                    {OPINION_LABELS[o.stance] ?? o.stance}
+                  </span>
+                  <span className="text-xs text-ink-muted">
+                    {o.by_name} · <span className="font-mono">{formatDateTime(o.recorded_at)}</span>
+                  </span>
+                </div>
+                {o.note && <p className="mt-1 whitespace-pre-line text-sm leading-6 text-ink-soft">{o.note}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** The appraiser's form: a stance, and a note saying why unless they agree. */
+function OpinionForm({ smeId }: { smeId: string }) {
+  const queryClient = useQueryClient();
+  const [stance, setStance] = useState('dong_y');
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const record = useMutation({
+    ...recordOpinionMutation(),
+    onMutate: () => setError(null),
+    onError: (e) => setError(errorText(e)),
+    onSuccess: () => {
+      setStance('dong_y');
+      setNote('');
+    },
+    onSettled: (data: CaseDetail | undefined) => refreshCase(queryClient, smeId, data),
+  });
+  const needsNote = stance !== 'dong_y';
+  return (
+    <div className="shrink-0 space-y-2.5 border-t border-line bg-paper px-5 py-3.5">
+      <p className="text-xs font-medium text-ink-soft">Ý kiến của bạn về bản nháp này</p>
+      <div className="segmented w-full">
+        {Object.entries(OPINION_LABELS).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={stance === id}
+            onClick={() => setStance(id)}
+            className="segment flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2 py-1 text-xs"
+          >
+            <span className={`dot ${DOT_TONES[OPINION_TONES[id] ?? 'neutral']}`} />
+            {label}
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        rows={3}
+        placeholder={needsNote ? 'Nêu lý do để RM xem trước khi duyệt (bắt buộc)' : 'Ghi chú thêm (không bắt buộc)'}
+        className="field"
+      />
+      {error && <p className="rounded-xl bg-rose px-3 py-2 text-xs text-rose-ink">Chưa ghi được: {error}</p>}
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] leading-relaxed text-ink-muted">Chỉ RM và thẩm định thấy ý kiến này.</p>
+        <button
+          type="button"
+          disabled={record.isPending || (needsNote && !note.trim())}
+          onClick={() => record.mutate({ path: { sme_id: smeId }, body: { stance, note } })}
+          className="btn btn-primary shrink-0 py-1.5 text-xs"
+        >
+          Ghi ý kiến
+        </button>
+      </div>
+    </div>
   );
 }
 

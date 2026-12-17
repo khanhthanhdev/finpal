@@ -313,6 +313,41 @@ def test_a_scenario_is_logged_before_its_ask_and_the_replay_recomputes_it(sme109
         AdvisoryCase.replay("SME1091", log, lambda: sme1091)
 
 
+def test_the_appraiser_records_an_opinion_only_while_the_draft_waits_for_the_rm(sme1091):
+    case = computed_case(sme1091)
+    with pytest.raises(Rejected, match="not allowed in state da_tinh"):
+        case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="")
+    submit(case, SME1091_DRAFT)
+    assert case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="") == IN_REVIEW
+    for role in ("rm", "khach_hang", "agent"):
+        with pytest.raises(Rejected, match="needs role tham_dinh"):
+            case.fire("record_opinion", "someone", role, stance="dong_y", note="")
+    with pytest.raises(Rejected, match="needs a note"):
+        case.fire("record_opinion", "td-01", "tham_dinh", stance="luu_y", note=" ")
+    with pytest.raises(Rejected, match="stance must be"):
+        case.fire("record_opinion", "td-01", "tham_dinh", stance="duyet", note="x")
+    name = sme1091.data.case["ten_doanh_nghiep"]
+    with pytest.raises(Rejected, match="business name"):
+        case.fire("record_opinion", "td-01", "tham_dinh", stance="luu_y", note=f"{name} trả chậm.")
+    case.fire("record_opinion", "td-01", "tham_dinh", stance="luu_y", note=" Cần xác minh hóa đơn tuần 6. ")
+    assert case.log[-1].detail == {"stance": "luu_y", "note": "Cần xác minh hóa đơn tuần 6."}
+    # An opinion changes nothing the RM approves or the customer reads.
+    assert case.draft == SME1091_DRAFT and all(c.passed for c in case.checks)
+    case.fire("approve", "rm-01", "rm")
+    with pytest.raises(Rejected, match="not allowed in state da_duyet"):
+        case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="")
+    assert "xác minh" not in json.dumps(case.customer_view(), ensure_ascii=False)
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert rebuilt.state == APPROVED and stored(rebuilt.log) == stored(case.log)
+    # A stored opinion the guard would refuse today does not replay.
+    log = stored(case.log)
+    i = next(n for n, e in enumerate(log) if e.event == "record_opinion" and e.accepted)
+    log[i] = replace(log[i], detail={"stance": "khong_dong_y", "note": ""})
+    with pytest.raises(Rejected, match="needs a note"):
+        AdvisoryCase.replay("SME1091", log, lambda: sme1091)
+
+
 def test_no_question_is_asked_before_the_engine_ran_or_after_closing(sme1091):
     case = AdvisoryCase("SME1091")
     with pytest.raises(Rejected, match="not allowed"):

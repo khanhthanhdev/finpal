@@ -173,6 +173,28 @@ export const vOfferDocument = v.object({
 });
 
 /**
+ * Opinion
+ */
+export const vOpinion = v.object({
+  stance: v.string(),
+  note: v.optional(v.string(), '')
+});
+
+/**
+ * OpinionView
+ *
+ * One appraiser opinion, as the record_opinion event logged it.
+ */
+export const vOpinionView = v.object({
+  seq: v.pipe(v.number(), v.integer()),
+  by: v.string(),
+  by_name: v.string(),
+  recorded_at: v.string(),
+  stance: v.string(),
+  note: v.string()
+});
+
+/**
  * ProductView
  *
  * An in-scope product and the Appendix A conditions it fails, if any.
@@ -440,7 +462,8 @@ export const vCaseDetail = v.object({
   checks: v.array(vCheckView),
   tables_only: v.boolean(),
   customer_advice: v.nullable(vCustomerAdvice),
-  conversation: v.array(vAnswerView)
+  conversation: v.array(vAnswerView),
+  opinions: v.array(vOpinionView)
 });
 
 /**
@@ -563,6 +586,17 @@ export const vReopenCasePath = v.object({
  * Successful Response
  */
 export const vReopenCaseResponse = vCaseDetail;
+
+export const vRecordOpinionBody = vOpinion;
+
+export const vRecordOpinionPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vRecordOpinionResponse = vCaseDetail;
 
 export const vAskAssistantBody = vQuestion;
 

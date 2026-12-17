@@ -29,7 +29,7 @@ from .agent import template_draft, write_draft
 from .assistant import AskDeps, answer_question, mask_question
 from .settings import settings
 from .store import CaseStore
-from .users import DemoUser, current_user
+from .users import DEMO_USERS, DemoUser, current_user
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 User = Annotated[DemoUser, Depends(current_user)]
@@ -291,6 +291,23 @@ class CaseDetail(BaseModel):
     tables_only: bool  # drafts kept failing, so the RM reviews the engine's tables alone
     customer_advice: CustomerAdvice | None  # approved cases only
     conversation: list[AnswerView]  # the RM's questions to the assistant; staff only
+    opinions: list[OpinionView]  # the appraiser's opinions on the current draft, oldest first; staff only
+
+
+class OpinionView(BaseModel):
+    """One appraiser opinion, as the record_opinion event logged it."""
+
+    seq: int
+    by: str
+    by_name: str
+    recorded_at: str
+    stance: str  # dong_y, luu_y or khong_dong_y
+    note: str  # masked before it was logged; may be empty when the appraiser agrees
+
+
+class Opinion(BaseModel):
+    stance: str
+    note: str = ""
 
 
 class Consent(BaseModel):
@@ -445,7 +462,32 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
         tables_only=case.tables_only,
         customer_advice=_customer_advice(case) if case.state == APPROVED else None,
         conversation=_conversation(case) if staff else [],
+        opinions=_opinions(case) if staff else [],
     )
+
+
+def _opinions(case: AdvisoryCase) -> list[OpinionView]:
+    """The opinions logged since the draft was last returned or the case reopened: older ones were
+    about a draft the RM no longer reviews."""
+    out: list[OpinionView] = []
+    for e in case.log:
+        if not e.accepted:
+            continue
+        if e.event in ("return", "reopen"):
+            out = []
+        elif e.event == "record_opinion":
+            user = DEMO_USERS.get(e.actor)
+            out.append(
+                OpinionView(
+                    seq=e.seq,
+                    by=e.actor,
+                    by_name=user.name if user else e.actor,
+                    recorded_at=e.recorded_at,
+                    stance=e.detail["stance"],
+                    note=e.detail["note"],
+                )
+            )
+    return out
 
 
 def _conversation(case: AdvisoryCase) -> list[AnswerView]:
@@ -731,6 +773,16 @@ def reopen_case(sme_id: str, body: Reopening, user: User) -> CaseDetail:
     and the case waits for a new draft."""
     with _changing(sme_id, user) as case:
         case.fire("reopen", actor=user.id, role=user.role, reason=body.reason)
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/opinion")
+def record_opinion(sme_id: str, body: Opinion, user: User) -> CaseDetail:
+    """The appraiser records an opinion on the draft for the RM to read before approving. The note
+    is masked before it is logged; the customer never sees it."""
+    with _changing(sme_id, user) as case:
+        note = mask_question(body.note, case.result) if case.result else body.note
+        case.fire("record_opinion", actor=user.id, role=user.role, stance=body.stance, note=note)
         return _detail(case, user)
 
 

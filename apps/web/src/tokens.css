@@ -310,7 +310,8 @@
   .segment:hover {
     color: var(--color-ink);
   }
-  .segment[aria-selected="true"] {
+  .segment[aria-selected="true"],
+  .segment[aria-pressed="true"] {
     background-color: var(--color-paper-raised);
     box-shadow: 0 1px 2px #1b25391f;
     font-weight: 600;

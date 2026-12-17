@@ -4,9 +4,10 @@ TRANSITIONS is the only definition of who may do what in which state. An event o
 from the wrong role, or failing its guard is rejected and still logged. The model drafts in
 one transition only, submit_draft, which the template takes over once the model's drafts keep
 failing; its other event, ask, answers an RM question and leaves the case where it is, as does
-run_scenario, a what-if the engine computes for that question in a ledger of its own. Only the
-rm role can reach approved, and the customer view reads approved cases only. Nothing here
-lends, disburses or signs.
+run_scenario, a what-if the engine computes for that question in a ledger of its own. The
+appraiser (tham_dinh) records an opinion on the draft while it waits for the RM, which also
+leaves the case where it is. Only the rm role can reach approved, and the customer view reads
+approved cases only. Nothing here lends, disburses or signs.
 """
 
 from __future__ import annotations
@@ -52,7 +53,14 @@ TRANSITIONS = {
     (COMPUTED, "run_scenario"): ("rm", COMPUTED),
     (IN_REVIEW, "run_scenario"): ("rm", IN_REVIEW),
     (APPROVED, "run_scenario"): ("rm", APPROVED),
+    # The appraiser's opinion on the draft, for the RM to read before approving. It does not
+    # gate the approval: cases approved before this event existed must still replay.
+    (IN_REVIEW, "record_opinion"): ("tham_dinh", IN_REVIEW),
 }
+
+# The appraiser's stances; any stance but agreement needs a note saying why.
+AGREE = "dong_y"
+OPINION_STANCES = (AGREE, "luu_y", "khong_dong_y")
 
 # The model name a template draft logs: deterministic text from the engine results, which drafts
 # once after the model's drafts fail the O rules MAX_DRAFT_ATTEMPTS times.
@@ -166,6 +174,8 @@ class AdvisoryCase:
                 case.fire(e.event, e.actor, e.role, comment=d["comment"])
             elif e.event in ("close", "reopen"):
                 case.fire(e.event, e.actor, e.role, reason=d["reason"])
+            elif e.event == "record_opinion":
+                case.fire(e.event, e.actor, e.role, stance=d["stance"], note=d["note"])
             elif e.event == "run_scenario":
                 # Recomputed from the logged assumptions; its output must come out the same.
                 case.fire(e.event, e.actor, e.role, rule=d["rule"], **d["assumptions"])
@@ -295,6 +305,17 @@ class AdvisoryCase:
         self.draft, self.checks, self.tables_only, self.failed_attempts = None, [], False, 0
         self.approved_draft = None
         return "reopen", target, {"reason": reason}, ()
+
+    def _record_opinion(self, target, *, stance: str, note: str):
+        if stance not in OPINION_STANCES:
+            raise Rejected(f"stance must be one of {list(OPINION_STANCES)}, not {stance!r}")
+        if stance != AGREE and not note.strip():
+            raise Rejected("an opinion that does not agree needs a note")
+        # The note is logged as it comes, so it must arrive masked, as a question does.
+        unmasked = next(c for c in check_answer(note, self.result) if c.rule_id == "O06")
+        if not unmasked.passed:
+            raise Rejected(f"the note holds {unmasked.detail}; mask it before recording")
+        return "record_opinion", target, {"stance": stance, "note": note.strip()}, ()
 
     def _run_scenario(self, target, *, rule: str, **assumptions: Any):
         number = len(self.scenarios) + 1
