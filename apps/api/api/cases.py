@@ -8,25 +8,26 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Iterator
+from collections.abc import AsyncIterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from decimal import Decimal
 from functools import cache
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from engine import CaseResult, DataStore, evaluate_case
 from engine.data import num
 from engine.evidence import Ledger
 from engine.output_check import PLACEHOLDER, Draft, render
 from engine.scenarios import Scenario
-from engine.workflow import APPROVED, COMPUTED, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase
+from engine.workflow import APPROVED, COMPUTED, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase, Rejected
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 from pydantic_ai import AgentRunError
 
 from .agent import template_draft, write_draft
-from .assistant import AskDeps, answer_question, mask_question
+from .assistant import AskDeps, answer_question, mask_question, stream_answer
 from .settings import settings
 from .store import CaseStore
 from .users import DEMO_USERS, DemoUser, current_user
@@ -794,20 +795,90 @@ def ask_assistant(sme_id: str, body: Question, user: User) -> AskResult:
     As with drafting, the model is called outside _lock. What-if scenarios the assistant runs are
     computed by the engine on the immutable result, then logged as run_scenario events, each
     recomputed by the state machine from its assumptions, just before the ask that used them."""
-    with _changing(sme_id, user) as case:
-        allowed = TRANSITIONS.get((case.state, "ask"))
-        if allowed is None or allowed[0] != user.role:
-            # Refused by the state machine, and logged, before any model call.
-            case.fire("ask", actor=user.id, role=user.role, question="", answer="", model={})
-        result = case.result
-        question = mask_question(body.question, result)
-        deps = AskDeps(result, list(case.scenarios))
+    case, question, deps = _begin_ask(sme_id, body, user)
     try:
         text, model = answer_question(deps, question)  # the engine's result is immutable, safe to read unlocked
     except AgentRunError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the assistant model failed: {e}") from e
+    return _finish_ask(sme_id, user, case, question, deps, text, model)
+
+
+class AskStep(BaseModel):
+    type: Literal["step"] = "step"
+    text: str  # what the assistant is doing; never a figure
+
+
+class AskSentence(BaseModel):
+    type: Literal["sentence"] = "sentence"
+    segments: list[Segment]  # one sentence that passed O01, O04, O06 and O08 on its own
+
+
+class AskRestart(BaseModel):
+    type: Literal["restart"] = "restart"
+    rules: list[str]  # the O rules the whole answer failed; the sentences sent so far are void
+
+
+class AskDone(BaseModel):
+    type: Literal["done"] = "done"
+    result: AskResult  # as POST /ask returns it; the logged answer, shown only when it passed
+
+
+class AskFailed(BaseModel):
+    type: Literal["error"] = "error"
+    status: int
+    detail: str
+
+
+AskEvent = Annotated[AskStep | AskSentence | AskRestart | AskDone | AskFailed, Field(discriminator="type")]
+
+
+@router.post("/{sme_id}/ask/stream", response_class=EventSourceResponse)
+async def ask_assistant_stream(sme_id: str, body: Question, user: User) -> AsyncIterable[AskEvent]:
+    """POST /ask as server-sent events: the assistant's steps, then each sentence of its answer once
+    it passes the answer checks on its own, and last the logged result, as POST /ask returns it.
+
+    The stream has begun by the time anything fails, so a refusal or a model failure is an error
+    event with the status POST /ask would answer."""
+    try:
+        case, question, deps = _begin_ask(sme_id, body, user)
+        yield AskStep(text="Đang đọc hồ sơ")
+        async for e in stream_answer(deps, question):
+            if e["type"] == "step":
+                yield AskStep(text=e["text"])
+            elif e["type"] == "sentence":
+                # A sentence may cite a scenario the assistant has just run.
+                yield AskSentence(
+                    segments=_segments(e["text"], deps.result.ledger, *(s.ledger for s in deps.scenarios))
+                )
+            elif e["type"] == "restart":
+                yield AskRestart(rules=e["rules"])
+            else:
+                result = _finish_ask(sme_id, user, case, question, deps, e["text"], e["model"])
+                yield AskDone(result=result)
+    except AgentRunError as e:
+        yield AskFailed(status=status.HTTP_502_BAD_GATEWAY, detail=f"the assistant model failed: {e}")
+    except HTTPException as e:
+        yield AskFailed(status=e.status_code, detail=str(e.detail))
+    except Rejected as e:
+        yield AskFailed(status=status.HTTP_409_CONFLICT, detail=str(e))
+
+
+def _begin_ask(sme_id: str, body: Question, user: DemoUser) -> tuple[AdvisoryCase, str, AskDeps]:
+    """The case, the masked question and what the assistant reads; a refused ask is logged and raised
+    here, before any model call."""
+    with _changing(sme_id, user) as case:
+        allowed = TRANSITIONS.get((case.state, "ask"))
+        if allowed is None or allowed[0] != user.role:
+            case.fire("ask", actor=user.id, role=user.role, question="", answer="", model={})
+        return case, mask_question(body.question, case.result), AskDeps(case.result, list(case.scenarios))
+
+
+def _finish_ask(
+    sme_id: str, user: DemoUser, case: AdvisoryCase, question: str, deps: AskDeps, text: str, model: dict[str, Any]
+) -> AskResult:
+    """Logs the scenarios the assistant ran, then the ask with its answer, whose checks run again."""
     with _changing(sme_id, user) as now:
-        if now is not case or now.result is not result or len(now.scenarios) != deps.held:
+        if now is not case or now.result is not deps.result or len(now.scenarios) != deps.held:
             raise HTTPException(status.HTTP_409_CONFLICT, "the case changed while the assistant answered; ask again")
         # Another request may have moved the case on; the state machine decides whether these still fit.
         for s in deps.new_scenarios:

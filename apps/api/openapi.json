@@ -664,6 +664,108 @@
         }
       }
     },
+    "/api/cases/{sme_id}/ask/stream": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Ask Assistant Stream",
+        "description": "POST /ask as server-sent events: the assistant's steps, then each sentence of its answer once\nit passes the answer checks on its own, and last the logged result, as POST /ask returns it.\n\nThe stream has begun by the time anything fails, so a refusal or a model failure is an error\nevent with the status POST /ask would answer.",
+        "operationId": "ask_assistant_stream",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/AskStep"
+                          },
+                          {
+                            "$ref": "#/components/schemas/AskSentence"
+                          },
+                          {
+                            "$ref": "#/components/schemas/AskRestart"
+                          },
+                          {
+                            "$ref": "#/components/schemas/AskDone"
+                          },
+                          {
+                            "$ref": "#/components/schemas/AskFailed"
+                          }
+                        ],
+                        "discriminator": {
+                          "propertyName": "type",
+                          "mapping": {
+                            "step": "#/components/schemas/AskStep",
+                            "sentence": "#/components/schemas/AskSentence",
+                            "restart": "#/components/schemas/AskRestart",
+                            "done": "#/components/schemas/AskDone",
+                            "error": "#/components/schemas/AskFailed"
+                          }
+                        },
+                        "title": "Streamitem Ask Assistant Stream"
+                      }
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}/evidence/{evidence_id}": {
       "get": {
         "tags": [
@@ -974,6 +1076,70 @@
         "type": "object",
         "title": "Approval"
       },
+      "AskDone": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "done",
+            "title": "Type",
+            "default": "done"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AskResult"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "title": "AskDone"
+      },
+      "AskFailed": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "error",
+            "title": "Type",
+            "default": "error"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "detail"
+        ],
+        "title": "AskFailed"
+      },
+      "AskRestart": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "restart",
+            "title": "Type",
+            "default": "restart"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rules"
+        ],
+        "title": "AskRestart"
+      },
       "AskResult": {
         "properties": {
           "answer": {
@@ -993,6 +1159,47 @@
           "conversation"
         ],
         "title": "AskResult"
+      },
+      "AskSentence": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "sentence",
+            "title": "Type",
+            "default": "sentence"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "type": "array",
+            "title": "Segments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segments"
+        ],
+        "title": "AskSentence"
+      },
+      "AskStep": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "step",
+            "title": "Type",
+            "default": "step"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "AskStep"
       },
       "AuditEntry": {
         "properties": {

@@ -1,10 +1,14 @@
 """The RM assistant: a second agent, which answers the RM's questions about one case's engine results.
 
-Like the drafting agent it only explains. Figures are ledger placeholders, and the answer is
-checked against O01, O04, O06 and O08 (engine.output_check.check_answer) twice: here, so the
-model can correct itself once, and again in the workflow's ask event, which decides whether the
-RM reads it. Its tools read the case only through ctx.deps and return masked data; a new tool
-is one more @assistant.tool below.
+Like the drafting agent it only explains. The model answers in parts: text without digits, and
+references to evidence, which join into the placeholder text the rest of the app reads. The
+answer is checked against O01, O04, O06 and O08 (engine.output_check.check_answer) twice: here,
+so the model can correct itself once, and again in the workflow's ask event, which decides
+whether the RM reads it. Its tools read the case only through ctx.deps and return masked data;
+a new tool is one more @assistant.tool below.
+
+stream_answer runs the same agent and reports as it goes: each step, and each finished sentence
+that passes those checks on its own. A sentence that fails stops the rest of that attempt.
 
 run_scenario asks the engine for a what-if: N01 or N02 rerun with the assumptions of the RM's
 question. The engine computes it in a ledger of its own, on the immutable engine result, so it
@@ -16,33 +20,45 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import AsyncIterator
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
+import pydantic_core
 from engine import CaseResult
 from engine.evidence import Ledger
-from engine.output_check import CASE_ID, _strip, check_answer
+from engine.output_check import CASE_ID, PLACEHOLDER, _strip, check_answer
 from engine.scenarios import Scenario, ScenarioRefused, run_scenario
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from pydantic_ai import (
     Agent,
+    AgentRunResultEvent,
+    FunctionToolCallEvent,
     ModelResponse,
     ModelRetry,
     NativeOutput,
+    PartDeltaEvent,
+    PartEndEvent,
+    PartStartEvent,
     PromptedOutput,
     RetryPromptPart,
     RunContext,
     TextPart,
+    TextPartDelta,
+    ThinkingPart,
     ToolCallPart,
+    ToolCallPartDelta,
     ToolOutput,
     ToolReturnPart,
+    UsageLimits,
     UserPromptPart,
 )
 from pydantic_ai.models import Model
-from pydantic_ai.models.function import AgentInfo
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall
+from pydantic_ai.usage import RunUsage
 
 from . import agent as drafting
 from .agent import OUTPUT_MODE, _configured_model, _mask, _ph, case_prompt
@@ -50,6 +66,11 @@ from .settings import settings
 
 # A question rarely needs more; this keeps a looping model from filling the audit log.
 MAX_SCENARIOS_PER_QUESTION = 3
+# Model requests for one question. Measured answers took 2 or 3; the longest a sound one can take is
+# about 8: two rounds of evidence, three scenarios, the answer, one rewrite and one corrected tool
+# call. A model that keeps calling tools instead of answering (DeepSeek did, with native output)
+# stops here after a few minutes, not at pydantic-ai's default of 50 requests, some 18 minutes.
+QUESTION_LIMITS = UsageLimits(request_limit=8)
 
 ASSISTANT_PROMPT = (Path(__file__).resolve().parents[1] / "prompts" / "assistant.md").read_text(encoding="utf-8")
 # Logged with every answer, as PROMPT_VERSION is with every draft.
@@ -57,8 +78,29 @@ ASSISTANT_PROMPT_VERSION = "assistant.md@" + hashlib.sha256(ASSISTANT_PROMPT.enc
 QUESTION_HEADING = "Câu hỏi của RM:"
 
 
-class AnswerText(BaseModel):
-    text: str = Field(description="Câu trả lời tiếng Việt; mọi con số chỉ qua placeholder {{mã_bằng_chứng.trường}}.")
+class TextPiece(BaseModel):
+    text: str = Field(description="Văn bản tiếng Việt, không chứa chữ số ngoài mã sản phẩm, mã luật và mã chứng từ.")
+
+
+class EvidenceRef(BaseModel):
+    evidence_id: str = Field(description="Mã bằng chứng, ví dụ EV-SME0000-C04.")
+    field: str | None = Field(
+        None, description="Trường trong đầu ra của bằng chứng, ví dụ need; bỏ trống khi đầu ra là một giá trị đơn."
+    )
+
+
+class AnswerParts(BaseModel):
+    parts: list[TextPiece | EvidenceRef] = Field(
+        description="Câu trả lời theo thứ tự đọc: mảnh văn bản và mảnh con số, mỗi con số là một bằng chứng."
+    )
+
+
+def join_parts(parts: list[TextPiece | EvidenceRef]) -> str:
+    """The parts as the placeholder text that is checked, logged and rendered."""
+    return "".join(
+        p.text if isinstance(p, TextPiece) else "{{" + p.evidence_id + (f".{p.field}" if p.field else "") + "}}"
+        for p in parts
+    )
 
 
 @dataclass
@@ -70,6 +112,8 @@ class AskDeps:
     result: CaseResult
     scenarios: list[Scenario]
     held: int = field(init=False)
+    # The O rules the last rejected answer failed, for stream_answer to report.
+    rejected: list[str] = field(init=False, default_factory=list)
 
     def __post_init__(self) -> None:
         self.held = len(self.scenarios)
@@ -85,7 +129,7 @@ class AskDeps:
 
 assistant = Agent(
     deps_type=AskDeps,
-    output_type={"tool": ToolOutput, "native": NativeOutput, "prompted": PromptedOutput}[OUTPUT_MODE](AnswerText),
+    output_type={"tool": ToolOutput, "native": NativeOutput, "prompted": PromptedOutput}[OUTPUT_MODE](AnswerParts),
     instructions=ASSISTANT_PROMPT,
     retries={"tools": 1, "output": 1},
 )
@@ -150,10 +194,13 @@ def run_scenario_tool(
 
 
 @assistant.output_validator
-def _passes_answer_checks(ctx: RunContext[AskDeps], out: AnswerText) -> AnswerText:
-    failed = [c for c in check_answer(out.text, ctx.deps.result, ctx.deps.scenario_ledgers) if not c.passed]
+def _passes_answer_checks(ctx: RunContext[AskDeps], out: AnswerParts) -> AnswerParts:
+    failed = [
+        c for c in check_answer(join_parts(out.parts), ctx.deps.result, ctx.deps.scenario_ledgers) if not c.passed
+    ]
     # The last attempt goes through as it is: the ask event logs it as withheld, with why.
     if failed and ctx.retry < ctx.max_retries:
+        ctx.deps.rejected = [c.rule_id for c in failed]
         raise ModelRetry("Câu trả lời vi phạm: " + "; ".join(f"{c.rule_id} {c.detail}" for c in failed))
     return out
 
@@ -170,30 +217,164 @@ def question_prompt(result: CaseResult, question: str) -> str:
     return case_prompt(result) + f"\n\n{QUESTION_HEADING}\n{question}"
 
 
-def answer_question(deps: AskDeps, question: str, model: Model | None = None) -> tuple[str, dict[str, Any]]:
-    """Runs the assistant once on a masked question; returns the answer text and its model record.
-
-    The scenarios it ran are deps.new_scenarios."""
-    result = deps.result
-    model = model or _configured_model(mock_assistant, "mock-assistant")
-    params = {"temperature": settings().llm_temperature}
+def _span(name: str, result: CaseResult):
     tracer = drafting._tracer
-    span = (
-        tracer.start_as_current_span("answer_question", attributes={"h4b.case_id": result.data.case_id})
-        if tracer
-        else nullcontext()
+    return (
+        tracer.start_as_current_span(name, attributes={"h4b.case_id": result.data.case_id}) if tracer else nullcontext()
     )
-    with span as s:
-        run = assistant.run_sync(question_prompt(result, question), model=model, deps=deps, model_settings=params)
-    usage = run.usage
-    record = {
+
+
+def _record(model: Model, params: dict[str, Any], usage: RunUsage, span: Any) -> dict[str, Any]:
+    return {
         "name": model.model_name,
         "parameters": {**params, "output_mode": OUTPUT_MODE},
         "prompt_version": ASSISTANT_PROMPT_VERSION,
         "usage": {"requests": usage.requests, "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens},
-        "trace_id": format(s.get_span_context().trace_id, "032x") if s else None,
+        "trace_id": format(span.get_span_context().trace_id, "032x") if span else None,
     }
-    return run.output.text, record
+
+
+def answer_question(deps: AskDeps, question: str, model: Model | None = None) -> tuple[str, dict[str, Any]]:
+    """Runs the assistant once on a masked question; returns the answer text and its model record.
+
+    The scenarios it ran are deps.new_scenarios."""
+    model = model or _configured_model(mock_assistant, "mock-assistant", mock_assistant_stream)
+    params = {"temperature": settings().llm_temperature}
+    with _span("answer_question", deps.result) as s:
+        run = assistant.run_sync(
+            question_prompt(deps.result, question),
+            model=model,
+            deps=deps,
+            model_settings=params,
+            usage_limits=QUESTION_LIMITS,
+        )
+    return join_parts(run.output.parts), _record(model, params, run.usage, s)
+
+
+# --- Streaming: steps, then the answer sentence by sentence, each checked before it is sent. ---
+
+# A sentence ends at . ! ? or … before white space, or at a line break. Placeholders never match:
+# the dot in {{EV-X.need}} is followed by a letter, and the text pieces hold no digits.
+SENTENCE_END = re.compile(r"(?<=[.!?…])\s+|\n+")
+
+
+def _step(tool: str, args: Any) -> str:
+    """What the RM reads while a tool runs; names evidence ids and rules only, never a figure."""
+    if isinstance(args, str):
+        try:
+            args = json.loads(args or "{}")
+        except ValueError:
+            args = {}
+    args = args if isinstance(args, dict) else {}
+    if tool == "run_scenario":
+        return f"Engine đang tính kịch bản {args.get('rule', '')}".strip()
+    if tool == "get_evidence" and isinstance(args.get("evidence_id"), str):
+        return f"Đang đọc bằng chứng {args['evidence_id']}"
+    return "Đang tra cứu hồ sơ"
+
+
+def _complete_parts(raw: str, ended: bool) -> list[TextPiece | EvidenceRef]:
+    """The pieces of a partial output whose JSON is complete. Until the output ends, the last piece
+    may still be growing (a truncated text, or a reference still missing its field), so it waits."""
+    try:
+        data = pydantic_core.from_json(raw or "{}", allow_partial=True)
+    except ValueError:
+        return []
+    pieces = data.get("parts") if isinstance(data, dict) else None
+    if not isinstance(pieces, list):
+        return []
+    pieces = pieces if ended else pieces[:-1]
+    try:
+        return AnswerParts.model_validate({"parts": pieces}).parts
+    except ValidationError:
+        return []
+
+
+async def stream_answer(deps: AskDeps, question: str, model: Model | None = None) -> AsyncIterator[dict[str, Any]]:
+    """Runs the assistant on a masked question and yields, as they happen:
+
+    {"type": "step", "text"}: a tool call, or the model starting to write;
+    {"type": "sentence", "text"}: a finished sentence, with placeholders, that passed O01, O04, O06
+      and O08 on its own; once a sentence fails, the rest of that attempt is held back;
+    {"type": "restart", "rules"}: the whole answer failed those rules, so the sentences sent so far
+      are void and the model writes again;
+    {"type": "done", "text", "model"}: the final answer and its model record, as answer_question
+      returns them.
+
+    The scenarios it ran are deps.new_scenarios, as for answer_question."""
+    model = model or _configured_model(mock_assistant, "mock-assistant", mock_assistant_stream)
+    params = {"temperature": settings().llm_temperature}
+    writing = OUTPUT_MODE == "tool"  # the output arrives as a tool call; otherwise as text
+    raw, ended, sent, held_back, attempts, at = "", False, 0, False, 0, -1
+
+    def sentences() -> list[str]:
+        nonlocal sent, held_back
+        if held_back:
+            return []
+        text = join_parts(_complete_parts(raw, ended))
+        cut = len(text) if ended else max((m.end() for m in SENTENCE_END.finditer(text, sent)), default=sent)
+        out = []
+        for chunk in SENTENCE_END.split(text[sent:cut]):
+            if not chunk.strip():
+                continue
+            if not all(c.passed for c in check_answer(chunk, deps.result, deps.scenario_ledgers)):
+                held_back = True
+                break
+            out.append(chunk.strip())
+        sent = cut
+        return out
+
+    with _span("answer_question", deps.result) as s:
+        async with assistant.run_stream_events(
+            question_prompt(deps.result, question),
+            model=model,
+            deps=deps,
+            model_settings=params,
+            usage_limits=QUESTION_LIMITS,
+        ) as events:
+            async for e in events:
+                if isinstance(e, FunctionToolCallEvent):
+                    yield {"type": "step", "text": _step(e.part.tool_name, e.part.args)}
+                elif isinstance(e, PartStartEvent) and isinstance(e.part, ThinkingPart):
+                    # A reasoning model thinks for many seconds first; what it thinks is never sent.
+                    yield {"type": "step", "text": "Trợ lý đang suy luận"}
+                elif isinstance(e, PartStartEvent) and (
+                    getattr(e.part, "tool_kind", None) == "output" if writing else isinstance(e.part, TextPart)
+                ):
+                    if attempts:
+                        yield {"type": "restart", "rules": deps.rejected}
+                    attempts += 1
+                    at, ended, sent, held_back = e.index, False, 0, False
+                    raw = (e.part.args_as_json_str() if e.part.args else "") if writing else e.part.content
+                    yield {"type": "step", "text": "Đang viết câu trả lời"}
+                elif isinstance(e, PartDeltaEvent) and attempts and not ended and e.index == at:
+                    d = e.delta
+                    if writing and isinstance(d, ToolCallPartDelta) and isinstance(d.args_delta, str):
+                        raw += d.args_delta
+                    elif not writing and isinstance(d, TextPartDelta):
+                        raw += d.content_delta
+                    else:
+                        continue
+                    for t in sentences():
+                        yield {"type": "sentence", "text": t}
+                elif isinstance(e, PartEndEvent) and attempts and not ended and e.index == at:
+                    if writing and getattr(e.part, "tool_kind", None) == "output":
+                        raw = e.part.args_as_json_str()
+                    elif not writing and isinstance(e.part, TextPart):
+                        raw = e.part.content
+                    else:
+                        continue
+                    ended = True
+                    for t in sentences():
+                        yield {"type": "sentence", "text": t}
+                    yield {"type": "step", "text": "Đang kiểm tra câu trả lời"}
+                elif isinstance(e, AgentRunResultEvent):
+                    run = e.result
+                    yield {
+                        "type": "done",
+                        "text": join_parts(run.output.parts),
+                        "model": _record(model, params, run.usage, s),
+                    }
 
 
 # --- Mock: a deterministic answer from the question and the case, for tests and offline demos. ---
@@ -257,10 +438,43 @@ def mock_assistant(messages: list, info: AgentInfo) -> ModelResponse:
     whatif = mock_whatif(question)
     if whatif and not returned:
         return ModelResponse(parts=[ToolCallPart("run_scenario", whatif)])
-    out = {"text": mock_answer(b, question, ran, refused)}
+    out = {"parts": to_parts(mock_answer(b, question, ran, refused))}
     if info.output_tools:
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
     return ModelResponse(parts=[TextPart(json.dumps(out, ensure_ascii=False))])
+
+
+def to_parts(text: str) -> list[dict[str, str]]:
+    """Placeholder text as the parts a model answers in."""
+    out, pos = [], 0
+    for m in PLACEHOLDER.finditer(text):
+        if m.start() > pos:
+            out.append({"text": text[pos : m.start()]})
+        out.append({"evidence_id": m.group(1), **({"field": m.group(2)} if m.group(2) else {})})
+        pos = m.end()
+    if pos < len(text):
+        out.append({"text": text[pos:]})
+    return out
+
+
+def streaming(fn: Any) -> Any:
+    """A FunctionModel stream function that sends fn's response in small chunks, as a real model does."""
+
+    async def stream(messages: list, info: AgentInfo) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+        for i, part in enumerate(fn(messages, info).parts):
+            if isinstance(part, TextPart):
+                for k in range(0, len(part.content), 24):
+                    yield part.content[k : k + 24]
+                continue
+            args = part.args_as_json_str()
+            yield {i: DeltaToolCall(name=part.tool_name, tool_call_id=part.tool_call_id)}
+            for k in range(0, len(args), 24):
+                yield {i: DeltaToolCall(json_args=args[k : k + 24])}
+
+    return stream
+
+
+mock_assistant_stream = streaming(mock_assistant)
 
 
 def _scenario_sentence(sc: dict[str, Any]) -> str:

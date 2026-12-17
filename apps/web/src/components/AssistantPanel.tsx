@@ -1,12 +1,17 @@
 import {
   type AnswerView,
-  askAssistantMutation,
+  type AskDone,
+  type AskFailed,
+  type AskRestart,
+  type AskSentence,
+  type AskStep,
+  askAssistantStream,
   type CaseDetail,
   getCaseQueryKey,
   type ScenarioView,
   type Segment,
 } from '@h4b/api-client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorText, refreshCase } from '../caseCache';
 import { useUi } from '../store';
@@ -21,24 +26,58 @@ const STARTER_QUESTIONS = [
   'Có thể kết hợp hành động phi tín dụng nào để giảm nhu cầu vốn?',
 ];
 
+// The events of POST /ask/stream; the generated client types the stream's items as unknown.
+type AskEvent = AskStep | AskSentence | AskRestart | AskDone | AskFailed;
+
+/** The answer as it streams in: sentences that already passed the checks, and what the assistant does now. */
+type Live = { question: string; step: string; sentences: Segment[][]; rewriting: string[] | null };
+
 /** The RM's questions to the assistant. The case page shows it only when allowed_events holds ask. */
 export function AssistantPanel({ smeId, conversation }: { smeId: string; conversation: AnswerView[] }) {
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState('');
-  const ask = useMutation({
-    ...askAssistantMutation(),
-    onSuccess: (data) => {
-      setQuestion('');
-      const key = getCaseQueryKey({ path: { sme_id: smeId } });
-      queryClient.setQueryData<CaseDetail>(key, (old) => old && { ...old, conversation: data.conversation });
-    },
-    // The audit log changes either way, and a refused question may mean the case moved on: refetch both.
-    onSettled: () => refreshCase(queryClient, smeId, undefined),
-  });
+  const [live, setLive] = useState<Live | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const submitQuestion = () => {
-    if (question.trim() && !ask.isPending) {
-      ask.mutate({ path: { sme_id: smeId }, body: { question } });
+  const submitQuestion = async () => {
+    if (!question.trim() || live) return;
+    const asked = question;
+    setError(null);
+    setLive({ question: asked, step: 'Đang gửi câu hỏi', sentences: [], rewriting: null });
+    const update = (change: (l: Live) => Live) => setLive((l) => l && change(l));
+    let failure: string | null = null;
+    let finished = false;
+    try {
+      const { stream } = await askAssistantStream({
+        path: { sme_id: smeId },
+        body: { question: asked },
+        // Never retried: every attempt would ask the model, and log, again.
+        sseMaxRetryAttempts: 1,
+        onSseError: (e) => {
+          failure = errorText(e);
+        },
+      });
+      for await (const item of stream) {
+        const e = item as AskEvent;
+        if (e.type === 'step') update((l) => ({ ...l, step: e.text }));
+        else if (e.type === 'sentence') update((l) => ({ ...l, sentences: [...l.sentences, e.segments] }));
+        // The whole answer failed its checks: what was shown is void, and the model writes again.
+        else if (e.type === 'restart') update((l) => ({ ...l, sentences: [], rewriting: e.rules }));
+        else if (e.type === 'error') failure = e.detail;
+        else if (e.type === 'done') {
+          finished = true;
+          setQuestion('');
+          const key = getCaseQueryKey({ path: { sme_id: smeId } });
+          queryClient.setQueryData<CaseDetail>(key, (old) => old && { ...old, conversation: e.result.conversation });
+        }
+      }
+    } catch (e) {
+      failure = errorText(e);
+    } finally {
+      setLive(null);
+      if (!finished) setError(failure ?? 'mất kết nối với máy chủ trước khi có câu trả lời');
+      // The audit log changes either way, and a refused question may mean the case moved on: refetch both.
+      refreshCase(queryClient, smeId, undefined);
     }
   };
 
@@ -53,7 +92,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
           </p>
         </div>
 
-        {conversation.length === 0 ? (
+        {conversation.length === 0 && !live ? (
           <div className="mt-5 space-y-2.5">
             <p className="eyebrow">Gợi ý câu hỏi nhanh</p>
             <div className="flex flex-col items-start gap-2">
@@ -74,9 +113,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             {conversation.map((a) => (
               <li key={a.seq} className="space-y-2.5 py-5 first:pt-0 last:pb-0">
                 <div className="flex flex-col items-end">
-                  <p className="max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-sand px-3.5 py-2.5 text-sm text-ink">
-                    {a.question}
-                  </p>
+                  <Asked text={a.question} />
                   <p className="mt-1 font-mono text-[10px] text-ink-faint">
                     {a.asked_by} · {askedAt(a.asked_at)}
                   </p>
@@ -84,6 +121,14 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
                 <Answer answer={a} />
               </li>
             ))}
+            {live && (
+              <li className="space-y-2.5 py-5 first:pt-0 last:pb-0">
+                <div className="flex flex-col items-end">
+                  <Asked text={live.question} />
+                </div>
+                <LiveAnswer live={live} />
+              </li>
+            )}
           </ol>
         )}
       </div>
@@ -92,7 +137,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         className="shrink-0 border-t border-line bg-paper px-4 py-3"
         onSubmit={(e) => {
           e.preventDefault();
-          submitQuestion();
+          void submitQuestion();
         }}
       >
         <label className="flex items-end gap-2 rounded-2xl border border-line-strong bg-paper-sunken/50 py-1.5 pr-1.5 pl-3.5 transition-colors focus-within:border-brand focus-within:bg-paper">
@@ -104,7 +149,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
               // Not while an input method is composing: a Vietnamese IME may use Enter to commit a word.
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                submitQuestion();
+                void submitQuestion();
               }
             }}
             rows={2}
@@ -114,7 +159,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
           />
           <button
             type="submit"
-            disabled={ask.isPending || !question.trim()}
+            disabled={live !== null || !question.trim()}
             aria-label="Gửi câu hỏi"
             title="Gửi câu hỏi"
             className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand text-paper transition-opacity hover:bg-brand-hover disabled:bg-ink disabled:opacity-25"
@@ -132,41 +177,80 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
           </button>
         </label>
         <p className="mt-1.5 px-1 text-[11px] text-ink-muted">
-          {ask.isPending
+          {live
             ? 'Trợ lý đang trả lời…'
             : 'Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký.'}
         </p>
-        {ask.isError && <p className="mt-1 px-1 text-xs text-rose-ink">Chưa hỏi được: {errorText(ask.error)}</p>}
+        {error && <p className="mt-1 px-1 text-xs text-rose-ink">Chưa hỏi được: {error}</p>}
       </form>
     </div>
   );
 }
 
-function Answer({ answer }: { answer: AnswerView }) {
+const Asked = ({ text }: { text: string }) => (
+  <p className="max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-sand px-3.5 py-2.5 text-sm text-ink">
+    {text}
+  </p>
+);
+
+/** Text with its figures as evidence chips. */
+function Segments({ segments }: { segments: Segment[] }) {
   const open = useUi((s) => s.openEvidence);
+  return segments.map((s, i) => {
+    const id = s.evidence_id;
+    return id ? (
+      <button
+        // biome-ignore lint/suspicious/noArrayIndexKey: an answer's segments are fixed and never reorder
+        key={i}
+        type="button"
+        title={id}
+        onClick={() => open(id)}
+        className="ev"
+      >
+        {s.text}
+      </button>
+    ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: as above
+      <span key={i}>{s.text}</span>
+    );
+  });
+}
+
+/** The answer while it streams: only sentences that passed the checks on their own, then the current step. */
+function LiveAnswer({ live }: { live: Live }) {
+  return (
+    <div aria-live="polite">
+      {live.rewriting && (
+        <p className={`mb-2 rounded-xl px-3 py-2 text-xs ${BADGE_TONES.warn}`}>
+          Câu trả lời trước vi phạm {live.rewriting.join(', ')} nên đã bị bỏ; trợ lý đang viết lại.
+        </p>
+      )}
+      {live.sentences.length > 0 && (
+        <p className="whitespace-pre-line text-sm leading-7 text-ink-soft">
+          {live.sentences.map((segments, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: sentences only ever append
+            <span key={i}>
+              {i > 0 && ' '}
+              <Segments segments={segments} />
+            </span>
+          ))}
+        </p>
+      )}
+      <p className="mt-2 flex items-center gap-2 text-xs text-ink-muted">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" aria-hidden="true" />
+        {live.step}…
+      </p>
+    </div>
+  );
+}
+
+function Answer({ answer }: { answer: AnswerView }) {
   const failed = answer.checks.filter((c) => !c.passed);
   return (
     <div>
       {answer.passed ? (
         <p className="whitespace-pre-line text-sm leading-7 text-ink-soft">
-          {answer.segments.map((s, i) => {
-            const id = s.evidence_id;
-            return id ? (
-              <button
-                // biome-ignore lint/suspicious/noArrayIndexKey: an answer's segments are fixed and never reorder
-                key={i}
-                type="button"
-                title={id}
-                onClick={() => open(id)}
-                className="ev"
-              >
-                {s.text}
-              </button>
-            ) : (
-              // biome-ignore lint/suspicious/noArrayIndexKey: as above
-              <span key={i}>{s.text}</span>
-            );
-          })}
+          <Segments segments={answer.segments} />
         </p>
       ) : (
         <div className={`rounded-xl p-3 text-sm ${BADGE_TONES.warn}`}>

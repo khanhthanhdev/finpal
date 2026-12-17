@@ -27,6 +27,31 @@ export const vApproval = v.object({
 });
 
 /**
+ * AskFailed
+ */
+export const vAskFailed = v.object({
+  type: v.optional(v.literal('error'), 'error'),
+  status: v.pipe(v.number(), v.integer()),
+  detail: v.string()
+});
+
+/**
+ * AskRestart
+ */
+export const vAskRestart = v.object({
+  type: v.optional(v.literal('restart'), 'restart'),
+  rules: v.array(v.string())
+});
+
+/**
+ * AskStep
+ */
+export const vAskStep = v.object({
+  type: v.optional(v.literal('step'), 'step'),
+  text: v.string()
+});
+
+/**
  * AuditEntry
  */
 export const vAuditEntry = v.object({
@@ -296,6 +321,14 @@ export const vSegment = v.object({
 });
 
 /**
+ * AskSentence
+ */
+export const vAskSentence = v.object({
+  type: v.optional(v.literal('sentence'), 'sentence'),
+  segments: v.array(vSegment)
+});
+
+/**
  * DraftView
  */
 export const vDraftView = v.object({
@@ -351,6 +384,14 @@ export const vAnswerView = v.object({
 export const vAskResult = v.object({
   answer: vAnswerView,
   conversation: v.array(vAnswerView)
+});
+
+/**
+ * AskDone
+ */
+export const vAskDone = v.object({
+  type: v.optional(v.literal('done'), 'done'),
+  result: vAskResult
 });
 
 /**
@@ -608,6 +649,12 @@ export const vAskAssistantPath = v.object({
  * Successful Response
  */
 export const vAskAssistantResponse = vAskResult;
+
+export const vAskAssistantStreamBody = vQuestion;
+
+export const vAskAssistantStreamPath = v.object({
+  sme_id: v.string()
+});
 
 export const vGetEvidencePath = v.object({
   sme_id: v.string(),

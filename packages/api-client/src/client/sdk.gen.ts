@@ -2,10 +2,10 @@
 
 import * as v from 'valibot';
 
-import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
+import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, AskAssistantData, AskAssistantErrors, AskAssistantResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, GetSignInOptionsData, GetSignInOptionsResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, ListRecentCasesData, ListRecentCasesResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RecordOpinionData, RecordOpinionErrors, RecordOpinionResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vAskAssistantBody, vAskAssistantPath, vAskAssistantResponse, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vGetSignInOptionsResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vListRecentCasesResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRecordOpinionBody, vRecordOpinionPath, vRecordOpinionResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
+import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, AskAssistantData, AskAssistantErrors, AskAssistantResponses, AskAssistantStreamData, AskAssistantStreamErrors, AskAssistantStreamResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, GetSignInOptionsData, GetSignInOptionsResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, ListRecentCasesData, ListRecentCasesResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RecordOpinionData, RecordOpinionErrors, RecordOpinionResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
+import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vAskAssistantBody, vAskAssistantPath, vAskAssistantResponse, vAskAssistantStreamBody, vAskAssistantStreamPath, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vGetSignInOptionsResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vListRecentCasesResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRecordOpinionBody, vRecordOpinionPath, vRecordOpinionResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -297,6 +297,29 @@ export const askAssistant = <ThrowOnError extends boolean = false>(options: Opti
   }), data),
   responseValidator: async (data) => await v.parseAsync(vAskAssistantResponse, data),
   url: '/api/cases/{sme_id}/ask',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Ask Assistant Stream
+ *
+ * POST /ask as server-sent events: the assistant's steps, then each sentence of its answer once
+ * it passes the answer checks on its own, and last the logged result, as POST /ask returns it.
+ *
+ * The stream has begun by the time anything fails, so a refusal or a model failure is an error
+ * event with the status POST /ask would answer.
+ */
+export const askAssistantStream = <ThrowOnError extends boolean = false>(options: Options<AskAssistantStreamData, ThrowOnError, unknown>): Promise<ServerSentEventsResult<AskAssistantStreamResponses>> => (options.client ?? client).sse.post<AskAssistantStreamResponses, AskAssistantStreamErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vAskAssistantStreamBody,
+    path: vAskAssistantStreamPath,
+    query: v.optional(v.never())
+  }), data),
+  url: '/api/cases/{sme_id}/ask/stream',
   ...options,
   headers: {
     'Content-Type': 'application/json',

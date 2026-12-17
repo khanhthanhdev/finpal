@@ -656,7 +656,8 @@ def test_an_answer_that_still_fails_after_one_retry_is_withheld(client, monkeypa
 
     def approving(messages, info):
         calls.append(1)
-        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"text": "Khoản vay đã được duyệt."})])
+        out = {"parts": [{"text": "Khoản vay đã được duyệt."}]}
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
 
     monkeypatch.setattr(
         cases,
@@ -672,6 +673,50 @@ def test_an_answer_that_still_fails_after_one_retry_is_withheld(client, monkeypa
     # The audit log keeps the withheld text, for review.
     log = client.get("/api/cases/SME0009/audit").json()
     assert log[-1]["event"] == "ask" and log[-1]["detail"]["answer"] == "Khoản vay đã được duyệt."
+
+
+def stream_events(response):
+    return [json.loads(line[5:]) for line in response.text.splitlines() if line.startswith("data:")]
+
+
+def test_the_streamed_answer_sends_only_sentences_that_pass_and_logs_the_final_answer(client, monkeypatch):
+    calls = []
+
+    def approving_first(messages, info):
+        calls.append(1)
+        answer = assistant.mock_assistant(messages, info)
+        if len(calls) > 1 or not info.output_tools:
+            return answer
+        # A first sentence that passes, then one that claims approval: only the first may be sent.
+        good = answer.parts[0].args["parts"]
+        bad = [{"text": " Khoản vay đã được duyệt rồi."}]
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"parts": good[:3] + bad})])
+
+    model = FunctionModel(stream_function=assistant.streaming(approving_first), model_name="approving-first")
+    monkeypatch.setattr(cases, "stream_answer", lambda d, q: assistant.stream_answer(d, q, model))
+    sign_in(client, "rm-01")
+    refused = stream_events(client.post("/api/cases/SME0009/ask/stream", json={"question": "Vì sao cần vay?"}))
+    assert [(e["type"], e["status"]) for e in refused] == [("error", 409)]
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+
+    r = client.post("/api/cases/SME0009/ask/stream", json={"question": "Vì sao khách hàng cần vay?"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+    sent = stream_events(r)
+    kinds = [e["type"] for e in sent]
+    assert kinds[0] == "step" and kinds[-1] == "done" and kinds.count("restart") == 1
+    restart_at = kinds.index("restart")
+    assert sent[restart_at]["rules"] == ["O04"]
+    text = lambda e: "".join(s["text"] for s in e["segments"])
+    before = [text(e) for e in sent[:restart_at] if e["type"] == "sentence"]
+    after = [text(e) for e in sent[restart_at:] if e["type"] == "sentence"]
+    need = f"{evaluate_case(DataStore(), 'SME0009').cash.need:,}".replace(",", ".")
+    # The first attempt's passing sentence went out, rendered; its approval claim never did.
+    assert len(before) == 1 and need in before[0] and "duyệt rồi" not in before[0]
+    answer = sent[-1]["result"]["answer"]
+    assert answer["passed"] and answer["model"]["name"] == "approving-first"
+    assert text(answer) == " ".join(after)
+    assert client.get("/api/cases/SME0009").json()["conversation"] == sent[-1]["result"]["conversation"]
+    assert events(client, "SME0009")[-1] == ("ask", "rm", "cho_duyet")
 
 
 def test_the_business_name_in_a_question_is_masked_before_the_model_and_the_log(client, monkeypatch):
@@ -799,6 +844,30 @@ def test_an_out_of_range_what_if_is_refused_and_logs_no_scenario(client):
     assert answer["passed"] and answer["scenarios"] == []
     assert "Engine không chạy được kịch bản" in answer["text"]
     assert [e["event"] for e in client.get("/api/cases/SME0009/audit").json()][-2:] == ["check_passed", "ask"]
+
+
+def test_a_model_that_keeps_calling_tools_stops_at_the_request_limit_and_logs_nothing(client, monkeypatch):
+    calls = []
+
+    def looping(messages, info):
+        calls.append(1)
+        return ModelResponse(parts=[ToolCallPart("get_evidence", {"evidence_id": "EV-SME0009-C04"})])
+
+    model = FunctionModel(looping, stream_function=assistant.streaming(looping), model_name="looping")
+    monkeypatch.setattr(cases, "answer_question", lambda d, q: assistant.answer_question(d, q, model))
+    monkeypatch.setattr(cases, "stream_answer", lambda d, q: assistant.stream_answer(d, q, model))
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    before = client.get("/api/cases/SME0009/audit").json()
+    limit = assistant.QUESTION_LIMITS.request_limit
+
+    r = client.post("/api/cases/SME0009/ask", json={"question": "Vì sao cần vay?"})
+    assert r.status_code == 502 and "request_limit" in r.json()["detail"]
+    assert len(calls) == limit
+    sent = stream_events(client.post("/api/cases/SME0009/ask/stream", json={"question": "Vì sao cần vay?"}))
+    assert sent[-1]["type"] == "error" and sent[-1]["status"] == 502
+    assert len(calls) == 2 * limit
+    assert client.get("/api/cases/SME0009/audit").json() == before
 
 
 def test_a_model_outage_while_answering_is_a_502_and_logs_nothing(client, monkeypatch):

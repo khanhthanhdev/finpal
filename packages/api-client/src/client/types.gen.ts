@@ -109,6 +109,49 @@ export type Approval = {
 };
 
 /**
+ * AskDone
+ */
+export type AskDone = {
+  /**
+   * Type
+   */
+  type?: 'done';
+  result: AskResult;
+};
+
+/**
+ * AskFailed
+ */
+export type AskFailed = {
+  /**
+   * Type
+   */
+  type?: 'error';
+  /**
+   * Status
+   */
+  status: number;
+  /**
+   * Detail
+   */
+  detail: string;
+};
+
+/**
+ * AskRestart
+ */
+export type AskRestart = {
+  /**
+   * Type
+   */
+  type?: 'restart';
+  /**
+   * Rules
+   */
+  rules: Array<string>;
+};
+
+/**
  * AskResult
  */
 export type AskResult = {
@@ -117,6 +160,34 @@ export type AskResult = {
    * Conversation
    */
   conversation: Array<AnswerView>;
+};
+
+/**
+ * AskSentence
+ */
+export type AskSentence = {
+  /**
+   * Type
+   */
+  type?: 'sentence';
+  /**
+   * Segments
+   */
+  segments: Array<Segment>;
+};
+
+/**
+ * AskStep
+ */
+export type AskStep = {
+  /**
+   * Type
+   */
+  type?: 'step';
+  /**
+   * Text
+   */
+  text: string;
 };
 
 /**
@@ -1473,6 +1544,34 @@ export type AskAssistantResponses = {
 };
 
 export type AskAssistantResponse = AskAssistantResponses[keyof AskAssistantResponses];
+
+export type AskAssistantStreamData = {
+  body: Question;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/ask/stream';
+};
+
+export type AskAssistantStreamErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type AskAssistantStreamError = AskAssistantStreamErrors[keyof AskAssistantStreamErrors];
+
+export type AskAssistantStreamResponses = {
+  /**
+   * Successful Response
+   */
+  200: unknown;
+};
 
 export type GetEvidenceData = {
   body?: never;
