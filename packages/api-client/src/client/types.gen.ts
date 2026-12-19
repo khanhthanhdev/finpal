@@ -416,7 +416,7 @@ export type Consent = {
 /**
  * CustomerAdvice
  *
- * What the customer reads once the RM has approved: rendered text, no placeholders.
+ * What the customer reads once the RM has sent the approved advice: rendered text, no placeholders.
  */
 export type CustomerAdvice = {
   /**
@@ -439,6 +439,10 @@ export type CustomerAdvice = {
    * Notice
    */
   notice: string;
+  /**
+   * Version
+   */
+  version: number;
 };
 
 /**
@@ -1426,6 +1430,36 @@ export type ApproveAdviceResponses = {
 };
 
 export type ApproveAdviceResponse = ApproveAdviceResponses[keyof ApproveAdviceResponses];
+
+export type SendAdviceData = {
+  body?: never;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/send';
+};
+
+export type SendAdviceErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type SendAdviceError = SendAdviceErrors[keyof SendAdviceErrors];
+
+export type SendAdviceResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type SendAdviceResponse = SendAdviceResponses[keyof SendAdviceResponses];
 
 export type ReturnDraftData = {
   body: Return;

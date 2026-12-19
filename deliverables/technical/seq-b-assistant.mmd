@@ -15,7 +15,7 @@ sequenceDiagram
     alt không phải RM hoặc trạng thái không cho ask
         API->>LOG: ask (accepted=false, reason)
         API-->>Web: 409 Event rejected (không gọi model)
-    else da_tinh, cho_duyet hoặc da_duyet
+    else da_tinh, cho_duyet, da_duyet hoặc da_gui
         API->>API: mask_question: _mask + mã SME khác → [MA_KHACH_HANG_KHAC]
         API->>API: AskDeps(result, kịch bản đã có)
     end

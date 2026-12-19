@@ -106,14 +106,15 @@ export const vConsent = v.object({
 /**
  * CustomerAdvice
  *
- * What the customer reads once the RM has approved: rendered text, no placeholders.
+ * What the customer reads once the RM has sent the approved advice: rendered text, no placeholders.
  */
 export const vCustomerAdvice = v.object({
   outcome: v.string(),
   product_id: v.nullable(v.string()),
   advice: v.nullable(v.string()),
   missing_documents: v.array(v.string()),
-  notice: v.string()
+  notice: v.string(),
+  version: v.pipe(v.number(), v.integer())
 });
 
 /**
@@ -608,6 +609,15 @@ export const vApproveAdvicePath = v.object({
  * Successful Response
  */
 export const vApproveAdviceResponse = vCaseDetail;
+
+export const vSendAdvicePath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vSendAdviceResponse = vCaseDetail;
 
 export const vReturnDraftBody = vReturn;
 

@@ -4,8 +4,8 @@ import * as v from 'valibot';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, AskAssistantData, AskAssistantErrors, AskAssistantResponses, AskAssistantStreamData, AskAssistantStreamErrors, AskAssistantStreamResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, GetSignInOptionsData, GetSignInOptionsResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, ListRecentCasesData, ListRecentCasesResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RecordOpinionData, RecordOpinionErrors, RecordOpinionResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vAskAssistantBody, vAskAssistantPath, vAskAssistantResponse, vAskAssistantStreamBody, vAskAssistantStreamPath, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vGetSignInOptionsResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vListRecentCasesResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRecordOpinionBody, vRecordOpinionPath, vRecordOpinionResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
+import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, AskAssistantData, AskAssistantErrors, AskAssistantResponses, AskAssistantStreamData, AskAssistantStreamErrors, AskAssistantStreamResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, GetSignInOptionsData, GetSignInOptionsResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, ListRecentCasesData, ListRecentCasesResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RecordOpinionData, RecordOpinionErrors, RecordOpinionResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SendAdviceData, SendAdviceErrors, SendAdviceResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
+import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vAskAssistantBody, vAskAssistantPath, vAskAssistantResponse, vAskAssistantStreamBody, vAskAssistantStreamPath, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vGetSignInOptionsResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vListRecentCasesResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRecordOpinionBody, vRecordOpinionPath, vRecordOpinionResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSendAdvicePath, vSendAdviceResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -180,7 +180,8 @@ export const requestDraft = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Approve Advice
  *
- * The RM approves the advice for the customer; an edited text must pass the same O rules.
+ * The RM approves the advice; an edited text must pass the same O rules. The customer reads
+ * nothing until the RM sends it.
  */
 export const approveAdvice = <ThrowOnError extends boolean = false>(options: Options<ApproveAdviceData, ThrowOnError>): RequestResult<ApproveAdviceResponses, ApproveAdviceErrors, ThrowOnError> => (options.client ?? client).post<ApproveAdviceResponses, ApproveAdviceErrors, ThrowOnError>({
   requestValidator: async (data) => await v.parseAsync(v.object({
@@ -195,6 +196,23 @@ export const approveAdvice = <ThrowOnError extends boolean = false>(options: Opt
     'Content-Type': 'application/json',
     ...options.headers
   }
+});
+
+/**
+ * Send Advice
+ *
+ * The RM sends the approved advice to the customer, who reads it from then on. Each sending
+ * of advice on a case takes the next version number.
+ */
+export const sendAdvice = <ThrowOnError extends boolean = false>(options: Options<SendAdviceData, ThrowOnError>): RequestResult<SendAdviceResponses, SendAdviceErrors, ThrowOnError> => (options.client ?? client).post<SendAdviceResponses, SendAdviceErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: v.optional(v.never()),
+    path: vSendAdvicePath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vSendAdviceResponse, data),
+  url: '/api/cases/{sme_id}/send',
+  ...options
 });
 
 /**
@@ -240,7 +258,7 @@ export const closeCase = <ThrowOnError extends boolean = false>(options: Options
 /**
  * Reopen Case
  *
- * The RM reopens an approved or closed case with a reason; the customer stops seeing the advice
+ * The RM reopens an approved, sent or closed case with a reason; the customer stops seeing the advice
  * and the case waits for a new draft.
  */
 export const reopenCase = <ThrowOnError extends boolean = false>(options: Options<ReopenCaseData, ThrowOnError>): RequestResult<ReopenCaseResponses, ReopenCaseErrors, ThrowOnError> => (options.client ?? client).post<ReopenCaseResponses, ReopenCaseErrors, ThrowOnError>({

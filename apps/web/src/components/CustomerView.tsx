@@ -6,7 +6,7 @@ import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
 import { Figures } from './Figures';
 
-// Shown until the API returns the approved advice, which carries the same notice.
+// Shown until the API returns the advice the RM sent, which carries the same notice.
 const NOTICE =
   'Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào.';
 
@@ -106,7 +106,9 @@ export function CustomerView({ detail }: { detail: CaseDetail }) {
 
       <Card padding="lg">
         <h3 className="text-display-sm">Diễn giải chi tiết</h3>
-        <p className="mt-2 text-caption text-ink-muted">Nội dung đã được RM rà soát và duyệt gửi doanh nghiệp.</p>
+        <p className="mt-2 text-caption text-ink-muted">
+          Nội dung đã được RM rà soát, duyệt và gửi doanh nghiệp · Phiên bản {advice.version}
+        </p>
         <p className="mt-5 whitespace-pre-line text-body text-ink-soft tabular-nums">
           {advice.advice ? (
             <Figures text={advice.advice} />
@@ -154,7 +156,7 @@ function Notice({ text }: { text: string }) {
   );
 }
 
-/** Before approval: where the case is in plain words, without internal states or figures. */
+/** Until the RM sends the advice: where the case is in plain words, without internal states or figures. */
 function Pending() {
   const steps = [
     ['Ngân hàng nhận hồ sơ', true],

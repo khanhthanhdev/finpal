@@ -95,7 +95,8 @@ export const STATE_LABELS: Record<string, string> = {
   da_tinh: 'Đã tính toán',
   da_soan: 'Đã soạn nháp',
   cho_duyet: 'Chờ RM duyệt',
-  da_duyet: 'RM đã duyệt',
+  da_duyet: 'Đã duyệt, chưa gửi',
+  da_gui: 'Đã gửi khách hàng',
   da_dong: 'Đã đóng',
 };
 

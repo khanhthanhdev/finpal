@@ -19,7 +19,13 @@
     },
     "test": {
       "dependsOn": ["^gen", "^test"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/data/**", "$TURBO_ROOT$/practice_set/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/data/**",
+        "$TURBO_ROOT$/practice_set/**",
+        "$TURBO_ROOT$/SOURCE_OF_TRUTH.md",
+        "$TURBO_ROOT$/deliverables/brd/BRD.md"
+      ]
     },
     "dev": {
       "dependsOn": ["^gen"],

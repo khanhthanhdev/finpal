@@ -72,6 +72,9 @@ sequenceDiagram
         Web->>API: POST /approve {text?}
         API->>OC: bản sửa phải qua O01–O08
         API->>LOG: approve: cho_duyet → da_duyet (hoặc từ chối → 409)
+        Note over RM,API: Khách chưa thấy gì cho đến khi RM gửi
+        Web->>API: POST /send
+        API->>LOG: send: da_duyet → da_gui, ghi số phiên bản
     else trả lại kèm nhận xét
         Web->>API: POST /return {comment}
         API->>LOG: return: cho_duyet → da_tinh, rồi soạn lại qua POST /draft<br/>(comment vào bản tóm tắt thành rm_comment)
@@ -85,9 +88,9 @@ sequenceDiagram
 
     KH->>Web: Mở hồ sơ của mình
     Web->>API: GET /api/cases/{sme_id} (vai khach_hang)
-    alt state = da_duyet
+    alt state = da_gui
         API->>API: customer_view(): render() điền số từ sổ bằng chứng
-        API-->>Web: customer_advice + CUSTOMER_NOTICE
+        API-->>Web: customer_advice (có version) + CUSTOMER_NOTICE
     else trạng thái khác
         API-->>Web: customer_advice = null
     end

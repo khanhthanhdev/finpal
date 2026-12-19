@@ -342,7 +342,7 @@ def test_a_vpbank_case_compares_vpbank_products_only(client):
     assert ev["offers"][0]["repayment_source"]["document_id"] == "AR-SME1091-0061"
 
 
-def test_the_customer_reads_the_advice_only_after_the_rm_approves(client):
+def test_the_customer_reads_the_advice_only_after_the_rm_approves_and_sends_it(client):
     sign_in(client, "rm-01")
     client.post("/api/cases/SME0009/consent", json=CONSENT)
     sign_in(client, "kh-sme0009")
@@ -354,15 +354,27 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves(client):
     sign_in(client, "td-01")
     assert client.post("/api/cases/SME0009/approve", json={}).status_code == 409
     sign_in(client, "rm-01")
+    assert client.post("/api/cases/SME0009/send").status_code == 409  # nothing is approved yet
     approved = client.post("/api/cases/SME0009/approve", json={}).json()
-    assert approved["state"] == "da_duyet" and approved["allowed_events"] == ["reopen", "ask", "run_scenario"]
-    assert approved["draft"]["edited_by_rm"] is False
+    assert approved["state"] == "da_duyet"
+    assert approved["allowed_events"] == ["send", "reopen", "ask", "run_scenario"]
+    assert approved["draft"]["edited_by_rm"] is False and approved["customer_advice"] is None
+
+    # Approved but not sent: the customer still waits, and cannot send it to themselves.
+    sign_in(client, "kh-sme0009")
+    assert client.get("/api/cases/SME0009").json()["customer_advice"] is None
+    r = client.post("/api/cases/SME0009/send")
+    assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
+    sign_in(client, "rm-01")
+    sent = client.post("/api/cases/SME0009/send").json()
+    assert sent["state"] == "da_gui" and sent["allowed_events"] == ["reopen", "ask", "run_scenario"]
+    assert sent["customer_advice"]["version"] == 1
 
     sign_in(client, "kh-sme0009")
     own = client.get("/api/cases/SME0009").json()
     advice = own["customer_advice"]
     result = evaluate_case(DataStore(), "SME0009")
-    assert advice["product_id"] == result.decision.chosen.product_id
+    assert advice["version"] == 1 and advice["product_id"] == result.decision.chosen.product_id
     # Figures are rendered from the ledger: no placeholder is left, and the need reads as an amount.
     assert "{{" not in advice["advice"] and f"{result.cash.need:,}".replace(",", ".") in advice["advice"]
     assert "không phải quyết định cấp tín dụng" in advice["notice"]
@@ -371,10 +383,13 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves(client):
     assert own["cash"] is None and own["evaluation"] is None and own["draft"] is None and own["checks"] == []
 
     sign_in(client, "rm-01")
-    assert [(e["event"], e["role"], e["accepted"]) for e in client.get("/api/cases/SME0009/audit").json()][-3:] == [
+    assert [(e["event"], e["role"], e["accepted"]) for e in client.get("/api/cases/SME0009/audit").json()][-6:] == [
         ("approve", "khach_hang", False),
         ("approve", "tham_dinh", False),
+        ("send", "rm", False),
         ("approve", "rm", True),
+        ("send", "khach_hang", False),
+        ("send", "rm", True),
     ]
 
 
@@ -394,6 +409,9 @@ def test_an_rm_edit_must_pass_the_output_checks_before_it_is_approved(client):
     assert approved["draft"]["text"] == edited and approved["draft"]["edited_by_rm"] is True
     restart()
     assert client.get("/api/cases/SME1091").json() == approved
+    sent = client.post("/api/cases/SME1091/send").json()
+    restart()
+    assert client.get("/api/cases/SME1091").json() == sent
     sign_in(client, "kh-sme1091")
     assert client.get("/api/cases/SME1091").json()["customer_advice"]["advice"].endswith("kế toán trưởng.")
 
@@ -437,10 +455,11 @@ def test_a_returned_draft_is_written_again_and_a_closed_case_reaches_nobody(clie
     assert client.get("/api/cases/SME0007").json()["customer_advice"] is None
 
 
-def test_the_rm_reopens_an_approved_case_and_the_customer_stops_seeing_it(client):
+def test_the_rm_reopens_a_sent_case_and_the_customer_stops_seeing_it(client):
     sign_in(client, "rm-01")
     client.post("/api/cases/SME0009/consent", json=CONSENT)
     client.post("/api/cases/SME0009/approve", json={})
+    client.post("/api/cases/SME0009/send")
     sign_in(client, "kh-sme0009")
     assert client.post("/api/cases/SME0009/reopen", json={"reason": "x"}).status_code == 409
     assert client.get("/api/cases/SME0009").json()["customer_advice"] is not None

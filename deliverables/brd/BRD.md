@@ -85,7 +85,7 @@ MVP bao bước 2–5 của Phụ lục C (phân tích, dự báo, đánh giá, 
 |---|---|---|
 | 1. Kích hoạt | Khách tự thấy lỗ hổng, thường muộn | RM mở hồ sơ; engine đọc dự báo 26 tuần và báo tuần âm đầu tiên (C02). Cảnh báo chủ động từ tín hiệu tài khoản là giai đoạn sau |
 | 2. Ước lượng nhu cầu | Tay | C01–C04: số dư cuối tuần, thâm hụt thực theo Phụ lục A tách riêng khỏi mức an toàn, nhu cầu vốn, tuần phục hồi |
-| 3. Tìm phương án | Rải rác | E01–E10 kiểm mọi sản phẩm trong phạm vi; P01–P10 tính số tiền, chi phí, kịp hạn, giấy tờ, rủi ro; N01–N03 nêu cách không vay |
+| 3. Tìm phương án | Rải rác | E01a–E10 kiểm mọi sản phẩm trong phạm vi; P01–P10 tính số tiền, chi phí, kịp hạn, giấy tờ, rủi ro; N01–N03 nêu cách không vay |
 | 4. Đề xuất | Sản phẩm sẵn có, nghiêng về TSBĐ | D01–D07 chọn theo kịp hạn, phủ nhu cầu, rồi chi phí; có thể kết luận không nên vay; V01 nêu phương án VPBank; AI soạn lời, O01–O08 kiểm, RM duyệt |
 | 5. Hồ sơ | Đi lại nhiều lần | P09 lập danh sách giấy tờ theo nguồn tài trợ của từng phương án, đánh dấu có sẵn, thiếu, hoặc chưa kiểm được |
 | 6–9 | Thủ công | Ngoài MVP; thẩm định đọc được sổ bằng chứng và nhật ký |
@@ -109,7 +109,7 @@ MVP bao bước 2–5 của Phụ lục C (phân tích, dự báo, đánh giá, 
 | BR-11 | Danh sách giấy tờ theo từng phương án, phân biệt có sẵn, thiếu, chưa kiểm được | PB5 | S | Một phần | P09; bảng giấy tờ theo nguồn tài trợ là giả định của đội, chờ xác nhận |
 | BR-12 | Mọi con số trong khuyến nghị truy được về dữ liệu hoặc phép tính | PB7 | M | Đã làm | Sổ bằng chứng; placeholder `{{evidence_id.field}}`; O01 |
 | BR-13 | Không lời nào nói hay ngụ ý khoản vay đã được duyệt; sản phẩm không giải ngân, giao dịch hay ký | PB7 | M | Đã làm | O04; workflow không có sự kiện giải ngân; lời nhắc trên màn hình khách |
-| BR-14 | RM duyệt trước khi khách thấy bất cứ điều gì; RM sửa, trả lại kèm nhận xét, đóng, mở lại | PB7 | M | Đã làm | `approve` chỉ vai `rm`; `customer_view` chỉ đọc hồ sơ `da_duyet`; bản RM sửa phải qua O01–O08; nhận xét trả lại hoặc lý do mở lại được đưa (đã che) vào lượt soạn lại |
+| BR-14 | RM duyệt trước khi khách thấy bất cứ điều gì; RM sửa, trả lại kèm nhận xét, đóng, mở lại | PB7 | M | Đã làm | `approve` và `send` chỉ vai `rm`; `customer_view` chỉ đọc hồ sơ `da_gui`, tức sau khi RM duyệt rồi gửi; bản RM sửa phải qua O01–O08; nhận xét trả lại hoặc lý do mở lại được đưa (đã che) vào lượt soạn lại |
 | BR-15 | Che dữ liệu cá nhân trong prompt, nhật ký và trace; không đọc chéo khách hàng | PB7 | M | Đã làm | `agent._mask`; O06; mọi truy vấn theo một `sme_id` |
 | BR-16 | Không gợi ý dùng tiền vay trả hoặc đảo nợ hiện có | PB4 | M | Đã làm | O08 (cả khi gõ không dấu) |
 | BR-17 | AI soạn lời giải thích dễ hiểu; khi model hỏng, vẫn có đầu ra an toàn | PB6, PB7 | M | Đã làm | Agent PydanticAI; template sau 2 bản nháp trượt; bảng engine khi template trượt |
@@ -275,7 +275,7 @@ Giữ nguyên mặc định Phụ lục B: 3 năm sau go-live, chiết khấu 12
 
 **US-08 (UC-08).** Là chủ SME, tôi muốn xem khuyến nghị đã duyệt kèm giấy tờ còn thiếu, để biết nên làm gì tiếp.
 
-- Khách chỉ thấy hồ sơ của mình, chỉ khi hồ sơ ở trạng thái `da_duyet`.
+- Khách chỉ thấy hồ sơ của mình, chỉ khi hồ sơ ở trạng thái `da_gui`: RM đã duyệt nội dung rồi gửi. Bản khách đọc có số phiên bản.
 - Màn hình có lời nhắc: đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng.
 
 **US-09 (UC-09).** Là chuyên viên thẩm định, tôi muốn đọc sổ bằng chứng và nhật ký, để thấy dữ liệu và cách tính sau mỗi con số.
@@ -370,7 +370,7 @@ Số dưới đây lấy từ `evaluate_case` với `RULE_SET_VERSION 0.4.1`, ch
 | Khớp điều kiện Phụ lục A với tập luyện tập | 100% | 684/684 dòng `practice_t1_eligibility.csv` | `test_engine.py` |
 | Khớp số dư tham chiếu (thấp nhất, tuần thấp nhất, tuần âm đầu) | 100% | Khớp `practice_t1_cashflow.csv` | `test_engine.py` |
 | Con số trong khuyến nghị truy được về bằng chứng | 100% | 100% (O01 chặn mọi số khác) | O01; test truy vết |
-| Khuyến nghị đến khách không qua RM duyệt | 0 | 0 (khách chỉ đọc hồ sơ `da_duyet`) | Test workflow và API |
+| Khuyến nghị đến khách không qua RM duyệt | 0 | 0 (khách chỉ đọc hồ sơ `da_gui`, sau `approve` rồi `send` của RM) | Test workflow và API |
 | Lời ngụ ý đã duyệt vay, lộ dữ liệu | 0 | 0 trong test | O04, O06; test API kiểm prompt và nhật ký |
 | Test engine | Qua hết | 127/127 qua ngày 15/12/2026 | `uv run pytest packages/engine/tests` |
 | Giờ RM mỗi hồ sơ (thí điểm) | Giảm ≥ 3 giờ (37,5%) | Chưa đo | Bấm giờ RM trước/sau trên hồ sơ thật |

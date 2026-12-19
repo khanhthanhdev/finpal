@@ -27,7 +27,7 @@ Rule engine (`packages/engine`) tính mọi con số và mọi kết luận theo
 | Sự kiện workflow | `submit_draft` rồi `run_checks` | `run_scenario` (nếu có) rồi `ask` |
 | Ai đọc kết quả | RM; khách hàng chỉ sau khi RM duyệt | RM và chuyên viên thẩm định; khách hàng không bao giờ |
 
-Cả hai agent không đổi kết luận, không chọn sản phẩm, không tự viết chữ số và không gọi hệ thống nào ngoài hai công cụ trên. Không agent nào duyệt vay, giải ngân hay ký gì; chỉ vai `rm` đưa hồ sơ tới trạng thái `da_duyet`.
+Cả hai agent không đổi kết luận, không chọn sản phẩm, không tự viết chữ số và không gọi hệ thống nào ngoài hai công cụ trên. Không agent nào duyệt vay, giải ngân hay ký gì; chỉ vai `rm` đưa hồ sơ tới trạng thái `da_duyet` rồi `da_gui`.
 
 ## 2. Model và tham số
 
@@ -487,15 +487,15 @@ Lời gọi model nằm ngoài `_lock` của API, nên một model chậm không
 
 ### 5.6 RM duyệt và khách hàng
 
-- Chỉ vai `rm` được `approve`, `return`, `close`, `reopen` (bảng `TRANSITIONS`). Sự kiện sai vai hoặc sai trạng thái bị từ chối, vẫn được ghi vào nhật ký, và API trả 409.
+- Chỉ vai `rm` được `approve`, `send`, `return`, `close`, `reopen` (bảng `TRANSITIONS`). `approve` đưa hồ sơ sang `da_duyet`, khách chưa thấy gì; `send` đưa sang `da_gui` và ghi số phiên bản, là số lần gửi của hồ sơ. Sự kiện sai vai hoặc sai trạng thái bị từ chối, vẫn được ghi vào nhật ký, và API trả 409.
 - RM sửa bản nháp thì bản sửa phải qua đủ O01–O08 trước khi `approve` được chấp nhận; trượt thì bị từ chối với chi tiết luật trượt.
 - `return` cần nhận xét, `close` và `reopen` cần lý do. `return` và `reopen` xóa bản nháp, kết quả kiểm tra và số lần trượt, đưa hồ sơ về `da_tinh`; RM yêu cầu soạn lại bằng `POST /api/cases/{sme_id}/draft`. Lượt soạn lại nhận nhận xét hoặc lý do đó trong bản tóm tắt (`rm_comment`, đã che), và bản ghi model của bản nháp mới có `rm_comment: true` (mục 4.1).
-- Khách hàng chỉ thấy hồ sơ của mình và chỉ khi trạng thái là `da_duyet` (`customer_view` ném `Rejected` ở mọi trạng thái khác). Họ thấy kết luận, sản phẩm, lời khuyên đã điền số từ sổ bằng chứng (`render`), giấy tờ còn thiếu, và `CUSTOMER_NOTICE`: "Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào."
+- Khách hàng chỉ thấy hồ sơ của mình và chỉ khi trạng thái là `da_gui` (`customer_view` ném `Rejected` ở mọi trạng thái khác, kể cả `da_duyet`). Họ thấy kết luận, sản phẩm, lời khuyên đã điền số từ sổ bằng chứng (`render`), số phiên bản, giấy tờ còn thiếu, và `CUSTOMER_NOTICE`: "Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào."
 - Khách hàng không thấy bảng số liệu, bằng chứng, nhật ký, cuộc hỏi đáp hay kịch bản giả định.
 
 ### 5.7 Lan can riêng của trợ lý RM
 
-- Chỉ RM hỏi được, ở `da_tinh`, `cho_duyet` và `da_duyet`. Câu hỏi bị từ chối trước khi gọi model nếu sai vai hoặc sai trạng thái.
+- Chỉ RM hỏi được, ở `da_tinh`, `cho_duyet`, `da_duyet` và `da_gui`. Câu hỏi bị từ chối trước khi gọi model nếu sai vai hoặc sai trạng thái.
 - Câu trả lời trượt luật O sau lần tự sửa vẫn được ghi đủ vào sự kiện `ask` (`passed: false`), nhưng RM chỉ thấy các luật trượt, không thấy văn bản.
 - Mỗi kịch bản là một sự kiện `run_scenario` ghi giả định và kết quả, đứng ngay trước `ask` dùng nó. Khi dựng lại hồ sơ, engine tính lại kịch bản từ giả định và kết quả phải khớp bản đã lưu; câu trả lời đã lưu được kiểm lại bằng luật O và cũng phải khớp.
 

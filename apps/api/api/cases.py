@@ -20,7 +20,7 @@ from engine.data import num
 from engine.evidence import Ledger
 from engine.output_check import PLACEHOLDER, Draft, render
 from engine.scenarios import Scenario
-from engine.workflow import APPROVED, COMPUTED, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase, Rejected
+from engine.workflow import COMPUTED, SENT, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase, Rejected
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
@@ -231,13 +231,14 @@ class EvaluationView(BaseModel):
 
 
 class CustomerAdvice(BaseModel):
-    """What the customer reads once the RM has approved: rendered text, no placeholders."""
+    """What the customer reads once the RM has sent the approved advice: rendered text, no placeholders."""
 
     outcome: str
     product_id: str | None
     advice: str | None  # None: the RM approved the engine's tables, with no draft text
     missing_documents: list[str]
     notice: str
+    version: int  # which sending of advice on this case this is, 1 for the first
 
 
 class ScenarioView(BaseModel):
@@ -301,7 +302,7 @@ class CaseDetail(BaseModel):
     draft: DraftView | None
     checks: list[CheckView]  # the O rules on the latest draft
     tables_only: bool  # drafts kept failing, so the RM reviews the engine's tables alone
-    customer_advice: CustomerAdvice | None  # approved cases only
+    customer_advice: CustomerAdvice | None  # sent cases only
     conversation: list[AnswerView]  # the RM's questions to the assistant; staff only
     opinions: list[OpinionView]  # the appraiser's opinions on the current draft, oldest first; staff only
 
@@ -427,7 +428,7 @@ def _staff_only(user: DemoUser) -> None:
 def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
     events = [e for (s, e), (role, _) in TRANSITIONS.items() if s == case.state and role == user.role]
     cash = None
-    # Customers see an approved recommendation only, never the working figures.
+    # Customers see a recommendation the RM sent only, never the working figures.
     if case.result and user.role != "khach_hang":
         c, weeks = case.result.cash, case.result.data.weeks
         cash = CashView(
@@ -472,7 +473,7 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
         draft=draft,
         checks=[CheckView(rule_id=c.rule_id, passed=c.passed, detail=c.detail) for c in case.checks] if staff else [],
         tables_only=case.tables_only,
-        customer_advice=_customer_advice(case) if case.state == APPROVED else None,
+        customer_advice=_customer_advice(case) if case.state == SENT else None,
         conversation=_conversation(case) if staff else [],
         opinions=_opinions(case) if staff else [],
     )
@@ -559,6 +560,7 @@ def _customer_advice(case: AdvisoryCase) -> CustomerAdvice:
         advice=view["advice"],
         missing_documents=view["missing_documents"],
         notice=view["notice"],
+        version=view["version"],
     )
 
 
@@ -756,13 +758,23 @@ def request_draft(sme_id: str, user: User) -> CaseDetail:
 
 @router.post("/{sme_id}/approve")
 def approve_advice(sme_id: str, body: Approval, user: User) -> CaseDetail:
-    """The RM approves the advice for the customer; an edited text must pass the same O rules."""
+    """The RM approves the advice; an edited text must pass the same O rules. The customer reads
+    nothing until the RM sends it."""
     with _changing(sme_id, user) as case:
         payload = {}
         if body.text is not None and case.result and (case.draft is None or body.text != case.draft.text):
             d = case.result.decision
             payload["draft"] = Draft(d.outcome, d.chosen.product_id if d.chosen else None, body.text)
         case.fire("approve", actor=user.id, role=user.role, **payload)
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/send")
+def send_advice(sme_id: str, user: User) -> CaseDetail:
+    """The RM sends the approved advice to the customer, who reads it from then on. Each sending
+    of advice on a case takes the next version number."""
+    with _changing(sme_id, user) as case:
+        case.fire("send", actor=user.id, role=user.role)
         return _detail(case, user)
 
 
@@ -784,7 +796,7 @@ def close_case(sme_id: str, body: Closure, user: User) -> CaseDetail:
 
 @router.post("/{sme_id}/reopen")
 def reopen_case(sme_id: str, body: Reopening, user: User) -> CaseDetail:
-    """The RM reopens an approved or closed case with a reason; the customer stops seeing the advice
+    """The RM reopens an approved, sent or closed case with a reason; the customer stops seeing the advice
     and the case waits for a new draft."""
     with _changing(sme_id, user) as case:
         case.fire("reopen", actor=user.id, role=user.role, reason=body.reason)

@@ -6,8 +6,9 @@ one transition only, submit_draft, which the template takes over once the model'
 failing; its other event, ask, answers an RM question and leaves the case where it is, as does
 run_scenario, a what-if the engine computes for that question in a ledger of its own. The
 appraiser (tham_dinh) records an opinion on the draft while it waits for the RM, which also
-leaves the case where it is. Only the rm role can reach approved, and the customer view reads
-approved cases only. Nothing here lends, disburses or signs.
+leaves the case where it is. Only the rm role can approve, and only the rm role can then send
+the approved advice; the customer view reads sent cases only. Nothing here lends, disburses or
+signs.
 """
 
 from __future__ import annotations
@@ -22,13 +23,14 @@ from . import CaseResult, params
 from .output_check import PLACEHOLDER, CheckResult, Draft, check_answer, check_draft, render
 from .scenarios import Scenario, ScenarioRefused, run_scenario
 
-CREATED, CONSENTED, COMPUTED, DRAFTED, IN_REVIEW, APPROVED, CLOSED = (
+CREATED, CONSENTED, COMPUTED, DRAFTED, IN_REVIEW, APPROVED, SENT, CLOSED = (
     "moi_tao",
     "da_dong_y",
     "da_tinh",
     "da_soan",
     "cho_duyet",
     "da_duyet",
+    "da_gui",
     "da_dong",
 )
 
@@ -42,17 +44,24 @@ TRANSITIONS = {
     (IN_REVIEW, "approve"): ("rm", APPROVED),
     (IN_REVIEW, "return"): ("rm", COMPUTED),
     (IN_REVIEW, "close"): ("rm", CLOSED),
+    # Approving shows the customer nothing: the RM reads the approved advice once more and sends
+    # it as a step of its own. A case approved before this event existed replays as approved, so
+    # its customer reads the advice again only after the RM sends it.
+    (APPROVED, "send"): ("rm", SENT),
     (APPROVED, "reopen"): ("rm", COMPUTED),
+    (SENT, "reopen"): ("rm", COMPUTED),
     (CLOSED, "reopen"): ("rm", COMPUTED),
     # The RM asks the assistant about the engine's results; the case stays where it is.
     (COMPUTED, "ask"): ("rm", COMPUTED),
     (IN_REVIEW, "ask"): ("rm", IN_REVIEW),
     (APPROVED, "ask"): ("rm", APPROVED),
+    (SENT, "ask"): ("rm", SENT),
     # A what-if the assistant ran for the RM's question, logged before that ask. RM only, and it
     # changes nothing the customer, the draft or the decision reads.
     (COMPUTED, "run_scenario"): ("rm", COMPUTED),
     (IN_REVIEW, "run_scenario"): ("rm", IN_REVIEW),
     (APPROVED, "run_scenario"): ("rm", APPROVED),
+    (SENT, "run_scenario"): ("rm", SENT),
     # The appraiser's opinion on the draft, for the RM to read before approving. It does not
     # gate the approval: cases approved before this event existed must still replay.
     (IN_REVIEW, "record_opinion"): ("tham_dinh", IN_REVIEW),
@@ -123,6 +132,11 @@ class AdvisoryCase:
         return max(asks, default=0) + 1
 
     @property
+    def version(self) -> int:
+        """How many times advice on this case was sent to the customer; the latest sending is this version."""
+        return sum(e.event == "send" and e.accepted for e in self._log)
+
+    @property
     def template_due(self) -> bool:
         """The model has used its drafts; the next draft must come from the template."""
         return self.failed_attempts >= params.MAX_DRAFT_ATTEMPTS
@@ -176,6 +190,8 @@ class AdvisoryCase:
                 decision = case.result.decision
                 edited = Draft(decision.outcome, decision.chosen.product_id if decision.chosen else None, d["text"])
                 case.fire(e.event, e.actor, e.role, **({"draft": edited} if d["edited_by_rm"] else {}))
+            elif e.event == "send":
+                case.fire(e.event, e.actor, e.role)
             elif e.event == "return":
                 case.fire(e.event, e.actor, e.role, comment=d["comment"])
             elif e.event in ("close", "reopen"):
@@ -207,11 +223,12 @@ class AdvisoryCase:
         return case
 
     def customer_view(self) -> dict:
-        if self.state != APPROVED:
-            raise Rejected(f"the customer sees approved cases only; this case is {self.state}")
+        if self.state != SENT:
+            raise Rejected(f"the customer sees sent advice only; this case is {self.state}")
         r = self.result
         return {
             "case_id": self.case_id,
+            "version": self.version,
             "outcome": r.decision.outcome,
             "product": r.decision.chosen.product_id if r.decision.chosen else None,
             "advice": render(self.approved_draft.text, r.ledger) if self.approved_draft else None,
@@ -295,6 +312,10 @@ class AdvisoryCase:
         detail = {"edited_by_rm": draft is not None, "text": final.text if final else None}
         return "approve", target, detail, (self.result.decision.evidence,)
 
+    def _send(self, target):
+        # What goes out is the approved advice as it stands; the log numbers each sending.
+        return "send", target, {"version": self.version + 1}, (self.result.decision.evidence,)
+
     def _return(self, target, *, comment: str):
         if not comment.strip():
             raise Rejected("a returned case needs a comment for the redraft")
@@ -310,7 +331,7 @@ class AdvisoryCase:
     def _reopen(self, target, *, reason: str):
         if not reason.strip():
             raise Rejected("reopening a case needs a reason")
-        # The customer stops seeing the approved advice; the case waits for a new draft.
+        # The customer stops seeing the advice that was sent; the case waits for a new draft.
         self.draft, self.checks, self.tables_only, self.failed_attempts = None, [], False, 0
         self.approved_draft = None
         return "reopen", target, {"reason": reason}, ()

@@ -12,7 +12,7 @@ Quy ước chung của cả hai sơ đồ:
 
 ## (a) Từ đồng ý tới màn hình khách hàng
 
-Đồng ý → engine chạy các luật C, E, P, N, D, V và ghi sổ bằng chứng → agent soạn nháp từ bản tóm tắt đã che, có thể gọi `get_evidence` → luật O kiểm (tự sửa một lần trong lượt, tối đa hai lượt của model, rồi template, rồi bảng engine) → RM duyệt, sửa, trả lại, đóng hoặc mở lại → khách hàng chỉ thấy lời khuyên đã điền số sau khi duyệt, kèm `CUSTOMER_NOTICE`.
+Đồng ý → engine chạy các luật C, E, P, N, D, V và ghi sổ bằng chứng → agent soạn nháp từ bản tóm tắt đã che, có thể gọi `get_evidence` → luật O kiểm (tự sửa một lần trong lượt, tối đa hai lượt của model, rồi template, rồi bảng engine) → RM duyệt, sửa, trả lại, đóng hoặc mở lại → RM gửi bản đã duyệt → khách hàng chỉ thấy lời khuyên đã điền số sau khi RM gửi, kèm số phiên bản và `CUSTOMER_NOTICE`.
 
 ![Sơ đồ (a)](seq-a-advice.png)
 
@@ -93,6 +93,9 @@ sequenceDiagram
         Web->>API: POST /approve {text?}
         API->>OC: bản sửa phải qua O01–O08
         API->>LOG: approve: cho_duyet → da_duyet (hoặc từ chối → 409)
+        Note over RM,API: Khách chưa thấy gì cho đến khi RM gửi
+        Web->>API: POST /send
+        API->>LOG: send: da_duyet → da_gui, ghi số phiên bản
     else trả lại kèm nhận xét
         Web->>API: POST /return {comment}
         API->>LOG: return: cho_duyet → da_tinh, rồi soạn lại qua POST /draft<br/>(comment vào bản tóm tắt thành rm_comment)
@@ -106,9 +109,9 @@ sequenceDiagram
 
     KH->>Web: Mở hồ sơ của mình
     Web->>API: GET /api/cases/{sme_id} (vai khach_hang)
-    alt state = da_duyet
+    alt state = da_gui
         API->>API: customer_view(): render() điền số từ sổ bằng chứng
-        API-->>Web: customer_advice + CUSTOMER_NOTICE
+        API-->>Web: customer_advice (có version) + CUSTOMER_NOTICE
     else trạng thái khác
         API-->>Web: customer_advice = null
     end
@@ -147,7 +150,7 @@ sequenceDiagram
     alt không phải RM hoặc trạng thái không cho ask
         API->>LOG: ask (accepted=false, reason)
         API-->>Web: 409 Event rejected (không gọi model)
-    else da_tinh, cho_duyet hoặc da_duyet
+    else da_tinh, cho_duyet, da_duyet hoặc da_gui
         API->>API: mask_question: _mask + mã SME khác → [MA_KHACH_HANG_KHAC]
         API->>API: AskDeps(result, kịch bản đã có)
     end

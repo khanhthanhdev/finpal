@@ -112,7 +112,7 @@ flowchart TB
 | Tính | Rule engine | C → E → P → N → D → V; mỗi luật ghi một bản ghi bằng chứng | Cùng dữ liệu và cùng phiên bản luật cho cùng kết quả; đổi tham số phải tăng `RULE_SET_VERSION` |
 | Soạn | AI agent | Viết lời giải thích; kết luận và sản phẩm do engine quyết định | Chỉ thấy dữ liệu đã che; mọi con số là placeholder |
 | Kiểm tra | Rule engine | O01–O08 chạy trên mọi bản nháp | Trượt thì soạn lại; 2 lần trượt thì template; template trượt thì RM nhận bảng số của engine |
-| Xem xét | RM (con người) | Duyệt, sửa, trả lại kèm nhận xét, hoặc đóng | Chỉ vai RM duyệt được; bản RM sửa cũng phải qua O01–O08 |
+| Xem xét | RM (con người) | Duyệt, sửa, trả lại kèm nhận xét, hoặc đóng; duyệt xong thì gửi khách ở một bước riêng | Chỉ vai RM duyệt và gửi được; bản RM sửa cũng phải qua O01–O08; mỗi lần gửi có số phiên bản |
 | Hỏi đáp, what-if | RM, AI agent, Rule engine | RM hỏi; engine chạy lại N01/N02 với giả định của RM trong sổ riêng | Câu trả lời qua O01, O04, O06, O08; không đổi quyết định, bản nháp hay màn hình khách |
-| Khách xem | Khách hàng | Chỉ thấy hồ sơ của mình, sau khi RM duyệt | Lời nhắc: tư vấn, không phải quyết định cấp tín dụng |
+| Khách xem | Khách hàng | Chỉ thấy hồ sơ của mình, sau khi RM duyệt rồi gửi | Lời nhắc: tư vấn, không phải quyết định cấp tín dụng |
 | Thẩm định | Thẩm định | MVP: đọc hồ sơ và nhật ký. Thẩm định thật ở giai đoạn sau | Đầu ra của agent không phải kết luận thẩm định |

@@ -20,6 +20,10 @@ Run from the repository root. Turbo orders the tasks and caches them, including 
 - `bun run gen` after any change to an API route or model; commit the regenerated `openapi.json` and client. CI fails when they are stale.
 - Use `turbo run <task>`, never `turbo <task>`: `turbo gen` is Turbo's own code generator.
 
+## Source of truth
+
+`SOURCE_OF_TRUTH.md` issues every code (BR, UC, SU, rule ids, DQ) and says where each kind of fact lives; the BRD, deck, wireframes and UI references cite its codes and never define their own. Change it in the same commit as the rule, event, requirement or screen it lists, following its section 10. `test_source_of_truth.py` fails when it or the BRD disagrees with the engine.
+
 ## Where business logic goes
 
 - A figure, threshold or conclusion belongs in an engine rule, which records one `Ledger.add` evidence entry with its inputs. The API and the web app display engine results; they never compute a figure. The model never computes one either.

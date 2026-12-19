@@ -8,6 +8,7 @@ import {
   reopenCaseMutation,
   requestDraftMutation,
   returnDraftMutation,
+  sendAdviceMutation,
 } from '@h4b/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -36,7 +37,7 @@ const NOTE_FORMS = {
   close: { button: 'Đóng hồ sơ', label: 'Lý do đóng hồ sơ', confirm: 'Xác nhận đóng hồ sơ' },
   reopen: {
     button: 'Mở lại hồ sơ',
-    label: 'Lý do mở lại (khách hàng sẽ không còn thấy khuyến nghị cũ)',
+    label: 'Lý do mở lại (bản đã gửi, nếu có, sẽ không còn hiện cho khách hàng)',
     confirm: 'Xác nhận mở lại',
   },
 } as const;
@@ -62,17 +63,19 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
   };
   const redraft = useMutation({ ...requestDraftMutation(), ...handlers });
   const approve = useMutation({ ...approveAdviceMutation(), ...handlers });
+  const send = useMutation({ ...sendAdviceMutation(), ...handlers });
   const sendBack = useMutation({ ...returnDraftMutation(), ...handlers });
   const close = useMutation({ ...closeCaseMutation(), ...handlers });
   const reopen = useMutation({ ...reopenCaseMutation(), ...handlers });
-  const pending = redraft.isPending || approve.isPending || sendBack.isPending || close.isPending || reopen.isPending;
+  const pending = [redraft, approve, send, sendBack, close, reopen].some((m) => m.isPending);
 
-  const { draft, checks, tables_only, can_request_draft, allowed_events, state, opinions } = detail;
+  const { draft, checks, tables_only, can_request_draft, allowed_events, state, opinions, customer_advice } = detail;
   if (!draft && !tables_only && !can_request_draft) {
     return <p className="px-tile py-6 text-label text-ink-muted">Chưa có bản nháp khuyến nghị cho hồ sơ này.</p>;
   }
   const can = (event: string) => allowed_events.includes(event);
-  const hasActions = can('approve') || (Object.keys(NOTE_FORMS) as NoteEvent[]).some(can) || can_request_draft;
+  const hasActions =
+    can('approve') || can('send') || (Object.keys(NOTE_FORMS) as NoteEvent[]).some(can) || can_request_draft;
   const canOpine = can('record_opinion');
 
   return (
@@ -88,10 +91,14 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
         </div>
 
         {state === 'da_duyet' && (
+          <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
+            {draft?.edited_by_rm ? 'RM đã sửa và duyệt nội dung này.' : 'RM đã duyệt nội dung này.'} Khách hàng chưa
+            thấy gì cho đến khi RM gửi.
+          </p>
+        )}
+        {customer_advice && (
           <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.ok}`}>
-            {draft?.edited_by_rm
-              ? 'RM đã sửa và duyệt nội dung này. Khách hàng đang thấy bản dưới đây.'
-              : 'RM đã duyệt nội dung này. Khách hàng đang thấy bản dưới đây.'}
+            Đã gửi khách hàng · Phiên bản {customer_advice.version}. Khách hàng đang thấy bản dưới đây.
           </p>
         )}
 
@@ -204,7 +211,12 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
                   disabled={pending}
                   onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
                 >
-                  {editedText === null ? 'Duyệt gửi khách hàng' : 'Duyệt bản đã sửa'}
+                  {editedText === null ? 'Duyệt nội dung' : 'Duyệt bản đã sửa'}
+                </Button>
+              )}
+              {can('send') && (
+                <Button variant="primary" disabled={pending} onClick={() => send.mutate(path)}>
+                  Gửi khách hàng
                 </Button>
               )}
               {can('approve') && draft && (
@@ -225,9 +237,10 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
             </div>
           )}
 
-          {can('approve') && (
+          {(can('approve') || can('send')) && (
             <p className="text-[11px] leading-relaxed text-ink-muted">
-              Duyệt ở đây là duyệt nội dung tư vấn gửi khách hàng, không phải quyết định cấp tín dụng.
+              Duyệt ở đây là duyệt nội dung tư vấn, không phải quyết định cấp tín dụng. Khách hàng chỉ thấy nội dung sau
+              khi RM gửi.
             </p>
           )}
         </div>

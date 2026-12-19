@@ -49,8 +49,17 @@ export const OPINION_TONES: Record<string, SemanticTone> = {
   khong_dong_y: 'danger',
 };
 
-// Workflow states in the order the RM should look at them: the one waiting on the RM first, finished ones last.
-export const STATE_ORDER = ['cho_duyet', 'da_soan', 'da_tinh', 'da_dong_y', 'moi_tao', 'da_duyet', 'da_dong'] as const;
+// Workflow states in the order the RM should look at them: the ones waiting on the RM first, finished ones last.
+export const STATE_ORDER = [
+  'cho_duyet',
+  'da_duyet',
+  'da_soan',
+  'da_tinh',
+  'da_dong_y',
+  'moi_tao',
+  'da_gui',
+  'da_dong',
+] as const;
 
 // A distinct dot per workflow state (tokens.css --color-state-*), for places that show the state by colour alone.
 export const STATE_DOTS: Record<string, string> = {
@@ -60,6 +69,7 @@ export const STATE_DOTS: Record<string, string> = {
   da_soan: 'bg-state-drafted',
   cho_duyet: 'bg-state-review',
   da_duyet: 'bg-state-approved',
+  da_gui: 'bg-state-sent',
   da_dong: 'bg-state-closed',
 };
 
@@ -69,6 +79,7 @@ export const STATE_TONES: Record<string, SemanticTone> = {
   da_tinh: 'neutral',
   da_soan: 'neutral',
   cho_duyet: 'warn',
-  da_duyet: 'ok',
+  da_duyet: 'warn', // approved, and still waiting on the RM to send it
+  da_gui: 'ok',
   da_dong: 'neutral',
 };

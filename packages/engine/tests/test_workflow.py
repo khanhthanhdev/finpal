@@ -13,6 +13,7 @@ from engine.workflow import (
     CONSENTED,
     CREATED,
     IN_REVIEW,
+    SENT,
     TEMPLATE_WRITER,
     AdvisoryCase,
     LogEntry,
@@ -49,19 +50,30 @@ def submit(case, draft):
     return case.fire("run_checks", "engine", "system")
 
 
-def test_approved_advice_reaches_customer_with_rendered_figures(sme1091):
+def test_approved_advice_reaches_the_customer_only_once_the_rm_sends_it(sme1091):
     case = computed_case(sme1091)
     assert submit(case, SME1091_DRAFT) == IN_REVIEW
-    case.fire("approve", "rm-01", "rm")
+    with pytest.raises(Rejected, match="not allowed in state cho_duyet"):
+        case.fire("send", "rm-01", "rm")
+    assert case.fire("approve", "rm-01", "rm") == APPROVED
+    # Approved is not sent: the customer reads nothing yet, and only the RM sends.
+    with pytest.raises(Rejected, match="sent advice only"):
+        case.customer_view()
+    for role in ("tham_dinh", "khach_hang", "agent", "system"):
+        with pytest.raises(Rejected, match="needs role rm"):
+            case.fire("send", "someone", role)
+    assert case.fire("send", "rm-01", "rm") == SENT
     view = case.customer_view()
     assert "116.097.452" in view["advice"] and "{{" not in view["advice"]
     assert view["product"] == "P-VPB-FACT" and "không phải quyết định cấp tín dụng" in view["notice"]
-    assert [(e.event, e.to_state) for e in case.log] == [
+    assert view["version"] == 1 and case.log[-1].detail == {"version": 1}
+    assert [(e.event, e.to_state) for e in case.log if e.accepted] == [
         ("record_consent", CONSENTED),
         ("run_engine", COMPUTED),
         ("submit_draft", "da_soan"),
         ("check_passed", IN_REVIEW),
         ("approve", APPROVED),
+        ("send", SENT),
     ]
     assert case.log[2].detail["model"] == MODEL and case.log[2].detail["text"] == SME1091_DRAFT.text
 
@@ -132,6 +144,7 @@ def test_two_failed_drafts_hand_over_to_the_template(sme1091):
     assert submit_template(case, SME1091_DRAFT) == IN_REVIEW
     assert not case.tables_only and case.draft == SME1091_DRAFT
     case.fire("approve", "rm-01", "rm")
+    case.fire("send", "rm-01", "rm")
     assert "116.097.452" in case.customer_view()["advice"]
 
 
@@ -142,6 +155,7 @@ def test_a_failed_template_leaves_the_engine_tables(sme1091):
     assert submit_template(case, BAD_DRAFT) == IN_REVIEW
     assert case.tables_only and case.draft is None
     case.fire("approve", "rm-01", "rm")
+    case.fire("send", "rm-01", "rm")
     assert case.customer_view()["advice"] is None
 
 
@@ -182,9 +196,13 @@ def test_replaying_the_stored_log_rebuilds_the_case(sme1091):
     case.fire("return", "rm-01", "rm", comment="Nêu rõ rủi ro khách hàng trả chậm.")
     submit(case, SME1091_DRAFT)
     case.fire("approve", "rm-01", "rm", draft=replace(SME1091_DRAFT, text=SME1091_DRAFT.text + " Đã sửa."))
+    # A log that ends at the approval, as every log did before send existed, rebuilds as approved.
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert rebuilt.state == APPROVED and rebuilt.version == 0
+    case.fire("send", "rm-01", "rm")
 
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
-    assert rebuilt.state == APPROVED and stored(rebuilt.log) == stored(case.log)
+    assert rebuilt.state == SENT and stored(rebuilt.log) == stored(case.log)
     assert rebuilt.customer_view() == case.customer_view()
 
 
@@ -202,10 +220,11 @@ def test_replay_refuses_a_log_it_cannot_reproduce(sme1091):
         AdvisoryCase.replay("SME1091", log, lambda: sme1091)
 
 
-def test_only_the_rm_reopens_an_approved_or_closed_case_and_the_replay_keeps_it(sme1091):
+def test_only_the_rm_reopens_a_sent_approved_or_closed_case_and_the_replay_keeps_it(sme1091):
     case = computed_case(sme1091)
     submit(case, SME1091_DRAFT)
     case.fire("approve", "rm-01", "rm")
+    case.fire("send", "rm-01", "rm")
     with pytest.raises(Rejected):
         case.fire("reopen", "td-01", "tham_dinh", reason="Khách hàng có hóa đơn mới.")
     with pytest.raises(Rejected):
@@ -221,10 +240,18 @@ def test_only_the_rm_reopens_an_approved_or_closed_case_and_the_replay_keeps_it(
     case.fire("reopen", "rm-01", "rm", reason="Khách hàng quay lại.")
     assert submit(case, SME1091_DRAFT) == IN_REVIEW
     case.fire("approve", "rm-01", "rm")
+    # The RM may take approved advice back before sending it.
+    assert case.fire("reopen", "rm-01", "rm", reason="Sửa lại trước khi gửi.") == COMPUTED
+    submit(case, SME1091_DRAFT)
+    case.fire("approve", "rm-01", "rm")
+    case.fire("send", "rm-01", "rm")
+    # The second sending is version 2, whatever happened to the case in between.
+    assert case.customer_view()["version"] == 2
 
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
-    assert rebuilt.state == APPROVED and stored(rebuilt.log) == stored(case.log)
-    assert [e.event for e in rebuilt.log if e.event == "reopen" and e.accepted] == ["reopen", "reopen"]
+    assert rebuilt.state == SENT and stored(rebuilt.log) == stored(case.log)
+    assert rebuilt.customer_view()["version"] == 2
+    assert [e.from_state for e in rebuilt.log if e.event == "reopen" and e.accepted] == [SENT, CLOSED, APPROVED]
 
 
 def test_closed_case_never_reaches_the_customer(sme1091):
@@ -262,9 +289,11 @@ def test_the_rm_asks_without_moving_the_case_and_the_replay_rechecks_the_logged_
         case.fire("ask", "rm-01", "rm", question=f"{name} cần bao nhiêu?", answer=good, model=ASSISTANT)
     case.fire("approve", "rm-01", "rm")
     case.fire("ask", "rm-01", "rm", question="Tóm tắt lại?", answer=good, model=ASSISTANT)
+    case.fire("send", "rm-01", "rm")
+    assert case.fire("ask", "rm-01", "rm", question="Khách đã nhận gì?", answer=good, model=ASSISTANT) == SENT
 
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
-    assert rebuilt.state == APPROVED and stored(rebuilt.log) == stored(case.log)
+    assert rebuilt.state == SENT and stored(rebuilt.log) == stored(case.log)
     # A logged answer whose checks would come out differently today does not replay.
     log = stored(case.log)
     i = next(n for n, e in enumerate(log) if e.event == "ask" and e.accepted)
@@ -297,7 +326,9 @@ def test_a_scenario_is_logged_before_its_ask_and_the_replay_recomputes_it(sme109
     with pytest.raises(Rejected, match="no scenarios"):
         case.fire("ask", "rm-01", "rm", question="?", answer=answer, model=ASSISTANT, scenarios=[2])
     case.fire("approve", "rm-01", "rm")
-    assert "S1" not in json.dumps(case.customer_view())
+    case.fire("send", "rm-01", "rm")
+    assert case.fire("run_scenario", "rm-01", "rm", rule="N01", extension_days=30) == SENT
+    assert "S1" not in json.dumps(case.customer_view()) and "S2" not in json.dumps(case.customer_view())
 
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
     assert stored(rebuilt.log) == stored(case.log) and rebuilt.scenarios[0].evidence == "EV-SME1091-S1-N01"
@@ -369,10 +400,11 @@ def test_the_appraiser_records_an_opinion_only_while_the_draft_waits_for_the_rm(
     case.fire("approve", "rm-01", "rm")
     with pytest.raises(Rejected, match="not allowed in state da_duyet"):
         case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="")
+    case.fire("send", "rm-01", "rm")
     assert "xác minh" not in json.dumps(case.customer_view(), ensure_ascii=False)
 
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
-    assert rebuilt.state == APPROVED and stored(rebuilt.log) == stored(case.log)
+    assert rebuilt.state == SENT and stored(rebuilt.log) == stored(case.log)
     # A stored opinion the guard would refuse today does not replay.
     log = stored(case.log)
     i = next(n for n, e in enumerate(log) if e.event == "record_opinion" and e.accepted)

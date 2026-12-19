@@ -20,7 +20,8 @@ const EVENT_LABELS: Record<string, string> = {
   run_checks: 'Kiểm tra bản nháp',
   check_passed: 'Bản nháp qua kiểm tra đầu ra',
   check_failed: 'Bản nháp không qua kiểm tra đầu ra',
-  approve: 'RM duyệt gửi khách hàng',
+  approve: 'RM duyệt nội dung',
+  send: 'RM gửi khách hàng',
   return: 'RM trả lại để soạn lại',
   close: 'Đóng hồ sơ',
   reopen: 'Mở lại hồ sơ',
@@ -278,8 +279,14 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
           <Badge size="sm" tone={d.edited_by_rm ? 'warn' : 'ok'}>
             {d.edited_by_rm ? 'RM đã sửa nội dung trước khi duyệt' : 'Duyệt nguyên bản nháp'}
           </Badge>
-          <Folded label="Xem nội dung đã gửi khách hàng" body={text(d.text)} />
+          <Folded label="Xem nội dung đã duyệt" body={text(d.text)} />
         </>
+      );
+    case 'send':
+      return (
+        <Badge size="sm" tone="ok">
+          Phiên bản {typeof d.version === 'number' ? d.version : '—'}
+        </Badge>
       );
     case 'return':
       return <Quote label="Nhận xét cho lần soạn lại">{text(d.comment)}</Quote>;

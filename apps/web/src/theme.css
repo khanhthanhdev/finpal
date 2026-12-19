@@ -81,7 +81,8 @@
   --color-state-computed: var(--color-blueberry-400);
   --color-state-drafted: var(--color-ube-500);
   --color-state-review: var(--color-tangerine-600);
-  --color-state-approved: var(--color-matcha-600);
+  --color-state-approved: var(--color-lemon-800);
+  --color-state-sent: var(--color-matcha-600);
   --color-state-closed: var(--color-oat-800);
 
   /* 7. Type. Clay sets Roobert, a licensed face without Vietnamese; Be Vietnam Pro is the closest open grotesk

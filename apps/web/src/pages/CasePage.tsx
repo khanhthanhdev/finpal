@@ -108,8 +108,8 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
             </>
           ) : (
             // Customers see two plain states, not the internal workflow.
-            <Badge tone={state === 'da_duyet' ? 'ok' : 'warn'} dot>
-              {state === 'da_duyet' ? 'Đã có khuyến nghị' : 'Đang xử lý'}
+            <Badge tone={state === 'da_gui' ? 'ok' : 'warn'} dot>
+              {state === 'da_gui' ? 'Đã có khuyến nghị' : 'Đang xử lý'}
             </Badge>
           )}
           {/* The column closes from its own header; this brings it back. */}

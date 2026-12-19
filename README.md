@@ -21,7 +21,7 @@ Một rule engine tính mọi con số và mọi kết luận: tiền thiếu ba
 3. **Soạn nháp**: agent viết lời khuyên từ kết quả engine, con số dạng placeholder.
 4. **Kiểm tra**: luật O chạy trên bản nháp. Không qua thì agent soạn lại.
 5. **RM xem xét**: RM xem bản nháp cạnh bảng số liệu và bằng chứng của engine, rồi sửa, duyệt, trả lại (kèm nhận xét; agent soạn lại và nhận nhận xét đó, đã che, trong bản tóm tắt), hoặc đóng hồ sơ. Bản RM sửa cũng phải qua đủ luật O. RM mở lại được hồ sơ đã duyệt hoặc đã đóng; lý do mở lại cũng đến lượt soạn lại.
-6. **Khách hàng**: chỉ thấy hồ sơ của mình, chỉ sau khi RM duyệt, với con số đã điền từ sổ bằng chứng và lời nhắc rằng đây là tư vấn, không phải quyết định cấp tín dụng.
+6. **Khách hàng**: chỉ thấy hồ sơ của mình, chỉ sau khi RM duyệt nội dung rồi bấm gửi (hai bước riêng; mỗi lần gửi có một số phiên bản), với con số đã điền từ sổ bằng chứng và lời nhắc rằng đây là tư vấn, không phải quyết định cấp tín dụng.
 
 Ai được làm gì ở trạng thái nào nằm trong bảng `TRANSITIONS` của `packages/engine/engine/workflow.py`. Mọi sự kiện, kể cả sự kiện bị từ chối, được ghi vào nhật ký kiểm toán chỉ-thêm.
 

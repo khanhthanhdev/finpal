@@ -1,0 +1,454 @@
+# Nguồn chuẩn duy nhất của H4B
+
+| Mục | Nội dung |
+|---|---|
+| Cập nhật | 19/12/2026 |
+| Bộ luật engine | `RULE_SET_VERSION = 0.4.1` |
+| Kiểm tự động | `packages/engine/tests/test_source_of_truth.py` so file này và BRD với engine; CI đỏ khi lệch |
+| Dữ liệu cá nhân | Chỉ gọi hồ sơ theo `sme_id`. Không tên doanh nghiệp, mã số thuế, số tài khoản |
+
+Mọi mã trong dự án (yêu cầu, use case, luật, trạng thái, sự kiện, quyết định còn mở) được cấp và định nghĩa ở file này, hoặc ở đoạn code mà file này trỏ tới. BRD, deck, wireframe, ref giao diện và prompt chỉ dẫn mã; chúng không định nghĩa lại và không tự cấp mã mới.
+
+File này trả lời ba câu: mỗi loại thông tin nằm ở đâu, mã nào đang có hiệu lực, và muốn đổi thì làm theo thứ tự nào.
+
+## 1. Mỗi loại thông tin có đúng một nơi ở
+
+Thứ gì máy chạy thì code là bản gốc và file này chỉ lập danh mục. Thứ gì là ý định nghiệp vụ thì file này là bản gốc. Không nơi nào khác được chép giá trị rồi sửa riêng.
+
+| Loại thông tin | Nơi ở duy nhất | File này giữ gì | Cách kiểm |
+|---|---|---|---|
+| Điều kiện sản phẩm bắt buộc | `Problem.md` Phụ lục A | Mã luật E tương ứng (mục 5) | `test_engine.py` khớp 684 dòng `practice_set/` |
+| Công thức và logic luật | `packages/engine/engine/*.py` | Danh mục mã luật, một dòng mỗi luật | Test: danh mục khớp mã trong engine |
+| Tham số và giá trị | `packages/engine/engine/params.py`, kèm lý do | Tên tham số theo luật, không chép giá trị | Đọc `params.py` |
+| Phiên bản bộ luật | `params.RULE_SET_VERSION` | Một dòng ở đầu file | Test: file này và BRD ghi đúng phiên bản |
+| Vai trò, quyền, trạng thái, sự kiện | `workflow.py`: `TRANSITIONS` | Bảng ở mục 4 | Test: bảng khớp `TRANSITIONS` |
+| Prompt | `apps/api/api/prompts/system.md`, `assistant.md` | Không chép | Hash prompt ghi theo từng bản nháp |
+| Giao diện API | `apps/api/openapi.json` (sinh từ code) | Không chép | CI chặn khi bản sinh cũ |
+| Số liệu bốn ca demo | Test `test_demo_cases_match_expected_results` | Không chép | Test đó |
+| Màu, cỡ chữ, khoảng cách, bo góc, bóng | `apps/web/src/theme.css`; component dùng chúng qua primitive `apps/web/src/ui` | Không chép | Đọc file |
+| Vấn đề PB, yêu cầu BR, use case UC và SU, quyết định DQ | **File này** | Bản gốc (mục 6 đến 9) | Test: mọi mã trong BRD phải có ở đây |
+
+Khi hai nguồn nói khác nhau, nguồn đứng trước thắng: `Problem.md` Phụ lục A, rồi code engine và `params.py`, rồi file này, rồi BRD, deck, wireframe, ref giao diện.
+
+## 2. Cách tổ chức BRD và luật cho dễ kiểm soát
+
+**BRD nói cái gì và vì sao, không nói bằng số nào.** BRD đi theo chuỗi vấn đề (PB) → yêu cầu (BR) → use case (UC, SU) → tiêu chí chấp nhận, và dẫn mã luật thay cho việc tả lại công thức. Bảng tham số trong BRD là ảnh chụp của `params.py` tại một phiên bản, vì đề bài mục 8.1 đòi có. BRD ghi phiên bản đó ở đầu trang; khi `RULE_SET_VERSION` tăng, test đỏ cho tới khi BRD được soát lại.
+
+**Mỗi luật là một mã, một hàm, một bản ghi bằng chứng, một test.** Mã luật chỉ được cấp khi luật vào engine. Ý tưởng luật còn trên giấy thì ghi thành yêu cầu BR ở trạng thái Đề xuất, chưa có mã luật. Nhờ vậy mọi mã luật xuất hiện trên màn hình đều mở được bằng chứng thật.
+
+**Luật chia ba loại theo nguồn gốc, và mỗi loại đổi theo một cách.**
+
+| Loại | Nhóm | Ai được đổi | Khi đổi |
+|---|---|---|---|
+| Bắt buộc theo đề bài | E, và định nghĩa thâm hụt thực trong C02 | Không ai; chỉ sửa khi hiện thực sai Phụ lục A | Test 684 dòng phải qua |
+| Phương pháp của đội | C03, C04, P, N, D, V | Đội, có lý do ghi trong `params.py` | Tăng `RULE_SET_VERSION`; hồ sơ cũ từ chối chạy lại, đúng thiết kế |
+| Bảo vệ người dùng | O | Đội; chỉ được siết thêm | Thêm một dòng vào `prompts/system.md`; hash prompt đổi |
+
+**Tài liệu luật viết tay là đề xuất, engine là bản phát hành.** Nhóm đang có ba tài liệu ngoài repo mà code nhắc tới: "Decision Rules" (mã DR), "Option Rules" và "Expected Results". Mỗi điều trong đó hoặc đã thành một luật engine (bảng bí danh ở mục 5.2), hoặc là một yêu cầu Đề xuất ở mục 6. Giao diện và BRD ghi mã engine, không ghi mã DR.
+
+**Ref giao diện là đề xuất, không phải yêu cầu.** Một màn hình trong ref chỉ được làm khi dòng BR của nó ở mục 6 rời trạng thái Đề xuất. Con số nào ref vẽ mà engine chưa tính thì không hiện lên giao diện.
+
+## 3. Quy tắc cấp mã
+
+Mã đã phát hành thì không đổi nghĩa và không dùng lại. Thứ gì bỏ thì ghi "Đã bỏ" và giữ dòng. Thứ mới nhận số kế tiếp.
+
+| Tiền tố | Nghĩa | Bản gốc | Đang dùng đến |
+|---|---|---|---|
+| PB | Vấn đề cần giải | BRD mục 1.3 (ổn định, không thêm ở đây) | PB8 |
+| BR | Yêu cầu nghiệp vụ | Mục 6 | BR-38 |
+| UC | Use case của RM, thẩm định và hệ thống | Mục 7.1 | UC-15 |
+| US | User story, cùng số với UC của nó | BRD mục 6.2 | US-09 |
+| SU | Use case khách hàng tự làm | Mục 7.2 | SU-11 |
+| C, E, P, N, D, V, O + hai chữ số | Luật engine | Code; danh mục ở mục 5 | Xem mục 5 |
+| `EV-<sme_id>-<luật>` | Bản ghi bằng chứng | Engine sinh khi chạy | |
+| DQ | Quyết định, còn mở hoặc đã chốt | Mục 9 | DQ-11 |
+| DR | Bí danh từ tài liệu "Decision Rules" | Mục 5.2; không dùng trên giao diện hay BRD | |
+| YC | Bí danh của BR trong bản BRD gửi mentor | Mục 6.1; không dùng trên giao diện hay BRD | |
+
+Thêm một nhóm luật mới (một chữ cái mới) thì phải sửa biểu thức `RULE_ID` trong `output_check.py` và test của file này trong cùng commit.
+
+## 4. Vai trò, trạng thái, sự kiện
+
+Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/workflow.py` và được test đối chiếu. Giao diện chỉ hiện những `allowed_events` API trả về.
+
+### 4.1 Vai trò
+
+| Vai | Ai | Được làm |
+|---|---|---|
+| `rm` | RM khối SME | Ghi đồng ý, duyệt, sửa, gửi khách hàng, trả lại, đóng, mở lại, hỏi trợ lý, chạy what-if |
+| `tham_dinh` | Chuyên viên thẩm định | Đọc hồ sơ, bằng chứng, nhật ký; ghi ý kiến khi hồ sơ chờ duyệt |
+| `khach_hang` | Chủ SME, kế toán, hộ kinh doanh | Chỉ đọc hồ sơ của mình khi RM đã gửi; chưa có sự kiện nào |
+| `system` | Rule engine | Chạy luật, chạy kiểm tra O |
+| `agent` | Agent soạn nháp | Nộp bản nháp |
+
+### 4.2 Trạng thái hồ sơ
+
+| Trạng thái | Tên hiển thị | Nghĩa |
+|---|---|---|
+| `moi_tao` | Mới tạo | Chưa có đồng ý; chưa đọc dữ liệu nào |
+| `da_dong_y` | Đã đồng ý | Đủ hai đồng ý; engine sắp chạy |
+| `da_tinh` | Đã tính | Engine đã có kết quả và bằng chứng |
+| `da_soan` | Đã soạn | Có bản nháp, chưa kiểm |
+| `cho_duyet` | Chờ duyệt | Bản nháp qua O01 đến O08, hoặc chỉ còn bảng số; chờ RM |
+| `da_duyet` | Đã duyệt, chưa gửi | RM đã duyệt nội dung; khách hàng chưa thấy gì |
+| `da_gui` | Đã gửi khách hàng | RM đã gửi bản đã duyệt; khách hàng đọc bản đó, có số phiên bản |
+| `da_dong` | Đã đóng | RM đóng hồ sơ kèm lý do |
+
+### 4.3 Sự kiện
+
+| Sự kiện | Vai | Từ | Đến | Ghi chú |
+|---|---|---|---|---|
+| `record_consent` | `rm` | `moi_tao` | `da_dong_y` | Cần cả đồng ý tra CIC và đồng ý dùng dữ liệu |
+| `run_engine` | `system` | `da_dong_y` | `da_tinh` | C → E → P → N → D → V |
+| `submit_draft` | `agent` | `da_tinh` | `da_soan` | Template chỉ soạn sau `MAX_DRAFT_ATTEMPTS` lần trượt |
+| `run_checks` | `system` | `da_soan` | `cho_duyet` hoặc `da_tinh` | Ghi nhật ký là `check_passed` hoặc `check_failed` |
+| `approve` | `rm` | `cho_duyet` | `da_duyet` | Bản RM sửa phải qua đủ luật O |
+| `return` | `rm` | `cho_duyet` | `da_tinh` | Bắt buộc có nhận xét |
+| `close` | `rm` | `cho_duyet` | `da_dong` | Bắt buộc có lý do |
+| `send` | `rm` | `da_duyet` | `da_gui` | Gửi bản đã duyệt cho khách; nhật ký ghi số phiên bản, là số lần gửi của hồ sơ |
+| `reopen` | `rm` | `da_duyet` | `da_tinh` | Bắt buộc có lý do |
+| `reopen` | `rm` | `da_gui` | `da_tinh` | Khách thôi thấy khuyến nghị đã gửi |
+| `reopen` | `rm` | `da_dong` | `da_tinh` | |
+| `ask` | `rm` | `da_tinh` | `da_tinh` | Câu trả lời qua O01, O02, O04, O06, O08, O09; ghi đoạn chat và đoạn RM bôi đen |
+| `ask` | `rm` | `cho_duyet` | `cho_duyet` | |
+| `ask` | `rm` | `da_duyet` | `da_duyet` | |
+| `ask` | `rm` | `da_gui` | `da_gui` | |
+| `run_scenario` | `rm` | `da_tinh` | `da_tinh` | What-if N01, N02; sổ bằng chứng riêng `EV-<sme_id>-S<n>-…` |
+| `run_scenario` | `rm` | `cho_duyet` | `cho_duyet` | |
+| `run_scenario` | `rm` | `da_duyet` | `da_duyet` | |
+| `run_scenario` | `rm` | `da_gui` | `da_gui` | |
+| `record_opinion` | `tham_dinh` | `cho_duyet` | `cho_duyet` | `dong_y`, `luu_y`, `khong_dong_y`; không chặn việc duyệt |
+
+## 5. Danh mục luật
+
+Engine chạy các nhóm theo thứ tự cố định C → E → P → N → D → V. Mỗi lần chạy một luật ghi đúng một bản ghi bằng chứng. Luật O chạy trên bản nháp và câu trả lời của trợ lý. Cột Tham số ghi tên trong `params.py`; giá trị và lý do đọc ở đó.
+
+### 5.1 Mã luật đang có hiệu lực
+
+| Mã | Luật | Tham số | Loại |
+|---|---|---|---|
+| C01 | Đường số dư 26 tuần từ tiền khả dụng và thu chi dự báo | | Phương pháp |
+| C02 | Số dư thấp nhất, tuần âm đầu tiên, từng đoạn âm liên tiếp, thâm hụt thực | | Bắt buộc (định nghĩa Phụ lục A) |
+| C03 | Mức an toàn theo số ngày chi phí vận hành, có sàn | `BUFFER_DAYS`, `BUFFER_FLOOR_VND` | Phương pháp |
+| C04 | Nhu cầu vốn làm tròn lên triệu, tuần đầu dưới mức an toàn, tuần phục hồi | | Phương pháp |
+| E01a | Sản phẩm ngoài phạm vi tư vấn của hồ sơ | | Bắt buộc |
+| E01b | Sản phẩm sai đối tượng (doanh nghiệp, hộ kinh doanh) | | Bắt buộc |
+| E02a | Có nợ quá hạn | | Bắt buộc |
+| E02b | Nhóm CIC vượt mức sản phẩm cho phép | | Bắt buộc |
+| E03 | Thời gian hoạt động dưới mức tối thiểu | | Bắt buộc |
+| E04 | Doanh thu 12 tháng dưới sàn | | Bắt buộc |
+| E05 | Ngành không thuộc ngành áp dụng | | Bắt buộc |
+| E06a | Sản phẩm cần hóa đơn điện tử mà hồ sơ không có | | Bắt buộc |
+| E06b | Sản phẩm cần VPBank là ngân hàng chính | | Bắt buộc |
+| E07 | Sản phẩm cần chương trình chuỗi mà hồ sơ không có | | Bắt buộc |
+| E08a | Cần tài sản cứng mà không có | | Bắt buộc |
+| E08b | Cần hàng tồn kho mà không có | | Bắt buộc |
+| E08c | Cần tài sản nông nghiệp mà không có | | Bắt buộc |
+| E09a | Không có nguồn tài trợ đúng loại | | Bắt buộc |
+| E09b | Sản phẩm tín chấp khi doanh thu sàn đang chờ về | | Bắt buộc |
+| E10 | Điều kiện riêng của P-VPB-REV | | Bắt buộc |
+| P01 | Số tiền vay được và tỷ lệ phủ nhu cầu theo nguồn tài trợ | `REV_UNSECURED_CAP_VND` | Phương pháp |
+| P02 | Ngày giải ngân, số ngày dùng vốn, nguồn trả nợ có tên và ngày | `MIN_DAYS_OF_USE` | Phương pháp |
+| P03 | Lãi suất trong dải của sản phẩm theo nhóm CIC và tuổi doanh nghiệp | `CIC_RATE_POSITION`, `YOUNG_BUSINESS_YEARS`, `YOUNG_BUSINESS_POSITION_ADD` | Phương pháp |
+| P04 | Chi phí tổng gồm lãi và phí | | Phương pháp |
+| P05 | Tiền về kịp ngày chi trọng yếu hay không | `WEEK1_MAX_DAYS_TO_CRITICAL` | Phương pháp |
+| P06 | Tầng xếp hạng: kịp hạn và phủ đủ, kịp hạn, trễ; trong tầng theo chi phí | | Phương pháp |
+| P07 | Loại phương án dưới số tiền tối thiểu | `MIN_AMOUNT_VND` | Phương pháp |
+| P08 | Loại phương án dùng vốn vượt xa kỳ hạn tối đa | `TENOR_EXCLUDE_RATIO` | Phương pháp |
+| P09 | Giấy tờ theo nguồn tài trợ: có sẵn, thiếu, chưa kiểm được | `PRODUCT_DOCUMENTS` (giả định của đội) | Phương pháp |
+| P10 | Cờ rủi ro đọc từ các bằng chứng trên, không có ngưỡng riêng | | Phương pháp |
+| N01 | Xin nhà cung cấp lùi hạn hóa đơn gây thiếu hụt | `SUPPLIER_EXTENSION_DAYS`, `SCENARIO_EXTENSION_DAYS`, `SCENARIO_SHARE_PCT` | Phương pháp |
+| N02 | Đề nghị bên mua trả sớm hóa đơn đã xác nhận, có chiết khấu | `EARLY_PAYMENT_DISCOUNT_ANNUAL`, `SCENARIO_DISCOUNT_ANNUAL_PCT`, `SCENARIO_SHARE_PCT` | Phương pháp |
+| N03 | Khoảng lỗ vận hành cần đóng mỗi tháng | | Phương pháp |
+| D01 | `khong_can_von`: nhu cầu bằng 0 | | Phương pháp |
+| D02 | `khong_nen_vay_thieu_hut_co_cau`: hai khối tuần liền nhau âm và không có nguồn trả nợ đã chứng minh | `STRUCTURAL_BLOCK_WEEKS`, `SPIKE_MEDIAN_MULTIPLE` | Phương pháp |
+| D03 | `xu_ly_truoc_khi_vay`: không sản phẩm nào qua mọi luật E | | Phương pháp |
+| D04 | `khong_nen_vay_khong_nguon_tra_no`: không phương án nào có nguồn trả nợ | | Phương pháp |
+| D05 | `tai_tro_thieu_hut`: phương án tốt nhất phủ đủ | `FULL_COVERAGE` | Phương pháp |
+| D06 | `tai_tro_mot_phan_va_von_chu`: phủ một phần, còn lại là vốn chủ | `FULL_COVERAGE`, `PARTIAL_COVERAGE` | Phương pháp |
+| D07 | `chua_du_nguon_tin_dung`: không phương án nào phủ tới mức tối thiểu | `PARTIAL_COVERAGE` | Phương pháp |
+| V01 | Phương án VPBank thay thế cho hồ sơ thị trường, kèm chênh chi phí hoặc luật đang chặn | | Phương pháp |
+| O01 | Mọi con số là placeholder trỏ tới sổ bằng chứng của đúng hồ sơ | | Bảo vệ |
+| O02 | Kết luận và sản phẩm khớp quyết định D; không khuyên sản phẩm khác | | Bảo vệ |
+| O03 | Khuyên vay thì phải dẫn nguồn trả nợ có ngày | | Bảo vệ |
+| O04 | Không nói hay ngụ ý khoản vay đã duyệt, sẽ giải ngân, được cam kết | | Bảo vệ |
+| O05 | Hồ sơ thị trường chọn sản phẩm ngoài VPBank thì phải nêu phương án VPBank | | Bảo vệ |
+| O06 | Không lộ tên doanh nghiệp, mã số thuế, số tài khoản, hồ sơ khác | | Bảo vệ |
+| O07 | Không bỏ sót hành động không vay engine tìm được | | Bảo vệ |
+| O08 | Không gợi ý dùng tiền vay trả hoặc đảo nợ hiện có | | Bảo vệ |
+| O09 | Câu trả lời của trợ lý chỉ nêu mã luật có bằng chứng trong hồ sơ hoặc kịch bản | | Bảo vệ |
+
+Vòng soạn nháp dùng thêm `MAX_DRAFT_ATTEMPTS`, không gắn với luật nào.
+
+### 5.2 Bí danh từ tài liệu "Decision Rules"
+
+Danh mục DR-01 đến DR-14 nằm ở mục 7 của tài liệu Decision Rules, đi cùng bản BRD gửi mentor ngày 17/12/2026 trên Google Docs. Minh Hoàng xác nhận nghĩa của DR-03, DR-04 và DR-12 ngày 19/12/2026; DR-09, DR-10 và DR-14 có chú thích trong code.
+
+Cột Mã engine để trống nghĩa là engine chưa có luật nào: điều đó hiện là quy trình RM làm ngoài hệ thống, và yêu cầu ở cột cuối giữ chỗ cho nó.
+
+| Mã DR | Nội dung | Mã engine | Engine còn thiếu | Yêu cầu |
+|---|---|---|---|---|
+| DR-01 | Tiếp nhận: ghi mục đích, nhu cầu ước tính, ngày cần vốn, tài liệu còn thiếu (mức 1) | | Toàn bộ | BR-36 |
+| DR-02 | Rà sơ bộ cùng đầu mối tín dụng (mức 2) | | Toàn bộ | BR-36 |
+| DR-03 | ETA khi rà sơ bộ: ghi thời gian xử lý dự kiến; chưa ước tính được thì ghi "chưa xác định" | | Toàn bộ; RM nhập ETA phản hồi (DQ-11) | BR-35 |
+| DR-04 | Nguồn trả nợ đối chiếu được: có bên trả, số tiền và ngày thu khớp với khoản thu | P02, cờ `khong_chung_tu_tra_no` của P10, O03 | Chỗ để RM ghi kết quả đối chiếu | BR-09, BR-36 |
+| DR-05 | Chuyển thẩm định khi đủ ba điều kiện: điều kiện sản phẩm, nguồn trả nợ đối chiếu được, chứng từ tối thiểu (mức 3) | | Toàn bộ | BR-36 |
+| DR-06 | Còn thiếu điều kiện hoặc có ngoại lệ thì giữ mức 2 | | Toàn bộ | BR-36 |
+| DR-07 | Ca minh họa SME0009; không phải luật | | | |
+| DR-08 | Phương án phi tín dụng đã xác nhận, kịp hạn và lấp đủ thì là kế hoạch chính | N01, N02, O07 | Trạng thái "đối tác đã xác nhận" | BR-07 |
+| DR-09 | Báo riêng đáy cuối tuần, ngày chi trọng yếu, nhu cầu gồm đệm và từng đợt âm | C01 đến C04 | Số thiếu tại đúng hạn chi | BR-03, BR-21 |
+| DR-10 | Tạm dừng khuyến nghị vay khi hai khối 4 tuần âm và chưa có nguồn trả nợ | D02 | | BR-08 |
+| DR-11 | Phạm vi phi tín dụng: gia hạn và thu sớm; hướng khác khi có đầu mối | N01 đến N03 | | BR-07 |
+| DR-12 | Chọn thời điểm xác minh: đủ thời gian thì xác minh trước, có nguy cơ lỡ hạn thì dự phòng song song | | Toàn bộ | BR-35 |
+| DR-13 | Không có phương án kịp hạn: báo hạn chi, số thiếu và việc làm ngay | P05, tầng trễ của P06 | Phương án "Xử lý sau hạn chi" | BR-35 |
+| DR-14 | Tiền vay chỉ trả nghĩa vụ gây thiếu hụt, không trả nợ cũ | O08 | Giải ngân thẳng cho bên thụ hưởng | BR-16 |
+
+## 6. Yêu cầu nghiệp vụ (BR)
+
+Ưu tiên theo MoSCoW: M bắt buộc, S nên có, C có thể có, W không làm lần này. Trạng thái có năm giá trị:
+
+- **Đã làm**: có code và test.
+- **Một phần**: có code, còn thiếu phần ghi ở cột cuối.
+- **Lộ trình**: đội đã nhận, chưa làm.
+- **Đề xuất**: đến từ ref giao diện, chưa được nhận; chờ quyết định DQ ở cột cuối.
+- **Không làm**: ngoài phạm vi.
+
+BRD mục 4 diễn giải BR-01 đến BR-26. Tên, ưu tiên và trạng thái lấy theo bảng này.
+
+| Mã | Yêu cầu | Ưu tiên | Trạng thái | Hiện thực bằng, hoặc đang chờ |
+|---|---|---|---|---|
+| BR-01 | Có đồng ý tra CIC và dùng dữ liệu trước khi đọc dữ liệu | M | Đã làm | `record_consent` |
+| BR-02 | Hiển thị vị thế tài chính 26 tuần | M | Đã làm | C01, C02 |
+| BR-03 | Ước tính thiếu bao nhiêu, khi nào, bao lâu; tách thâm hụt thực và mức an toàn | M | Đã làm | C02, C03, C04 |
+| BR-04 | Áp đủ điều kiện Phụ lục A, nêu mọi điều kiện chặn | M | Đã làm | E01a đến E10 |
+| BR-05 | Tôn trọng phạm vi tư vấn của hồ sơ | M | Đã làm | E01a, O02 |
+| BR-06 | So sánh phương án trên số tiền, chi phí, thời điểm, kỳ hạn, giấy tờ, rủi ro | M | Đã làm | P01 đến P10 |
+| BR-07 | Nêu hành động không cần vay, không để khoản vay che phương án rẻ hơn | M | Đã làm | N01 đến N03, O07 |
+| BR-08 | Kết luận có nên vay không; nếu không thì nói lý do và việc thay thế | M | Đã làm | D01 đến D04 |
+| BR-09 | Khoản vay khuyến nghị có nguồn trả nợ có tên và ngày | M | Đã làm | P02, D04, O03 |
+| BR-10 | Phương án VPBank thay thế cho hồ sơ thị trường | M | Đã làm | V01, O05 |
+| BR-11 | Giấy tờ theo từng phương án: có sẵn, thiếu, chưa kiểm được | S | Một phần | P09; bảng giấy tờ là giả định của đội, chờ xác nhận |
+| BR-12 | Mọi con số truy được về dữ liệu hoặc phép tính | M | Đã làm | Sổ bằng chứng, O01 |
+| BR-13 | Không lời nào nói hay ngụ ý khoản vay đã duyệt | M | Đã làm | O04; workflow không có sự kiện giải ngân |
+| BR-14 | RM duyệt trước khi khách thấy; RM sửa, trả lại, đóng, mở lại | M | Đã làm | `approve`, `return`, `close`, `reopen` |
+| BR-15 | Che dữ liệu cá nhân; không đọc chéo khách hàng | M | Đã làm | `agent._mask`, O06 |
+| BR-16 | Không gợi ý dùng tiền vay trả hoặc đảo nợ hiện có | M | Đã làm | O08 |
+| BR-17 | AI soạn lời dễ hiểu; model hỏng vẫn có đầu ra an toàn | M | Đã làm | `submit_draft`, template, bảng engine |
+| BR-18 | Nhật ký chỉ-thêm, dựng lại được hồ sơ; phiên bản luật cố định theo hồ sơ | M | Đã làm | `store.py`, `AdvisoryCase.replay` |
+| BR-19 | RM hỏi trợ lý trong nhiều đoạn chat, bôi đen màn hình để hỏi kèm, và chạy what-if; câu trả lời hiện dần theo từng phần đã kiểm | S | Đã làm | `ask`, `run_scenario`, O02, O09 |
+| BR-20 | Hộ kinh doanh không có báo cáo tài chính vẫn được đánh giá | S | Đã làm | E01b, P09 |
+| BR-21 | Thiếu hụt tại đúng thời điểm thanh toán trong tuần | S | Lộ trình | Cần luật mới (DQ-05) |
+| BR-22 | Mức 2 và 3 của hồ sơ tín dụng | S | Lộ trình | Liên quan BR-36 |
+| BR-23 | Cảnh báo chủ động nhu cầu vốn | C | Lộ trình | |
+| BR-24 | Kết nối CIC, core banking, hóa đơn điện tử thật | C | Lộ trình | |
+| BR-25 | Kết hợp hai sản phẩm thành một khuyến nghị | C | Lộ trình | |
+| BR-26 | Thẩm định, phê duyệt, giải ngân, theo dõi sau giải ngân | W | Không làm | Ngoài phạm vi đề bài |
+| BR-27 | Thẩm định ghi ý kiến về bản nháp trước khi RM duyệt; khách không thấy | S | Đã làm | `record_opinion` |
+| BR-28 | Khách hàng tự tạo tài khoản và xác minh bằng mã | M | Lộ trình | Vào MVP (Minh Hoàng, 19/12/2026); DQ-10 đã chốt |
+| BR-29 | Khách hàng tự đồng ý theo từng loại dữ liệu và thu hồi được | Chưa xếp | Lộ trình | DQ-01 và DQ-10 đã chốt |
+| BR-30 | Khách hàng đánh dấu giấy tờ "đã có" hoặc "hẹn nộp" kèm ngày, bổ sung sau; mọi lần gửi được giữ lại. Tải tệp: đã bỏ khỏi MVP | Chưa xếp | Lộ trình | DQ-04 đã chốt |
+| BR-31 | Việc cần làm của khách có trạng thái từng việc và tiến độ | Chưa xếp | Lộ trình | DQ-04 đã chốt |
+| BR-32 | Hàng đợi của RM: đếm việc theo loại, việc tiếp theo, hạn xử lý | M | Lộ trình | Vào MVP (Minh Hoàng, 19/12/2026). Hạn xử lý là con số mới, cần luật engine (DQ-05); chưa có luật thì chưa hiện |
+| BR-33 | Dashboard của một hồ sơ: vòng đời, việc cần làm, kết luận | M | Lộ trình | Vào MVP (Minh Hoàng, 19/12/2026) |
+| BR-34 | RM yêu cầu khách bổ sung và ghi kết quả xác minh giấy tờ | Chưa xếp | Lộ trình | DQ-04 đã chốt |
+| BR-35 | Xác minh theo hạn chi: ETA phản hồi, ETA tiền dùng được, mốc cập nhật | Chưa xếp | Lộ trình | DQ-05 và DQ-11 đã chốt: RM nhập ETA phản hồi, engine so với hạn chi |
+| BR-36 | Bàn giao thẩm định: ba mức tiếp nhận, ba điều kiện chuyển | Chưa xếp | Lộ trình | DQ-05 đã chốt: engine tính ba điều kiện. DQ-03 đã chốt: bàn giao là gói thông tin xuất ra |
+| BR-37 | Tách Duyệt và Gửi; bản tư vấn có số phiên bản | M | Đã làm | `send`, trạng thái `da_gui`; `customer_view` chỉ đọc hồ sơ `da_gui` và trả `version` (DQ-02) |
+| BR-38 | Rà lại khi dữ liệu trọng yếu đổi: giữ kết luận trước, chạy lại luật bị ảnh hưởng | M | Lộ trình | Vào MVP (Minh Hoàng, 19/12/2026) |
+
+### 6.1 Bí danh YC từ bản BRD gửi mentor
+
+Bản BRD gửi mentor ngày 17/12/2026 đánh mã yêu cầu từ YC-01 đến YC-29. Mã chuẩn là BR ở bảng trên; YC chỉ dùng để tra ngược.
+
+| Mã YC | Mã chuẩn |
+|---|---|
+| YC-01, YC-02 | BR-05 |
+| YC-03 | BR-04 |
+| YC-04, YC-19, YC-20 | Không phải yêu cầu sản phẩm: nội dung của BRD |
+| YC-05 | Không có BR riêng: giao diện chạy trọn luồng |
+| YC-06 | BR-02 |
+| YC-07 | BR-03; phần thiếu tại đúng giờ chi là BR-21 |
+| YC-08 | BR-06; phần ghép hạn mức hiện hữu là BR-25 |
+| YC-09 | BR-07 |
+| YC-10 | BR-09 |
+| YC-11 | BR-35 |
+| YC-12 | BR-10 |
+| YC-13 | BR-14 |
+| YC-14 | BR-13 |
+| YC-15 | BR-01 |
+| YC-16 | BR-15 |
+| YC-17 | BR-12 |
+| YC-18, YC-21 | Không phải yêu cầu sản phẩm: video, README, bằng chứng nộp |
+| YC-22 | BR-16 |
+| YC-23 | BR-08 |
+| YC-24 | BR-32, BR-33 |
+| YC-25 | BR-28 |
+| YC-26 | BR-29 |
+| YC-27, YC-28 | BR-30 |
+| YC-29 | BR-31; phần đọc bản đã duyệt là BR-13, BR-14 |
+
+## 7. Use case
+
+### 7.1 Use case của RM, thẩm định và hệ thống (UC)
+
+UC-01 đến UC-09 giữ nguyên nghĩa đã phát hành trong BRD 1.0. UC-10 lấy nghĩa của bản BRD gửi mentor, nơi duy nhất đã dùng số này. Các bước mới trong ref RM nhận số từ UC-11.
+
+| Mã | Use case | Tác nhân | Yêu cầu | Trạng thái |
+|---|---|---|---|---|
+| UC-01 | Ghi nhận đồng ý và chạy engine | RM, rule engine | BR-01, BR-02, BR-03 | Đã làm |
+| UC-02 | Xem vị thế dòng tiền và nhu cầu vốn | RM | BR-02, BR-03 | Đã làm |
+| UC-03 | So sánh phương án và hành động không vay | RM | BR-04 đến BR-07, BR-10, BR-11 | Đã làm |
+| UC-04 | Nhận kết luận không nên vay | RM, khách hàng | BR-08, BR-09 | Đã làm |
+| UC-05 | Soạn và kiểm tra bản nháp | Agent, rule engine | BR-12, BR-13, BR-15, BR-16, BR-17 | Đã làm |
+| UC-06 | Xem xét, sửa, duyệt, trả lại, đóng, mở lại | RM | BR-14, BR-18 | Đã làm |
+| UC-07 | Hỏi trợ lý và chạy what-if | RM, agent, rule engine | BR-19 | Đã làm |
+| UC-08 | Khách hàng xem khuyến nghị đã duyệt | Khách hàng | BR-13, BR-14 | Đã làm; các bước chi tiết là SU-03 và SU-07 |
+| UC-09 | Thẩm định đọc hồ sơ, nhật ký và ghi ý kiến | Thẩm định | BR-12, BR-18, BR-27 | Đã làm |
+| UC-10 | Rà lại khi dữ liệu trọng yếu đổi | RM, rule engine | BR-38 | Lộ trình |
+| UC-11 | Xem hàng đợi và mở hồ sơ | RM | BR-32 | Một phần: có danh sách và lọc theo trạng thái |
+| UC-12 | Xem dashboard của một hồ sơ | RM | BR-33 | Lộ trình |
+| UC-13 | Yêu cầu bổ sung và ghi kết quả xác minh giấy tờ | RM | BR-34 | Lộ trình |
+| UC-14 | Xác minh theo hạn chi (ETA) | RM | BR-35 | Lộ trình |
+| UC-15 | Bàn giao thẩm định | RM, thẩm định | BR-36 | Lộ trình |
+
+### 7.2 Use case khách hàng tự làm (SU)
+
+Nghĩa của từng mã lấy từ mục 3.4 của bản BRD gửi mentor ngày 17/12/2026. Minh Hoàng xác nhận ngày 19/12/2026 rằng SU-01 đến SU-11 là mã chuẩn, ref chỉ trỏ tới, và nghĩa của SU-01, SU-05, SU-08 dưới đây là đúng. Ref giao diện SME gộp SU-04 đến SU-06 vào một màn cho gọn, không bỏ use case nào. SU-09 đến SU-11 được đánh số sau, nên số không theo thứ tự hành trình.
+
+| Mã | Use case | Yêu cầu | Trạng thái |
+|---|---|---|---|
+| SU-01 | Nhận ra nghĩa vụ sắp đến hạn và liên hệ RM | BR-23 | Ngoài hệ thống; cảnh báo tự động là lộ trình |
+| SU-02 | Cung cấp thông tin và đồng ý dùng dữ liệu | BR-29 | Lộ trình (DQ-01 đã chốt); hiện RM ghi đồng ý qua `record_consent` |
+| SU-03 | Đọc khuyến nghị đã được RM duyệt | BR-13, BR-14 | Đã làm |
+| SU-04 | Xin nhà cung cấp hoặc người mua xác nhận | BR-07, BR-31 | Ngoài hệ thống; bản tư vấn nêu việc này qua N01 và N02 |
+| SU-05 | Bổ sung chứng từ nguồn trả nợ | BR-30, BR-34 | Lộ trình, không tải tệp (DQ-04); hiện chỉ có danh sách giấy tờ còn thiếu |
+| SU-06 | Theo dõi việc đang chờ và mốc cập nhật | BR-31 | Lộ trình |
+| SU-07 | Nhận tư vấn khi chưa nên vay hoặc tạm dừng vay | BR-08 | Đã làm |
+| SU-08 | Chuyển sang thẩm định của ngân hàng | BR-26, BR-36 | Không làm: thẩm định ngoài phạm vi |
+| SU-09 | Tạo tài khoản và bắt đầu hành trình | BR-28 | Lộ trình |
+| SU-10 | Nộp hồ sơ ban đầu | BR-30 | Lộ trình, không tải tệp (DQ-04) |
+| SU-11 | Bổ sung hồ sơ khi còn thiếu | BR-30 | Lộ trình, không tải tệp (DQ-04) |
+
+### 7.3 Mã UC và US ở tài liệu khác đổi sang mã chuẩn
+
+Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC theo vòng đời hồ sơ, nên UC-03 đến UC-09 ở đó mang nghĩa khác BRD trong repo; US-01 đến US-12 ở đó cũng khác. Cột phải là mã chuẩn. DQ-06 và DQ-09 đã chốt: ref RM đổi nhãn theo bảng này, và bản gửi mentor được gộp vào `BRD.md` bằng mã chuẩn.
+
+| Mã ở bản gửi mentor và ref RM | Nghĩa ở đó | Mã chuẩn |
+|---|---|---|
+| UC-01 | Mở hồ sơ và ghi đồng ý; dashboard chung | UC-01, UC-11 |
+| Không có mã | Dashboard hồ sơ | UC-12 |
+| UC-02 | Đọc chẩn đoán dòng tiền 26 tuần | UC-02 |
+| UC-03 | Rà thiếu hụt cơ cấu | UC-04 |
+| UC-04 | Xem biện pháp không cần vay | UC-03 |
+| UC-05 | Xem kế hoạch tài trợ và phương án VPBank | UC-03 |
+| UC-06 | Duyệt bản nháp tư vấn | UC-05, UC-06 |
+| UC-07 | Xác minh và chọn thời điểm theo ETA | UC-14 |
+| UC-08 | Tư vấn khách và theo dõi bổ sung; tài liệu hồ sơ | UC-13; phần khách đọc bản đã duyệt là UC-08 |
+| UC-09 | Bàn giao thẩm định | UC-15 |
+| UC-10 | Rà lại khi dữ liệu trọng yếu đổi | UC-10 |
+| US-01 | Định lượng nhu cầu | US-02 |
+| US-02, US-03, US-04 | Phi tín dụng trước khoản vay; so phương án; chỉ sản phẩm VPBank | US-03 |
+| US-05 | Không nên vay | US-04 |
+| US-06 | Thiếu tại đúng giờ chi | Chưa có story; yêu cầu là BR-21 |
+| US-07 | Chặn bản nháp sai | US-05 |
+| US-08 | Duyệt và nhật ký | US-06, US-01 |
+| US-09 | Tạo tài khoản và đồng ý dữ liệu | SU-09, SU-02 |
+| US-10 | Nộp hồ sơ ban đầu | SU-10 |
+| US-11 | Bổ sung hồ sơ | SU-11 |
+| US-12 | Đọc khuyến nghị đã duyệt và theo dõi việc cần làm | SU-03, SU-06, SU-07 |
+
+## 8. Màn hình
+
+### 8.1 Màn hình app đang có
+
+| Màn hình | File trong `apps/web/src` | Vai | Use case | Sự kiện gọi được | Luật hiện trên màn |
+|---|---|---|---|---|---|
+| Đăng nhập demo | `pages/LoginPage.tsx` | Mọi vai | | | |
+| Danh sách hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | |
+| Hồ sơ: ghi đồng ý | `pages/CasePage.tsx` | `rm` | UC-01 | `record_consent` | |
+| Hồ sơ: tab Dòng tiền 26 tuần | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04 |
+| Hồ sơ: tab So sánh phương án | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03, UC-04 | | E, P, D, V01 |
+| Hồ sơ: tab Phi tín dụng | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03 | | N01 đến N03 |
+| Hồ sơ: tab Hồ sơ (giấy tờ) | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03 | | P09 |
+| Hồ sơ: tab Nhật ký | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-06, UC-09 | | |
+| Bản nháp và duyệt | `components/ReviewPanel.tsx` | `rm`, `tham_dinh` | UC-05, UC-06, UC-09 | `approve`, `send`, `return`, `close`, `reopen`, `record_opinion` | O01 đến O08 |
+| Trợ lý hỏi đáp | `components/AssistantPanel.tsx` | `rm` | UC-07 | `ask`, `run_scenario` | N01, N02 của what-if |
+| Ngăn bằng chứng | `components/EvidenceDrawer.tsx` | `rm`, `tham_dinh` | UC-09 | | Mọi luật |
+| Màn khách hàng | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-03, SU-07, một phần SU-04 đến SU-06 | | |
+
+### 8.2 Màn hình trong ref chưa có trong app
+
+Mỗi màn chỉ được làm khi BR của nó rời trạng thái Đề xuất.
+
+| Màn trong ref | Mã chuẩn | Yêu cầu | Chờ |
+|---|---|---|---|
+| SME: trang mở đầu, tạo tài khoản | SU-09 | BR-28 | Code |
+| SME: đồng ý dữ liệu | SU-02 | BR-29 | Code: sự kiện đồng ý và thu hồi của vai `khach_hang` |
+| SME: nộp hồ sơ ban đầu | SU-10 | BR-30 | Code, không tải tệp |
+| SME: bổ sung hồ sơ | SU-11 | BR-30 | Code, không tải tệp |
+| RM: thẻ đếm việc và hạn xử lý trên dashboard chung | UC-11 | BR-32 | Luật engine cho hạn xử lý (DQ-05) |
+| RM: dashboard hồ sơ | UC-12 | BR-33 | Code |
+| RM: yêu cầu bổ sung, ghi kết quả xác minh | UC-13 | BR-34 | Code |
+| RM: xác minh theo ETA | UC-14 | BR-35 | Sự kiện RM nhập ETA phản hồi và luật engine so với hạn chi |
+| RM: bàn giao thẩm định | UC-15 | BR-36 | Luật engine cho ba điều kiện (DQ-05) |
+
+## 9. Quyết định (DQ)
+
+Bảng đầu ghi câu hỏi như lúc nó được nêu; cột Đề xuất là ý kiến để bàn, không phải kết quả. Bảng 9.1 ghi kết quả, ngày và người chốt. Khi chốt một quyết định, sửa luôn trạng thái các BR liên quan ở mục 6.
+
+| Mã | Câu hỏi | Đang là | Ref muốn | Đề xuất | Kết quả |
+|---|---|---|---|---|---|
+| DQ-01 | Ai ghi đồng ý, và mấy mục | RM ghi thay khách, bắt buộc hai mục (CIC, dữ liệu khách hàng) | Khách tự tạo tài khoản và tự đồng ý ba mục, mục thứ ba tùy chọn, thu hồi được | Giữ RM ghi trong MVP (BRD giả định A2: đồng ý coi như đã có trong sandbox). Khách tự đồng ý cần sự kiện mới cho vai `khach_hang` | Mục 9.1 |
+| DQ-02 | Duyệt và Gửi là một hay hai bước | Một: `approve` xong khách thấy ngay | Hai bước, bản tư vấn có số phiên bản | Giữ một bước. Hai bước cần một trạng thái và một sự kiện mới, kèm nhánh replay cho nhật ký cũ | Mục 9.1 |
+| DQ-03 | Thẩm định làm gì | Ghi ý kiến khi hồ sơ chờ duyệt (BR-27) | Nhận bàn giao sau khi khách đã có bản tư vấn | Giữ BR-27. Thẩm định tín dụng ngoài phạm vi (BR-26), nên bàn giao nếu làm chỉ là gói thông tin xuất ra | Mục 9.1 |
+| DQ-04 | Có nhận tệp khách tải lên không | Không; giấy tờ đọc từ bộ dữ liệu | Tải tệp, hẹn nộp sau, lưu mọi lần gửi | Chốt trước nơi lưu, giới hạn dung lượng và cách che dữ liệu, vì tệp chứa tên doanh nghiệp và mã số thuế | Mục 9.1 |
+| DQ-05 | Con số mới nào thành luật engine | Engine chưa tính: thiếu hụt tại đúng hạn chi (BR-21), hạn xử lý và ETA, ba điều kiện bàn giao, mức tiếp nhận, khoảng chi phí, đường số dư sau gia hạn | Ref vẽ sẵn các con số này | Mỗi con số là một luật có mã, bằng chứng, test và một lần tăng `RULE_SET_VERSION`. Chưa có luật thì giao diện không hiện | Mục 9.1 |
+| DQ-06 | Đổi nhãn UC trên ref RM theo mục 7.3 | Ref dùng lại UC-03 đến UC-09 với nghĩa khác | | Đổi nhãn trên ref, giữ nghĩa trong BRD | Mục 9.1 |
+| DQ-07 | DR-03, DR-04, DR-12 ứng với luật nào; ba tài liệu luật viết tay để ở đâu | Tài liệu "Decision Rules", "Option Rules", "Expected Results" không nằm trong repo | Ref ghi mã DR | Xác nhận bảng 5.2; đưa ba tài liệu vào repo hoặc ghi đường dẫn ở đây; giao diện ghi mã engine | Mục 9.1 |
+| DQ-08 | SU-01, SU-05, SU-08 nghĩa là gì; phần BRD đã bổ sung ngoài repo gồm những bước nào | `deliverables/brd/BRD.md` vẫn là bản 1.0 ngày 15/12/2026 | | Gộp phần bổ sung vào file này trước, rồi mới sửa BRD | Mục 9.1 |
+| DQ-09 | Bản BRD nào là bản nộp | Hai bản song song. `deliverables/brd/BRD.md` 1.0 ngày 15/12/2026 ghi bộ luật 0.4.1 và dùng mã của file này. Bản gửi mentor trên Google Docs ngày 17/12/2026 ghi bộ luật 0.3.0, dùng mã YC và đánh số UC, US khác | | Giữ `BRD.md` làm bản nộp, vì test buộc nó khớp engine. Gộp mục 3.3, 3.4 và US-09 đến US-12 của bản gửi mentor vào đó, đổi sang mã chuẩn theo mục 6.1 và 7.3 | Mục 9.1 |
+| DQ-10 | Sau DQ-01: hồ sơ chưa có tài khoản khách thì ai ghi đồng ý; mục thứ ba chặn dữ liệu nào; thu hồi đồng ý thì hồ sơ ra sao | Bản demo có 4 tài khoản khách cho 1.350 hồ sơ. Chỉ vai `rm` gọi được `record_consent`, với hai cờ `cic` và `customer_data` | Khách tự đồng ý ba mục; bản gửi mentor ghi thu hồi qua RM (YC-26) | Thêm một sự kiện đồng ý cho vai `khach_hang`. Giữ `record_consent` của RM cho khách đồng ý ngoài hệ thống và ghi rõ kênh. Mục thứ ba chỉ ghi nhận, chưa chặn dữ liệu nào trong MVP | Mục 9.1 |
+| DQ-11 | ETA lấy từ đâu | Engine đã tính ngày giải ngân (P02) và kịp hạn chi hay không (P05) từ dữ liệu sản phẩm. Bộ dữ liệu không có ETA phản hồi; DR-03 ghi ETA đó do đầu mối tín dụng cung cấp và RM ghi lại | Màn xác minh có ETA phản hồi, ETA tiền dùng được và mốc cập nhật | ETA tiền dùng được đọc từ P02. ETA phản hồi là dữ kiện RM nhập qua một sự kiện có nhật ký; engine chỉ so nó với hạn chi. Chưa ai nhập thì hiện "chưa xác định" | Mục 9.1 |
+
+### 9.1 Kết quả
+
+| Mã | Tình trạng | Kết quả | Ngày, người chốt | Việc kéo theo |
+|---|---|---|---|---|
+| DQ-01 | Đã chốt | Khách hàng tự đồng ý ba mục; ngân hàng không ghi thay | 19/12/2026, Minh Hoàng | BR-29 sang Lộ trình. DQ-10 bổ sung: RM chỉ ghi cho khách đồng ý ngoài hệ thống, kèm kênh |
+| DQ-02 | Đã chốt | Tách Duyệt và Gửi thành hai bước; bản tư vấn có số phiên bản | 19/12/2026, Minh Hoàng | BR-37 đã làm. Sự kiện `send` của vai `rm` đưa hồ sơ từ `da_duyet` sang `da_gui`; khách chỉ đọc hồ sơ `da_gui`; số phiên bản là số lần gửi đã có trong nhật ký; `reopen`, `ask` và `run_scenario` gọi được ở `da_gui`. Hồ sơ đã duyệt trước khi có `send` dựng lại ở `da_duyet`, RM bấm Gửi một lần thì khách thấy lại |
+| DQ-03 | Đã chốt | Giữ BR-27: thẩm định ghi ý kiến trước khi RM duyệt. Bàn giao thẩm định chỉ là một gói thông tin xuất ra; thẩm định tín dụng vẫn ngoài phạm vi (BR-26) | 19/12/2026, Minh Hoàng | BR-36 không thêm vai trò hay trạng thái cho thẩm định |
+| DQ-04 | Đã chốt | MVP không nhận tệp tải lên. Khách đánh dấu từng giấy tờ là "đã có" hoặc "hẹn nộp" kèm ngày; RM ghi kết quả xác minh | 19/12/2026, Minh Hoàng | BR-30, BR-31, BR-34 sang Lộ trình, bỏ phần tải tệp. Mỗi việc là một sự kiện có nhật ký |
+| DQ-05 | Đã chốt | Con số chưa có nguồn thì bỏ khỏi MVP. Bỏ khoảng chi phí. ETA và ba điều kiện bàn giao do engine tính; giao diện không tự tính | 19/12/2026, Minh Hoàng | BR-35 và BR-36 sang Lộ trình. Mỗi con số là một luật mới và một lần tăng `RULE_SET_VERSION`; hồ sơ đã ghi ở phiên bản cũ khi đó từ chối dựng lại. Nguồn của ETA theo DQ-11 |
+| DQ-06 | Đã chốt | Ref RM đổi nhãn UC theo mục 7.3; BRD giữ nguyên nghĩa | 19/12/2026, Minh Hoàng | Minh Hoàng sửa ref |
+| DQ-07 | Đã chốt phần mã | Bảng 5.2 theo danh mục DR-01 đến DR-14; giao diện và BRD ghi mã engine | 19/12/2026, Minh Hoàng | Ba tài liệu luật viết tay không vào repo; đường dẫn ghi ở file này khi Minh Hoàng gửi. Mã engine ở bảng 5.2 là bản có hiệu lực |
+| DQ-08 | Đã chốt | SU-01 đến SU-11 là mã chuẩn, nghĩa theo mục 7.2; ref chỉ trỏ tới | 19/12/2026, Minh Hoàng | Việc gộp BRD chuyển sang DQ-09 |
+| DQ-09 | Đã chốt | `deliverables/brd/BRD.md` là bản nộp. Mục 3.3, 3.4 và US-09 đến US-12 của bản gửi mentor gộp vào đó, đổi sang mã chuẩn theo mục 6.1 và 7.3 | 19/12/2026, Minh Hoàng | Gộp BRD; bản Google Docs thôi là nguồn |
+| DQ-10 | Đã chốt | Khách có tài khoản tự đồng ý. RM vẫn ghi được cho khách đồng ý ngoài hệ thống và phải ghi kênh. Mục thứ ba chỉ ghi nhận, chưa chặn dữ liệu nào. Khách thu hồi thì hồ sơ dừng, khách thôi thấy khuyến nghị, nhật ký giữ nguyên | 19/12/2026, Minh Hoàng | BR-28, BR-29 code được: sự kiện đồng ý và thu hồi cho vai `khach_hang`, trường kênh trên `record_consent` |
+| DQ-11 | Đã chốt | ETA tiền dùng được đọc từ P02. ETA phản hồi do RM nhập qua một sự kiện có nhật ký; engine chỉ so với hạn chi. Chưa ai nhập thì hiện "chưa xác định" | 19/12/2026, Minh Hoàng | BR-35 code được: một sự kiện của RM và một luật engine mới, tăng `RULE_SET_VERSION` |
+
+## 10. Quy trình thay đổi
+
+Mỗi thay đổi đi trong một commit hoặc một pull request, gồm code, file này và tài liệu dẫn xuất.
+
+| Muốn đổi | Làm theo thứ tự |
+|---|---|
+| Thêm hoặc sửa con số, ngưỡng, kết luận | Luật engine ghi một bản ghi `Ledger.add` → test → tham số vào `params.py` kèm lý do → tăng `RULE_SET_VERSION` → dòng ở mục 5.1 → soát BRD mục 5 và dòng phiên bản đầu BRD |
+| Thêm yêu cầu cho bản nháp | Luật O trong `output_check.py` → một dòng trong `prompts/system.md` → dòng ở mục 5.1 |
+| Thêm sự kiện hoặc trạng thái | Dòng trong `TRANSITIONS` → hàm xử lý → nhánh trong `AdvisoryCase.replay` → test phát lại nhật ký có sự kiện đó → dòng ở mục 4 → `bun run gen` nếu API đổi |
+| Thêm màn hình hoặc bước trong hành trình | BR mới ở mục 6 với trạng thái Đề xuất → chốt DQ liên quan → UC hoặc SU ở mục 7 → code → dòng ở mục 8 → BRD |
+| Vẽ ref giao diện mới | Chỉ dùng mã có trong file này. Cần mã mới thì thêm vào file này trước, rồi mới ghi lên ref |
+| Bỏ một thứ | Ghi "Đã bỏ" và giữ dòng; không dùng lại mã |
+
+### Tài liệu dẫn xuất đang lệch, cần soát theo file này
+
+- [ ] BRD mục 2 và US-09 ghi vai `tham_dinh` chỉ đọc và không có sự kiện nào. Từ khi có `record_opinion`, điều đó không còn đúng.
+- [ ] BRD mục 4 và 6.1 chưa có BR-27 đến BR-38, UC-10 đến UC-15 và dãy SU.
+- [ ] Bản BRD gửi mentor (Google Docs, 17/12/2026) ghi bộ luật 0.3.0, dùng mã YC và đánh số UC, US riêng; gộp vào `BRD.md` theo DQ-09.
+- [ ] Ref giao diện SME đặt nhãn DR-03 ở khối "Vì sao doanh nghiệp thiếu tiền" và DR-12 ở khối "Cách vay được khuyến nghị". Theo mục 5.2, DR-03 là ETA và DR-12 là thời điểm xác minh; hai khối đó ứng với C02, C04 và P01, P02.
+- [ ] BRD mục 8.1 ghi số test engine của ngày 15/12/2026; đếm lại khi phát hành.
+- [ ] `business-flow.md` viết "E01" ở bảng To-Be; mã đúng là E01a (sơ đồ đã render cần xuất lại nếu có cùng lỗi).
+- [ ] `BRD.docx` xuất lại sau khi `BRD.md` được sửa.
+- [ ] Sơ đồ trợ lý (`sequence-diagram.md`, `seq-b-assistant.mmd` và `.svg`) còn ghi `check_answer` chạy O01, O04, O06, O08 và chưa có `find_evidence`, đoạn chat và đoạn bôi đen; vẽ lại theo `assistant.py`.
+- [ ] `deliverables/wireframes/` chụp ngày 16/12/2026, trước khi bố cục trang hồ sơ, màn khách hàng và ý kiến thẩm định thay đổi.
+- [ ] Hai ref giao diện (RM, SME) đổi nhãn theo mục 5.2 và 7.3.
+- [ ] Từ khi có `send` (BR-37): ảnh `seq-a-advice.png`, `.svg` và `seq-b-assistant.png`, `.svg` cần render lại từ file `.mmd` đã sửa; `prompt-engineering.docx` xuất lại; `deliverables/wireframes/README.md` màn 12 còn tả khách thấy khuyến nghị ngay sau khi RM duyệt; sơ đồ trong `business-flow.md` chưa có bước Gửi.

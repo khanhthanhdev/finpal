@@ -352,7 +352,7 @@
           "cases"
         ],
         "summary": "Approve Advice",
-        "description": "The RM approves the advice for the customer; an edited text must pass the same O rules.",
+        "description": "The RM approves the advice; an edited text must pass the same O rules. The customer reads\nnothing until the RM sends it.",
         "operationId": "approve_advice",
         "parameters": [
           {
@@ -375,6 +375,49 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/send": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Send Advice",
+        "description": "The RM sends the approved advice to the customer, who reads it from then on. Each sending\nof advice on a case takes the next version number.",
+        "operationId": "send_advice",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -511,7 +554,7 @@
           "cases"
         ],
         "summary": "Reopen Case",
-        "description": "The RM reopens an approved or closed case with a reason; the customer stops seeing the advice\nand the case waits for a new draft.",
+        "description": "The RM reopens an approved, sent or closed case with a reason; the customer stops seeing the advice\nand the case waits for a new draft.",
         "operationId": "reopen_case",
         "parameters": [
           {
@@ -1600,6 +1643,10 @@
           "notice": {
             "type": "string",
             "title": "Notice"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
           }
         },
         "type": "object",
@@ -1608,10 +1655,11 @@
           "product_id",
           "advice",
           "missing_documents",
-          "notice"
+          "notice",
+          "version"
         ],
         "title": "CustomerAdvice",
-        "description": "What the customer reads once the RM has approved: rendered text, no placeholders."
+        "description": "What the customer reads once the RM has sent the approved advice: rendered text, no placeholders."
       },
       "DecisionView": {
         "properties": {

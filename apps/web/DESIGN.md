@@ -39,15 +39,15 @@ Mọi token nằm ở **một chỗ**: [theme.css](src/theme.css), khối `@them
 
 Màu trạng thái là nền nhạt cộng chữ đậm cùng họ, dùng qua `Badge` hoặc `BADGE_TONES` (`tokens.ts`):
 
-| Tone      | Vai trò                | Swatch      | Dùng cho                                                   |
-| :-------- | :--------------------- | :---------- | :--------------------------------------------------------- |
-| `ok`      | `mint`, `mint-ink`     | matcha      | Đủ điều kiện, O-rules đạt, `RM đã duyệt`                   |
-| `warn`    | `butter`, `butter-ink` | lemon       | `Chờ RM duyệt`, chứng từ còn thiếu, lưu ý thẩm định        |
-| `danger`  | `rose`, `rose-ink`     | pomegranate | Thâm hụt âm, sản phẩm bị chặn, `O-fail`, **Không nên vay** |
-| `info`    | `sky`, `sky-ink`       | blueberry   | Phương án được đề xuất                                     |
-| `neutral` | `sand`, `ink-soft`     | oat         | Phạm vi, ngành, mã                                         |
+| Tone      | Vai trò                | Swatch      | Dùng cho                                                                  |
+| :-------- | :--------------------- | :---------- | :------------------------------------------------------------------------ |
+| `ok`      | `mint`, `mint-ink`     | matcha      | Đủ điều kiện, O-rules đạt, `Đã gửi khách hàng`                            |
+| `warn`    | `butter`, `butter-ink` | lemon       | `Chờ RM duyệt`, `Đã duyệt, chưa gửi`, chứng từ còn thiếu, lưu ý thẩm định |
+| `danger`  | `rose`, `rose-ink`     | pomegranate | Thâm hụt âm, sản phẩm bị chặn, `O-fail`, **Không nên vay**                |
+| `info`    | `sky`, `sky-ink`       | blueberry   | Phương án được đề xuất                                                    |
+| `neutral` | `sand`, `ink-soft`     | oat         | Phạm vi, ngành, mã                                                        |
 
-Mỗi trạng thái workflow có một chấm `state-*`: mới tạo oat-600, đã đồng ý slushie, đã tính blueberry, đã soạn ube, chờ duyệt tangerine, đã duyệt matcha, đã đóng oat-800.
+Mỗi trạng thái workflow có một chấm `state-*`: mới tạo oat-600, đã đồng ý slushie, đã tính blueberry, đã soạn ube, chờ duyệt tangerine, đã duyệt chưa gửi lemon-800, đã gửi matcha, đã đóng oat-800.
 
 ### 2.2. Chữ
 
@@ -141,7 +141,7 @@ Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, 
 
 - Bố cục 1 cột tối giản (`max-w-3xl`), **luôn đặt Banner lưu ý pháp lý ở trên cùng**.
 - Không hiển thị thuật ngữ nội bộ (`O01–O07`, `E04`, tên model, audit log).
-- Chỉ hiển thị nội dung `approved_draft` khi `state === 'da_duyet'`.
+- Chỉ hiển thị `customer_advice`, có khi `state === 'da_gui'` (RM đã duyệt rồi gửi), kèm số phiên bản API trả về.
 
 ---
 
