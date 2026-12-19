@@ -59,6 +59,10 @@ export type AnswerView = {
    */
   seq: number;
   /**
+   * Thread
+   */
+  thread: number;
+  /**
    * Asked By
    */
   asked_by: string;
@@ -70,6 +74,10 @@ export type AnswerView = {
    * Question
    */
   question: string;
+  /**
+   * Context
+   */
+  context: Array<Passage>;
   /**
    * Passed
    */
@@ -823,6 +831,22 @@ export type OpinionView = {
 };
 
 /**
+ * Passage
+ *
+ * A passage the RM selected on the case page to ask about, and the evidence ids shown in it.
+ */
+export type Passage = {
+  /**
+   * Text
+   */
+  text: string;
+  /**
+   * Evidence Ids
+   */
+  evidence_ids?: Array<string>;
+};
+
+/**
  * ProductView
  *
  * An in-scope product and the Appendix A conditions it fails, if any.
@@ -872,6 +896,14 @@ export type Question = {
    * Question
    */
   question: string;
+  /**
+   * Thread
+   */
+  thread?: number | null;
+  /**
+   * Context
+   */
+  context?: Array<Passage>;
 };
 
 /**

@@ -220,6 +220,16 @@ export const vOpinionView = v.object({
 });
 
 /**
+ * Passage
+ *
+ * A passage the RM selected on the case page to ask about, and the evidence ids shown in it.
+ */
+export const vPassage = v.object({
+  text: v.pipe(v.string(), v.minLength(1), v.maxLength(1500), v.regex(/\S/)),
+  evidence_ids: v.optional(v.pipe(v.array(v.string()), v.maxLength(20)))
+});
+
+/**
  * ProductView
  *
  * An in-scope product and the Appendix A conditions it fails, if any.
@@ -239,7 +249,9 @@ export const vProductView = v.object({
  * Question
  */
 export const vQuestion = v.object({
-  question: v.pipe(v.string(), v.minLength(1), v.maxLength(2000), v.regex(/\S/))
+  question: v.pipe(v.string(), v.minLength(1), v.maxLength(2000), v.regex(/\S/)),
+  thread: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(1))),
+  context: v.optional(v.pipe(v.array(vPassage), v.maxLength(5)))
 });
 
 /**
@@ -367,9 +379,11 @@ export const vScenarioView = v.object({
  */
 export const vAnswerView = v.object({
   seq: v.pipe(v.number(), v.integer()),
+  thread: v.pipe(v.number(), v.integer()),
   asked_by: v.string(),
   asked_at: v.string(),
   question: v.string(),
+  context: v.array(vPassage),
   passed: v.boolean(),
   text: v.nullable(v.string()),
   segments: v.array(vSegment),

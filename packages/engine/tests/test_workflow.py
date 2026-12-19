@@ -313,6 +313,39 @@ def test_a_scenario_is_logged_before_its_ask_and_the_replay_recomputes_it(sme109
         AdvisoryCase.replay("SME1091", log, lambda: sme1091)
 
 
+def test_asks_keep_their_chat_and_passages_and_an_older_ask_replays_under_its_own_rules(sme1091):
+    case = computed_case(sme1091)
+    c04 = sme1091.cash.evidence["C04"]
+    good = "Nhu cầu vốn là {{" + c04 + ".need}} đồng."
+    passage = {"text": "Nhu cầu vốn 3.300.000.000 ₫", "evidence_ids": [c04]}
+
+    def ask(question="Đoạn này là gì?", answer=good, **kw):
+        return case.fire("ask", "rm-01", "rm", question=question, answer=answer, model=ASSISTANT, **kw)
+
+    # An ask logged before chats: no chat number, no passages, and the four answer rules of then.
+    # Its answer cites D02, which never ran here: O09 would withhold it today, but not on replay.
+    ask(answer=good + " Hồ sơ không rơi vào D02.", rules=["O01", "O04", "O06", "O08"])
+    old = case.log[-1].detail
+    assert "thread" not in old and "context" not in old and old["passed"] and len(old["checks"]) == 4
+    assert case.next_thread == 2  # it counts as chat 1
+    ask(thread=1, context=[passage])
+    with pytest.raises(Rejected, match="no chat 4"):
+        ask(thread=4)
+    ask(thread=2, context=[])
+    ask(thread=1)
+    asks = [e.detail for e in case.log if e.event == "ask" and e.accepted]
+    assert [d.get("thread") for d in asks] == [None, 1, 2, 1] and case.next_thread == 3
+    assert asks[1]["context"] == [passage] and asks[1]["passed"] and len(asks[1]["checks"]) == 6
+    with pytest.raises(Rejected, match="no evidence"):
+        ask(thread=1, context=[{"text": "x", "evidence_ids": ["EV-SME1091-C09"]}])
+    name = sme1091.data.case["ten_doanh_nghiep"]
+    with pytest.raises(Rejected, match="selected passage holds business name"):
+        ask(thread=1, context=[{"text": f"{name} thiếu vốn", "evidence_ids": []}])
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert stored(rebuilt.log) == stored(case.log) and rebuilt.next_thread == 3
+
+
 def test_the_appraiser_records_an_opinion_only_while_the_draft_waits_for_the_rm(sme1091):
     case = computed_case(sme1091)
     with pytest.raises(Rejected, match="not allowed in state da_tinh"):

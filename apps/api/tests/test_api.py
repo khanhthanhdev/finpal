@@ -607,7 +607,7 @@ def test_the_rm_asks_the_assistant_and_every_figure_in_the_answer_resolves(clien
     answer = r.json()["answer"]
     result = evaluate_case(DataStore(), "SME0009")
     assert answer["passed"] and all(c["passed"] for c in answer["checks"])
-    assert [c["rule_id"] for c in answer["checks"]] == ["O01", "O04", "O06", "O08"]
+    assert [c["rule_id"] for c in answer["checks"]] == ["O01", "O02", "O04", "O06", "O08", "O09"]
     assert answer["asked_by"] == "rm-01" and answer["model"]["name"] == "mock-assistant"
     assert answer["model"]["prompt_version"] == assistant.ASSISTANT_PROMPT_VERSION
     chips = [s for s in answer["segments"] if s["evidence_id"]]
@@ -619,6 +619,48 @@ def test_the_rm_asks_the_assistant_and_every_figure_in_the_answer_resolves(clien
     case = client.get("/api/cases/SME0009").json()
     assert case["state"] == "cho_duyet" and case["conversation"] == second["conversation"]
     assert events(client, "SME0009")[-2:] == [("ask", "rm", "cho_duyet")] * 2
+
+
+def test_the_rm_continues_a_chat_or_starts_one_and_a_selected_passage_reaches_the_model_masked(client, monkeypatch):
+    prompts = []
+
+    def recording(deps, question):
+        prompts.append(assistant.question_prompt(deps, question))
+        return assistant.answer_question(deps, question)
+
+    monkeypatch.setattr(cases, "answer_question", recording)
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    result = evaluate_case(DataStore(), "SME0009")
+    name, c03 = result.data.case["ten_doanh_nghiep"], result.cash.evidence["C03"]
+
+    def ask(body):
+        return client.post("/api/cases/SME0009/ask", json=body)
+
+    first = ask({"question": "Vì sao cần vay?"}).json()["answer"]
+    assert first["thread"] == 1 and first["context"] == []
+    passage = {"text": f"{name}: Mức đệm an toàn 30.000.000 ₫ {c03}", "evidence_ids": [c03]}
+    follow = ask({"question": "Giải thích đoạn này?", "thread": 1, "context": [passage]}).json()["answer"]
+    assert follow["thread"] == 1
+    assert follow["context"] == [{**passage, "text": passage["text"].replace(name, "[TEN_DOANH_NGHIEP]")}]
+    # The model read the chat's first turn, as logged, and the passage with the evidence shown in it.
+    history, selected = prompts[1].split(assistant.HISTORY_HEADING)[1].split(assistant.CONTEXT_HEADING)
+    assert "Vì sao cần vay?" in history and first["text"] in history
+    assert c03 in selected and name not in prompts[1]
+    # "This" is the buffer the RM selected, so the answer cites C03.
+    assert c03 in {s["evidence_id"] for s in follow["segments"]}
+    fresh = ask({"question": "Vì sao cần vay?"}).json()["answer"]
+    assert fresh["thread"] == 2 and assistant.HISTORY_HEADING not in prompts[2]
+    # A chat that does not exist never reaches the model.
+    assert ask({"question": "?", "thread": 3}).status_code == 404
+    assert len(prompts) == 3
+    # An evidence id the selection cut short, or one the case does not hold, is dropped.
+    cut = {"text": "Mức đệm EV-SME0009-C0", "evidence_ids": ["EV-SME0009-C0", c03]}
+    kept = ask({"question": "Đoạn này?", "thread": 2, "context": [cut]}).json()["answer"]["context"]
+    assert kept == [{**cut, "evidence_ids": [c03]}]
+    assert f'"{c03}"' in prompts[3] and '"EV-SME0009-C0"' not in prompts[3]
+    conversation = client.get("/api/cases/SME0009").json()["conversation"]
+    assert [a["thread"] for a in conversation] == [1, 1, 2, 2]
 
 
 def test_only_the_rm_asks_and_the_customer_never_sees_the_conversation(client, monkeypatch):

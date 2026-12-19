@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from pydantic_ai import AgentRunError
 
 from .agent import template_draft, write_draft
-from .assistant import AskDeps, answer_question, mask_question, stream_answer
+from .assistant import AskDeps, Quote, Turn, answer_question, mask_question, stream_answer
 from .settings import settings
 from .store import CaseStore
 from .users import DEMO_USERS, DemoUser, current_user
@@ -256,23 +256,34 @@ class ScenarioView(BaseModel):
     cost: Segment | None  # N02's discount cost
 
 
+class Passage(BaseModel):
+    """A passage the RM selected on the case page to ask about, and the evidence ids shown in it."""
+
+    text: str = Field(min_length=1, max_length=1500, pattern=r"\S")
+    evidence_ids: list[str] = Field(default_factory=list, max_length=20)
+
+
 class AnswerView(BaseModel):
     """One RM question to the assistant and its answer, as the ask event logged them."""
 
     seq: int  # the ask entry in the audit log
+    thread: int  # the chat it belongs to, 1 for the first
     asked_by: str
     asked_at: str
     question: str  # masked before it was logged
+    context: list[Passage]  # the passages the RM selected for it, masked before they were logged
     passed: bool  # every check passed, so the RM reads the answer
     text: str | None  # with its {{evidence}} placeholders; None when withheld
     segments: list[Segment]  # empty when withheld
-    checks: list[CheckView]  # O01, O04, O06 and O08
+    checks: list[CheckView]  # the answer rules it was checked with: O01, O02, O04, O06, O08, O09
     model: dict[str, Any]  # name, parameters, prompt_version and usage
     scenarios: list[ScenarioView]  # the what-ifs run for this question, shown even when the text is withheld
 
 
 class Question(BaseModel):
     question: str = Field(min_length=1, max_length=2000, pattern=r"\S")
+    thread: int | None = Field(None, ge=1)  # a chat of the case to continue; None starts a new one
+    context: list[Passage] = Field(default_factory=list, max_length=5)
 
 
 class AskResult(BaseModel):
@@ -502,9 +513,12 @@ def _conversation(case: AdvisoryCase) -> list[AnswerView]:
         out.append(
             AnswerView(
                 seq=e.seq,
+                thread=d.get("thread", 1),  # asks logged before chats existed are the first chat
                 asked_by=e.actor,
                 asked_at=e.recorded_at,
                 question=d["question"],
+                # Not validated again: masking may have lengthened a passage past what a request may send.
+                context=[Passage.model_construct(**q) for q in d.get("context", [])],
                 passed=passed,
                 text=d["answer"] if passed else None,
                 segments=_segments(d["answer"], *ledgers) if passed else [],
@@ -800,7 +814,7 @@ def ask_assistant(sme_id: str, body: Question, user: User) -> AskResult:
         text, model = answer_question(deps, question)  # the engine's result is immutable, safe to read unlocked
     except AgentRunError as e:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the assistant model failed: {e}") from e
-    return _finish_ask(sme_id, user, case, question, deps, text, model)
+    return _finish_ask(sme_id, user, case, question, deps, text, model, body.thread)
 
 
 class AskStep(BaseModel):
@@ -810,7 +824,7 @@ class AskStep(BaseModel):
 
 class AskSentence(BaseModel):
     type: Literal["sentence"] = "sentence"
-    segments: list[Segment]  # one sentence that passed O01, O04, O06 and O08 on its own
+    segments: list[Segment]  # one sentence that passed the answer rules on its own
 
 
 class AskRestart(BaseModel):
@@ -853,7 +867,7 @@ async def ask_assistant_stream(sme_id: str, body: Question, user: User) -> Async
             elif e["type"] == "restart":
                 yield AskRestart(rules=e["rules"])
             else:
-                result = _finish_ask(sme_id, user, case, question, deps, e["text"], e["model"])
+                result = _finish_ask(sme_id, user, case, question, deps, e["text"], e["model"], body.thread)
                 yield AskDone(result=result)
     except AgentRunError as e:
         yield AskFailed(status=status.HTTP_502_BAD_GATEWAY, detail=f"the assistant model failed: {e}")
@@ -864,27 +878,66 @@ async def ask_assistant_stream(sme_id: str, body: Question, user: User) -> Async
 
 
 def _begin_ask(sme_id: str, body: Question, user: DemoUser) -> tuple[AdvisoryCase, str, AskDeps]:
-    """The case, the masked question and what the assistant reads; a refused ask is logged and raised
-    here, before any model call."""
+    """The case, the masked question and what the assistant reads: the chat's earlier turns and the
+    masked passages the RM selected. A refused ask is logged and raised here, before any model call."""
     with _changing(sme_id, user) as case:
         allowed = TRANSITIONS.get((case.state, "ask"))
         if allowed is None or allowed[0] != user.role:
             case.fire("ask", actor=user.id, role=user.role, question="", answer="", model={})
-        return case, mask_question(body.question, case.result), AskDeps(case.result, list(case.scenarios))
+        if body.thread is not None and body.thread >= case.next_thread:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"no chat {body.thread} in this case")
+        # The page reads evidence ids off the selection, which may cut one short; only ids the case
+        # holds go on, so the model reads no record it does not have.
+        ledgers = [case.result.ledger, *(s.ledger for s in case.scenarios)]
+        context = [
+            Quote(
+                mask_question(p.text, case.result),
+                tuple(i for i in dict.fromkeys(p.evidence_ids) if any(i in x for x in ledgers)),
+            )
+            for p in body.context
+        ]
+        history = [
+            Turn(
+                e.detail["question"],
+                e.detail["answer"] if e.detail["passed"] else None,
+                tuple(c["rule_id"] for c in e.detail["checks"] if not c["passed"]),
+            )
+            for e in case.log
+            if e.event == "ask" and e.accepted and e.detail.get("thread", 1) == body.thread
+        ]
+        deps = AskDeps(case.result, list(case.scenarios), history, context)
+        return case, mask_question(body.question, case.result), deps
 
 
 def _finish_ask(
-    sme_id: str, user: DemoUser, case: AdvisoryCase, question: str, deps: AskDeps, text: str, model: dict[str, Any]
+    sme_id: str,
+    user: DemoUser,
+    case: AdvisoryCase,
+    question: str,
+    deps: AskDeps,
+    text: str,
+    model: dict[str, Any],
+    thread: int | None,
 ) -> AskResult:
-    """Logs the scenarios the assistant ran, then the ask with its answer, whose checks run again."""
+    """Logs the scenarios the assistant ran, then the ask with its answer, whose checks run again.
+    thread None starts a new chat, numbered here so two new chats at once never share one."""
     with _changing(sme_id, user) as now:
         if now is not case or now.result is not deps.result or len(now.scenarios) != deps.held:
             raise HTTPException(status.HTTP_409_CONFLICT, "the case changed while the assistant answered; ask again")
         # Another request may have moved the case on; the state machine decides whether these still fit.
         for s in deps.new_scenarios:
             now.fire("run_scenario", actor=user.id, role=user.role, rule=s.rule_id, **s.assumptions)
-        numbers = [s.number for s in deps.new_scenarios]
-        now.fire("ask", actor=user.id, role=user.role, question=question, answer=text, model=model, scenarios=numbers)
+        now.fire(
+            "ask",
+            actor=user.id,
+            role=user.role,
+            question=question,
+            answer=text,
+            model=model,
+            scenarios=[s.number for s in deps.new_scenarios],
+            thread=thread or now.next_thread,
+            context=[{"text": q.text, "evidence_ids": q.evidence_ids} for q in deps.context],
+        )
         conversation = _conversation(now)
     return AskResult(answer=conversation[-1], conversation=conversation)
 

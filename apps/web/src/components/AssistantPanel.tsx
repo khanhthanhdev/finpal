@@ -8,6 +8,7 @@ import {
   askAssistantStream,
   type CaseDetail,
   getCaseQueryKey,
+  type Passage,
   type ScenarioView,
   type Segment,
 } from '@h4b/api-client';
@@ -28,32 +29,66 @@ const STARTER_QUESTIONS = [
   'Phương án nào kịp hạn chi và có tổng chi phí thấp nhất?',
   'Có thể kết hợp hành động phi tín dụng nào để giảm nhu cầu vốn?',
 ];
+// Offered instead while selected passages wait to go with the question.
+const PASSAGE_QUESTIONS = [
+  'Giải thích đoạn này giúp tôi.',
+  'Con số này được engine tính từ đâu?',
+  'Đoạn này ảnh hưởng thế nào đến kết luận?',
+];
+
+// Passages selected on another case never show here.
+const NO_PASSAGES: Passage[] = [];
 
 // The events of POST /ask/stream; the generated client types the stream's items as unknown.
 type AskEvent = AskStep | AskSentence | AskRestart | AskDone | AskFailed;
 
 /** The answer as it streams in: sentences that already passed the checks, and what the assistant does now. */
-type Live = { question: string; step: string; sentences: Segment[][]; rewriting: string[] | null };
+type Live = {
+  question: string;
+  context: Passage[];
+  step: string;
+  sentences: Segment[][];
+  rewriting: string[] | null;
+};
 
-/** The RM's questions to the assistant. The case page shows it only when allowed_events holds ask. */
+/** The case's chats, by number, each with its questions oldest first. */
+function chatsOf(conversation: AnswerView[]): Map<number, AnswerView[]> {
+  const chats = new Map<number, AnswerView[]>();
+  for (const a of conversation) chats.set(a.thread, [...(chats.get(a.thread) ?? []), a]);
+  return new Map([...chats].sort(([a], [b]) => a - b));
+}
+
+/** The RM's questions to the assistant, in chats. The case page shows it only when allowed_events holds ask. */
 export function AssistantPanel({ smeId, conversation }: { smeId: string; conversation: AnswerView[] }) {
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState('');
   const [live, setLive] = useState<Live | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const passages = useUi((s) => (s.passagesOf === smeId ? s.passages : NO_PASSAGES));
+  const removePassage = useUi((s) => s.removePassage);
+  const clearPassages = useUi((s) => s.clearPassages);
+
+  const chats = chatsOf(conversation);
+  const latest = [...chats.keys()].at(-1) ?? null;
+  // undefined follows the latest chat; 'new' is a chat the next question starts.
+  const [chosen, setChosen] = useState<number | 'new' | undefined>(undefined);
+  const thread = chosen === 'new' ? null : (chosen ?? latest);
+  const answers = thread === null ? [] : (chats.get(thread) ?? []);
 
   const submitQuestion = async () => {
     if (!question.trim() || live) return;
     const asked = question;
+    const context = passages;
     setError(null);
-    setLive({ question: asked, step: 'Đang gửi câu hỏi', sentences: [], rewriting: null });
+    setLive({ question: asked, context, step: 'Đang gửi câu hỏi', sentences: [], rewriting: null });
     const update = (change: (l: Live) => Live) => setLive((l) => l && change(l));
     let failure: string | null = null;
     let finished = false;
     try {
       const { stream } = await askAssistantStream({
         path: { sme_id: smeId },
-        body: { question: asked },
+        // No chat number starts a new chat; the API numbers it.
+        body: { question: asked, thread, context },
         // Never retried: every attempt would ask the model, and log, again.
         sseMaxRetryAttempts: 1,
         onSseError: (e) => {
@@ -70,6 +105,8 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         else if (e.type === 'done') {
           finished = true;
           setQuestion('');
+          clearPassages();
+          setChosen(e.result.answer.thread);
           const key = getCaseQueryKey({ path: { sme_id: smeId } });
           queryClient.setQueryData<CaseDetail>(key, (old) => old && { ...old, conversation: e.result.conversation });
         }
@@ -84,22 +121,62 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
     }
   };
 
+  const starters = passages.length > 0 ? PASSAGE_QUESTIONS : STARTER_QUESTIONS;
+
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {/* The chats of this case: pick one to continue it, or start a new one with its own context. */}
+      <div className="flex shrink-0 items-center gap-2 border-b border-line px-tile py-2.5">
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">Đoạn chat</span>
+          <select
+            value={thread ?? 'new'}
+            disabled={live !== null}
+            onChange={(e) => setChosen(e.target.value === 'new' ? 'new' : Number(e.target.value))}
+            className="h-control-sm w-full truncate rounded-control bg-paper px-2.5 text-caption text-ink shadow-tile transition-shadow hover:shadow-raised focus:shadow-focus focus-visible:outline-none disabled:opacity-50"
+          >
+            {thread === null && <option value="new">Đoạn chat mới</option>}
+            {[...chats].reverse().map(([n, items]) => {
+              const first = items[0]?.question ?? '';
+              return (
+                <option key={n} value={n}>
+                  Đoạn chat {n} · {first.length > 48 ? `${first.slice(0, 48)}…` : first} ({items.length})
+                </option>
+              );
+            })}
+          </select>
+        </label>
+        <button
+          type="button"
+          disabled={live !== null || thread === null}
+          onClick={() => {
+            setChosen('new');
+            setError(null);
+          }}
+          title="Bắt đầu đoạn chat mới; trợ lý không đọc các lượt hỏi của đoạn khác"
+          className={buttonClass({ variant: 'secondary', size: 'sm' })}
+        >
+          <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor">
+            <path d="M8 3.5v9M3.5 8h9" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          Chat mới
+        </button>
+      </div>
+
       <div className="min-h-0 flex-1 px-tile py-5 xl:scroll-quiet">
         <div>
-          <h3 className="text-title">Hỏi đáp về kết quả</h3>
+          <h3 className="text-title">{thread === null ? 'Đoạn chat mới' : `Đoạn chat ${thread}`}</h3>
           <p className="mt-1 text-caption text-ink-muted">
-            Mọi con số mở được bằng chứng. Câu trả lời không phải quyết định cấp tín dụng, và chỉ RM thấy cuộc hỏi đáp
-            này.
+            Trợ lý đọc các lượt trước của đoạn chat này. Mọi con số mở được bằng chứng; câu trả lời không phải quyết
+            định cấp tín dụng, và chỉ RM thấy cuộc hỏi đáp này.
           </p>
         </div>
 
-        {conversation.length === 0 && !live ? (
+        {answers.length === 0 && !live ? (
           <div className="mt-5 space-y-2.5">
-            <p className="eyebrow">Gợi ý câu hỏi nhanh</p>
+            <p className="eyebrow">{passages.length > 0 ? 'Hỏi về đoạn đã bôi đen' : 'Gợi ý câu hỏi nhanh'}</p>
             <div className="flex flex-col items-start gap-2">
-              {STARTER_QUESTIONS.map((q) => (
+              {starters.map((q) => (
                 <button
                   key={q}
                   type="button"
@@ -113,10 +190,10 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
           </div>
         ) : (
           <ol className="mt-5 divide-y divide-line">
-            {conversation.map((a) => (
+            {answers.map((a) => (
               <li key={a.seq} className="space-y-2.5 py-5 first:pt-0 last:pb-0">
                 <div className="flex flex-col items-end">
-                  <Asked text={a.question} />
+                  <Asked text={a.question} context={a.context} />
                   <p className="mt-1 font-mono text-[10px] text-ink-faint">
                     {a.asked_by} · {askedAt(a.asked_at)}
                   </p>
@@ -127,7 +204,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             {live && (
               <li className="space-y-2.5 py-5 first:pt-0 last:pb-0">
                 <div className="flex flex-col items-end">
-                  <Asked text={live.question} />
+                  <Asked text={live.question} context={live.context} />
                 </div>
                 <LiveAnswer live={live} />
               </li>
@@ -143,6 +220,35 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
           void submitQuestion();
         }}
       >
+        {passages.length > 0 && (
+          <ul className="mb-2.5 space-y-1.5" aria-label="Đoạn hỏi kèm">
+            {passages.map((p, i) => (
+              <li
+                key={p.text}
+                className="flex items-start gap-2 rounded-control bg-paper-sunken py-1.5 pr-1.5 pl-3 text-caption text-ink-soft"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2">“{p.text}”</span>
+                  {(p.evidence_ids?.length ?? 0) > 0 && (
+                    <span className="mt-0.5 block truncate font-mono text-[10px] text-ink-faint">
+                      {p.evidence_ids?.join(' · ')}
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  disabled={live !== null}
+                  onClick={() => removePassage(i)}
+                  aria-label="Bỏ đoạn này"
+                  title="Bỏ đoạn này"
+                  className={buttonClass({ variant: 'ghost', size: 'icon' })}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <label className="flex items-end gap-2 rounded-tile bg-paper py-2 pr-2 pl-4 shadow-tile transition-shadow focus-within:shadow-focus">
           <span className="sr-only">Câu hỏi</span>
           <textarea
@@ -182,7 +288,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         <p className="mt-2 px-1 text-[11px] leading-relaxed text-ink-muted">
           {live
             ? 'Trợ lý đang trả lời…'
-            : 'Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký.'}
+            : 'Bôi đen số liệu hay đoạn văn trên hồ sơ để hỏi kèm. Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký.'}
         </p>
         {error && <p className="mt-1 px-1 text-xs text-rose-ink">Chưa hỏi được: {error}</p>}
       </form>
@@ -190,10 +296,20 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
   );
 }
 
-const Asked = ({ text }: { text: string }) => (
-  <p className="max-w-[88%] whitespace-pre-wrap rounded-tile rounded-tr-chip bg-sand px-4 py-2.5 text-label text-ink">
-    {text}
-  </p>
+/** A question, under the passages the RM selected for it. */
+const Asked = ({ text, context }: { text: string; context: Passage[] }) => (
+  <div className="flex max-w-[88%] flex-col items-end gap-1.5">
+    {context.map((p) => (
+      <p
+        key={p.text}
+        title={p.evidence_ids?.join(' · ') || undefined}
+        className="line-clamp-3 border-r-2 border-line-strong pr-3 text-right text-caption text-ink-muted"
+      >
+        “{p.text}”
+      </p>
+    ))}
+    <p className="whitespace-pre-wrap rounded-tile rounded-tr-chip bg-sand px-4 py-2.5 text-label text-ink">{text}</p>
+  </div>
 );
 
 /** Text with its figures as evidence chips. */

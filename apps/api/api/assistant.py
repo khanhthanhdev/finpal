@@ -2,10 +2,14 @@
 
 Like the drafting agent it only explains. The model answers in parts: text without digits, and
 references to evidence, which join into the placeholder text the rest of the app reads. The
-answer is checked against O01, O04, O06 and O08 (engine.output_check.check_answer) twice: here,
-so the model can correct itself once, and again in the workflow's ask event, which decides
-whether the RM reads it. Its tools read the case only through ctx.deps and return masked data;
-a new tool is one more @assistant.tool below.
+answer is checked against the answer rules (engine.output_check.check_answer: O01, O02, O04, O06,
+O08 and O09) twice: here, so the model can correct itself once, and again in the workflow's ask
+event, which decides whether the RM reads it. Its tools read the case only through ctx.deps and
+return masked data; a new tool is one more @assistant.tool below. find_evidence and get_evidence
+are its retrieval: the model looks up the record it cites instead of guessing an id or a field.
+
+The RM asks within a chat: the model reads that chat's latest turns, as logged, and the passages
+the RM selected on the case page for this question, with the evidence records shown in them.
 
 stream_answer runs the same agent and reports as it goes: each step, and each finished sentence
 that passes those checks on its own. A sentence that fails stops the rest of that attempt.
@@ -71,6 +75,10 @@ MAX_SCENARIOS_PER_QUESTION = 3
 # call. A model that keeps calling tools instead of answering (DeepSeek did, with native output)
 # stops here after a few minutes, not at pydantic-ai's default of 50 requests, some 18 minutes.
 QUESTION_LIMITS = UsageLimits(request_limit=8)
+# find_evidence lists at most this many records; a case has some three hundred, most of them E rules.
+MAX_FOUND_EVIDENCE = 40
+# The earlier turns of a chat the model reads; older ones stay in the log and on screen.
+MAX_HISTORY_TURNS = 6
 
 ASSISTANT_PROMPT = (Path(__file__).resolve().parents[1] / "prompts" / "assistant.md").read_text(encoding="utf-8")
 # Logged with every answer, as PROMPT_VERSION is with every draft.
@@ -105,14 +113,35 @@ def join_parts(parts: list[TextPiece | EvidenceRef]) -> str:
     )
 
 
+@dataclass(frozen=True)
+class Turn:
+    """An earlier question of the same chat and its answer as logged, placeholders and all; None
+    when the answer was withheld, with the rules it failed."""
+
+    question: str
+    answer: str | None
+    failed: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Quote:
+    """A passage the RM selected on the case page, masked, and the evidence ids shown in it."""
+
+    text: str
+    evidence_ids: tuple[str, ...] = ()
+
+
 @dataclass
 class AskDeps:
     """What the assistant reads for one question: the case's engine result, which never changes,
-    and the case's what-if scenarios. run_scenario appends the ones it runs, after those the case
+    the case's what-if scenarios, the earlier turns of the RM's chat and the passages the RM
+    selected for this question. run_scenario appends the scenarios it runs, after those the case
     already held, for the API to log."""
 
     result: CaseResult
     scenarios: list[Scenario]
+    history: list[Turn] = field(default_factory=list)
+    context: list[Quote] = field(default_factory=list)
     held: int = field(init=False)
     # The O rules the last rejected answer failed, for stream_answer to report.
     rejected: list[str] = field(init=False, default_factory=list)
@@ -139,13 +168,61 @@ assistant = Agent(
 
 @assistant.tool
 def get_evidence(ctx: RunContext[AskDeps], evidence_id: str) -> dict[str, Any]:
-    """Inputs and output of one evidence record of this case, or of a what-if scenario run for it."""
+    """Inputs and output of one evidence record of this case, or of a what-if scenario run for it,
+    with whether the rule passed and the engine's hint for fixing it when it did not."""
     # deps holds this case only, so no evidence id reaches another customer's data.
     ledger = next((x for x in (ctx.deps.result.ledger, *ctx.deps.scenario_ledgers) if evidence_id in x), None)
     if ledger is None:
-        raise ModelRetry(f"no evidence {evidence_id} in this case")
+        raise ModelRetry(f"không có bằng chứng {evidence_id} trong hồ sơ này; dùng find_evidence để tìm đúng mã")
     e = ledger[evidence_id]
-    return _mask({"rule": e.rule_id, "inputs": e.inputs, "output": e.output}, ctx.deps.result)
+    return _mask(
+        {"rule": e.rule_id, "inputs": e.inputs, "output": e.output, "passed": e.passed, "fix_hint": e.fix_hint},
+        ctx.deps.result,
+    )
+
+
+@assistant.tool
+def find_evidence(ctx: RunContext[AskDeps], rule: str | None = None, subject: str | None = None) -> dict[str, Any]:
+    """Lists the evidence records of this case and of its what-if scenarios, to find the evidence id
+    and field to cite. Each record gives its rule, subject, whether it passed, and the fields of its
+    output that hold one value. Read one with get_evidence.
+
+    Args:
+        rule: a rule id or the start of one, for example E07, P04 or E (every eligibility rule).
+        subject: the product or document a record is about, or part of it, for example P-VPB-REV.
+    """
+    found = [
+        e
+        for ledger in (ctx.deps.result.ledger, *ctx.deps.scenario_ledgers)
+        for e in ledger.records()
+        if (not rule or e.rule_id.upper().startswith(rule.strip().upper()))
+        and (not subject or subject.strip().upper() in (e.subject or "").upper())
+    ]
+    records = [
+        {
+            "evidence_id": e.evidence_id,
+            "rule": e.rule_id,
+            "subject": e.subject,
+            "passed": e.passed,
+            "fields": _scalar_fields(e.output),
+        }
+        for e in found[:MAX_FOUND_EVIDENCE]
+    ]
+    return _mask({"records": records, "not_listed": max(0, len(found) - MAX_FOUND_EVIDENCE)}, ctx.deps.result)
+
+
+def _scalar_fields(output: Any) -> list[str] | None:
+    """The paths in an output that a placeholder may cite; None when the output is one value,
+    which a placeholder cites without a field."""
+    if not isinstance(output, dict | list):
+        return None
+
+    def walk(v: Any, prefix: str) -> list[str]:
+        if isinstance(v, dict):
+            return [p for k, x in v.items() for p in walk(x, f"{prefix}{k}.")]
+        return [] if isinstance(v, list) else [prefix[:-1]]
+
+    return walk(output, "")
 
 
 # Sequential: each scenario takes the next number, so two calls in one model turn must not race.
@@ -214,9 +291,38 @@ def mask_question(question: str, result: CaseResult) -> str:
     return CASE_ID.sub(lambda m: m.group(0) if m.group(0) == own else "[MA_KHACH_HANG_KHAC]", masked)
 
 
-def question_prompt(result: CaseResult, question: str) -> str:
-    """The case brief and the already masked question."""
-    return case_prompt(result) + f"\n\n{QUESTION_HEADING}\n{question}"
+HISTORY_HEADING = "Các lượt trước trong đoạn chat này, cũ trước mới sau:"
+CONTEXT_HEADING = "Đoạn RM bôi đen trên màn hình hồ sơ để hỏi kèm:"
+
+
+def question_prompt(deps: AskDeps, question: str) -> str:
+    """The case brief, the chat's latest turns, the selected passages with the evidence shown in
+    them, and last the already masked question. Turns and passages are masked as they were logged."""
+    out = [case_prompt(deps.result)]
+    if deps.history:
+        lines = [HISTORY_HEADING]
+        for t in deps.history[-MAX_HISTORY_TURNS:]:
+            lines.append(f"- RM hỏi: {t.question}")
+            withheld = f"(bị chặn, không qua {', '.join(t.failed)}; RM không đọc được câu này)"
+            lines.append(f"  Trợ lý đáp: {t.answer if t.answer is not None else withheld}")
+        out.append("\n".join(lines))
+    if deps.context:
+        ledgers = (deps.result.ledger, *deps.scenario_ledgers)
+        lines = [CONTEXT_HEADING]
+        for n, q in enumerate(deps.context, 1):
+            lines.append(f"{n}. «{q.text}»")
+            shown = {
+                i: {"rule": ledger[i].rule_id, "output": ledger[i].output}
+                for i in q.evidence_ids
+                for ledger in ledgers
+                if i in ledger
+            }
+            if shown:
+                lines.append(
+                    "   Bằng chứng hiện trong đoạn: " + json.dumps(_mask(shown, deps.result), ensure_ascii=False)
+                )
+        out.append("\n".join(lines))
+    return "\n\n".join([*out, f"{QUESTION_HEADING}\n{question}"])
 
 
 def _span(name: str, result: CaseResult):
@@ -244,7 +350,7 @@ def answer_question(deps: AskDeps, question: str, model: Model | None = None) ->
     params = {"temperature": settings().llm_temperature}
     with _span("answer_question", deps.result) as s:
         run = assistant.run_sync(
-            question_prompt(deps.result, question),
+            question_prompt(deps, question),
             model=model,
             deps=deps,
             model_settings=params,
@@ -272,6 +378,9 @@ def _step(tool: str, args: Any) -> str:
         return f"Engine đang tính kịch bản {args.get('rule', '')}".strip()
     if tool == "get_evidence" and isinstance(args.get("evidence_id"), str):
         return f"Đang đọc bằng chứng {args['evidence_id']}"
+    if tool == "find_evidence":
+        about = " ".join(v for v in (args.get("rule"), args.get("subject")) if isinstance(v, str) and v)
+        return f"Đang tìm bằng chứng {about}".strip()
     return "Đang tra cứu hồ sơ"
 
 
@@ -328,7 +437,7 @@ async def stream_answer(deps: AskDeps, question: str, model: Model | None = None
 
     with _span("answer_question", deps.result) as s:
         async with assistant.run_stream_events(
-            question_prompt(deps.result, question),
+            question_prompt(deps, question),
             model=model,
             deps=deps,
             model_settings=params,
@@ -429,8 +538,11 @@ def mock_whatif(question: str) -> dict[str, Any] | None:
 def mock_assistant(messages: list, info: AgentInfo) -> ModelResponse:
     parts = [p for m in messages for p in getattr(m, "parts", ())]
     prompt = next(p.content for p in parts if isinstance(p, UserPromptPart))
-    b = json.loads(prompt.split("```json\n", 1)[1].rsplit("\n```", 1)[0])
-    question = prompt.rsplit(QUESTION_HEADING, 1)[1].strip().lower()
+    b = json.loads(prompt.split("```json\n", 1)[1].split("\n```", 1)[0])
+    before, question = prompt.rsplit(QUESTION_HEADING, 1)
+    question = question.strip().lower()
+    # A selected passage says what "this" in the question is about.
+    selected = before.rsplit(CONTEXT_HEADING, 1)[1].lower() if CONTEXT_HEADING in before else ""
     # The engine's scenario comes back as a dict; a refusal as the retry message.
     returned = [
         p.content for p in parts if isinstance(p, ToolReturnPart | RetryPromptPart) and p.tool_name == "run_scenario"
@@ -440,7 +552,7 @@ def mock_assistant(messages: list, info: AgentInfo) -> ModelResponse:
     whatif = mock_whatif(question)
     if whatif and not returned:
         return ModelResponse(parts=[ToolCallPart("run_scenario", whatif)])
-    out = {"parts": to_parts(mock_answer(b, question, ran, refused))}
+    out = {"parts": to_parts(mock_answer(b, f"{question}\n{selected}", ran, refused))}
     if info.output_tools:
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
     return ModelResponse(parts=[TextPart(json.dumps(out, ensure_ascii=False))])

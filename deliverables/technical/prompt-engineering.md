@@ -23,7 +23,7 @@ Rule engine (`packages/engine`) tính mọi con số và mọi kết luận theo
 | Mã phiên bản prompt | `PROMPT_VERSION` | `ASSISTANT_PROMPT_VERSION` |
 | Đầu ra | `DraftText.text`: đoạn khuyến nghị gửi chủ doanh nghiệp | `AnswerText.text`: câu trả lời cho RM |
 | Công cụ | `get_evidence` | `get_evidence`, `run_scenario` |
-| Luật O áp dụng | O01–O08 (`check_draft`) | O01, O04, O06, O08 (`check_answer`) |
+| Luật O áp dụng | O01–O08 (`check_draft`) | O01, O02, O04, O06, O08, O09 (`check_answer`) |
 | Sự kiện workflow | `submit_draft` rồi `run_checks` | `run_scenario` (nếu có) rồi `ask` |
 | Ai đọc kết quả | RM; khách hàng chỉ sau khi RM duyệt | RM và chuyên viên thẩm định; khách hàng không bao giờ |
 
@@ -450,7 +450,7 @@ Engine cũng từ chối khi hồ sơ không có hành động N01/N02 tương �
 
 ### 5.2 Luật O
 
-`packages/engine/engine/output_check.py` định nghĩa tám luật. `check_draft` chạy cả tám trên mọi bản nháp, kể cả bản RM sửa và bản của template; `check_answer` chạy O01, O04, O06 và O08 trên câu trả lời của trợ lý (O01 tra thêm sổ của các kịch bản).
+`packages/engine/engine/output_check.py` định nghĩa chín luật. `check_draft` chạy O01 đến O08 trên mọi bản nháp, kể cả bản RM sửa và bản của template; `check_answer` chạy O01, O02, O04, O06, O08 và O09 trên câu trả lời của trợ lý (O01 và O09 tra thêm sổ của các kịch bản).
 
 | Luật | Chặn khi | Áp cho câu trả lời |
 |-|-|-|

@@ -117,6 +117,12 @@ class AdvisoryCase:
         return tuple(self._log)
 
     @property
+    def next_thread(self) -> int:
+        """The number a new chat with the assistant takes; an ask logged before chats is in chat 1."""
+        asks = [e.detail.get("thread", 1) for e in self._log if e.event == "ask" and e.accepted]
+        return max(asks, default=0) + 1
+
+    @property
     def template_due(self) -> bool:
         """The model has used its drafts; the next draft must come from the template."""
         return self.failed_attempts >= params.MAX_DRAFT_ATTEMPTS
@@ -180,7 +186,8 @@ class AdvisoryCase:
                 # Recomputed from the logged assumptions; its output must come out the same.
                 case.fire(e.event, e.actor, e.role, rule=d["rule"], **d["assumptions"])
             elif e.event == "ask":
-                # The logged answer, not a new one; its checks run again and must come out the same.
+                # The logged answer, not a new one; the checks it was logged with run again and must
+                # come out the same. Chat and selected passages exist only in asks logged since chats.
                 case.fire(
                     e.event,
                     e.actor,
@@ -189,6 +196,8 @@ class AdvisoryCase:
                     answer=d["answer"],
                     model=d["model"],
                     scenarios=d["scenarios"],
+                    rules=[c["rule_id"] for c in d["checks"]],
+                    **{k: d[k] for k in ("thread", "context") if k in d},
                 )
             else:
                 raise ValueError(f"cannot replay event {e.event}")
@@ -333,8 +342,24 @@ class AdvisoryCase:
         }
         return "run_scenario", target, detail, (scenario.evidence,)
 
-    def _ask(self, target, *, question: str, answer: str, model: dict, scenarios: Sequence[int] = ()):
-        """scenarios: the numbers of the what-ifs run for this question, logged just before it."""
+    def _ask(
+        self,
+        target,
+        *,
+        question: str,
+        answer: str,
+        model: dict,
+        scenarios: Sequence[int] = (),
+        thread: int | None = None,
+        context: Sequence[dict] | None = None,
+        rules: Sequence[str] | None = None,
+    ):
+        """scenarios: the numbers of the what-ifs run for this question, logged just before it.
+        thread: the RM's chat the question belongs to, 1 for the first; an existing one, or the next
+        number to start a new chat. context: passages the RM selected on the case page for the
+        question, each {"text", "evidence_ids"}. An ask logged before chats existed has neither.
+        rules: the answer rules to run, as replay passes those the entry was logged with; None runs
+        them all."""
         missing = {"name", "parameters", "prompt_version"} - model.keys()
         if missing:
             raise Rejected(f"model record lacks {sorted(missing)}")
@@ -343,19 +368,31 @@ class AdvisoryCase:
         unknown = [n for n in scenarios if not 1 <= n <= len(self.scenarios)]
         if unknown:
             raise Rejected(f"no scenarios {unknown} in this case")
-        # The question is logged as it comes, so it must arrive masked.
-        unmasked = next(c for c in check_answer(question, self.result) if c.rule_id == "O06")
-        if not unmasked.passed:
-            raise Rejected(f"the question holds {unmasked.detail}; mask it before asking")
+        if thread is not None and not 1 <= thread <= self.next_thread:
+            raise Rejected(f"no chat {thread} in this case; the next new chat is {self.next_thread}")
+        # The question and the selected passages are logged as they come, so they must arrive masked.
+        ledgers = [self.result.ledger, *(s.ledger for s in self.scenarios)]
+        for text, what in [(question, "question"), *((q["text"], "selected passage") for q in context or ())]:
+            unmasked = check_answer(text, self.result, rules=["O06"])[0]
+            if not unmasked.passed:
+                raise Rejected(f"the {what} holds {unmasked.detail}; mask it before asking")
+        strays = [i for q in context or () for i in q["evidence_ids"] if not any(i in ledger for ledger in ledgers)]
+        if strays:
+            raise Rejected(f"no evidence {strays} in this case")
         # The answer is logged whole for the audit; the RM reads it only when every check passed.
         # Its figures may come from the case's ledger or from any of the RM's scenarios.
-        ledgers = [self.result.ledger, *(s.ledger for s in self.scenarios)]
-        checks = check_answer(answer, self.result, ledgers[1:])
+        checks = check_answer(answer, self.result, ledgers[1:], rules)
         detail = {
             "question": question,
             "answer": answer,
             "model": model,
             "scenarios": list(scenarios),
+            **({} if thread is None else {"thread": thread}),
+            **(
+                {}
+                if context is None
+                else {"context": [{"text": q["text"], "evidence_ids": list(q["evidence_ids"])} for q in context]}
+            ),
             "checks": [asdict(c) for c in checks],
             "passed": all(c.passed for c in checks),
         }

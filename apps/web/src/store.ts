@@ -1,4 +1,8 @@
+import type { Passage } from '@h4b/api-client';
 import { create } from 'zustand';
+
+// At most this many selected passages go with one question; the API refuses more.
+const MAX_PASSAGES = 5;
 
 // UI-only state. The case's workflow state and the user's role always come from the API.
 type UiState = {
@@ -8,6 +12,13 @@ type UiState = {
   // The left sidebar folds to a rail of icons on wide screens; kept across pages.
   sidebarOpen: boolean;
   toggleSidebar: () => void;
+  // Passages the RM selected on a case page to send with the next question about that case, passagesOf; the
+  // newest replaces the oldest, and selecting on another case starts over.
+  passages: Passage[];
+  passagesOf: string | null;
+  addPassage: (smeId: string, p: Passage) => void;
+  removePassage: (index: number) => void;
+  clearPassages: () => void;
 };
 
 export const useUi = create<UiState>()((set) => ({
@@ -16,4 +27,13 @@ export const useUi = create<UiState>()((set) => ({
   closeEvidence: () => set({ evidenceId: null }),
   sidebarOpen: true,
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+  passages: [],
+  passagesOf: null,
+  addPassage: (smeId, p) =>
+    set((s) => {
+      const kept = s.passagesOf === smeId ? s.passages.filter((x) => x.text !== p.text) : [];
+      return { passagesOf: smeId, passages: [...kept, p].slice(-MAX_PASSAGES) };
+    }),
+  removePassage: (index) => set((s) => ({ passages: s.passages.filter((_, i) => i !== index) })),
+  clearPassages: () => set({ passages: [] }),
 }));

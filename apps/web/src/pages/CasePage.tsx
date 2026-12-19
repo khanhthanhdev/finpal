@@ -1,7 +1,7 @@
 import { type CashView, type DemoUser, getCaseOptions, recordConsentMutation } from '@h4b/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -20,6 +20,7 @@ import { CustomerView } from '../components/CustomerView';
 import { ActionList, DocumentList, OfferComparison, VerdictBar } from '../components/Evaluation';
 import { EvidenceDrawer } from '../components/EvidenceDrawer';
 import { ReviewPanel } from '../components/ReviewPanel';
+import { SelectionAsk } from '../components/SelectionAsk';
 import { formatAmount, formatDate, formatVnd, STATE_LABELS, shortVnd } from '../format';
 import { useUi } from '../store';
 import { CHART_COLORS, STATE_DOTS, STATE_TONES } from '../tokens';
@@ -36,6 +37,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const [tab, setTab] = useState<Tab>('cash');
   const [aiTab, setAiTab] = useState<'draft' | 'ask'>('draft');
   const [aiOpen, setAiOpen] = useState(true);
+  const page = useRef<HTMLDivElement>(null);
 
   if (detail.isPending) {
     return (
@@ -147,6 +149,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
     <div>
       {subHeader}
       <div
+        ref={page}
         className={cx(
           'px-4 py-gutter sm:px-6 lg:px-page',
           splitActive
@@ -254,12 +257,23 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
               {ai === 'draft' ? (
                 <ReviewPanel smeId={smeId} detail={detail.data} />
               ) : (
-                <AssistantPanel smeId={smeId} conversation={conversation} />
+                <AssistantPanel key={smeId} smeId={smeId} conversation={conversation} />
               )}
             </div>
           </Card>
         )}
       </div>
+      {/* Selected figures, text or an earlier answer go with the next question to the assistant. */}
+      {canAsk && computed && (
+        <SelectionAsk
+          smeId={smeId}
+          within={page}
+          onAdd={() => {
+            setAiOpen(true);
+            setAiTab('ask');
+          }}
+        />
+      )}
       <EvidenceDrawer smeId={smeId} />
     </div>
   );

@@ -79,9 +79,15 @@ _REFINANCE = (
 )
 REFINANCE_CLAIM = re.compile(_strip(_REFINANCE))
 # A clause ends at punctuation, a line break or a conjunction; a negation counts only within
-# three words before the claim in the same clause, or as a prohibition after it.
+# three words before the claim in the same clause, as a prohibition on using the money earlier in
+# that clause, or as a prohibition after it.
 CLAUSE_BREAK = re.compile(_strip(r"[.;:,!?\n]|\b(?:và|nhưng|mà|thì|hoặc|and|but|or)\b"))
 NEGATED_BEFORE = re.compile(_strip(r"\b(?:không|chưa|tránh|cấm(?! kết)|not|never|no)\s+(?:\S+\s+){0,3}$"))
+# A prohibition on using the money covers every purpose named after it in the same clause, however
+# far: "không được dùng tiền vay vào mục đích trả nợ ngân hàng cũ hay tất toán khoản vay hiện có".
+NEGATED_USE = re.compile(
+    _strip(r"\b(?:không|chưa|tránh|cấm(?! kết))\s+(?:được\s+)?(?:phép\s+)?(?:nên\s+|thể\s+)?(?:dùng|sử dụng)\b")
+)
 PROHIBITED_AFTER = re.compile(_strip(r"\b(?:không được|bị cấm|nghiêm cấm|not (?:allowed|permitted)|prohibited)\b"))
 
 # O02: a product named after recommending wording in the same clause ("nên vay P-X", "phương án
@@ -316,12 +322,22 @@ def _o08(draft: Draft, r: CaseResult) -> CheckResult:
     for m in REFINANCE_CLAIM.finditer(text):
         before = CLAUSE_BREAK.split(text[: m.start()])[-1]
         after = CLAUSE_BREAK.split(text[m.end() :])[0]
-        if not NEGATED_BEFORE.search(before) and not PROHIBITED_AFTER.search(after):
+        if not (NEGATED_BEFORE.search(before) or NEGATED_USE.search(before) or PROHIBITED_AFTER.search(after)):
             found.append(m.group(0))
     return CheckResult("O08", not found, f"debt repayment wording: {found}" if found else "")
 
 
+def _o09(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = ()) -> CheckResult:
+    """An assistant answer names only rule codes the engine ran for this case: each has an evidence
+    record in the case's ledger or a scenario's, or is an O rule. A code it made up, or one of a
+    rule that never ran here, fails, so a "why" never rests on a rule the case does not have."""
+    ran = {e.rule_id for ledger in (r.ledger, *scenarios) for e in ledger.records()} | O_RULE_IDS
+    unknown = sorted(set(RULE_ID.findall(PLACEHOLDER.sub(" ", draft.text))) - ran)
+    return CheckResult("O09", not unknown, f"rules without evidence in this case: {unknown}" if unknown else "")
+
+
 RULES = (_o01, _o02, _o03, _o04, _o05, _o06, _o07, _o08)
+O_RULE_IDS = {f.__name__[1:].upper() for f in (*RULES, _o09)}
 
 
 def check_draft(draft: Draft, result: CaseResult) -> list[CheckResult]:
@@ -329,16 +345,27 @@ def check_draft(draft: Draft, result: CaseResult) -> list[CheckResult]:
 
 
 # An RM assistant answer explains one point; it is not the advice, so the rules about what the
-# advice must contain (O02, O03, O05, O07) do not apply to it.
-ANSWER_RULES = (_o01, _o04, _o06, _o08)
+# advice must contain (O03, O05, O07) do not apply to it. O02 does: an answer names no product
+# outside the case and recommends none but D's.
+ANSWER_RULES = (_o01, _o02, _o04, _o06, _o08, _o09)
 
 
-def check_answer(text: str, result: CaseResult, scenarios: Sequence[Ledger] = ()) -> list[CheckResult]:
+def check_answer(
+    text: str, result: CaseResult, scenarios: Sequence[Ledger] = (), rules: Sequence[str] | None = None
+) -> list[CheckResult]:
     """The answer rules; O01 also resolves placeholders in the scenario ledgers given, and lets the
-    answer name the case's documents as they are."""
+    answer name the case's documents as they are. rules: only these rule ids, as an answer logged
+    under an earlier set of answer rules was checked; None runs them all."""
     d = result.decision
     answer = Draft(d.outcome, d.chosen.product_id if d.chosen else None, text)
-    return [
-        rule(answer, result, scenarios, documents=True) if rule is _o01 else rule(answer, result)
-        for rule in ANSWER_RULES
-    ]
+    out = []
+    for rule in ANSWER_RULES:
+        if rules is not None and rule.__name__[1:].upper() not in rules:
+            continue
+        if rule is _o01:
+            out.append(rule(answer, result, scenarios, documents=True))
+        elif rule is _o09:
+            out.append(rule(answer, result, scenarios))
+        else:
+            out.append(rule(answer, result))
+    return out

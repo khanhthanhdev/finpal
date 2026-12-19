@@ -989,6 +989,10 @@
             "type": "integer",
             "title": "Seq"
           },
+          "thread": {
+            "type": "integer",
+            "title": "Thread"
+          },
           "asked_by": {
             "type": "string",
             "title": "Asked By"
@@ -1000,6 +1004,13 @@
           "question": {
             "type": "string",
             "title": "Question"
+          },
+          "context": {
+            "items": {
+              "$ref": "#/components/schemas/Passage"
+            },
+            "type": "array",
+            "title": "Context"
           },
           "passed": {
             "type": "boolean",
@@ -1046,9 +1057,11 @@
         "type": "object",
         "required": [
           "seq",
+          "thread",
           "asked_by",
           "asked_at",
           "question",
+          "context",
           "passed",
           "text",
           "segments",
@@ -2192,6 +2205,31 @@
         "title": "OpinionView",
         "description": "One appraiser opinion, as the record_opinion event logged it."
       },
+      "Passage": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1500,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Text"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Evidence Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Passage",
+        "description": "A passage the RM selected on the case page to ask about, and the evidence ids shown in it."
+      },
       "ProductView": {
         "properties": {
           "product_id": {
@@ -2258,6 +2296,26 @@
             "minLength": 1,
             "pattern": "\\S",
             "title": "Question"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread"
+          },
+          "context": {
+            "items": {
+              "$ref": "#/components/schemas/Passage"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Context"
           }
         },
         "type": "object",

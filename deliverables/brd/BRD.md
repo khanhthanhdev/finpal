@@ -194,7 +194,7 @@ Luật đầu tiên khớp thì thắng.
 
 ### 5.4 Luật kiểm tra bản nháp O
 
-Mọi bản nháp chạy đủ tám luật; trượt một luật là bị chặn. Câu trả lời của trợ lý chạy O01, O04, O06, O08.
+Mọi bản nháp chạy đủ tám luật; trượt một luật là bị chặn. Câu trả lời của trợ lý chạy O01, O02, O04, O06, O08, O09.
 
 | Luật | Bản nháp trượt khi |
 |---|---|
@@ -271,7 +271,7 @@ Giữ nguyên mặc định Phụ lục B: 3 năm sau go-live, chiết khấu 12
 
 - Engine chạy lại N01 hoặc N02 trên đúng chứng từ đã chọn, với giả định trong khoảng ở `params.py`; ngoài khoảng thì từ chối và nói lý do.
 - Kết quả ghi vào sổ riêng (`EV-<sme_id>-S<n>-N01`); quyết định, bản nháp và màn hình khách không đổi.
-- Câu trả lời qua O01, O04, O06, O08 mới hiện cho RM; khách không bao giờ thấy.
+- Câu trả lời qua O01, O02, O04, O06, O08, O09 mới hiện cho RM; khách không bao giờ thấy.
 
 **US-08 (UC-08).** Là chủ SME, tôi muốn xem khuyến nghị đã duyệt kèm giấy tờ còn thiếu, để biết nên làm gì tiếp.
 

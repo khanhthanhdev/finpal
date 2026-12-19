@@ -53,8 +53,33 @@ def test_an_answer_may_cite_a_scenario_but_a_draft_never_does(sme1091):
     sentence = " Nếu được gia hạn thêm, nhu cầu còn {{" + s.evidence + ".need_after}}."
     assert failed(replace(SME1091_DRAFT, text=SME1091_TEXT + sentence), sme1091) == {"O01"}
     checks = {c.rule_id: c.passed for c in check_answer(sentence, sme1091, [s.ledger])}
-    assert checks == {"O01": True, "O04": True, "O06": True, "O08": True}
+    assert checks == {"O01": True, "O02": True, "O04": True, "O06": True, "O08": True, "O09": True}
     assert not next(c for c in check_answer(sentence, sme1091) if c.rule_id == "O01").passed
+
+
+def test_an_answer_names_only_rules_that_ran_and_products_of_the_case(sme1091):
+    def answer_fails(text, scenarios=()):
+        return {c.rule_id for c in check_answer(text, sme1091, scenarios) if not c.passed}
+
+    decided = sme1091.decision.rule_id
+    assert answer_fails(f"Kết luận theo {decided}; E10 chặn P-VPB-REV, còn O04 chặn lời hứa duyệt vay.") == set()
+    # A D rule that did not decide this case, and a code no rule has, rest on no evidence.
+    other = "D02" if decided != "D02" else "D03"
+    assert answer_fails(f"Hồ sơ rơi vào {other}.") == {"O09"}
+    assert answer_fails("Sản phẩm bị chặn bởi E99.") == {"O09"}
+    # A rule that ran only in a what-if scenario counts once that scenario is passed in.
+    s = run_scenario(sme1091, 1, "N01", extension_days=60)
+    assert answer_fails("Kịch bản theo N01.", [s.ledger]) == set()
+    # O02 now holds for answers: no product the case does not have, no product but D's recommended,
+    # and an ineligible product only with a rule it failed.
+    assert answer_fails("Có thể xem thêm P-VPB-GOLD.") == {"O02"}
+    assert answer_fails("Nên vay P-VPB-REV.") == {"O02"}
+    assert answer_fails(f"Nên dùng {FACT} như kết luận.") == set()
+    # Only the rules asked for run, as an answer logged under an earlier set replays.
+    assert [c.rule_id for c in check_answer(f"Hồ sơ rơi vào {other}.", sme1091, rules=["O01", "O06"])] == [
+        "O01",
+        "O06",
+    ]
 
 
 def test_an_answer_may_name_the_cases_documents_and_any_rule_but_a_draft_names_documents_by_placeholder(sme1091):
@@ -123,6 +148,10 @@ def test_a_figure_recorded_only_as_an_input_is_cited_by_its_key_and_rates_read_a
         ({"text": SME1091_TEXT + " Không cần tài sản bảo đảm và có thể dùng tiền để trả dư nợ cũ."}, {"O08"}),
         ({"text": SME1091_TEXT + "\n- Không cần thế chấp\n- Dùng khoản vay để tất toán hạn mức hiện hữu"}, {"O08"}),
         ({"text": SME1091_TEXT + " Nếu không đủ tiền thì dùng tiền vay tất toán hạn mức."}, {"O08"}),
+        # A prohibition on one use does not cover a use the next clause allows, nor does a
+        # negation of something other than using the money.
+        ({"text": SME1091_TEXT + " Không dùng tiền vay trả lương nhưng dùng để trả nợ ngân hàng cũ."}, {"O08"}),
+        ({"text": SME1091_TEXT + " Doanh nghiệp không có tài sản nên dùng tiền vay trả nợ ngân hàng cũ."}, {"O08"}),
     ],
 )
 def test_each_bad_draft_fails_its_rule(sme1091, change, expected):
@@ -135,6 +164,10 @@ def test_each_bad_draft_fails_its_rule(sme1091, change, expected):
         " Tiền vay không dùng để trả nợ hiện hữu.",
         " Đảo nợ là không được phép.",
         " The loan will not be used to refinance any debt.",
+        # Two refusals the assistant wrote, which O08 once withheld: the prohibition is on using the
+        # money, more than three words before the purpose, and covers both purposes joined by hay.
+        " Tiền vay không được dùng vào mục đích trả nợ ngân hàng cũ.",
+        " Không được dùng tiền vay để trả nợ ngân hàng cũ hay tất toán khoản vay hiện có.",
         # Repaying the new loan from its source is what O03 asks a draft to say.
         " Khoản vay được tất toán bằng tiền thu hóa đơn.",
         " Doanh nghiệp trả hết dư nợ khoản vay này khi người mua thanh toán.",
