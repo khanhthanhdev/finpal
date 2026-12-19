@@ -14,11 +14,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorText, refreshCase } from '../caseCache';
 import { formatDateTime, OPINION_LABELS } from '../format';
-import { useUi } from '../store';
 import { BADGE_TONES, DOT_TONES, OPINION_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { Card } from '../ui/Card';
+import { cx } from '../ui/cx';
 import { Textarea } from '../ui/Input';
+import { Figures, Segments } from './Figures';
 
 export const CHECK_LABELS: Record<string, string> = {
   O01: 'Mọi con số có bằng chứng',
@@ -45,12 +47,12 @@ type NoteEvent = keyof typeof NOTE_FORMS;
 
 /** The draft, its O checks and the RM's review actions. Which actions show comes from allowed_events alone. */
 export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
-  const open = useUi((s) => s.openEvidence);
   const queryClient = useQueryClient();
   const path = { path: { sme_id: smeId } };
   const [editedText, setEditedText] = useState<string | null>(null); // null: the draft as it stands
   const [note, setNote] = useState<{ event: NoteEvent; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const handlers = {
     onMutate: () => setError(null),
     onError: (e: unknown) => setError(errorText(e)),
@@ -70,39 +72,69 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
   const pending = [redraft, approve, send, sendBack, close, reopen].some((m) => m.isPending);
 
   const { draft, checks, tables_only, can_request_draft, allowed_events, state, opinions, customer_advice } = detail;
-  if (!draft && !tables_only && !can_request_draft) {
-    return <p className="px-tile py-6 text-label text-ink-muted">Chưa có bản nháp khuyến nghị cho hồ sơ này.</p>;
-  }
+  // Before the agent has drafted anything there is nothing to review, and the card stays off the page.
+  if (!draft && !tables_only && !can_request_draft) return null;
   const can = (event: string) => allowed_events.includes(event);
   const hasActions =
     can('approve') || can('send') || (Object.keys(NOTE_FORMS) as NoteEvent[]).some(can) || can_request_draft;
   const canOpine = can('record_opinion');
+  // Someone has to act on the draft: the card carries the review state's colour so it is not missed.
+  const waiting = can('approve') || can('send') || canOpine;
+  // Once sent, the card folds to one line; the text the customer sees is one click away.
+  const folded = Boolean(customer_advice) && !expanded && editedText === null && !note;
 
   return (
-    <section className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 space-y-5 px-tile py-5 xl:scroll-quiet">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-title">Bản nháp khuyến nghị</h3>
-          {draft && (
-            <Badge mono size="sm">
-              {String(draft.model.name)} · {String(draft.model.prompt_version)}
-            </Badge>
-          )}
+    <Card padding="none" className={cx('overflow-hidden', waiting && 'ring-2 ring-state-review')}>
+      <div className={cx('space-y-4 px-tile', folded ? 'py-3' : 'py-4')}>
+        {/* One status line above the text: where the draft stands and whether it passed its checks. The model and
+            prompt behind it are in the audit log. */}
+        <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <h3
+              className="flex-1 text-title"
+              title={draft ? `${String(draft.model.name)} · ${String(draft.model.prompt_version)}` : undefined}
+            >
+              Bản nháp gửi khách hàng
+            </h3>
+            {customer_advice ? (
+              <Badge size="sm" tone="ok" dot>
+                Đã gửi · bản {customer_advice.version}
+              </Badge>
+            ) : state === 'da_duyet' ? (
+              <Badge size="sm" tone="warn" dot>
+                {draft?.edited_by_rm ? 'Đã sửa và duyệt, chưa gửi' : 'Đã duyệt, chưa gửi'}
+              </Badge>
+            ) : (
+              state === 'cho_duyet' && (
+                <Badge size="sm" dot="bg-state-review">
+                  Chờ RM duyệt
+                </Badge>
+              )
+            )}
+            {customer_advice && (
+              <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
+                {folded ? 'Xem bản đã gửi' : 'Thu gọn'}
+              </Button>
+            )}
+            {/* Folded, the card keeps one line: what is left to do with a sent draft sits in it. */}
+            {folded &&
+              (Object.keys(NOTE_FORMS) as NoteEvent[]).filter(can).map((event) => (
+                <Button
+                  key={event}
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => setNote({ event, text: '' })}
+                  className="text-ink-muted"
+                >
+                  {NOTE_FORMS[event].button}
+                </Button>
+              ))}
+          </div>
+          {!folded && checks.length > 0 && <CheckSummary checks={checks} />}
         </div>
 
-        {state === 'da_duyet' && (
-          <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
-            {draft?.edited_by_rm ? 'RM đã sửa và duyệt nội dung này.' : 'RM đã duyệt nội dung này.'} Khách hàng chưa
-            thấy gì cho đến khi RM gửi.
-          </p>
-        )}
-        {customer_advice && (
-          <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.ok}`}>
-            Đã gửi khách hàng · Phiên bản {customer_advice.version}. Khách hàng đang thấy bản dưới đây.
-          </p>
-        )}
-
-        {(opinions.length > 0 || state === 'cho_duyet') && <Opinions opinions={opinions} />}
+        {!folded && (opinions.length > 0 || state === 'cho_duyet') && <Opinions opinions={opinions} />}
 
         {draft?.from_template && (
           <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
@@ -111,27 +143,10 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
           </p>
         )}
 
-        {draft && editedText === null && (
+        {!folded && draft && editedText === null && (
           <div>
             <p className="whitespace-pre-line text-body text-ink-soft">
-              {draft.segments.map((s, i) => {
-                const id = s.evidence_id;
-                return id ? (
-                  <button
-                    // biome-ignore lint/suspicious/noArrayIndexKey: a draft's segments are fixed and never reorder
-                    key={i}
-                    type="button"
-                    title={id}
-                    onClick={() => open(id)}
-                    className="ev"
-                  >
-                    {s.text}
-                  </button>
-                ) : (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: as above
-                  <span key={i}>{s.text}</span>
-                );
-              })}
+              <Segments segments={draft.segments} />
             </p>
           </div>
         )}
@@ -158,14 +173,12 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
             hàng sẽ nhận kết luận mà không có phần diễn giải.
           </p>
         )}
-
-        {checks.length > 0 && <CheckSummary checks={checks} />}
       </div>
 
       {canOpine && <OpinionForm smeId={smeId} />}
 
-      {(hasActions || note || error) && (
-        <div className="shrink-0 space-y-3 border-t border-line bg-paper px-tile py-4">
+      {(hasActions || note || error) && !folded && (
+        <div className="space-y-3 border-t border-line px-tile py-4">
           {note && (
             <div>
               <label className="block text-caption font-medium text-ink-soft">
@@ -203,49 +216,58 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
             </p>
           )}
 
-          {hasActions && (
-            <div className="flex flex-wrap gap-2">
-              {can('approve') && (
-                <Button
-                  variant="primary"
-                  disabled={pending}
-                  onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
-                >
-                  {editedText === null ? 'Duyệt nội dung' : 'Duyệt bản đã sửa'}
-                </Button>
-              )}
-              {can('send') && (
-                <Button variant="primary" disabled={pending} onClick={() => send.mutate(path)}>
-                  Gửi khách hàng
-                </Button>
-              )}
-              {can('approve') && draft && (
-                <Button disabled={pending} onClick={() => setEditedText(editedText === null ? draft.text : null)}>
-                  {editedText === null ? 'Sửa nội dung' : 'Bỏ phần sửa'}
-                </Button>
-              )}
-              {(Object.keys(NOTE_FORMS) as NoteEvent[]).filter(can).map((event) => (
-                <Button key={event} disabled={pending} onClick={() => setNote({ event, text: '' })}>
-                  {NOTE_FORMS[event].button}
-                </Button>
-              ))}
-              {can_request_draft && (
-                <Button variant="primary" disabled={pending} onClick={() => redraft.mutate(path)}>
-                  Yêu cầu agent soạn lại
-                </Button>
-              )}
+          {/* Two tiers: the step that moves the case forward, then the quieter ways to change course. */}
+          {hasActions && !note && (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap gap-2">
+                {can('approve') && (
+                  <Button
+                    variant="primary"
+                    disabled={pending}
+                    onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
+                  >
+                    {editedText === null ? 'Duyệt nội dung' : 'Duyệt bản đã sửa'}
+                  </Button>
+                )}
+                {can('send') && (
+                  <Button variant="primary" disabled={pending} onClick={() => send.mutate(path)}>
+                    Gửi khách hàng
+                  </Button>
+                )}
+                {can_request_draft && (
+                  <Button variant="primary" disabled={pending} onClick={() => redraft.mutate(path)}>
+                    Yêu cầu agent soạn lại
+                  </Button>
+                )}
+                {can('approve') && draft && (
+                  <Button disabled={pending} onClick={() => setEditedText(editedText === null ? draft.text : null)}>
+                    {editedText === null ? 'Sửa' : 'Bỏ phần sửa'}
+                  </Button>
+                )}
+              </div>
+              <div className="ml-auto flex flex-wrap gap-1 empty:hidden">
+                {(Object.keys(NOTE_FORMS) as NoteEvent[]).filter(can).map((event) => (
+                  <Button
+                    key={event}
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => setNote({ event, text: '' })}
+                    className="text-ink-muted"
+                  >
+                    {NOTE_FORMS[event].button}
+                  </Button>
+                ))}
+              </div>
             </div>
           )}
 
-          {(can('approve') || can('send')) && (
-            <p className="text-[11px] leading-relaxed text-ink-muted">
-              Duyệt ở đây là duyệt nội dung tư vấn, không phải quyết định cấp tín dụng. Khách hàng chỉ thấy nội dung sau
-              khi RM gửi.
-            </p>
+          {(can('approve') || can('send')) && !note && (
+            <p className="text-[11px] text-ink-faint">Duyệt nội dung tư vấn, không phải quyết định cấp tín dụng.</p>
           )}
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -254,28 +276,32 @@ function Opinions({ opinions }: { opinions: OpinionView[] }) {
   return (
     // Ruled off from the draft below it, not boxed: the panel is already the frame.
     <div className="border-b border-line pb-4">
-      <h4 className="eyebrow">Ý kiến thẩm định</h4>
       {opinions.length === 0 ? (
-        <p className="mt-2 text-caption text-ink-muted">Chưa có ý kiến. RM vẫn có thể duyệt khi cần.</p>
+        <p className="text-caption text-ink-muted">
+          Ý kiến thẩm định: <span className="text-ink-faint">chưa có. RM vẫn có thể duyệt khi cần.</span>
+        </p>
       ) : (
-        <ul className="mt-3 space-y-3">
-          {opinions.map((o) => {
-            const tone = OPINION_TONES[o.stance] ?? 'neutral';
-            return (
-              <li key={o.seq}>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <Badge tone={tone} dot>
-                    {OPINION_LABELS[o.stance] ?? o.stance}
-                  </Badge>
+        <>
+          <h4 className="text-caption text-ink-muted">Ý kiến thẩm định</h4>
+          <ul className="mt-2 space-y-3">
+            {opinions.map((o) => (
+              <li key={o.seq} className="text-label">
+                <p className="flex flex-wrap items-center gap-x-2">
+                  <span className={`dot ${DOT_TONES[OPINION_TONES[o.stance] ?? 'neutral']}`} />
+                  <span className="font-medium text-ink">{OPINION_LABELS[o.stance] ?? o.stance}</span>
                   <span className="text-caption text-ink-muted">
-                    {o.by_name} · <span className="font-mono">{formatDateTime(o.recorded_at)}</span>
+                    {o.by_name} · {formatDateTime(o.recorded_at)}
                   </span>
-                </div>
-                {o.note && <p className="mt-1.5 whitespace-pre-line text-label leading-6 text-ink-soft">{o.note}</p>}
+                </p>
+                {o.note && (
+                  <p className="mt-1 whitespace-pre-line pl-3.5 text-ink-soft">
+                    <Figures text={o.note} />
+                  </p>
+                )}
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
@@ -299,7 +325,7 @@ function OpinionForm({ smeId }: { smeId: string }) {
   });
   const needsNote = stance !== 'dong_y';
   return (
-    <div className="shrink-0 space-y-3 border-t border-line bg-paper px-tile py-4">
+    <div className="space-y-3 border-t border-line px-tile py-4">
       <p className="text-caption font-medium text-ink-soft">Ý kiến của bạn về bản nháp này</p>
       <div className="segmented w-full">
         {Object.entries(OPINION_LABELS).map(([id, label]) => (
@@ -343,16 +369,16 @@ function OpinionForm({ smeId }: { smeId: string }) {
 function CheckSummary({ checks }: { checks: CheckView[] }) {
   const failed = checks.filter((c) => !c.passed).length;
   return (
-    <details
-      open={failed > 0}
-      className={`rounded-control px-3.5 py-3 text-caption ${failed ? BADGE_TONES.danger : BADGE_TONES.ok}`}
-    >
-      <summary className="cursor-pointer font-medium">
+    // A quiet line under the title while every check passes; a failure opens the list in a rose box.
+    <details open={failed > 0} className={`mt-1.5 text-caption ${failed ? 'text-rose-ink' : 'text-mint-ink'}`}>
+      <summary className="cursor-pointer">
         {failed
-          ? `${failed}/${checks.length} kiểm tra không đạt`
-          : `✓ ${checks.length}/${checks.length} kiểm tra đầu ra đạt`}
+          ? `${failed}/${checks.length} kiểm tra đầu ra không đạt`
+          : `Đạt ${checks.length}/${checks.length} kiểm tra đầu ra`}
       </summary>
-      <ul className="mt-2 space-y-1">
+      <ul
+        className={`mt-2 space-y-1 rounded-control px-3.5 py-3 ${failed ? BADGE_TONES.danger : 'bg-paper-sunken text-ink-soft'}`}
+      >
         {checks.map((c) => (
           <li key={c.rule_id} title={c.detail} className={c.passed ? '' : 'font-medium text-rose-ink'}>
             {c.passed ? '✓' : '✗'} <span className="font-mono">{c.rule_id}</span> {CHECK_LABELS[c.rule_id] ?? ''}

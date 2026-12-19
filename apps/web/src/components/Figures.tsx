@@ -1,3 +1,7 @@
+import type { Segment } from '@h4b/api-client';
+import type { ReactNode } from 'react';
+import { useUi } from '../store';
+
 // Amounts, percentages, dates and counts of days or weeks as the engine's text writes them, such as
 // "4.959.512.000 đồng", "11,6%", "28/04/2027", "136 ngày" and "tuần 4". Codes such as SME0009 or AP-SME0009-0037
 // are left alone: a figure may not follow a letter, a dot or a hyphen.
@@ -18,4 +22,36 @@ export function Figures({ text }: { text: string }) {
       part
     ),
   );
+}
+
+// Punctuation that belongs to the word before it, and must not start a line.
+const TRAILING = /^[,.;:!?)\]…%]+/;
+
+/** Text with its figures as evidence links. A figure is a button, which never breaks inside, so the punctuation
+ * right after it joins it in one unbreakable group; otherwise a line could start with ", và…". */
+export function Segments({ segments }: { segments: Segment[] }) {
+  const open = useUi((s) => s.openEvidence);
+  const out: ReactNode[] = [];
+  let carried = ''; // punctuation already shown with the figure before it
+  segments.forEach((s, i) => {
+    const text = s.text.slice(carried.length);
+    carried = '';
+    const id = s.evidence_id;
+    if (!id) {
+      out.push(text);
+      return;
+    }
+    const next = segments[i + 1];
+    if (next && !next.evidence_id) carried = TRAILING.exec(next.text)?.[0] ?? '';
+    out.push(
+      // biome-ignore lint/suspicious/noArrayIndexKey: a text's segments are fixed and never reorder
+      <span key={i} className="whitespace-nowrap">
+        <button type="button" title={id} onClick={() => open(id)} className="ev">
+          {text}
+        </button>
+        {carried}
+      </span>,
+    );
+  });
+  return out;
 }

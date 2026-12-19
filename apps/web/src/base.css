@@ -179,19 +179,19 @@
     box-decoration-break: clone;
   }
 
-  /* A figure in agent text that opens its evidence: a blueberry link with a dotted underline. */
+  /* Colour alone marks a figure that opens its evidence: in prose full of figures, underlines and padding turn
+     every sentence into a row of chips. The hover wash reaches past the glyphs without moving the text. */
   .ev {
-    border-radius: 0.375rem;
-    padding: 0 0.125rem;
+    border-radius: 0.25rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--color-brand);
-    text-decoration: underline dotted color-mix(in srgb, var(--color-brand) 45%, transparent);
-    text-underline-offset: 4px;
-    transition: background-color 150ms var(--ease-soft);
+    transition:
+      background-color 150ms var(--ease-soft),
+      box-shadow 150ms var(--ease-soft);
   }
   .ev:hover {
     background-color: var(--color-sky);
-    text-decoration-color: var(--color-brand);
+    box-shadow: 0 0 0 2px var(--color-sky);
   }
 }

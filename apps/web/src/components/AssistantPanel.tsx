@@ -19,7 +19,7 @@ import { useUi } from '../store';
 import { BADGE_TONES } from '../tokens';
 import { badgeClass } from '../ui/Badge';
 import { buttonClass } from '../ui/Button';
-import { Figures } from './Figures';
+import { Figures, Segments } from './Figures';
 import { CHECK_LABELS } from './ReviewPanel';
 
 const askedAt = (iso: string) => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
@@ -126,14 +126,14 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* The chats of this case: pick one to continue it, or start a new one with its own context. */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-line px-tile py-2.5">
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-line px-tile py-2.5">
         <label className="min-w-0 flex-1">
           <span className="sr-only">Đoạn chat</span>
           <select
             value={thread ?? 'new'}
             disabled={live !== null}
             onChange={(e) => setChosen(e.target.value === 'new' ? 'new' : Number(e.target.value))}
-            className="h-control-sm w-full truncate rounded-control bg-paper px-2.5 text-caption text-ink shadow-tile transition-shadow hover:shadow-raised focus:shadow-focus focus-visible:outline-none disabled:opacity-50"
+            className="h-control-sm w-full truncate rounded-control bg-paper-sunken px-2.5 text-caption text-ink-soft transition-colors hover:bg-sand focus:shadow-focus focus-visible:outline-none disabled:opacity-50"
           >
             {thread === null && <option value="new">Đoạn chat mới</option>}
             {[...chats].reverse().map(([n, items]) => {
@@ -154,7 +154,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             setError(null);
           }}
           title="Bắt đầu đoạn chat mới; trợ lý không đọc các lượt hỏi của đoạn khác"
-          className={buttonClass({ variant: 'secondary', size: 'sm' })}
+          className={buttonClass({ variant: 'ghost', size: 'sm' })}
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor">
             <path d="M8 3.5v9M3.5 8h9" strokeWidth="1.8" strokeLinecap="round" />
@@ -163,38 +163,36 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 px-tile py-5 xl:scroll-quiet">
-        <div>
-          <h3 className="text-title">{thread === null ? 'Đoạn chat mới' : `Đoạn chat ${thread}`}</h3>
-          <p className="mt-1 text-caption text-ink-muted">
-            Trợ lý đọc các lượt trước của đoạn chat này. Mọi con số mở được bằng chứng; câu trả lời không phải quyết
-            định cấp tín dụng, và chỉ RM thấy cuộc hỏi đáp này.
-          </p>
-        </div>
-
+      <div className="min-h-0 flex-1 scroll-quiet px-tile py-4">
         {answers.length === 0 && !live ? (
-          <div className="mt-5 space-y-2.5">
-            <p className="eyebrow">{passages.length > 0 ? 'Hỏi về đoạn đã bôi đen' : 'Gợi ý câu hỏi nhanh'}</p>
-            <div className="flex flex-col items-start gap-2">
+          <div>
+            <p className="text-caption text-ink-muted">
+              {passages.length > 0 ? 'Hỏi về đoạn đã bôi đen' : 'Hỏi trợ lý về số liệu của hồ sơ này, ví dụ:'}
+            </p>
+            <ul className="mt-2 divide-y divide-line border-y border-line">
               {starters.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => setQuestion(q)}
-                  className="rounded-control bg-paper-sunken px-3.5 py-2.5 text-left text-caption text-ink-soft transition-[background-color,box-shadow,color] hover:bg-paper hover:text-ink hover:shadow-raised"
-                >
-                  {q}
-                </button>
+                <li key={q}>
+                  <button
+                    type="button"
+                    onClick={() => setQuestion(q)}
+                    className="group flex w-full items-center gap-3 py-2.5 text-left text-label text-ink-soft hover:text-ink"
+                  >
+                    <span className="flex-1">{q}</span>
+                    <span aria-hidden="true" className="text-ink-faint group-hover:text-brand">
+                      →
+                    </span>
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         ) : (
-          <ol className="mt-5 divide-y divide-line">
+          <ol className="divide-y divide-line">
             {answers.map((a) => (
-              <li key={a.seq} className="space-y-2.5 py-5 first:pt-0 last:pb-0">
+              <li key={a.seq} className="space-y-2.5 py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-col items-end">
                   <Asked text={a.question} context={a.context} />
-                  <p className="mt-1 font-mono text-[10px] text-ink-faint">
+                  <p className="mt-1 text-[11px] text-ink-faint">
                     {a.asked_by} · {askedAt(a.asked_at)}
                   </p>
                 </div>
@@ -202,7 +200,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
               </li>
             ))}
             {live && (
-              <li className="space-y-2.5 py-5 first:pt-0 last:pb-0">
+              <li className="space-y-2.5 py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-col items-end">
                   <Asked text={live.question} context={live.context} />
                 </div>
@@ -214,7 +212,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
       </div>
 
       <form
-        className="shrink-0 border-t border-line bg-paper px-tile py-4"
+        className="shrink-0 border-t border-line bg-paper px-tile py-3"
         onSubmit={(e) => {
           e.preventDefault();
           void submitQuestion();
@@ -285,10 +283,11 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             </svg>
           </button>
         </label>
-        <p className="mt-2 px-1 text-[11px] leading-relaxed text-ink-muted">
-          {live
-            ? 'Trợ lý đang trả lời…'
-            : 'Bôi đen số liệu hay đoạn văn trên hồ sơ để hỏi kèm. Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký.'}
+        <p
+          className="mt-2 px-1 text-[11px] text-ink-faint"
+          title="Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký. Chỉ RM thấy cuộc hỏi đáp này."
+        >
+          {live ? 'Trợ lý đang trả lời…' : 'Bôi đen số liệu trên hồ sơ để hỏi kèm · dữ liệu định danh được che'}
         </p>
         {error && <p className="mt-1 px-1 text-xs text-rose-ink">Chưa hỏi được: {error}</p>}
       </form>
@@ -311,29 +310,6 @@ const Asked = ({ text, context }: { text: string; context: Passage[] }) => (
     <p className="whitespace-pre-wrap rounded-tile rounded-tr-chip bg-sand px-4 py-2.5 text-label text-ink">{text}</p>
   </div>
 );
-
-/** Text with its figures as evidence chips. */
-function Segments({ segments }: { segments: Segment[] }) {
-  const open = useUi((s) => s.openEvidence);
-  return segments.map((s, i) => {
-    const id = s.evidence_id;
-    return id ? (
-      <button
-        // biome-ignore lint/suspicious/noArrayIndexKey: an answer's segments are fixed and never reorder
-        key={i}
-        type="button"
-        title={id}
-        onClick={() => open(id)}
-        className="ev"
-      >
-        {s.text}
-      </button>
-    ) : (
-      // biome-ignore lint/suspicious/noArrayIndexKey: as above
-      <span key={i}>{s.text}</span>
-    );
-  });
-}
 
 /** The answer while it streams: only sentences that passed the checks on their own, then the current step. */
 function LiveAnswer({ live }: { live: Live }) {
@@ -366,7 +342,8 @@ function LiveAnswer({ live }: { live: Live }) {
 function Answer({ answer }: { answer: AnswerView }) {
   const failed = answer.checks.filter((c) => !c.passed);
   return (
-    <div>
+    // The model and prompt behind the answer are in the audit log; here they only show on hover.
+    <div title={`${String(answer.model.name)} · ${String(answer.model.prompt_version)}`}>
       {answer.passed ? (
         <p className="whitespace-pre-line text-body text-ink-soft">
           <Segments segments={answer.segments} />
@@ -389,9 +366,6 @@ function Answer({ answer }: { answer: AnswerView }) {
       {answer.scenarios.map((s) => (
         <ScenarioCard key={s.number} scenario={s} />
       ))}
-      <p className="mt-2 font-mono text-[10px] text-ink-faint">
-        Trợ lý · {String(answer.model.name)} · {String(answer.model.prompt_version)}
-      </p>
     </div>
   );
 }
@@ -420,8 +394,8 @@ function ScenarioCard({ scenario: s }: { scenario: ScenarioView }) {
     s.discount_annual_pct != null && `chiết khấu ${s.discount_annual_pct}%/năm`,
   ].filter(Boolean);
   return (
-    <div className="mt-3 border-t border-line pt-3 text-sm text-ink">
-      <p className="text-xs font-medium text-ink-muted">Kịch bản giả định — chỉ để RM tham khảo, không đổi kết luận</p>
+    <div className="mt-3 border-l-2 border-line-strong pl-3.5 text-sm text-ink">
+      <p className="text-caption text-ink-muted">Kịch bản giả định · không đổi kết luận</p>
       <p className="mt-1">
         <span className="font-mono text-xs">{s.rule_id}</span> {SCENARIO_RULES[s.rule_id] ?? ''} ·{' '}
         <span className="font-mono text-xs">{s.document}</span>
@@ -441,7 +415,6 @@ function ScenarioCard({ scenario: s }: { scenario: ScenarioView }) {
           Chi phí chiết khấu {chip(s.cost)} đồng
         </p>
       )}
-      <p className="mt-2 font-mono text-[11px] text-ink-faint">{s.evidence_id}</p>
     </div>
   );
 }

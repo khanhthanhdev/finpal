@@ -33,8 +33,10 @@ export const DOT_TONES: Record<SemanticTone, string> = {
   info: 'bg-sky-ink',
 };
 
+// One colour per kind of conclusion: green to finance, blue when no capital is needed, yellow when it comes with
+// conditions or only part of the need, rose when the engine advises against borrowing.
 export const OUTCOME_TONES: Record<string, SemanticTone> = {
-  khong_can_von: 'ok',
+  khong_can_von: 'info',
   khong_nen_vay_thieu_hut_co_cau: 'danger',
   xu_ly_truoc_khi_vay: 'warn',
   khong_nen_vay_khong_nguon_tra_no: 'danger',

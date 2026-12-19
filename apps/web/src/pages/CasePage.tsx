@@ -17,6 +17,7 @@ import { errorText, refreshCase } from '../caseCache';
 import { AssistantPanel } from '../components/AssistantPanel';
 import { AuditLog } from '../components/AuditLog';
 import { CaseOverview, DocumentChecklist, HandoffPanel } from '../components/CaseWork';
+import { ChatWindow } from '../components/ChatWindow';
 import { CustomerView } from '../components/CustomerView';
 import { ActionList, OfferComparison, VerdictBar } from '../components/Evaluation';
 import { EvidenceDrawer } from '../components/EvidenceDrawer';
@@ -29,15 +30,13 @@ import { Badge, badgeClass } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
 import { cx } from '../ui/cx';
-import { PanelIcon } from './AppLayout';
 
 type Tab = 'overview' | 'cash' | 'offers' | 'actions' | 'documents' | 'handoff' | 'audit';
 
 export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const detail = useQuery(getCaseOptions({ path: { sme_id: smeId } }));
   const [tab, setTab] = useState<Tab>('overview');
-  const [aiTab, setAiTab] = useState<'draft' | 'ask'>('draft');
-  const [aiOpen, setAiOpen] = useState(true);
+  const [aiOpen, setAiOpen] = useState(false);
   const page = useRef<HTMLDivElement>(null);
 
   if (detail.isPending) {
@@ -56,7 +55,6 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const { summary, state, allowed_events, cash, evaluation, conversation } = detail.data;
   // The assistant exists only while the API allows this user to ask.
   const canAsk = allowed_events.includes('ask');
-  const ai = aiTab === 'ask' && !canAsk ? 'draft' : aiTab;
   const computed = Boolean(cash && evaluation);
   const stateTone = STATE_TONES[state] ?? 'neutral';
 
@@ -113,13 +111,6 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
               {state === 'da_gui' ? 'Đã có khuyến nghị' : state === 'da_thu_hoi' ? 'Đã thu hồi đồng ý' : 'Đang xử lý'}
             </Badge>
           )}
-          {/* The column closes from its own header; this brings it back. */}
-          {staff && computed && !aiOpen && (
-            <Button size="sm" variant="accent" onClick={() => setAiOpen(true)} className="max-xl:hidden">
-              <SparkIcon />
-              Mở Trợ lý AI
-            </Button>
-          )}
         </div>
       </div>
     </header>
@@ -146,137 +137,105 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
     ['audit', 'Nhật ký', null],
   ];
 
-  const splitActive = computed && aiOpen;
-
   return (
     <div>
       {subHeader}
-      <div
-        ref={page}
-        className={cx(
-          'px-4 py-gutter sm:px-6 lg:px-page',
-          splitActive
-            ? 'space-y-gutter xl:grid xl:grid-cols-[minmax(0,1fr)_25rem] xl:items-start xl:gap-gutter xl:space-y-0 2xl:grid-cols-[minmax(0,1fr)_28rem]'
-            : 'mx-auto max-w-6xl',
-        )}
-      >
-        <div className="min-w-0 space-y-gutter">
-          {state === 'da_thu_hoi' && (
-            <Card tone="oat">
-              <p className="text-label font-medium text-rose-ink">Khách hàng đã thu hồi đồng ý dùng dữ liệu.</p>
-              <p className="mt-1 text-label text-ink-muted">
-                Hồ sơ dừng: kết quả phân tích và khuyến nghị không còn hiển thị, nhật ký giữ nguyên. Chỉ khi khách đồng
-                ý lại thì engine mới chạy lại.
-              </p>
-            </Card>
+      <div>
+        <div
+          ref={page}
+          // The round assistant button floats in the bottom-right corner; the content stops short of its column so
+          // it never covers a button or a figure scrolling past it.
+          className={cx(
+            'mx-auto max-w-6xl px-4 pt-gutter pb-24 sm:px-6 lg:px-page',
+            canAsk && computed && 'sm:pr-24 lg:pr-24',
           )}
-          {allowed_events.includes('record_consent') && <ConsentCard smeId={smeId} />}
-          {evaluation && <VerdictBar evaluation={evaluation} />}
-          {cash && <KpiCards cash={cash} compact={splitActive} />}
-          {computed && cash && evaluation ? (
-            <Card padding="none" className="overflow-hidden">
-              <div role="tablist" aria-label="Chi tiết phân tích" className="tabs-bar border-b border-line p-2.5">
-                {tabs.map(([id, label, count]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === id}
-                    onClick={() => setTab(id)}
-                    className="tab-item"
-                  >
-                    <span>{label}</span>
-                    {count !== null && (
-                      <Badge mono size="sm">
-                        {count}
-                      </Badge>
-                    )}
-                  </button>
-                ))}
-              </div>
-              <div role="tabpanel" className="p-tile">
-                {tab === 'overview' && <CaseOverview detail={detail.data} />}
-                {tab === 'cash' && <CashChart cash={cash} />}
-                {tab === 'offers' && <OfferComparison evaluation={evaluation} />}
-                {tab === 'actions' && <ActionList actions={evaluation.actions} />}
-                {tab === 'documents' && <DocumentChecklist smeId={smeId} detail={detail.data} />}
-                {tab === 'handoff' && <HandoffPanel smeId={smeId} detail={detail.data} />}
-                {tab === 'audit' && <AuditLog smeId={smeId} />}
-              </div>
-            </Card>
-          ) : (
-            <Card>
-              <AuditLog smeId={smeId} />
-            </Card>
-          )}
-        </div>
-
-        {/* A panel of its own beside the figures, pinned below the header bar: top = bar offset (0.75rem) +
-            bar (4rem) + gutter (1.25rem); height leaves a gutter at the bottom. */}
-        {splitActive && (
-          <Card
-            as="aside"
-            padding="none"
-            radius="panel"
-            className="flex flex-col overflow-hidden xl:sticky xl:top-[6rem] xl:h-[calc(100vh-7.25rem)]"
-          >
-            <div className="shrink-0 border-b border-line px-tile py-4">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="flex items-center gap-2 text-title">
-                  <SparkIcon />
-                  Trợ lý AI
-                </h2>
-                <div className="flex items-center gap-1.5">
-                  {canAsk && (
-                    <div role="tablist" className="segmented">
-                      {(
-                        [
-                          ['draft', 'Bản nháp'],
-                          ['ask', 'Hỏi đáp'],
-                        ] as const
-                      ).map(([id, label]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          role="tab"
-                          aria-selected={ai === id}
-                          onClick={() => setAiTab(id)}
-                          className="segment flex items-center gap-1.5 py-1 text-caption"
-                        >
-                          <span>{label}</span>
-                          {id === 'ask' && conversation.length > 0 && (
-                            <span className="font-mono text-[10px] text-ink-muted">{conversation.length}</span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setAiOpen(false)}
-                    title="Đóng Trợ lý AI"
-                    aria-label="Đóng Trợ lý AI"
-                    className="max-xl:hidden"
-                  >
-                    <PanelIcon side="right" />
-                  </Button>
+        >
+          <div className="min-w-0 space-y-gutter">
+            {state === 'da_thu_hoi' && (
+              <Card tone="oat">
+                <p className="text-label font-medium text-rose-ink">Khách hàng đã thu hồi đồng ý dùng dữ liệu.</p>
+                <p className="mt-1 text-label text-ink-muted">
+                  Hồ sơ dừng: kết quả phân tích và khuyến nghị không còn hiển thị, nhật ký giữ nguyên. Chỉ khi khách
+                  đồng ý lại thì engine mới chạy lại.
+                </p>
+              </Card>
+            )}
+            {allowed_events.includes('record_consent') && <ConsentCard smeId={smeId} />}
+            {evaluation && <VerdictBar evaluation={evaluation} />}
+            {/* The draft the customer will read sits with the verdict it explains, where the RM reviews it. */}
+            {computed && <ReviewPanel smeId={smeId} detail={detail.data} />}
+            {cash && <KpiCards cash={cash} />}
+            {computed && cash && evaluation ? (
+              <Card padding="none" className="overflow-hidden">
+                <div role="tablist" aria-label="Chi tiết phân tích" className="tabs-bar border-b border-line p-2.5">
+                  {tabs.map(([id, label, count]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === id}
+                      onClick={() => setTab(id)}
+                      className="tab-item"
+                    >
+                      <span>{label}</span>
+                      {count !== null && (
+                        <Badge mono size="sm">
+                          {count}
+                        </Badge>
+                      )}
+                    </button>
+                  ))}
                 </div>
-              </div>
-              <p className="mt-1.5 text-caption text-ink-muted">
-                Chỉ diễn giải kết quả của engine · RM duyệt trước khi khách hàng thấy.
-              </p>
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col">
-              {ai === 'draft' ? (
-                <ReviewPanel smeId={smeId} detail={detail.data} />
-              ) : (
-                <AssistantPanel key={smeId} smeId={smeId} conversation={conversation} />
-              )}
-            </div>
-          </Card>
-        )}
+                <div role="tabpanel" className="p-tile">
+                  {tab === 'overview' && <CaseOverview detail={detail.data} />}
+                  {tab === 'cash' && <CashChart cash={cash} />}
+                  {tab === 'offers' && <OfferComparison evaluation={evaluation} />}
+                  {tab === 'actions' && <ActionList actions={evaluation.actions} />}
+                  {tab === 'documents' && <DocumentChecklist smeId={smeId} detail={detail.data} />}
+                  {tab === 'handoff' && <HandoffPanel smeId={smeId} detail={detail.data} />}
+                  {tab === 'audit' && <AuditLog smeId={smeId} />}
+                </div>
+              </Card>
+            ) : (
+              <Card>
+                <AuditLog smeId={smeId} />
+              </Card>
+            )}
+          </div>
+        </div>
       </div>
+
+      {/* The assistant, for the RM's own questions: closed, one round button in the bottom-right corner; open, a
+          window over the page that the RM moves and resizes. The draft is not here: it is on the page, by the verdict. It sits under the evidence drawer's backdrop (z-40), so a figure opened from it covers it. */}
+      {canAsk &&
+        computed &&
+        (aiOpen ? (
+          <ChatWindow
+            label="Trợ lý AI"
+            title={
+              <>
+                <SparkIcon />
+                Trợ lý AI
+              </>
+            }
+            onClose={() => setAiOpen(false)}
+          >
+            <AssistantPanel key={smeId} smeId={smeId} conversation={conversation} />
+          </ChatWindow>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAiOpen(true)}
+            title="Hỏi Trợ lý AI về số liệu hồ sơ"
+            aria-label="Mở Trợ lý AI"
+            className="fixed right-4 bottom-4 z-[35] grid size-14 place-items-center rounded-full bg-ink text-paper shadow-float transition-transform hover:scale-105 active:scale-95 sm:right-6 sm:bottom-6"
+          >
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-6 w-6 text-accent" fill="currentColor">
+              <path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4L8 1.5zM12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4z" />
+            </svg>
+          </button>
+        ))}
+
       {/* Selected figures, text or an earlier answer go with the next question to the assistant. */}
       {canAsk && computed && (
         <SelectionAsk
@@ -284,7 +243,6 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           within={page}
           onAdd={() => {
             setAiOpen(true);
-            setAiTab('ask');
           }}
         />
       )}
@@ -402,7 +360,7 @@ function Vnd({ value }: { value: number }) {
   );
 }
 
-function KpiCards({ cash, compact }: { cash: CashView; compact: boolean }) {
+function KpiCards({ cash }: { cash: CashView }) {
   const open = useUi((s) => s.openEvidence);
   // Colour marks meaning, not the card: the icon takes the figure's tone, and a figure that is bad news turns rose.
   const short = cash.factual_deficit > 0;
@@ -447,7 +405,7 @@ function KpiCards({ cash, compact }: { cash: CashView; compact: boolean }) {
   ] as const;
 
   return (
-    <div className={`grid grid-cols-1 gap-gutter sm:grid-cols-2 ${compact ? '2xl:grid-cols-4' : 'lg:grid-cols-4'}`}>
+    <div className="grid grid-cols-1 gap-gutter sm:grid-cols-2 lg:grid-cols-4">
       {kpis.map((k) => (
         <button
           key={k.label}
@@ -471,9 +429,9 @@ function KpiCards({ cash, compact }: { cash: CashView; compact: boolean }) {
             </span>
             <span className="eyebrow min-w-0">{k.label}</span>
           </span>
-          <span className={`mt-5 block text-display-md ${k.alert ? 'text-rose-ink' : 'text-ink'}`}>{k.figure}</span>
-          <span className="mt-2 block flex-1 text-caption text-ink-muted">{k.note}</span>
-          <span className="mt-5 border-t border-line pt-3 font-mono text-[11px] text-ink-faint group-hover:text-brand">
+          <span className={`mt-3 block text-display-md ${k.alert ? 'text-rose-ink' : 'text-ink'}`}>{k.figure}</span>
+          <span className="mt-1 block flex-1 text-caption text-ink-muted">{k.note}</span>
+          <span className="mt-3 border-t border-line pt-2.5 font-mono text-[11px] text-ink-faint group-hover:text-brand">
             {k.ev} ↗
           </span>
         </button>

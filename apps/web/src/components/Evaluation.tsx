@@ -134,64 +134,83 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
   const { decision, offers } = evaluation;
   const chosen = offers.find((o) => o.chosen);
   const tone = OUTCOME_TONES[decision.outcome] ?? 'neutral';
+  const source = chosen?.repayment_source;
   return (
-    <Card padding="lg">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="eyebrow flex items-center gap-2">
-          <span className={`dot ${DOT_TONES[tone]}`} />
-          Kết luận của engine
-        </p>
-        <Ev id={decision.evidence_id} className={EV_CHIP}>
+    <Card padding="none" className="overflow-hidden">
+      {/* Two lines: the verdict and the product it picked, on a band in the verdict's colour so each kind of
+          conclusion reads at a glance, then the figures behind it as one strip that wraps on a narrow card. */}
+      <div className={cx('flex flex-wrap items-baseline gap-x-3 gap-y-1 px-tile py-3', BADGE_TONES[tone])}>
+        <span className={`dot shrink-0 -translate-y-0.5 ${DOT_TONES[tone]}`} />
+        <h2 className="text-display-sm">{OUTCOME_LABELS[decision.outcome] ?? decision.outcome}</h2>
+        {chosen && (
+          <p className="min-w-0 text-title text-ink">
+            {chosen.product_name}
+            <span className="ml-2 font-mono text-caption text-ink-muted">
+              {chosen.product_id}
+              {!chosen.is_vpbank && ` · ${chosen.provider}`}
+            </span>
+          </p>
+        )}
+        <Ev id={decision.evidence_id} className={`${EV_CHIP} ml-auto`}>
           {decision.rule_id} ↗
         </Ev>
       </div>
-      <h2 className="mt-4 text-display-md sm:text-display-lg">
-        {OUTCOME_LABELS[decision.outcome] ?? decision.outcome}
-      </h2>
       {chosen && (
-        // The same hairline stat row as each offer card, read in the same order: what, how much, at what cost,
-        // and how it is repaid.
-        <div className="@container mt-8">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-line border-t pt-5 @xl:grid-cols-[minmax(0,1fr)_auto_auto_minmax(0,0.9fr)] @xl:gap-x-0 @xl:divide-x @xl:divide-line">
-            <Stat label="Phương án đề xuất" value={chosen.product_name} wrap>
-              <span className="font-mono">{chosen.product_id}</span>
-              {!chosen.is_vpbank && <> · {chosen.provider}</>}
-            </Stat>
-            <Stat
-              label="Số tiền (đ)"
-              value={
-                <Ev id={chosen.evidence.P01} className={FIGURE_LINK}>
-                  {formatAmount(chosen.amount)}
-                </Ev>
+        <dl className="flex flex-wrap gap-x-5 gap-y-2 px-tile py-3">
+          <Metric className="whitespace-nowrap" label="Số tiền" note={`phủ ${formatPct(chosen.coverage)}`}>
+            <Ev id={chosen.evidence.P01} className={FIGURE_LINK}>
+              {formatAmount(chosen.amount)} đ
+            </Ev>
+          </Metric>
+          <Metric className="whitespace-nowrap" label="Chi phí ước tính" note={`lãi ${formatPct(chosen.rate)}/năm`}>
+            <Ev id={chosen.evidence.P04} className={FIGURE_LINK}>
+              {formatAmount(chosen.cost)} đ
+            </Ev>
+          </Metric>
+          {source ? (
+            <Metric
+              // The last figure takes what is left of the line; its note wraps there before the figure drops a line.
+              className="min-w-[16rem] flex-1"
+              label="Trả nợ dự kiến"
+              note={
+                <>
+                  {SOURCE_LABELS[source.kind] ?? source.kind}
+                  {source.document_id && <span className="whitespace-nowrap"> {source.document_id}</span>}
+                  {source.week && `, tuần ${source.week}`}
+                </>
               }
             >
-              phủ {formatPct(chosen.coverage)} nhu cầu
-            </Stat>
-            <Stat
-              label="Chi phí (đ)"
-              value={
-                <Ev id={chosen.evidence.P04} className={FIGURE_LINK}>
-                  {formatAmount(chosen.cost)}
-                </Ev>
-              }
-            >
-              ước tính · lãi {formatPct(chosen.rate)}/năm
-            </Stat>
-            {chosen.repayment_source ? (
-              <Stat label="Trả nợ dự kiến" value={formatDate(chosen.repayment_source.date)} wrap>
-                {SOURCE_LABELS[chosen.repayment_source.kind] ?? chosen.repayment_source.kind}
-                {chosen.repayment_source.document_id && ` ${chosen.repayment_source.document_id}`}
-                {chosen.repayment_source.week && `, tuần ${chosen.repayment_source.week}`}
-              </Stat>
-            ) : (
-              <Stat label="Trả nợ dự kiến" value={<span className="text-rose-ink">Chưa có</span>}>
-                chưa có nguồn trả nợ
-              </Stat>
-            )}
-          </dl>
-        </div>
+              {formatDate(source.date)}
+            </Metric>
+          ) : (
+            <Metric className="min-w-[16rem] flex-1" label="Trả nợ dự kiến" note="chưa có nguồn trả nợ">
+              <span className="text-rose-ink">Chưa có</span>
+            </Metric>
+          )}
+        </dl>
       )}
     </Card>
+  );
+}
+
+/** One figure in the verdict's strip: a quiet label, the figure, and a short note, read along one baseline. */
+function Metric({
+  label,
+  note,
+  children,
+  className,
+}: {
+  label: string;
+  note: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cx('flex items-baseline gap-2', className)}>
+      <dt className="shrink-0 whitespace-nowrap text-caption text-ink-muted">{label}</dt>
+      <dd className="shrink-0 whitespace-nowrap text-title text-ink tabular-nums">{children}</dd>
+      <dd className="min-w-0 text-caption text-ink-muted">{note}</dd>
+    </div>
   );
 }
 export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) {

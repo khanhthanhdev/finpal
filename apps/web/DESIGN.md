@@ -56,9 +56,9 @@ Clay dùng Roobert, font trả phí và không có dấu tiếng Việt; app dù
 | Token             | Cỡ / dòng / tracking              | Dùng cho                                  |
 | :---------------- | :-------------------------------- | :---------------------------------------- |
 | `text-display-xl` | 48px / 1 / −0.045em, 500          | Tiêu đề trang đăng nhập                   |
-| `text-display-lg` | 36px / 1.05 / −0.04em, 500        | Tiêu đề trang, kết luận engine            |
-| `text-display-md` | 28px / 1.15 / −0.035em, 500       | Con số KPI, tiêu đề phụ lớn               |
-| `text-display-sm` | 22px / 1.25 / −0.03em, 500        | Tên hồ sơ trên thanh header, tiêu đề tile |
+| `text-display-lg` | 32px / 1.05 / −0.04em, 500        | Tiêu đề trang, kết luận engine            |
+| `text-display-md` | 24px / 1.15 / −0.035em, 500       | Con số KPI, tiêu đề phụ lớn               |
+| `text-display-sm` | 20px / 1.25 / −0.03em, 500        | Tên hồ sơ trên thanh header, tiêu đề tile |
 | `text-title`      | 17px / 1.35 / −0.02em, 500        | Tiêu đề panel                             |
 | `text-body`       | 15px / 1.7                        | Bản nháp AI, đoạn văn đọc                 |
 | `text-label`      | 14px / 1.4                        | Nút cỡ `md`, input, bảng, điều hướng      |
@@ -79,12 +79,12 @@ Bước cơ sở là 4px của Tailwind (`p-4` = 16px). Các khoảng bố cục
 
 | Token                                   | Giá trị        | Dùng cho                                              |
 | :-------------------------------------- | :------------- | :---------------------------------------------------- |
-| `gutter`                                | 20px           | Khoảng giữa các tile (`gap-gutter`, `space-y-gutter`) |
-| `tile`                                  | 24px           | Đệm trong tile (`p-tile`)                             |
-| `tile-lg`                               | 32px           | Đệm trong tile chứa văn bản đọc                       |
-| `page`                                  | 32px           | Lề trang từ `lg`                                      |
+| `gutter`                                | 16px           | Khoảng giữa các tile (`gap-gutter`, `space-y-gutter`) |
+| `tile`                                  | 20px           | Đệm trong tile (`p-tile`)                             |
+| `tile-lg`                               | 24px           | Đệm trong tile chứa văn bản đọc                       |
+| `page`                                  | 24px           | Lề trang từ `lg`                                      |
 | `control-sm` / `control` / `control-lg` | 32 / 40 / 48px | Chiều cao nút, input, mục điều hướng                  |
-| `header`                                | 64px           | Thanh header hồ sơ và hàng logo sidebar               |
+| `header`                                | 56px           | Thanh header hồ sơ và hàng logo sidebar               |
 
 ### 2.4. Bo góc và bóng
 
@@ -135,8 +135,9 @@ Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, 
 
 1. **Thanh header nổi:** tile trắng cao `header`, dính ở đầu trang, cách mép trên 12px như thanh điều hướng của Clay. Chứa đường dẫn, tên doanh nghiệp (`display-sm`), mã SME, phạm vi và badge trạng thái.
 2. **Consent Gate (chỉ khi `moi_tao`):** tile `padding="lg"`; hai lựa chọn đồng ý là tile oat, chuyển trắng khi được tick; nút `primary` cỡ `lg`.
-3. **Verdict Bar:** kết luận của D-rules ở `display-lg`, ba dữ kiện (phương án, số tiền và chi phí, nguồn trả nợ) trên ba tile oat; dưới đó lưới 4 KPI tile, mỗi tile mở Evidence Drawer.
-4. **Hai cột từ `xl`:** cột trái là tile 5 tab (`Dòng tiền 26 tuần`, `So sánh phương án`, `Phi tín dụng`, `Hồ sơ`, `Nhật ký`); cột phải rộng 25rem (28rem từ `2xl`) là panel AI bo `panel`, dính ngay dưới thanh header, gồm bản nháp, ý kiến thẩm định, O-checks và thanh hành động render **chỉ từ `allowed_events`**.
+3. **Verdict Bar:** hai dòng. Dòng đầu là một dải nền theo màu của kết luận (`OUTCOME_TONES`: xanh lá nên tài trợ, xanh dương chưa cần vốn, vàng có điều kiện hoặc chỉ tài trợ một phần, hồng không nên vay), gồm chấm màu, kết luận của D-rules ở `display-sm`, phương án đề xuất (tên và mã) và mã luật mở Evidence Drawer ở mép phải. Dòng sau, trên nền trắng: dải số liệu "nhãn · số · ghi chú" (số tiền, chi phí ước tính, trả nợ dự kiến) đọc trên một baseline, mỗi số mở Evidence Drawer; mục cuối lấy phần còn lại của dòng nên dải tự xuống dòng ở màn hẹp. Lưới 4 KPI tile nằm dưới thẻ bản nháp.
+4. **Bản nháp trong trang:** tile "Bản nháp gửi khách hàng" nằm ngay dưới Verdict Bar, chứa O-checks, ý kiến thẩm định, văn bản nháp đầy đủ, chạy hết bề ngang thẻ và không cắt bớt, vì RM phải đọc hết trước khi duyệt và một hàng hành động render **chỉ từ `allowed_events`**: hành động chính bên trái, hành động phụ dạng ghost bên phải. Khi RM hoặc thẩm định phải xử lý, tile có viền cam `state-review`; khi đã gửi, tile thu gọn còn một dòng với badge trạng thái, nút "Xem bản đã gửi" và các hành động còn lại.
+5. **Một cột nội dung, Trợ lý AI nổi:** nội dung rộng tối đa `6xl`. Trợ lý AI là nút tròn ở góc dưới bên phải và chỉ mở hỏi đáp. Bấm vào mở một cửa sổ nổi trên trang (mặc định 352×560px ở góc dưới bên phải): kéo thanh tiêu đề để di chuyển, kéo cạnh hoặc góc để đổi kích thước (tối thiểu 300×320px), bấm đúp thanh tiêu đề để về chỗ cũ. Cửa sổ luôn nằm trong màn hình, giữ vị trí và kích thước khi chuyển hồ sơ, và nằm dưới drawer bằng chứng. Nội dung trang chừa một cột 96px bên phải cho nút tròn, nên nút không bao giờ che chữ hay nút bấm; cửa sổ chat đang mở thì nằm đè lên trang.
 ### 5.2. Customer Advisory View (`/cases/:smeId` — Role `khach_hang`)
 
 - Bố cục 1 cột tối giản (`max-w-3xl`), **luôn đặt Banner lưu ý pháp lý ở trên cùng**.

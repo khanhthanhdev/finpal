@@ -4,6 +4,8 @@ import { create } from 'zustand';
 // At most this many selected passages go with one question; the API refuses more.
 const MAX_PASSAGES = 5;
 
+export type ChatRect = { x: number; y: number; w: number; h: number };
+
 // UI-only state. The case's workflow state and the user's role always come from the API.
 type UiState = {
   evidenceId: string | null;
@@ -12,6 +14,9 @@ type UiState = {
   // The left sidebar folds to a rail of icons on wide screens; kept across pages.
   sidebarOpen: boolean;
   toggleSidebar: () => void;
+  // Where the floating assistant sits and how big it is, in pixels; null until the RM moves or resizes it.
+  chatRect: ChatRect | null;
+  setChatRect: (r: ChatRect | null) => void;
   // Passages the RM selected on a case page to send with the next question about that case, passagesOf; the
   // newest replaces the oldest, and selecting on another case starts over.
   passages: Passage[];
@@ -27,6 +32,8 @@ export const useUi = create<UiState>()((set) => ({
   closeEvidence: () => set({ evidenceId: null }),
   sidebarOpen: true,
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+  chatRect: null,
+  setChatRect: (r) => set({ chatRect: r }),
   passages: [],
   passagesOf: null,
   addPassage: (smeId, p) =>
