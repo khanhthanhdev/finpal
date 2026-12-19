@@ -16,12 +16,13 @@ import {
 import { errorText, refreshCase } from '../caseCache';
 import { AssistantPanel } from '../components/AssistantPanel';
 import { AuditLog } from '../components/AuditLog';
+import { CaseOverview, DocumentChecklist, HandoffPanel } from '../components/CaseWork';
 import { CustomerView } from '../components/CustomerView';
-import { ActionList, DocumentList, OfferComparison, VerdictBar } from '../components/Evaluation';
+import { ActionList, OfferComparison, VerdictBar } from '../components/Evaluation';
 import { EvidenceDrawer } from '../components/EvidenceDrawer';
 import { ReviewPanel } from '../components/ReviewPanel';
 import { SelectionAsk } from '../components/SelectionAsk';
-import { formatAmount, formatDate, formatVnd, STATE_LABELS, shortVnd } from '../format';
+import { CHANNEL_LABELS, formatAmount, formatDate, formatVnd, STATE_LABELS, shortVnd } from '../format';
 import { useUi } from '../store';
 import { CHART_COLORS, STATE_DOTS, STATE_TONES } from '../tokens';
 import { Badge, badgeClass } from '../ui/Badge';
@@ -30,11 +31,11 @@ import { Card, cardClass } from '../ui/Card';
 import { cx } from '../ui/cx';
 import { PanelIcon } from './AppLayout';
 
-type Tab = 'cash' | 'offers' | 'actions' | 'documents' | 'audit';
+type Tab = 'overview' | 'cash' | 'offers' | 'actions' | 'documents' | 'handoff' | 'audit';
 
 export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const detail = useQuery(getCaseOptions({ path: { sme_id: smeId } }));
-  const [tab, setTab] = useState<Tab>('cash');
+  const [tab, setTab] = useState<Tab>('overview');
   const [aiTab, setAiTab] = useState<'draft' | 'ask'>('draft');
   const [aiOpen, setAiOpen] = useState(true);
   const page = useRef<HTMLDivElement>(null);
@@ -108,8 +109,8 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
             </>
           ) : (
             // Customers see two plain states, not the internal workflow.
-            <Badge tone={state === 'da_gui' ? 'ok' : 'warn'} dot>
-              {state === 'da_gui' ? 'Đã có khuyến nghị' : 'Đang xử lý'}
+            <Badge tone={state === 'da_gui' ? 'ok' : state === 'da_thu_hoi' ? 'danger' : 'warn'} dot>
+              {state === 'da_gui' ? 'Đã có khuyến nghị' : state === 'da_thu_hoi' ? 'Đã thu hồi đồng ý' : 'Đang xử lý'}
             </Badge>
           )}
           {/* The column closes from its own header; this brings it back. */}
@@ -129,17 +130,19 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
       <div>
         {subHeader}
         <div className="mx-auto max-w-3xl space-y-gutter px-4 py-10 sm:px-6">
-          <CustomerView detail={detail.data} />
+          <CustomerView smeId={smeId} detail={detail.data} />
         </div>
       </div>
     );
   }
 
   const tabs: ReadonlyArray<readonly [Tab, string, number | null]> = [
+    ['overview', 'Tổng quan', detail.data.tasks.length],
     ['cash', 'Dòng tiền 26 tuần', null],
     ['offers', 'So sánh phương án', evaluation?.offers.length ?? 0],
     ['actions', 'Phi tín dụng', evaluation?.actions.length ?? 0],
-    ['documents', 'Hồ sơ', evaluation?.documents.length ?? 0],
+    ['documents', 'Giấy tờ', detail.data.documents.length],
+    ['handoff', 'ETA và bàn giao', null],
     ['audit', 'Nhật ký', null],
   ];
 
@@ -158,6 +161,15 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
         )}
       >
         <div className="min-w-0 space-y-gutter">
+          {state === 'da_thu_hoi' && (
+            <Card tone="oat">
+              <p className="text-label font-medium text-rose-ink">Khách hàng đã thu hồi đồng ý dùng dữ liệu.</p>
+              <p className="mt-1 text-label text-ink-muted">
+                Hồ sơ dừng: kết quả phân tích và khuyến nghị không còn hiển thị, nhật ký giữ nguyên. Chỉ khi khách đồng
+                ý lại thì engine mới chạy lại.
+              </p>
+            </Card>
+          )}
           {allowed_events.includes('record_consent') && <ConsentCard smeId={smeId} />}
           {evaluation && <VerdictBar evaluation={evaluation} />}
           {cash && <KpiCards cash={cash} compact={splitActive} />}
@@ -183,10 +195,12 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                 ))}
               </div>
               <div role="tabpanel" className="p-tile">
+                {tab === 'overview' && <CaseOverview detail={detail.data} />}
                 {tab === 'cash' && <CashChart cash={cash} />}
                 {tab === 'offers' && <OfferComparison evaluation={evaluation} />}
                 {tab === 'actions' && <ActionList actions={evaluation.actions} />}
-                {tab === 'documents' && <DocumentList documents={evaluation.documents} />}
+                {tab === 'documents' && <DocumentChecklist smeId={smeId} detail={detail.data} />}
+                {tab === 'handoff' && <HandoffPanel smeId={smeId} detail={detail.data} />}
                 {tab === 'audit' && <AuditLog smeId={smeId} />}
               </div>
             </Card>
@@ -287,9 +301,12 @@ function SparkIcon() {
   );
 }
 
+/** Consent the customer gave the RM outside the system, on paper or by phone; the RM names the channel (DQ-10). */
 function ConsentCard({ smeId }: { smeId: string }) {
   const [cic, setCic] = useState(false);
   const [customerData, setCustomerData] = useState(false);
+  const [taxInvoice, setTaxInvoice] = useState(false);
+  const [channel, setChannel] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const path = { path: { sme_id: smeId } };
   // Refresh on failure too: a refused event is in the audit log, and a model outage leaves the case computed.
@@ -303,9 +320,10 @@ function ConsentCard({ smeId }: { smeId: string }) {
   return (
     <Card padding="lg">
       <p className="eyebrow">Bước 1 · Xác nhận đồng ý</p>
-      <h2 className="mt-3 text-display-sm">Ghi nhận đồng ý của khách hàng</h2>
+      <h2 className="mt-3 text-display-sm">Ghi nhận đồng ý khách đã ký ngoài hệ thống</h2>
       <p className="mt-2 text-label text-ink-muted">
-        Bắt buộc trước khi tra cứu CIC và phân tích dữ liệu khách hàng (giả định đã có trong sandbox).
+        Khách có tài khoản tự đồng ý trên cổng khách hàng. RM chỉ ghi khi khách đồng ý qua văn bản giấy hoặc điện thoại,
+        và phải ghi kênh.
       </p>
       <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
         <label className={option}>
@@ -326,12 +344,38 @@ function ConsentCard({ smeId }: { smeId: string }) {
           />
           <span>Đồng ý sử dụng dữ liệu tài khoản, công nợ, hoá đơn</span>
         </label>
+        <label className={option}>
+          <input
+            type="checkbox"
+            checked={taxInvoice}
+            onChange={(e) => setTaxInvoice(e.target.checked)}
+            className="h-4 w-4 accent-ink"
+          />
+          <span>Tùy chọn: tờ khai thuế và hóa đơn điện tử</span>
+        </label>
       </div>
+      <fieldset className="mt-5 flex flex-wrap items-center gap-2">
+        <legend className="eyebrow mb-2">Kênh khách đồng ý</legend>
+        {Object.entries(CHANNEL_LABELS).map(([id, label]) => (
+          <label key={id} className={`${option} py-2.5`}>
+            <input
+              type="radio"
+              name="channel"
+              checked={channel === id}
+              onChange={() => setChannel(id)}
+              className="h-4 w-4 accent-ink"
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </fieldset>
       <Button
         variant="primary"
         size="lg"
-        disabled={!cic || !customerData || consent.isPending}
-        onClick={() => consent.mutate({ ...path, body: { cic, customer_data: customerData } })}
+        disabled={!cic || !customerData || !channel || consent.isPending}
+        onClick={() =>
+          consent.mutate({ ...path, body: { cic, customer_data: customerData, tax_invoice: taxInvoice, channel } })
+        }
         className="mt-6"
       >
         {consent.isPending ? 'Đang chạy phân tích…' : 'Ghi nhận đồng ý và chạy phân tích'}

@@ -98,6 +98,60 @@ export const STATE_LABELS: Record<string, string> = {
   da_duyet: 'Đã duyệt, chưa gửi',
   da_gui: 'Đã gửi khách hàng',
   da_dong: 'Đã đóng',
+  da_thu_hoi: 'Khách đã thu hồi đồng ý',
+};
+
+// engine.workflow.CONSENT_CHANNELS: how the customer gave the RM consent outside the system.
+export const CHANNEL_LABELS: Record<string, string> = { giay: 'Văn bản giấy', dien_thoai: 'Điện thoại' };
+
+// AdvisoryCase.tasks: what a case waits on, by kind.
+export const TASK_LABELS: Record<string, string> = {
+  soan: 'Yêu cầu bản nháp',
+  duyet: 'Duyệt bản nháp',
+  gui: 'Gửi khách hàng',
+  xac_minh: 'Xác minh giấy tờ',
+  nhap_eta: 'Nhập ETA phản hồi',
+  ban_giao: 'Bàn giao thẩm định',
+  ra_lai: 'Rà lại sau bàn giao',
+  thu_hoi: 'Khách thu hồi đồng ý',
+  y_kien: 'Ghi ý kiến thẩm định',
+  dong_y: 'Đồng ý cho ngân hàng dùng dữ liệu',
+  nop_giay_to: 'Nộp giấy tờ',
+  nhan_khuyen_nghi: 'Nhận khuyến nghị từ RM',
+};
+
+export const TASK_STATUS_LABELS: Record<string, string> = {
+  can_lam: 'Cần làm',
+  da_hen: 'Đã hẹn nộp',
+  cho: 'Chờ ngân hàng',
+  xong: 'Xong',
+};
+
+// AdvisoryCase.documents: a checklist document's status.
+export const DOCUMENT_STATUS_LABELS: Record<string, string> = {
+  co_san: 'Có sẵn trong hồ sơ',
+  thieu: 'Còn thiếu',
+  chua_kiem: 'Chưa kiểm được',
+  hen_nop: 'Hẹn nộp',
+  cho_xac_minh: 'Chờ RM xác minh',
+  can_bo_sung: 'Cần bổ sung',
+  da_xac_minh: 'Đã xác minh',
+};
+
+// H01 timings (Decision Rules DR-12, DR-13).
+export const TIMING_LABELS: Record<string, string> = {
+  khong_ap_dung: 'Không áp dụng: không có phương án vay',
+  tre_han: 'Trễ hạn chi dù phản hồi ngay',
+  chua_xac_dinh: 'Chưa xác định có kịp hạn chi',
+  xac_minh_truoc: 'Kịp: xác minh trước',
+  du_phong_song_song: 'Có nguy cơ lỡ hạn: chuẩn bị dự phòng song song',
+};
+
+// H02 intake levels (DR-01, DR-02, DR-05).
+export const LEVEL_LABELS: Record<number, string> = {
+  1: 'Mức 1 · Tiếp nhận',
+  2: 'Mức 2 · Rà sơ bộ',
+  3: 'Mức 3 · Đủ điều kiện chuyển thẩm định',
 };
 
 export const ROLE_LABELS: Record<string, string> = {

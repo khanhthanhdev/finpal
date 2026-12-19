@@ -4,7 +4,7 @@ An AI working-capital advisory MVP for the hackathon case in `Problem.md`. A rul
 
 ## Layout
 
-- `packages/engine`: the rule engine (Python, no dependencies). Rule groups run in a fixed order: C cash, E eligibility, P pricing, N non-credit actions, D decision, then V for the VPBank alternative. `output_check.py` holds the O rules every draft must pass; `workflow.py` is the case state machine.
+- `packages/engine`: the rule engine (Python, no dependencies). Rule groups run in a fixed order: C cash, E eligibility, P pricing, N non-credit actions, D decision, V for the VPBank alternative, then H (`handoff.py`) for the payment-deadline ETA and the handoff to appraisal. H reruns in a ledger of its own each time the RM records a fact it reads. `output_check.py` holds the O rules every draft must pass; `workflow.py` is the case state machine.
 - `apps/api`: FastAPI over the engine. `cases.py` holds the routes, `agent.py` the PydanticAI drafting agent, `prompts/system.md` its system prompt, `store.py` the append-only audit log, `settings.py` every setting.
 - `packages/api-client`: generated from `apps/api/openapi.json`. Never edit `src/client` by hand.
 - `apps/web`: React, TanStack Router and Query, Zustand for UI-only state, Tailwind, Recharts.

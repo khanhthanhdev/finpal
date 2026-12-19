@@ -15,6 +15,8 @@ from engine.workflow import (
     IN_REVIEW,
     SENT,
     TEMPLATE_WRITER,
+    TRANSITIONS,
+    WITHDRAWN,
     AdvisoryCase,
     LogEntry,
     Rejected,
@@ -40,7 +42,7 @@ def sme1091(store):
 
 def computed_case(result) -> AdvisoryCase:
     case = AdvisoryCase("SME1091", clock=lambda: datetime(2026, 12, 10, tzinfo=UTC))
-    case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True)
+    case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="giay")
     case.fire("run_engine", "engine", "system", result=result)
     return case
 
@@ -91,7 +93,7 @@ def test_customer_sees_nothing_before_approval(sme1091):
         ("approve", "agent", {}),  # wrong role
         ("approve", "system", {}),
         ("check_passed", "system", {}),  # internal outcome of run_checks, never fired directly
-        ("record_consent", "rm", {"cic": True, "customer_data": True}),  # not allowed in this state
+        ("record_consent", "rm", {"cic": True, "customer_data": True, "channel": "giay"}),  # not allowed in this state
     ],
 )
 def test_events_outside_the_table_are_rejected_and_logged(sme1091, event, role, payload):
@@ -106,7 +108,7 @@ def test_events_outside_the_table_are_rejected_and_logged(sme1091, event, role, 
 def test_nothing_is_read_without_consent(sme1091):
     case = AdvisoryCase("SME1091")
     with pytest.raises(Rejected):
-        case.fire("record_consent", "rm-01", "rm", cic=False, customer_data=True)
+        case.fire("record_consent", "rm-01", "rm", cic=False, customer_data=True, channel="giay")
     with pytest.raises(Rejected):
         case.fire("run_engine", "engine", "system", result=sme1091)
     assert case.state == CREATED and case.result is None
@@ -114,7 +116,7 @@ def test_nothing_is_read_without_consent(sme1091):
 
 def test_engine_result_of_another_customer_is_rejected(store):
     case = AdvisoryCase("SME1091")
-    case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True)
+    case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="giay")
     with pytest.raises(Rejected):
         case.fire("run_engine", "engine", "system", result=evaluate_case(store, "SME0009"))
     assert case.state == CONSENTED
@@ -422,3 +424,202 @@ def test_no_question_is_asked_before_the_engine_ran_or_after_closing(sme1091):
     case.fire("close", "rm-01", "rm", reason="Khách hàng rút yêu cầu.")
     with pytest.raises(Rejected, match="not allowed"):
         case.fire("ask", "rm-01", "rm", question="?", answer="", model=ASSISTANT)
+
+
+def sent_case(result) -> AdvisoryCase:
+    case = computed_case(result)
+    submit(case, SME1091_DRAFT)
+    case.fire("approve", "rm-01", "rm")
+    case.fire("send", "rm-01", "rm")
+    return case
+
+
+def test_the_customer_consents_on_their_own_the_rm_names_the_channel_and_withdrawing_stops_the_case(sme1091):
+    case = AdvisoryCase("SME1091")
+    with pytest.raises(Rejected, match="needs its channel"):
+        case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="email")
+    with pytest.raises(Rejected, match="needs role khach_hang"):
+        case.fire("give_consent", "rm-01", "rm", cic=True, customer_data=True)
+    assert case.fire("give_consent", "kh-sme1091", "khach_hang", cic=True, customer_data=True) == CONSENTED
+    assert case.log[-1].detail == {"cic": True, "customer_data": True, "tax_invoice": False}
+    case.fire("run_engine", "engine", "system", result=sme1091)
+    submit(case, SME1091_DRAFT)
+    case.fire("approve", "rm-01", "rm")
+    case.fire("send", "rm-01", "rm")
+    assert case.tasks("khach_hang")[0] == {"kind": "dong_y", "item": None, "status": "xong", "due": None}
+    # Only the customer withdraws; the case stops, the customer stops seeing the advice, the log stays.
+    with pytest.raises(Rejected, match="needs role khach_hang"):
+        case.fire("withdraw_consent", "rm-01", "rm", reason="")
+    logged = len(case.log)
+    assert case.fire("withdraw_consent", "kh-sme1091", "khach_hang", reason="Không muốn chia sẻ dữ liệu") == WITHDRAWN
+    assert case.result is None and case.approved_draft is None and len(case.log) == logged + 1
+    with pytest.raises(Rejected):
+        case.customer_view()
+    assert case.tasks("rm") == [{"kind": "thu_hoi", "item": None, "status": "can_lam", "due": None}]
+    assert case.tasks("khach_hang") == [{"kind": "dong_y", "item": None, "status": "can_lam", "due": None}]
+    for event in ("mark_document", "record_eta", "ask", "reopen"):
+        assert (WITHDRAWN, event) not in TRANSITIONS
+    # Consent given again, here on paper through the RM, runs the engine again from the start.
+    assert case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="giay", tax_invoice=True)
+    assert case.log[-1].detail == {"cic": True, "customer_data": True, "tax_invoice": True, "channel": "giay"}
+    assert case.fire("run_engine", "engine", "system", result=sme1091) == COMPUTED
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert rebuilt.state == COMPUTED and stored(rebuilt.log) == stored(case.log)
+
+
+def test_documents_are_promised_marked_asked_for_and_verified_without_uploads(sme1091):
+    case = computed_case(sme1091)
+    status = lambda code: next(d for d in case.documents() if d["code"] == code)["status"]
+    # The chosen offer's P09 documents come first, then the rest of the credit file.
+    p09 = [d["code"] for d in sme1091.decision.chosen.documents]
+    assert [d["code"] for d in case.checklist()][: len(p09)] == p09
+    assert status("dk_kd") == "thieu" and status("bctc") == "co_san" and status("hoa_don_ban_hang") == "chua_kiem"
+    with pytest.raises(Rejected, match="needs the date"):
+        case.fire("mark_document", "kh-sme1091", "khach_hang", code="dk_kd", status="hen_nop")
+    with pytest.raises(Rejected, match="before the evaluation date"):
+        case.fire("mark_document", "kh-sme1091", "khach_hang", code="dk_kd", status="hen_nop", due="2026-12-02")
+    with pytest.raises(Rejected, match="not on this case's document list"):
+        case.fire("mark_document", "kh-sme1091", "khach_hang", code="ho_so_tsbd", status="da_co")
+    with pytest.raises(Rejected, match="needs role khach_hang"):
+        case.fire("mark_document", "rm-01", "rm", code="dk_kd", status="da_co")
+    case.fire("mark_document", "kh-sme1091", "khach_hang", code="dk_kd", status="hen_nop", due="2026-12-08")
+    assert status("dk_kd") == "hen_nop"
+    case.fire("mark_document", "kh-sme1091", "khach_hang", code="dk_kd", status="da_co", note="Bản sao công chứng")
+    assert status("dk_kd") == "cho_xac_minh"
+    assert {"kind": "xac_minh", "item": "dk_kd", "status": "can_lam", "due": None} in case.tasks("rm")
+    # Found wanting, the document goes back to the customer; every submission stays in its history.
+    with pytest.raises(Rejected, match="needs a note"):
+        case.fire("record_verification", "rm-01", "rm", item="dk_kd", result="khong_dat")
+    case.fire("record_verification", "rm-01", "rm", item="dk_kd", result="khong_dat", note="Hết hạn")
+    assert status("dk_kd") == "can_bo_sung"
+    case.fire("mark_document", "kh-sme1091", "khach_hang", code="dk_kd", status="da_co")
+    case.fire("record_verification", "rm-01", "rm", item="dk_kd", result="dat")
+    assert status("dk_kd") == "da_xac_minh"
+    dk_kd = next(d for d in case.documents() if d["code"] == "dk_kd")
+    assert [e.event for e in dk_kd["history"]] == ["mark_document"] * 2 + ["record_verification", "mark_document"] + [
+        "record_verification"
+    ]
+    case.fire("request_documents", "rm-01", "rm", codes=["sao_ke", "to_khai_thue"], note="Bản 12 tháng")
+    assert status("sao_ke") == "can_bo_sung"
+    with pytest.raises(Rejected, match="no documents"):
+        case.fire("request_documents", "rm-01", "rm", codes=["ho_so_tsbd"])
+    # The customer's list: consent done, dk_kd done, the rest to do, and the advice not sent yet.
+    tasks = case.tasks("khach_hang")
+    assert tasks[0]["status"] == "xong" and tasks[-1] == {
+        "kind": "nhan_khuyen_nghi",
+        "item": None,
+        "status": "cho",
+        "due": None,
+    }
+    assert case.progress() == {"done": sum(t["status"] == "xong" for t in tasks), "total": len(tasks)}
+    assert case.progress()["done"] == 2
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert stored(rebuilt.log) == stored(case.log) and rebuilt.documents() == case.documents()
+
+
+def test_h01_compares_the_response_eta_with_the_latest_response_that_still_pays_on_time(sme1091):
+    case = computed_case(sme1091)
+    # SME1091 pays on 19/12, can bridge 7 days alone and its offer disburses in 4: answer by 22/12.
+    h01 = case.output("H01")
+    assert (h01["deadline"], h01["latest_response"], h01["timing"]) == ("2026-12-19", "2026-12-22", "chua_xac_dinh")
+    assert h01["processing_deadline"] == "2026-12-22" and h01["funds_eta"] == "2026-12-07"
+    assert {"kind": "nhap_eta", "item": None, "status": "can_lam", "due": None} in case.tasks("rm")
+    with pytest.raises(Rejected, match="needs a note"):
+        case.fire("record_eta", "rm-01", "rm")
+    case.fire("record_eta", "rm-01", "rm", next_update="2026-12-05", note="Đầu mối chưa nhận hồ sơ")
+    assert case.output("H01")["timing"] == "chua_xac_dinh" and case.output("H01")["next_update"] == "2026-12-05"
+    case.fire("record_eta", "rm-01", "rm", response_eta="2026-12-22")  # on the last day: still in time
+    assert case.output("H01")["timing"] == "xac_minh_truoc"
+    assert case.output("H01")["funds_after_response"] == "2026-12-26"
+    assert not any(t["kind"] == "nhap_eta" for t in case.tasks("rm"))
+    case.fire("record_eta", "rm-01", "rm", response_eta="2026-12-23")  # one day later: prepare a fallback
+    assert case.output("H01")["timing"] == "du_phong_song_song"
+    assert case.current("H01")[1] == "EV-SME1091-F3-H01" and case.log[-1].evidence_ids == ("EV-SME1091-F3-H01",)
+    # Each rerun keeps the conclusion before it; the engine's own H01 stays in its ledger.
+    chain = [(r["previous_evidence_id"], r["before"], r["after"]) for r in case.rereviews()]
+    assert chain == [
+        (sme1091.eta, "chua_xac_dinh", "chua_xac_dinh"),
+        ("EV-SME1091-F1-H01", "chua_xac_dinh", "xac_minh_truoc"),
+        ("EV-SME1091-F2-H01", "xac_minh_truoc", "du_phong_song_song"),
+    ]
+    assert sme1091.ledger[sme1091.eta].output["timing"] == "chua_xac_dinh"
+    with pytest.raises(Rejected, match="needs role rm"):
+        case.fire("record_eta", "td-01", "tham_dinh", response_eta="2026-12-10")
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert stored(rebuilt.log) == stored(case.log) and rebuilt.output("H01") == case.output("H01")
+    log = stored(case.log)
+    i = max(n for n, e in enumerate(log) if e.event == "record_eta" and e.accepted)
+    log[i] = replace(log[i], detail={**log[i].detail, "output": {**log[i].detail["output"], "timing": "x"}})
+    with pytest.raises(ValueError, match="did not reproduce"):
+        AdvisoryCase.replay("SME1091", log, lambda: sme1091)
+
+
+def verify_all(case, result):
+    for code in result.ledger[result.handoff].output["missing_documents"]:
+        case.fire("record_verification", "rm-01", "rm", item=code, result="dat")
+
+
+def test_the_handoff_needs_all_three_h02_conditions_and_a_later_change_sends_it_back_for_review(sme1091):
+    case = computed_case(sme1091)
+    assert case.level == 2 and not case.output("H02")["ready"]
+    verify_all(case, sme1091)
+    # Documents verified, repayment source not yet: still level 2, and the handoff is refused.
+    assert case.output("H02") | {"missing_documents": []} == case.output("H02")
+    assert (case.output("H02")["chung_tu"], case.output("H02")["nguon_tra_no"], case.level) == (True, False, 2)
+    case.fire("record_verification", "rm-01", "rm", item="nguon_tra_no", result="dat")
+    assert case.level == 3
+    # Ready, but the customer has no advice yet: the handoff waits for the sending (DQ-03).
+    assert (COMPUTED, "hand_off") not in TRANSITIONS
+    submit(case, SME1091_DRAFT)
+    case.fire("approve", "rm-01", "rm")
+    case.fire("send", "rm-01", "rm")
+    assert {"kind": "ban_giao", "item": None, "status": "can_lam", "due": None} in case.tasks("rm")
+    case.fire("hand_off", "rm-01", "rm")
+    handed = case.log[-1]
+    assert handed.detail == {"level": 3, "h01": sme1091.eta, "h02": case.current("H02")[1]}
+    assert not any(t["kind"] in ("ban_giao", "ra_lai") for t in case.tasks("rm"))
+    with pytest.raises(Rejected, match="already handed off"):
+        case.fire("hand_off", "rm-01", "rm")
+    # The repayment source falls through after the handoff: back to level 2, and the RM reviews again.
+    case.fire("record_verification", "rm-01", "rm", item="nguon_tra_no", result="khong_dat", note="Bên mua hủy đơn")
+    assert case.level == 2 and {"kind": "ra_lai", "item": None, "status": "can_lam", "due": None} in case.tasks("rm")
+    assert case.rereviews()[-1] | {"before": 3, "after": 2} == case.rereviews()[-1]
+    with pytest.raises(Rejected, match=r"not met: \['nguon_tra_no'\]"):
+        case.fire("hand_off", "rm-01", "rm")
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert stored(rebuilt.log) == stored(case.log) and rebuilt.level == 2
+
+
+@pytest.mark.parametrize("left_out", ["documents", "repayment source"])
+def test_each_h02_condition_alone_keeps_the_case_at_level_2(sme1091, left_out):
+    case = sent_case(sme1091)
+    if left_out != "documents":
+        verify_all(case, sme1091)
+    if left_out != "repayment source":
+        case.fire("record_verification", "rm-01", "rm", item="nguon_tra_no", result="dat")
+    out = case.output("H02")
+    assert case.level == 2 and not out["ready"]
+    assert (out["chung_tu"], out["nguon_tra_no"]) == (left_out != "documents", left_out != "repayment source")
+    with pytest.raises(Rejected, match="not met"):
+        case.fire("hand_off", "rm-01", "rm")
+
+
+def test_a_case_without_a_dated_repayment_document_or_without_a_product_never_reaches_level_3(store):
+    # SME0009's offer is repaid from cash flow coming back, not a document: an exception for credit (DR-04).
+    sme0009 = evaluate_case(store, "SME0009")
+    case = AdvisoryCase("SME0009")
+    case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="dien_thoai")
+    case.fire("run_engine", "engine", "system", result=sme0009)
+    verify_all(case, sme0009)
+    case.fire("record_verification", "rm-01", "rm", item="nguon_tra_no", result="dat")
+    out = case.output("H02")
+    assert (out["san_pham"], out["chung_tu"], out["repayment_source_documented"], case.level) == (True, True, False, 2)
+    # SME0007's decision picks no product: no condition can hold, and H01 has no money to wait for.
+    sme0007 = evaluate_case(store, "SME0007")
+    h02, h01 = sme0007.ledger[sme0007.handoff].output, sme0007.ledger[sme0007.eta].output
+    assert (h02["san_pham"], h02["level"], h01["timing"], h01["latest_response"]) == (False, 2, "khong_ap_dung", None)
+    assert h01["processing_deadline"] == h01["deadline"]

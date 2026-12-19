@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { approveAdvice, askAssistant, closeCase, getAudit, getCase, getEvidence, getMe, getSignInOptions, health, listCases, listDemoUsers, listRecentCases, type Options, recordConsent, recordOpinion, reopenCase, requestDraft, returnDraft, sendAdvice, signIn, signOut } from '../sdk.gen';
-import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, AskAssistantData, AskAssistantError, AskAssistantResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetMeData, GetMeResponse, GetSignInOptionsData, GetSignInOptionsResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, ListRecentCasesData, ListRecentCasesResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RecordOpinionData, RecordOpinionError, RecordOpinionResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SendAdviceData, SendAdviceError, SendAdviceResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { approveAdvice, askAssistant, closeCase, getAudit, getCase, getEvidence, getHandoff, getMe, getQueue, getSignInOptions, handOff, health, listCases, listDemoUsers, listRecentCases, markDocument, type Options, recordConsent, recordEta, recordOpinion, recordVerification, reopenCase, requestCode, requestDocuments, requestDraft, returnDraft, sendAdvice, signIn, signOut, verifyCode, withdrawConsent } from '../sdk.gen';
+import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, AskAssistantData, AskAssistantError, AskAssistantResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetHandoffData, GetHandoffError, GetHandoffResponse, GetMeData, GetMeResponse, GetQueueData, GetQueueResponse, GetSignInOptionsData, GetSignInOptionsResponse, HandOffData, HandOffError, HandOffResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, ListRecentCasesData, ListRecentCasesResponse, MarkDocumentData, MarkDocumentError, MarkDocumentResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RecordEtaData, RecordEtaError, RecordEtaResponse, RecordOpinionData, RecordOpinionError, RecordOpinionResponse, RecordVerificationData, RecordVerificationError, RecordVerificationResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestCodeData, RequestCodeError, RequestCodeResponse, RequestDocumentsData, RequestDocumentsError, RequestDocumentsResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SendAdviceData, SendAdviceError, SendAdviceResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, VerifyCodeData, VerifyCodeError, VerifyCodeResponse, WithdrawConsentData, WithdrawConsentError, WithdrawConsentResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -127,6 +127,45 @@ export const getMeOptions = (options?: Options<GetMeData>) => queryOptions<GetMe
   queryKey: getMeQueryKey(options)
 });
 
+/**
+ * Request Code
+ *
+ * Starts a sign-up or sign-in: finds the case by tax code and issues a one-time code. A tax code
+ * with no case gets no account; the customer contacts an RM, who opens cases.
+ */
+export const requestCodeMutation = (options?: Partial<Options<RequestCodeData>>): UseMutationOptions<RequestCodeResponse, RequestCodeError, Options<RequestCodeData>> => {
+  const mutationOptions: UseMutationOptions<RequestCodeResponse, RequestCodeError, Options<RequestCodeData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await requestCode({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Verify Code
+ *
+ * Checks the one-time code. The first success makes the customer's account; each success signs them in.
+ */
+export const verifyCodeMutation = (options?: Partial<Options<VerifyCodeData>>): UseMutationOptions<VerifyCodeResponse, VerifyCodeError, Options<VerifyCodeData>> => {
+  const mutationOptions: UseMutationOptions<VerifyCodeResponse, VerifyCodeError, Options<VerifyCodeData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await verifyCode({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
 export const listCasesQueryKey = (options?: Options<ListCasesData>) => createQueryKey('listCases', options);
 
 /**
@@ -167,6 +206,27 @@ export const listRecentCasesOptions = (options?: Options<ListRecentCasesData>) =
   queryKey: listRecentCasesQueryKey(options)
 });
 
+export const getQueueQueryKey = (options?: Options<GetQueueData>) => createQueryKey('getQueue', options);
+
+/**
+ * Get Queue
+ *
+ * The tasks every logged case has for the signed-in staff member, the nearest H01 processing
+ * deadline first; a case without one, which needs no money, goes last.
+ */
+export const getQueueOptions = (options?: Options<GetQueueData>) => queryOptions<GetQueueResponse, DefaultError, GetQueueResponse, ReturnType<typeof getQueueQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => {
+    const { data } = await getQueue({
+      ...options,
+      ...queryKey[0],
+      signal,
+      throwOnError: true
+    });
+    return data;
+  },
+  queryKey: getQueueQueryKey(options)
+});
+
 export const getCaseQueryKey = (options: Options<GetCaseData>) => createQueryKey('getCase', options);
 
 /**
@@ -188,12 +248,151 @@ export const getCaseOptions = (options: Options<GetCaseData>) => queryOptions<Ge
 /**
  * Record Consent
  *
- * The RM records CIC and data consent; the system then runs the rule engine on the case.
+ * A customer with an account consents on their own; the RM records consent the customer gave on
+ * paper or by phone, naming the channel. The system then runs the rule engine on the case.
  */
 export const recordConsentMutation = (options?: Partial<Options<RecordConsentData>>): UseMutationOptions<RecordConsentResponse, RecordConsentError, Options<RecordConsentData>> => {
   const mutationOptions: UseMutationOptions<RecordConsentResponse, RecordConsentError, Options<RecordConsentData>> = {
     mutationFn: async (fnOptions) => {
       const { data } = await recordConsent({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Withdraw Consent
+ *
+ * The customer withdraws consent. The case stops and the customer stops seeing the advice; the log
+ * stays. Only new consent runs the engine again.
+ */
+export const withdrawConsentMutation = (options?: Partial<Options<WithdrawConsentData>>): UseMutationOptions<WithdrawConsentResponse, WithdrawConsentError, Options<WithdrawConsentData>> => {
+  const mutationOptions: UseMutationOptions<WithdrawConsentResponse, WithdrawConsentError, Options<WithdrawConsentData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await withdrawConsent({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Mark Document
+ *
+ * The customer says a document is ready for the RM, or when it will come. Nothing is uploaded (DQ-04).
+ */
+export const markDocumentMutation = (options?: Partial<Options<MarkDocumentData>>): UseMutationOptions<MarkDocumentResponse, MarkDocumentError, Options<MarkDocumentData>> => {
+  const mutationOptions: UseMutationOptions<MarkDocumentResponse, MarkDocumentError, Options<MarkDocumentData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await markDocument({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Request Documents
+ *
+ * The RM asks the customer for documents.
+ */
+export const requestDocumentsMutation = (options?: Partial<Options<RequestDocumentsData>>): UseMutationOptions<RequestDocumentsResponse, RequestDocumentsError, Options<RequestDocumentsData>> => {
+  const mutationOptions: UseMutationOptions<RequestDocumentsResponse, RequestDocumentsError, Options<RequestDocumentsData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await requestDocuments({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Record Verification
+ *
+ * The RM records what it verified: a document, or the repayment source (nguon_tra_no). The engine
+ * reruns H02, the handoff conditions, on it.
+ */
+export const recordVerificationMutation = (options?: Partial<Options<RecordVerificationData>>): UseMutationOptions<RecordVerificationResponse, RecordVerificationError, Options<RecordVerificationData>> => {
+  const mutationOptions: UseMutationOptions<RecordVerificationResponse, RecordVerificationError, Options<RecordVerificationData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await recordVerification({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * Record Eta
+ *
+ * The RM records the response ETA the credit contact gave, or that none is known yet and why, and the
+ * next update. The engine reruns H01 on it against the payment deadline.
+ */
+export const recordEtaMutation = (options?: Partial<Options<RecordEtaData>>): UseMutationOptions<RecordEtaResponse, RecordEtaError, Options<RecordEtaData>> => {
+  const mutationOptions: UseMutationOptions<RecordEtaResponse, RecordEtaError, Options<RecordEtaData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await recordEta({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+export const getHandoffQueryKey = (options: Options<GetHandoffData>) => createQueryKey('getHandoff', options);
+
+/**
+ * Get Handoff
+ *
+ * The package of the latest handoff, read back from the evidence it stood on.
+ */
+export const getHandoffOptions = (options: Options<GetHandoffData>) => queryOptions<GetHandoffResponse, GetHandoffError, GetHandoffResponse, ReturnType<typeof getHandoffQueryKey>>({
+  queryFn: async ({ queryKey, signal }) => {
+    const { data } = await getHandoff({
+      ...options,
+      ...queryKey[0],
+      signal,
+      throwOnError: true
+    });
+    return data;
+  },
+  queryKey: getHandoffQueryKey(options)
+});
+
+/**
+ * Hand Off
+ *
+ * The RM hands the case to appraisal once every H02 condition holds and the customer has the advice.
+ * Appraisal itself is outside the product: this logs the handoff and returns its package.
+ */
+export const handOffMutation = (options?: Partial<Options<HandOffData>>): UseMutationOptions<HandOffResponse, HandOffError, Options<HandOffData>> => {
+  const mutationOptions: UseMutationOptions<HandOffResponse, HandOffError, Options<HandOffData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await handOff({
         ...options,
         ...fnOptions,
         throwOnError: true

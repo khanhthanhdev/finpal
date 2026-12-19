@@ -1,7 +1,17 @@
 import { type AuditEntry, getAuditOptions } from '@h4b/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import { formatDateTime, OPINION_LABELS, OUTCOME_LABELS, ROLE_LABELS, STATE_LABELS } from '../format';
+import {
+  CHANNEL_LABELS,
+  formatDate,
+  formatDateTime,
+  LEVEL_LABELS,
+  OPINION_LABELS,
+  OUTCOME_LABELS,
+  ROLE_LABELS,
+  STATE_LABELS,
+  TIMING_LABELS,
+} from '../format';
 import { useUi } from '../store';
 import { BADGE_TONES, OPINION_TONES, STATE_DOTS } from '../tokens';
 import { Badge, badgeClass } from '../ui/Badge';
@@ -28,6 +38,13 @@ const EVENT_LABELS: Record<string, string> = {
   ask: 'RM hỏi trợ lý AI',
   run_scenario: 'Chạy kịch bản giả định',
   record_opinion: 'Ý kiến thẩm định',
+  give_consent: 'Khách hàng tự đồng ý dữ liệu',
+  withdraw_consent: 'Khách hàng thu hồi đồng ý',
+  mark_document: 'Khách hàng đánh dấu giấy tờ',
+  request_documents: 'RM yêu cầu bổ sung giấy tờ',
+  record_verification: 'RM ghi kết quả xác minh',
+  record_eta: 'RM ghi ETA phản hồi',
+  hand_off: 'Bàn giao thẩm định',
 };
 
 const ACTOR_LABELS: Record<string, string> = { ...ROLE_LABELS, system: 'Hệ thống', agent: 'Agent AI' };
@@ -204,8 +221,13 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
   const d = e.detail;
   switch (e.event) {
     case 'record_consent':
+    case 'give_consent':
       return (
         <Facts>
+          {text(d.channel) && <Badge size="sm">Kênh: {CHANNEL_LABELS[text(d.channel)] ?? text(d.channel)}</Badge>}
+          <Badge size="sm" tone={d.tax_invoice ? 'ok' : 'neutral'} dot>
+            Tờ khai thuế, hóa đơn điện tử (tùy chọn)
+          </Badge>
           <Badge size="sm" tone={d.cic ? 'ok' : 'danger'} dot>
             Tra cứu CIC
           </Badge>
@@ -292,7 +314,68 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
       return <Quote label="Nhận xét cho lần soạn lại">{text(d.comment)}</Quote>;
     case 'close':
     case 'reopen':
+    case 'withdraw_consent':
       return <Quote label="Lý do">{text(d.reason)}</Quote>;
+    case 'mark_document':
+      return (
+        <>
+          <Facts>
+            <Badge size="sm" mono>
+              {text(d.code)}
+            </Badge>
+            <span>
+              {d.status === 'hen_nop' ? `Hẹn nộp ${text(d.due) ? formatDate(text(d.due)) : ''}` : 'Báo đã có'}
+            </span>
+          </Facts>
+          <Quote label="Ghi chú">{text(d.note)}</Quote>
+        </>
+      );
+    case 'request_documents':
+      return (
+        <>
+          <Facts>
+            {(Array.isArray(d.codes) ? d.codes : []).map((c) => (
+              <Badge key={String(c)} size="sm" mono>
+                {String(c)}
+              </Badge>
+            ))}
+          </Facts>
+          <Quote label="Ghi chú">{text(d.note)}</Quote>
+        </>
+      );
+    case 'record_verification':
+    case 'record_eta': {
+      const out = record(d.output);
+      return (
+        <>
+          <Facts>
+            {e.event === 'record_verification' ? (
+              <>
+                <Badge size="sm" mono>
+                  {text(d.item)}
+                </Badge>
+                <Badge size="sm" tone={d.result === 'dat' ? 'ok' : 'danger'}>
+                  {d.result === 'dat' ? 'Đạt' : 'Không đạt'}
+                </Badge>
+                <span>H02 chạy lại: {LEVEL_LABELS[Number(out.level)] ?? text(out.level)}</span>
+              </>
+            ) : (
+              <>
+                <span>ETA phản hồi {text(d.response_eta) ? formatDate(text(d.response_eta)) : 'chưa xác định'}</span>
+                <span>H01 chạy lại: {TIMING_LABELS[text(out.timing)] ?? text(out.timing)}</span>
+              </>
+            )}
+          </Facts>
+          <Quote label="Ghi chú">{text(d.note)}</Quote>
+        </>
+      );
+    }
+    case 'hand_off':
+      return (
+        <Badge size="sm" tone="ok">
+          {LEVEL_LABELS[Number(d.level)] ?? text(d.level)}
+        </Badge>
+      );
     case 'record_opinion': {
       const stance = text(d.stance);
       return (

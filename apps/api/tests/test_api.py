@@ -14,7 +14,9 @@ from pydantic import SecretStr
 from pydantic_ai import ModelHTTPError, ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-CONSENT = {"cic": True, "customer_data": True}
+CONSENT = {"cic": True, "customer_data": True, "channel": "giay"}
+# What the RM records about a case it works on, in every state from computed to sent.
+FACTS = ["request_documents", "record_verification", "record_eta"]
 
 
 @pytest.fixture
@@ -65,8 +67,9 @@ def test_customer_opens_only_their_own_case_and_sees_no_figures(client):
     client.post("/api/cases/SME0009/consent", json=CONSENT)
     sign_in(client, "kh-sme0009")
     own = client.get("/api/cases/SME0009").json()
-    assert own["state"] == "cho_duyet" and own["allowed_events"] == []
+    assert own["state"] == "cho_duyet" and sorted(own["allowed_events"]) == ["mark_document", "withdraw_consent"]
     assert own["cash"] is None and own["draft"] is None and own["checks"] == []
+    assert (own["eta"], own["handoff"], own["lifecycle"], own["rereviews"]) == (None, None, [], [])
     assert client.get("/api/cases/SME1091").status_code == 404
     assert [c["sme_id"] for c in client.get("/api/cases").json()] == ["SME0009"]
     assert client.get("/api/cases/SME0009/audit").status_code == 403
@@ -82,7 +85,13 @@ def test_only_the_rm_records_consent_and_a_refusal_is_logged(client):
     assert [(e["event"], e["role"], e["accepted"]) for e in log] == [("record_consent", "tham_dinh", False)]
 
 
-@pytest.mark.parametrize("consent", [{"cic": False, "customer_data": True}, {"cic": True, "customer_data": False}])
+@pytest.mark.parametrize(
+    "consent",
+    [
+        {"cic": False, "customer_data": True, "channel": "giay"},
+        {"cic": True, "customer_data": False, "channel": "giay"},
+    ],
+)
 def test_without_consent_the_engine_and_the_agent_never_run(client, consent, monkeypatch):
     drafted = []
     monkeypatch.setattr(cases, "write_draft", lambda r, **_: drafted.append(r))
@@ -140,6 +149,7 @@ def test_the_agent_drafts_and_the_draft_reaches_rm_review(client, sme_id):
         "close",
         "ask",
         "run_scenario",
+        *FACTS,
     ]
     assert case["checks"] and all(c["passed"] for c in case["checks"]) and not case["tables_only"]
     draft = case["draft"]
@@ -357,7 +367,7 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves_and_sends_it(c
     assert client.post("/api/cases/SME0009/send").status_code == 409  # nothing is approved yet
     approved = client.post("/api/cases/SME0009/approve", json={}).json()
     assert approved["state"] == "da_duyet"
-    assert approved["allowed_events"] == ["send", "reopen", "ask", "run_scenario"]
+    assert approved["allowed_events"] == ["send", "reopen", "ask", "run_scenario", *FACTS]
     assert approved["draft"]["edited_by_rm"] is False and approved["customer_advice"] is None
 
     # Approved but not sent: the customer still waits, and cannot send it to themselves.
@@ -367,7 +377,7 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves_and_sends_it(c
     assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
     sign_in(client, "rm-01")
     sent = client.post("/api/cases/SME0009/send").json()
-    assert sent["state"] == "da_gui" and sent["allowed_events"] == ["reopen", "ask", "run_scenario"]
+    assert sent["state"] == "da_gui" and sent["allowed_events"] == ["reopen", "ask", "run_scenario", *FACTS, "hand_off"]
     assert sent["customer_advice"]["version"] == 1
 
     sign_in(client, "kh-sme0009")
@@ -492,7 +502,7 @@ def test_staff_see_each_logged_case_in_the_state_its_log_ends_in(client):
     sign_in(client, "rm-01")
     assert client.get("/api/cases/recent").json() == []
     client.post("/api/cases/SME0009/consent", json=CONSENT)
-    client.post("/api/cases/SME1091/consent", json={"cic": False, "customer_data": True})
+    client.post("/api/cases/SME1091/consent", json={"cic": False, "customer_data": True, "channel": "giay"})
     sign_in(client, "td-01")
     client.post("/api/cases/SME0009/consent", json=CONSENT)  # refused: the case stays where it was
     recent = {c["sme_id"]: c["state"] for c in client.get("/api/cases/recent").json()}
@@ -941,3 +951,139 @@ def test_a_model_outage_while_answering_is_a_502_and_logs_nothing(client, monkey
     before = client.get("/api/cases/SME0009/audit").json()
     assert client.post("/api/cases/SME0009/ask", json={"question": "Vì sao?"}).status_code == 502
     assert client.get("/api/cases/SME0009/audit").json() == before
+
+
+def tax_code(sme_id):
+    """Read from the data package at run time, so no tax code sits in a fixture."""
+    con = sqlite3.connect("file:" + str(DataStore.__init__.__defaults__[0]) + "?mode=ro", uri=True)
+    try:
+        return con.execute(
+            "SELECT ma_so_thue_gia_lap FROM working_capital_cases WHERE sme_id = ?", (sme_id,)
+        ).fetchone()[0]
+    finally:
+        con.close()
+
+
+def test_a_customer_signs_up_with_a_code_consents_alone_and_withdrawing_stops_the_case(client):
+    assert client.post("/api/accounts/code", json={"tax_code": "SYN0000000"}).status_code == 404
+    sent = client.post("/api/accounts/code", json={"tax_code": tax_code("SME0042")}).json()
+    wrong = "000000" if sent["demo_code"] != "000000" else "111111"
+    assert (
+        client.post("/api/accounts/verify", json={"challenge_id": sent["challenge_id"], "code": wrong}).status_code
+        == 401
+    )
+    r = client.post("/api/accounts/verify", json={"challenge_id": sent["challenge_id"], "code": sent["demo_code"]})
+    assert r.json() == {
+        "user": {"id": "kh-sme0042", "name": "Khách hàng SME0042", "role": "khach_hang", "sme_id": "SME0042"},
+        "created": True,
+    }
+    # The code works once; signing in again later makes no second account.
+    assert (
+        client.post(
+            "/api/accounts/verify", json={"challenge_id": sent["challenge_id"], "code": sent["demo_code"]}
+        ).status_code
+        == 401
+    )
+    again = client.post("/api/accounts/code", json={"tax_code": tax_code("SME0042")}).json()
+    assert (
+        client.post(
+            "/api/accounts/verify", json={"challenge_id": again["challenge_id"], "code": again["demo_code"]}
+        ).json()["created"]
+        is False
+    )
+    assert client.get("/api/me").json()["sme_id"] == "SME0042"
+    assert client.get("/api/cases/SME0009").status_code == 404
+
+    case = client.get("/api/cases/SME0042").json()
+    assert case["allowed_events"] == ["give_consent"] and case["tasks"][0]["kind"] == "dong_y"
+    case = client.post(
+        "/api/cases/SME0042/consent", json={"cic": True, "customer_data": True, "tax_invoice": True}
+    ).json()
+    assert case["state"] == "cho_duyet" and case["documents"] and case["progress"]["done"] == 1
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0042/approve", json={})
+    client.post("/api/cases/SME0042/send")
+    log = client.get("/api/cases/SME0042/audit").json()
+    assert (log[0]["event"], log[0]["role"], log[0]["detail"]) == (
+        "give_consent",
+        "khach_hang",
+        {"cic": True, "customer_data": True, "tax_invoice": True},
+    )
+    assert tax_code("SME0042") not in json.dumps(log)
+
+    # An account is no demo user: only its code signs it in.
+    assert client.post("/api/session", json={"user_id": "kh-sme0042"}).status_code == 404
+    assert client.get("/api/me").json()["id"] == "rm-01"
+    again = client.post("/api/accounts/code", json={"tax_code": tax_code("SME0042")}).json()
+    client.post("/api/accounts/verify", json={"challenge_id": again["challenge_id"], "code": again["demo_code"]})
+    assert client.get("/api/cases/SME0042").json()["customer_advice"]["version"] == 1
+    withdrawn = client.post("/api/cases/SME0042/withdraw-consent", json={"reason": "Đổi ý"}).json()
+    assert withdrawn["state"] == "da_thu_hoi" and withdrawn["customer_advice"] is None and withdrawn["documents"] == []
+    sign_in(client, "rm-01")
+    staff = client.get("/api/cases/SME0042").json()
+    assert staff["cash"] is None and staff["evaluation"] is None and staff["allowed_events"] == ["record_consent"]
+    assert [t["kind"] for t in staff["tasks"]] == ["thu_hoi"]
+    # The RM records new consent only with its channel.
+    r = client.post("/api/cases/SME0042/consent", json={"cic": True, "customer_data": True})
+    assert r.status_code == 409 and "channel" in r.json()["detail"]
+    restart()
+    assert client.get("/api/cases/SME0042").json()["state"] == "da_thu_hoi"
+
+
+def test_a_wrong_code_five_times_voids_it(client):
+    sent = client.post("/api/accounts/code", json={"tax_code": tax_code("SME0042")}).json()
+    wrong = "000000" if sent["demo_code"] != "000000" else "111111"
+    for _ in range(5):
+        assert (
+            client.post("/api/accounts/verify", json={"challenge_id": sent["challenge_id"], "code": wrong}).status_code
+            == 401
+        )
+    r = client.post("/api/accounts/verify", json={"challenge_id": sent["challenge_id"], "code": sent["demo_code"]})
+    assert r.status_code == 401 and "expired" in r.json()["detail"]
+
+
+def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restart(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME1091/consent", json=CONSENT)
+    client.post("/api/cases/SME0071/consent", json=CONSENT)
+    queue = client.get("/api/cases/queue").json()
+    # SME0071 must answer by 14/12, SME1091 by 22/12: the nearer deadline comes first.
+    assert [(i["sme_id"], i["processing_deadline"]) for i in queue["items"]][:2] == [
+        ("SME0071", "2026-12-14"),
+        ("SME0071", "2026-12-14"),
+    ]
+    assert queue["counts"] == {"duyet": 2, "nhap_eta": 2} and queue["unreadable"] == []
+
+    sign_in(client, "kh-sme1091")
+    case = client.post("/api/cases/SME1091/documents/dk_kd", json={"status": "da_co", "note": "Bản sao"}).json()
+    assert next(d for d in case["documents"] if d["code"] == "dk_kd")["status"] == "cho_xac_minh"
+    r = client.post("/api/cases/SME1091/verifications", json={"item": "dk_kd", "result": "dat"})
+    assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
+    sign_in(client, "rm-01")
+    assert {"kind": "xac_minh", "item": "dk_kd"} in [
+        {k: i[k] for k in ("kind", "item")} for i in client.get("/api/cases/queue").json()["items"]
+    ]
+    eta = client.post("/api/cases/SME1091/eta", json={"response_eta": "2026-12-23"}).json()["eta"]
+    assert (eta["evidence_id"], eta["timing"]) == ("EV-SME1091-F1-H01", "du_phong_song_song")
+    # Why 22/12 is the latest response for a 19/12 payment: 7 days the customer bridges, less 4 to disburse.
+    assert (eta["deadline"], eta["bridge_days"], eta["disburse_days"]) == ("2026-12-19", 7, 4)
+    assert client.get("/api/cases/SME1091/evidence/EV-SME1091-F1-H01").json()["inputs"]["response_eta"] == "2026-12-23"
+
+    missing = client.get("/api/cases/SME1091").json()["handoff"]["missing_documents"]
+    for code in [*missing, "nguon_tra_no"]:
+        case = client.post("/api/cases/SME1091/verifications", json={"item": code, "result": "dat"}).json()
+    assert case["level"] == 3 and case["handoff"]["ready"] and case["rereviews"][-1]["after"] == 3
+    assert client.post("/api/cases/SME1091/handoff").status_code == 409  # the customer has no advice yet
+    client.post("/api/cases/SME1091/approve", json={})
+    client.post("/api/cases/SME1091/send")
+    package = client.post("/api/cases/SME1091/handoff").json()
+    assert package["level"] == 3 and package["handoff"]["handed_off_current"]
+    assert package["eta"]["evidence_id"] == "EV-SME1091-F1-H01" and package["need"]["evidence_id"] == "EV-SME1091-C04"
+    assert "ten_doanh_nghiep" not in json.dumps(package)
+
+    restart()
+    assert client.get("/api/cases/SME1091/handoff").json() == package
+    sign_in(client, "kh-sme1091")
+    own = client.get("/api/cases/SME1091").json()
+    assert own["customer_advice"]["next_update"] == "2026-12-23" and own["handoff"] is None
+    assert client.get("/api/cases/SME1091/handoff").status_code == 403

@@ -1,9 +1,20 @@
-import type { CaseDetail } from '@h4b/api-client';
-import type { ReactNode } from 'react';
-import { OUTCOME_LABELS } from '../format';
-import { BADGE_TONES, DOT_TONES, OUTCOME_TONES } from '../tokens';
+import {
+  type CaseDetail,
+  type DocumentStatus,
+  markDocumentMutation,
+  recordConsentMutation,
+  type TaskView,
+  withdrawConsentMutation,
+} from '@h4b/api-client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type ReactNode, useState } from 'react';
+import { errorText, refreshCase } from '../caseCache';
+import { formatDate, formatDateTime, OUTCOME_LABELS, TASK_LABELS, TASK_STATUS_LABELS } from '../format';
+import { BADGE_TONES, DOT_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
 import { Badge } from '../ui/Badge';
-import { Card } from '../ui/Card';
+import { Button } from '../ui/Button';
+import { Card, cardClass } from '../ui/Card';
+import { Input } from '../ui/Input';
 import { Figures } from './Figures';
 
 // Shown until the API returns the advice the RM sent, which carries the same notice.
@@ -43,14 +54,31 @@ const OUTCOME_GUIDE: Record<string, { meaning: string; next: string }> = {
   },
 };
 
-/** What the customer reads: the conclusion first, then what to do, then the RM-approved explanation. */
-export function CustomerView({ detail }: { detail: CaseDetail }) {
-  const advice = detail.customer_advice;
-  if (!advice) return <Pending />;
+/** What the customer reads and does: consent first; then the conclusion once the RM sent it, the to-do list
+ * with its documents, and the RM-approved explanation. */
+export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
+  if (detail.allowed_events.includes('give_consent')) {
+    return (
+      <>
+        <CustomerConsent smeId={smeId} withdrawn={detail.state === 'da_thu_hoi'} />
+        <Notice text={NOTICE} />
+      </>
+    );
+  }
+  return (
+    <>
+      {detail.customer_advice ? <Advice detail={detail} /> : <Pending />}
+      <Todo smeId={smeId} detail={detail} />
+      {detail.allowed_events.includes('withdraw_consent') && <Withdraw smeId={smeId} />}
+    </>
+  );
+}
 
+function Advice({ detail }: { detail: CaseDetail }) {
+  const advice = detail.customer_advice;
+  if (!advice) return null;
   const tone = OUTCOME_TONES[advice.outcome] ?? 'neutral';
   const guide = OUTCOME_GUIDE[advice.outcome];
-  const docs = advice.missing_documents;
 
   return (
     <>
@@ -69,6 +97,12 @@ export function CustomerView({ detail }: { detail: CaseDetail }) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-tile py-4 text-label sm:px-tile-lg">
             <span className="text-ink-muted">Sản phẩm được đề xuất</span>
             <Badge mono>{advice.product_id}</Badge>
+            <span className="text-ink-muted sm:ml-auto">
+              Mốc cập nhật tiếp theo:{' '}
+              <span className="font-medium text-ink">
+                {advice.next_update ? formatDate(advice.next_update) : 'chưa xác định'}
+              </span>
+            </span>
           </div>
         )}
       </Card>
@@ -76,27 +110,12 @@ export function CustomerView({ detail }: { detail: CaseDetail }) {
       <Card padding="lg">
         <h3 className="text-display-sm">Việc doanh nghiệp cần làm</h3>
         <ol className="mt-6 space-y-5">
-          {docs.length > 0 && (
-            <Step n={1} title={`Bổ sung ${docs.length} giấy tờ còn thiếu`}>
-              <ul className="mt-2 space-y-1.5">
-                {docs.map((name) => (
-                  <li key={name} className="flex items-start gap-2.5">
-                    <span
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-[1.5px] border-butter-ink/60"
-                      aria-hidden="true"
-                    />
-                    <span>{name}</span>
-                  </li>
-                ))}
-              </ul>
-            </Step>
-          )}
           {guide && (
-            <Step n={docs.length > 0 ? 2 : 1} title="Bước tiếp theo">
+            <Step n={1} title="Bước tiếp theo">
               <p className="mt-1">{guide.next}</p>
             </Step>
           )}
-          <Step n={(docs.length > 0 ? 1 : 0) + (guide ? 1 : 0) + 1} title="Liên hệ RM khi cần giải thích">
+          <Step n={guide ? 2 : 1} title="Liên hệ RM khi cần giải thích">
             <p className="mt-1">
               RM phụ trách sẽ giải thích chi tiết và hướng dẫn hồ sơ. Mọi khoản vay vẫn cần ngân hàng thẩm định.
             </p>
@@ -172,7 +191,8 @@ function Pending() {
         </p>
         <h2 className="mt-4 text-display-md">Khuyến nghị đang được chuẩn bị</h2>
         <p className="mt-3 text-body text-ink-soft">
-          Doanh nghiệp chưa cần làm gì lúc này. Khuyến nghị sẽ hiện ở đây sau khi RM rà soát xong.
+          Khuyến nghị sẽ hiện ở đây sau khi RM rà soát xong. Trong lúc chờ, doanh nghiệp có thể chuẩn bị giấy tờ bên
+          dưới.
         </p>
         <ol className="mt-6 space-y-3 text-sm">
           {steps.map(([label, done]) => (
@@ -189,5 +209,243 @@ function Pending() {
       </Card>
       <Notice text={NOTICE} />
     </>
+  );
+}
+
+function useRefresh(smeId: string) {
+  const queryClient = useQueryClient();
+  return (data?: CaseDetail) => refreshCase(queryClient, smeId, data);
+}
+
+/** SU-02: the customer chooses what the bank may use. The first two are needed for any analysis; the third is
+ * recorded only. Withdrawing later stops the case. */
+function CustomerConsent({ smeId, withdrawn }: { smeId: string; withdrawn: boolean }) {
+  const [cic, setCic] = useState(false);
+  const [data, setData] = useState(false);
+  const [tax, setTax] = useState(false);
+  const refresh = useRefresh(smeId);
+  const consent = useMutation({ ...recordConsentMutation(), onSettled: (d) => refresh(d) });
+  const option = `${cardClass({ tone: 'oat', padding: 'none' })} flex cursor-pointer items-start gap-3 px-4 py-3.5 text-label text-ink has-checked:bg-paper has-checked:shadow-tile`;
+  const items = [
+    [cic, setCic, 'Tra cứu thông tin tín dụng CIC', 'Bắt buộc'],
+    [data, setData, 'Dùng dữ liệu tài khoản, công nợ và hóa đơn để dự báo dòng tiền', 'Bắt buộc'],
+    [tax, setTax, 'Dùng tờ khai thuế và hóa đơn điện tử', 'Tùy chọn'],
+  ] as const;
+  return (
+    <Card padding="lg">
+      <p className="eyebrow">{withdrawn ? 'Đã thu hồi đồng ý' : 'Bước 1 · Đồng ý dữ liệu'}</p>
+      <h2 className="mt-3 text-display-sm">
+        {withdrawn ? 'Đồng ý lại để tiếp tục nhận tư vấn' : 'Chọn dữ liệu ngân hàng được dùng'}
+      </h2>
+      <p className="mt-2 text-label text-ink-muted">
+        Đây không phải hồ sơ xin vay. Ngân hàng chỉ phân tích dữ liệu sau khi doanh nghiệp đồng ý, và doanh nghiệp thu
+        hồi được bất cứ lúc nào.
+      </p>
+      <div className="mt-6 space-y-2.5">
+        {items.map(([checked, set, label, need]) => (
+          <label key={label} className={option}>
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => set(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-ink"
+            />
+            <span className="flex-1">{label}</span>
+            <Badge size="sm">{need}</Badge>
+          </label>
+        ))}
+      </div>
+      <Button
+        variant="primary"
+        size="lg"
+        disabled={!cic || !data || consent.isPending}
+        onClick={() =>
+          consent.mutate({ path: { sme_id: smeId }, body: { cic, customer_data: data, tax_invoice: tax } })
+        }
+        className="mt-6"
+      >
+        {consent.isPending ? 'Đang phân tích…' : 'Đồng ý và bắt đầu'}
+      </Button>
+      {consent.isError && <p className="mt-3 text-label text-rose-ink">{errorText(consent.error)}</p>}
+    </Card>
+  );
+}
+
+const STATUS_TONES: Record<string, SemanticTone> = { can_lam: 'warn', da_hen: 'info', cho: 'neutral', xong: 'ok' };
+
+/** SU-06, SU-10, SU-11: what waits on the customer and on the bank, with progress; each document is marked
+ * "đã có" or promised for a date, and every submission stays in its history. */
+function Todo({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
+  const { tasks, progress, documents } = detail;
+  const canMark = detail.allowed_events.includes('mark_document');
+  const docs = Object.fromEntries(documents.map((d) => [d.code, d]));
+  const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
+  return (
+    <Card padding="lg">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h3 className="text-display-sm">Việc cần làm</h3>
+        <span className="text-label text-ink-muted tabular-nums">
+          Xong {progress.done}/{progress.total}
+        </span>
+      </div>
+      <div
+        className="mt-4 h-2 overflow-hidden rounded-full bg-sand"
+        role="progressbar"
+        aria-valuenow={progress.done}
+        aria-valuemin={0}
+        aria-valuemax={progress.total}
+      >
+        <div className="h-full rounded-full bg-mint-ink" style={{ width: `${pct}%` }} />
+      </div>
+      <ul className="mt-6 divide-y divide-line border-y border-line">
+        {tasks.map((t) => (
+          <TodoRow
+            key={`${t.kind}-${t.item ?? ''}`}
+            smeId={smeId}
+            task={t}
+            doc={t.item ? docs[t.item] : undefined}
+            canMark={canMark}
+          />
+        ))}
+      </ul>
+      <p className="mt-3 text-caption text-ink-muted">
+        Chưa nhận tệp tải lên: doanh nghiệp đánh dấu giấy tờ đã có hoặc hẹn ngày nộp, RM nhận bản giấy hoặc qua kênh đã
+        thống nhất rồi xác minh.
+      </p>
+    </Card>
+  );
+}
+
+function TodoRow({
+  smeId,
+  task,
+  doc,
+  canMark,
+}: {
+  smeId: string;
+  task: TaskView;
+  doc?: DocumentStatus;
+  canMark: boolean;
+}) {
+  const [due, setDue] = useState('');
+  const [note, setNote] = useState('');
+  const refresh = useRefresh(smeId);
+  const mark = useMutation({ ...markDocumentMutation(), onSettled: (d) => refresh(d) });
+  const send = (status: 'da_co' | 'hen_nop') =>
+    mark.mutate(
+      {
+        path: { sme_id: smeId, code: task.item ?? '' },
+        body: { status, due: status === 'hen_nop' ? due : null, note },
+      },
+      {
+        onSuccess: () => {
+          setDue('');
+          setNote('');
+        },
+      },
+    );
+  // The RM's latest word on this document, such as why it was found wanting.
+  const rmNote = [...(doc?.history ?? [])].reverse().find((h) => h.role === 'rm' && h.note)?.note;
+  const open = canMark && task.kind === 'nop_giay_to' && (task.status === 'can_lam' || task.status === 'da_hen');
+  return (
+    <li className="space-y-2 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1 text-label text-ink">
+          {task.item_name ?? TASK_LABELS[task.kind] ?? task.kind}
+        </span>
+        <Badge tone={STATUS_TONES[task.status] ?? 'neutral'} dot>
+          {TASK_STATUS_LABELS[task.status] ?? task.status}
+          {task.due && ` · ${formatDate(task.due)}`}
+        </Badge>
+      </div>
+      {rmNote && <p className="text-caption text-ink-muted">RM: {rmNote}</p>}
+      {open && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            size="sm"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Ghi chú cho RM"
+            className="min-w-0 flex-1"
+          />
+          <Button size="sm" variant="outline" disabled={mark.isPending} onClick={() => send('da_co')}>
+            Đã có
+          </Button>
+          {/* The field fills its box, so the box sets its width. */}
+          <span className="w-40 shrink-0">
+            <Input
+              size="sm"
+              type="date"
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+              aria-label="Ngày hẹn nộp"
+            />
+          </span>
+          <Button size="sm" variant="ghost" disabled={mark.isPending || !due} onClick={() => send('hen_nop')}>
+            Hẹn nộp
+          </Button>
+        </div>
+      )}
+      {mark.isError && <p className="text-caption text-rose-ink">{errorText(mark.error)}</p>}
+      {doc && doc.history.length > 0 && (
+        <details className="text-caption text-ink-muted">
+          <summary className="cursor-pointer select-none hover:text-ink">Lịch sử gửi ({doc.history.length})</summary>
+          <ol className="mt-1.5 space-y-1">
+            {doc.history.map((h) => (
+              <li key={h.seq}>
+                {formatDateTime(h.at)} ·{' '}
+                {h.role === 'rm'
+                  ? h.result === 'dat'
+                    ? 'RM xác minh đạt'
+                    : h.result === 'khong_dat'
+                      ? 'RM xác minh chưa đạt'
+                      : 'RM yêu cầu bổ sung'
+                  : h.status === 'hen_nop'
+                    ? `Hẹn nộp ${h.due ? formatDate(h.due) : ''}`
+                    : 'Báo đã có'}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </li>
+  );
+}
+
+/** DQ-10: withdrawing stops the case; the customer no longer sees the advice and the log stays. */
+function Withdraw({ smeId }: { smeId: string }) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  const refresh = useRefresh(smeId);
+  const withdraw = useMutation({ ...withdrawConsentMutation(), onSettled: (d) => refresh(d) });
+  return (
+    <div className="px-1 text-caption text-ink-muted">
+      {asking ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Thu hồi đồng ý sẽ dừng hồ sơ và ẩn khuyến nghị. Lý do (tùy chọn):</span>
+          <Input size="sm" value={reason} onChange={(e) => setReason(e.target.value)} className="min-w-0 flex-1" />
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={withdraw.isPending}
+            onClick={() => withdraw.mutate({ path: { sme_id: smeId }, body: { reason } })}
+          >
+            Xác nhận thu hồi
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+            Giữ đồng ý
+          </Button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAsking(true)}
+          className="underline decoration-dotted underline-offset-4 hover:text-ink"
+        >
+          Thu hồi đồng ý dùng dữ liệu
+        </button>
+      )}
+      {withdraw.isError && <p className="mt-2 text-rose-ink">{errorText(withdraw.error)}</p>}
+    </div>
   );
 }

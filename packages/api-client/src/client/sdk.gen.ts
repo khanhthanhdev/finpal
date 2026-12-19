@@ -4,8 +4,8 @@ import * as v from 'valibot';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, AskAssistantData, AskAssistantErrors, AskAssistantResponses, AskAssistantStreamData, AskAssistantStreamErrors, AskAssistantStreamResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetMeData, GetMeResponses, GetSignInOptionsData, GetSignInOptionsResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, ListRecentCasesData, ListRecentCasesResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RecordOpinionData, RecordOpinionErrors, RecordOpinionResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SendAdviceData, SendAdviceErrors, SendAdviceResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vAskAssistantBody, vAskAssistantPath, vAskAssistantResponse, vAskAssistantStreamBody, vAskAssistantStreamPath, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetMeResponse, vGetSignInOptionsResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vListRecentCasesResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRecordOpinionBody, vRecordOpinionPath, vRecordOpinionResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSendAdvicePath, vSendAdviceResponse, vSignInBody, vSignInResponse, vSignOutResponse } from './valibot.gen';
+import type { ApproveAdviceData, ApproveAdviceErrors, ApproveAdviceResponses, AskAssistantData, AskAssistantErrors, AskAssistantResponses, AskAssistantStreamData, AskAssistantStreamErrors, AskAssistantStreamResponses, CloseCaseData, CloseCaseErrors, CloseCaseResponses, GetAuditData, GetAuditErrors, GetAuditResponses, GetCaseData, GetCaseErrors, GetCaseResponses, GetEvidenceData, GetEvidenceErrors, GetEvidenceResponses, GetHandoffData, GetHandoffErrors, GetHandoffResponses, GetMeData, GetMeResponses, GetQueueData, GetQueueResponses, GetSignInOptionsData, GetSignInOptionsResponses, HandOffData, HandOffErrors, HandOffResponses, HealthData, HealthResponses, ListCasesData, ListCasesErrors, ListCasesResponses, ListDemoUsersData, ListDemoUsersResponses, ListRecentCasesData, ListRecentCasesResponses, MarkDocumentData, MarkDocumentErrors, MarkDocumentResponses, RecordConsentData, RecordConsentErrors, RecordConsentResponses, RecordEtaData, RecordEtaErrors, RecordEtaResponses, RecordOpinionData, RecordOpinionErrors, RecordOpinionResponses, RecordVerificationData, RecordVerificationErrors, RecordVerificationResponses, ReopenCaseData, ReopenCaseErrors, ReopenCaseResponses, RequestCodeData, RequestCodeErrors, RequestCodeResponses, RequestDocumentsData, RequestDocumentsErrors, RequestDocumentsResponses, RequestDraftData, RequestDraftErrors, RequestDraftResponses, ReturnDraftData, ReturnDraftErrors, ReturnDraftResponses, SendAdviceData, SendAdviceErrors, SendAdviceResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, VerifyCodeData, VerifyCodeErrors, VerifyCodeResponses, WithdrawConsentData, WithdrawConsentErrors, WithdrawConsentResponses } from './types.gen';
+import { vApproveAdviceBody, vApproveAdvicePath, vApproveAdviceResponse, vAskAssistantBody, vAskAssistantPath, vAskAssistantResponse, vAskAssistantStreamBody, vAskAssistantStreamPath, vCloseCaseBody, vCloseCasePath, vCloseCaseResponse, vGetAuditPath, vGetAuditResponse, vGetCasePath, vGetCaseResponse, vGetEvidencePath, vGetEvidenceResponse, vGetHandoffPath, vGetHandoffResponse, vGetMeResponse, vGetQueueResponse, vGetSignInOptionsResponse, vHandOffPath, vHandOffResponse, vHealthResponse, vListCasesQuery, vListCasesResponse, vListDemoUsersResponse, vListRecentCasesResponse, vMarkDocumentBody, vMarkDocumentPath, vMarkDocumentResponse, vRecordConsentBody, vRecordConsentPath, vRecordConsentResponse, vRecordEtaBody, vRecordEtaPath, vRecordEtaResponse, vRecordOpinionBody, vRecordOpinionPath, vRecordOpinionResponse, vRecordVerificationBody, vRecordVerificationPath, vRecordVerificationResponse, vReopenCaseBody, vReopenCasePath, vReopenCaseResponse, vRequestCodeBody, vRequestCodeResponse, vRequestDocumentsBody, vRequestDocumentsPath, vRequestDocumentsResponse, vRequestDraftPath, vRequestDraftResponse, vReturnDraftBody, vReturnDraftPath, vReturnDraftResponse, vSendAdvicePath, vSendAdviceResponse, vSignInBody, vSignInResponse, vSignOutResponse, vVerifyCodeBody, vVerifyCodeResponse, vWithdrawConsentBody, vWithdrawConsentPath, vWithdrawConsentResponse } from './valibot.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
   /**
@@ -96,6 +96,47 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
 });
 
 /**
+ * Request Code
+ *
+ * Starts a sign-up or sign-in: finds the case by tax code and issues a one-time code. A tax code
+ * with no case gets no account; the customer contacts an RM, who opens cases.
+ */
+export const requestCode = <ThrowOnError extends boolean = false>(options: Options<RequestCodeData, ThrowOnError>): RequestResult<RequestCodeResponses, RequestCodeErrors, ThrowOnError> => (options.client ?? client).post<RequestCodeResponses, RequestCodeErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vRequestCodeBody,
+    path: v.optional(v.never()),
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vRequestCodeResponse, data),
+  url: '/api/accounts/code',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Verify Code
+ *
+ * Checks the one-time code. The first success makes the customer's account; each success signs them in.
+ */
+export const verifyCode = <ThrowOnError extends boolean = false>(options: Options<VerifyCodeData, ThrowOnError>): RequestResult<VerifyCodeResponses, VerifyCodeErrors, ThrowOnError> => (options.client ?? client).post<VerifyCodeResponses, VerifyCodeErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vVerifyCodeBody,
+    path: v.optional(v.never()),
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vVerifyCodeResponse, data),
+  url: '/api/accounts/verify',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
  * List Cases
  */
 export const listCases = <ThrowOnError extends boolean = false>(options?: Options<ListCasesData, ThrowOnError>): RequestResult<ListCasesResponses, ListCasesErrors, ThrowOnError> => (options?.client ?? client).get<ListCasesResponses, ListCasesErrors, ThrowOnError>({
@@ -128,6 +169,23 @@ export const listRecentCases = <ThrowOnError extends boolean = false>(options?: 
 });
 
 /**
+ * Get Queue
+ *
+ * The tasks every logged case has for the signed-in staff member, the nearest H01 processing
+ * deadline first; a case without one, which needs no money, goes last.
+ */
+export const getQueue = <ThrowOnError extends boolean = false>(options?: Options<GetQueueData, ThrowOnError>): RequestResult<GetQueueResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetQueueResponses, unknown, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: v.optional(v.never()),
+    path: v.optional(v.never()),
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vGetQueueResponse, data),
+  url: '/api/cases/queue',
+  ...options
+});
+
+/**
  * Get Case
  */
 export const getCase = <ThrowOnError extends boolean = false>(options: Options<GetCaseData, ThrowOnError>): RequestResult<GetCaseResponses, GetCaseErrors, ThrowOnError> => (options.client ?? client).get<GetCaseResponses, GetCaseErrors, ThrowOnError>({
@@ -144,7 +202,8 @@ export const getCase = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Record Consent
  *
- * The RM records CIC and data consent; the system then runs the rule engine on the case.
+ * A customer with an account consents on their own; the RM records consent the customer gave on
+ * paper or by phone, naming the channel. The system then runs the rule engine on the case.
  */
 export const recordConsent = <ThrowOnError extends boolean = false>(options: Options<RecordConsentData, ThrowOnError>): RequestResult<RecordConsentResponses, RecordConsentErrors, ThrowOnError> => (options.client ?? client).post<RecordConsentResponses, RecordConsentErrors, ThrowOnError>({
   requestValidator: async (data) => await v.parseAsync(v.object({
@@ -159,6 +218,142 @@ export const recordConsent = <ThrowOnError extends boolean = false>(options: Opt
     'Content-Type': 'application/json',
     ...options.headers
   }
+});
+
+/**
+ * Withdraw Consent
+ *
+ * The customer withdraws consent. The case stops and the customer stops seeing the advice; the log
+ * stays. Only new consent runs the engine again.
+ */
+export const withdrawConsent = <ThrowOnError extends boolean = false>(options: Options<WithdrawConsentData, ThrowOnError>): RequestResult<WithdrawConsentResponses, WithdrawConsentErrors, ThrowOnError> => (options.client ?? client).post<WithdrawConsentResponses, WithdrawConsentErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vWithdrawConsentBody,
+    path: vWithdrawConsentPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vWithdrawConsentResponse, data),
+  url: '/api/cases/{sme_id}/withdraw-consent',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Mark Document
+ *
+ * The customer says a document is ready for the RM, or when it will come. Nothing is uploaded (DQ-04).
+ */
+export const markDocument = <ThrowOnError extends boolean = false>(options: Options<MarkDocumentData, ThrowOnError>): RequestResult<MarkDocumentResponses, MarkDocumentErrors, ThrowOnError> => (options.client ?? client).post<MarkDocumentResponses, MarkDocumentErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vMarkDocumentBody,
+    path: vMarkDocumentPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vMarkDocumentResponse, data),
+  url: '/api/cases/{sme_id}/documents/{code}',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Request Documents
+ *
+ * The RM asks the customer for documents.
+ */
+export const requestDocuments = <ThrowOnError extends boolean = false>(options: Options<RequestDocumentsData, ThrowOnError>): RequestResult<RequestDocumentsResponses, RequestDocumentsErrors, ThrowOnError> => (options.client ?? client).post<RequestDocumentsResponses, RequestDocumentsErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vRequestDocumentsBody,
+    path: vRequestDocumentsPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vRequestDocumentsResponse, data),
+  url: '/api/cases/{sme_id}/document-requests',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Record Verification
+ *
+ * The RM records what it verified: a document, or the repayment source (nguon_tra_no). The engine
+ * reruns H02, the handoff conditions, on it.
+ */
+export const recordVerification = <ThrowOnError extends boolean = false>(options: Options<RecordVerificationData, ThrowOnError>): RequestResult<RecordVerificationResponses, RecordVerificationErrors, ThrowOnError> => (options.client ?? client).post<RecordVerificationResponses, RecordVerificationErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vRecordVerificationBody,
+    path: vRecordVerificationPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vRecordVerificationResponse, data),
+  url: '/api/cases/{sme_id}/verifications',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Record Eta
+ *
+ * The RM records the response ETA the credit contact gave, or that none is known yet and why, and the
+ * next update. The engine reruns H01 on it against the payment deadline.
+ */
+export const recordEta = <ThrowOnError extends boolean = false>(options: Options<RecordEtaData, ThrowOnError>): RequestResult<RecordEtaResponses, RecordEtaErrors, ThrowOnError> => (options.client ?? client).post<RecordEtaResponses, RecordEtaErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: vRecordEtaBody,
+    path: vRecordEtaPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vRecordEtaResponse, data),
+  url: '/api/cases/{sme_id}/eta',
+  ...options,
+  headers: {
+    'Content-Type': 'application/json',
+    ...options.headers
+  }
+});
+
+/**
+ * Get Handoff
+ *
+ * The package of the latest handoff, read back from the evidence it stood on.
+ */
+export const getHandoff = <ThrowOnError extends boolean = false>(options: Options<GetHandoffData, ThrowOnError>): RequestResult<GetHandoffResponses, GetHandoffErrors, ThrowOnError> => (options.client ?? client).get<GetHandoffResponses, GetHandoffErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: v.optional(v.never()),
+    path: vGetHandoffPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vGetHandoffResponse, data),
+  url: '/api/cases/{sme_id}/handoff',
+  ...options
+});
+
+/**
+ * Hand Off
+ *
+ * The RM hands the case to appraisal once every H02 condition holds and the customer has the advice.
+ * Appraisal itself is outside the product: this logs the handoff and returns its package.
+ */
+export const handOff = <ThrowOnError extends boolean = false>(options: Options<HandOffData, ThrowOnError>): RequestResult<HandOffResponses, HandOffErrors, ThrowOnError> => (options.client ?? client).post<HandOffResponses, HandOffErrors, ThrowOnError>({
+  requestValidator: async (data) => await v.parseAsync(v.object({
+    body: v.optional(v.never()),
+    path: vHandOffPath,
+    query: v.optional(v.never())
+  }), data),
+  responseValidator: async (data) => await v.parseAsync(vHandOffResponse, data),
+  url: '/api/cases/{sme_id}/handoff',
+  ...options
 });
 
 /**

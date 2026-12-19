@@ -94,15 +94,12 @@
   }
 
   /* Tabs as Clay's use-case switcher: plain labels, the selected one an oat tile. */
+  /* Tabs wrap to a second row rather than scroll, so no tab hides off the edge of a narrow column. */
   .tabs-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .tabs-bar::-webkit-scrollbar {
-    display: none;
   }
   .tab-item {
     display: inline-flex;

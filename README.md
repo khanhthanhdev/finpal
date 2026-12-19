@@ -16,12 +16,13 @@ Một rule engine tính mọi con số và mọi kết luận: tiền thiếu ba
 
 ### Luồng sử dụng
 
-1. **Đồng ý**: RM ghi nhận khách đồng ý cho tra CIC và dùng dữ liệu. Chưa có đồng ý thì engine và agent không chạy.
-2. **Engine**: tính dòng tiền (C), điều kiện sản phẩm theo Phụ lục A (E), chi phí (P), hành động không cần vay (N), quyết định (D), rồi phương án VPBank thay thế cho hồ sơ thị trường (V).
+1. **Đồng ý**: khách tự đồng ý cho tra CIC và dùng dữ liệu trên tài khoản của mình, hoặc RM ghi nhận đồng ý khách đưa trên giấy hay qua điện thoại, kèm kênh. Chưa có đồng ý thì engine và agent không chạy. Khách thu hồi đồng ý thì hồ sơ dừng, khách thôi thấy khuyến nghị, nhật ký giữ nguyên.
+2. **Engine**: tính dòng tiền (C), điều kiện sản phẩm theo Phụ lục A (E), chi phí (P), hành động không cần vay (N), quyết định (D), phương án VPBank thay thế cho hồ sơ thị trường (V), rồi hạn xử lý và điều kiện bàn giao thẩm định (H).
 3. **Soạn nháp**: agent viết lời khuyên từ kết quả engine, con số dạng placeholder.
 4. **Kiểm tra**: luật O chạy trên bản nháp. Không qua thì agent soạn lại.
 5. **RM xem xét**: RM xem bản nháp cạnh bảng số liệu và bằng chứng của engine, rồi sửa, duyệt, trả lại (kèm nhận xét; agent soạn lại và nhận nhận xét đó, đã che, trong bản tóm tắt), hoặc đóng hồ sơ. Bản RM sửa cũng phải qua đủ luật O. RM mở lại được hồ sơ đã duyệt hoặc đã đóng; lý do mở lại cũng đến lượt soạn lại.
 6. **Khách hàng**: chỉ thấy hồ sơ của mình, chỉ sau khi RM duyệt nội dung rồi bấm gửi (hai bước riêng; mỗi lần gửi có một số phiên bản), với con số đã điền từ sổ bằng chứng và lời nhắc rằng đây là tư vấn, không phải quyết định cấp tín dụng.
+7. **Giấy tờ và bàn giao**: khách đánh dấu từng giấy tờ là "đã có" hoặc "hẹn nộp" kèm ngày (không tải tệp). RM yêu cầu bổ sung, ghi kết quả xác minh và ETA phản hồi của đầu mối tín dụng; mỗi dữ kiện chạy lại đúng luật H đọc nó (H01 so ETA với hạn chi, H02 kiểm ba điều kiện bàn giao) trong sổ bằng chứng riêng. Đủ ba điều kiện thì RM xuất gói bàn giao cho thẩm định. Hàng đợi của RM xếp các việc theo hạn xử lý của H01.
 
 Ai được làm gì ở trạng thái nào nằm trong bảng `TRANSITIONS` của `packages/engine/engine/workflow.py`. Mọi sự kiện, kể cả sự kiện bị từ chối, được ghi vào nhật ký kiểm toán chỉ-thêm.
 
@@ -54,7 +55,9 @@ RM hỏi được "nếu nhà cung cấp gia hạn 60 ngày thì sao?" hay "nế
 
 Không có mật khẩu và không có danh tính thật. Người dùng chọn một người dùng demo trong `apps/api/api/users.py`: một RM, một chuyên viên thẩm định, và bốn khách hàng ứng với bốn hồ sơ demo (SME0009, SME1091, SME0007, SME0071). Server ghi vai vào session cookie có ký; mọi route đọc vai từ session, client không tự khai vai.
 
-Bản demo công khai có thể đặt `DEMO_ACCESS_CODE`: khi đó phải nhập mã truy cập chung trước khi chọn người dùng.
+Khách của hồ sơ khác tạo tài khoản ở màn đăng nhập bằng mã số thuế và mã xác minh một lần (`apps/api/api/accounts.py`). Mã số thuế chỉ dùng để tìm hồ sơ, không được lưu. Sandbox không gửi SMS hay email, nên mã xác minh hiện ngay trên màn hình.
+
+Bản demo công khai có thể đặt `DEMO_ACCESS_CODE`: khi đó phải nhập mã truy cập chung trước khi chọn người dùng hoặc tạo tài khoản khách.
 
 ## Chạy MVP
 
@@ -166,7 +169,7 @@ Tám luật O01–O08:
 
 ### Bốn hồ sơ demo
 
-`test_demo_cases_match_expected_results` ghim luật D, số dư thấp nhất, tuần thấp nhất và nhu cầu vốn của cả bốn. Số dưới đây lấy từ engine với `RULE_SET_VERSION` 0.4.1. "Nhu cầu" là số tiền cần bơm để số dư không xuống dưới mức an toàn trong 26 tuần, làm tròn lên triệu đồng; số dư âm theo định nghĩa Phụ lục A được báo riêng.
+`test_demo_cases_match_expected_results` ghim luật D, số dư thấp nhất, tuần thấp nhất và nhu cầu vốn của cả bốn. Số dưới đây lấy từ engine với `RULE_SET_VERSION` 0.5.0 (bản 0.5.0 chỉ thêm nhóm H, không đổi số nào ở đây). "Nhu cầu" là số tiền cần bơm để số dư không xuống dưới mức an toàn trong 26 tuần, làm tròn lên triệu đồng; số dư âm theo định nghĩa Phụ lục A được báo riêng.
 
 #### SME0009 — thiếu vốn, nhiều phương án (thị trường)
 
@@ -203,7 +206,7 @@ Tám luật O01–O08:
 
 ## Giả định và giới hạn
 
-- **Tham số phương pháp là của đội**, không phải điều kiện bắt buộc: mức an toàn, ngưỡng phủ 70%/45%, khối 4 tuần, hệ số chi đột biến, vị trí lãi suất theo nhóm CIC, mức vay tối thiểu, số ngày nhà cung cấp lùi hạn. Tất cả nằm trong `packages/engine/engine/params.py` kèm lý do. Phiên bản hiện tại là `RULE_SET_VERSION = "0.4.1"`. Đổi tham số thì phải tăng phiên bản, và hồ sơ ghi bằng phiên bản cũ sẽ từ chối chạy lại; khi đó xóa `var/app.sqlite` (hoặc file tại `H4B_APP_DB`).
+- **Tham số phương pháp là của đội**, không phải điều kiện bắt buộc: mức an toàn, ngưỡng phủ 70%/45%, khối 4 tuần, hệ số chi đột biến, vị trí lãi suất theo nhóm CIC, mức vay tối thiểu, số ngày nhà cung cấp lùi hạn. Tất cả nằm trong `packages/engine/engine/params.py` kèm lý do. Phiên bản hiện tại là `RULE_SET_VERSION = "0.5.0"`. Đổi tham số thì phải tăng phiên bản, và hồ sơ ghi bằng phiên bản cũ sẽ từ chối chạy lại; khi đó xóa `var/app.sqlite` (hoặc file tại `H4B_APP_DB`).
 - **Bảng giấy tờ theo sản phẩm (P09) là giả định của đội**, đang chờ xác nhận. Gói dữ liệu chỉ có giấy tờ chung của hồ sơ; giấy tờ riêng theo nguồn tài trợ được suy từ hồ sơ tín dụng theo Thông tư 39/2016/TT-NHNN.
 - **Lãi suất là minh họa**, trừ số được ghi là công khai trong `financing_products.co_so_lai_suat`. Đây không phải biểu phí.
 - **Dự báo**: engine dùng bảng dự báo 26 tuần có sẵn trong bộ dữ liệu, không tự dự báo.

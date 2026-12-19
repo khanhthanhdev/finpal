@@ -96,11 +96,38 @@ export const vClosure = v.object({
 });
 
 /**
+ * CodeCheck
+ */
+export const vCodeCheck = v.object({
+  challenge_id: v.string(),
+  code: v.pipe(v.string(), v.minLength(1), v.maxLength(12))
+});
+
+/**
+ * CodeRequest
+ */
+export const vCodeRequest = v.object({
+  tax_code: v.pipe(v.string(), v.minLength(1), v.maxLength(32)),
+  access_code: v.nullish(v.string())
+});
+
+/**
+ * CodeSent
+ */
+export const vCodeSent = v.object({
+  challenge_id: v.string(),
+  expires_at: v.string(),
+  demo_code: v.string()
+});
+
+/**
  * Consent
  */
 export const vConsent = v.object({
   cic: v.boolean(),
-  customer_data: v.boolean()
+  customer_data: v.boolean(),
+  tax_invoice: v.optional(v.boolean(), false),
+  channel: v.nullish(v.string())
 });
 
 /**
@@ -109,12 +136,13 @@ export const vConsent = v.object({
  * What the customer reads once the RM has sent the approved advice: rendered text, no placeholders.
  */
 export const vCustomerAdvice = v.object({
+  version: v.pipe(v.number(), v.integer()),
   outcome: v.string(),
   product_id: v.nullable(v.string()),
   advice: v.nullable(v.string()),
   missing_documents: v.array(v.string()),
   notice: v.string(),
-  version: v.pipe(v.number(), v.integer())
+  next_update: v.nullable(v.string())
 });
 
 /**
@@ -142,12 +170,88 @@ export const vDemoUser = v.object({
 });
 
 /**
+ * DocumentEvent
+ *
+ * One thing done about a document, as the log holds it: a customer's mark, an RM request or check.
+ */
+export const vDocumentEvent = v.object({
+  seq: v.pipe(v.number(), v.integer()),
+  event: v.string(),
+  role: v.string(),
+  at: v.string(),
+  status: v.nullable(v.string()),
+  result: v.nullable(v.string()),
+  due: v.nullable(v.string()),
+  note: v.string()
+});
+
+/**
+ * DocumentMark
+ */
+export const vDocumentMark = v.object({
+  status: v.string(),
+  due: v.nullish(v.string()),
+  note: v.optional(v.pipe(v.string(), v.maxLength(1000)), '')
+});
+
+/**
+ * DocumentRequest
+ */
+export const vDocumentRequest = v.object({
+  codes: v.pipe(v.array(v.string()), v.minLength(1), v.maxLength(30)),
+  note: v.optional(v.pipe(v.string(), v.maxLength(1000)), '')
+});
+
+/**
+ * DocumentStatus
+ *
+ * A document on the case's checklist: the chosen offer's (P09), then the rest of the credit file.
+ */
+export const vDocumentStatus = v.object({
+  code: v.string(),
+  name: v.string(),
+  available: v.nullable(v.boolean()),
+  status: v.string(),
+  due: v.nullable(v.string()),
+  history: v.array(vDocumentEvent)
+});
+
+/**
  * DocumentView
  */
 export const vDocumentView = v.object({
   code: v.string(),
   name: v.string(),
   available: v.boolean()
+});
+
+/**
+ * EtaRecord
+ */
+export const vEtaRecord = v.object({
+  response_eta: v.nullish(v.string()),
+  next_update: v.nullish(v.string()),
+  note: v.optional(v.pipe(v.string(), v.maxLength(1000)), '')
+});
+
+/**
+ * EtaView
+ *
+ * H01, its latest run: the response ETA against the latest response that still pays on time.
+ */
+export const vEtaView = v.object({
+  evidence_id: v.string(),
+  deadline: v.nullable(v.string()),
+  latest_response: v.nullable(v.string()),
+  processing_deadline: v.nullable(v.string()),
+  response_eta: v.nullable(v.string()),
+  funds_eta: v.nullable(v.string()),
+  funds_after_response: v.nullable(v.string()),
+  bridge_days: v.nullable(v.pipe(v.number(), v.integer())),
+  disburse_days: v.nullable(v.pipe(v.number(), v.integer())),
+  next_update: v.nullable(v.string()),
+  timing: v.string(),
+  note: v.nullable(v.string())
 });
 
 /**
@@ -166,6 +270,26 @@ export const vEvidenceView = v.object({
 });
 
 /**
+ * HandoffView
+ *
+ * H02, its latest run: the three conditions for handing the case to appraisal, and the handoff.
+ */
+export const vHandoffView = v.object({
+  evidence_id: v.string(),
+  level: v.pipe(v.number(), v.integer()),
+  ready: v.boolean(),
+  product: v.boolean(),
+  repayment_source: v.boolean(),
+  documents: v.boolean(),
+  repayment_source_documented: v.boolean(),
+  repayment_source_verification: v.nullable(v.string()),
+  missing_documents: v.array(v.string()),
+  handed_off_at: v.nullable(v.string()),
+  handed_off_by: v.nullable(v.string()),
+  handed_off_current: v.boolean()
+});
+
+/**
  * Health
  */
 export const vHealth = v.object({
@@ -173,6 +297,20 @@ export const vHealth = v.object({
   rule_set_version: v.string(),
   llm: v.string(),
   prompt_version: v.string()
+});
+
+/**
+ * LifecycleStep
+ *
+ * An accepted event that moved the case to another state.
+ */
+export const vLifecycleStep = v.object({
+  seq: v.pipe(v.number(), v.integer()),
+  event: v.string(),
+  state: v.string(),
+  actor: v.string(),
+  role: v.string(),
+  at: v.string()
 });
 
 /**
@@ -247,12 +385,44 @@ export const vProductView = v.object({
 });
 
 /**
+ * Progress
+ */
+export const vProgress = v.object({
+  done: v.pipe(v.number(), v.integer()),
+  total: v.pipe(v.number(), v.integer())
+});
+
+/**
  * Question
  */
 export const vQuestion = v.object({
   question: v.pipe(v.string(), v.minLength(1), v.maxLength(2000), v.regex(/\S/)),
   thread: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(1))),
   context: v.optional(v.pipe(v.array(vPassage), v.maxLength(5)))
+});
+
+/**
+ * QueueItem
+ */
+export const vQueueItem = v.object({
+  sme_id: v.string(),
+  ten_doanh_nghiep: v.string(),
+  state: v.string(),
+  kind: v.string(),
+  item: v.nullable(v.string()),
+  processing_deadline: v.nullable(v.string()),
+  evidence_id: v.nullable(v.string())
+});
+
+/**
+ * Queue
+ *
+ * The signed-in staff member's tasks over every logged case, the nearest deadline first.
+ */
+export const vQueue = v.object({
+  counts: v.record(v.string(), v.pipe(v.number(), v.integer())),
+  items: v.array(vQueueItem),
+  unreadable: v.array(v.string())
 });
 
 /**
@@ -317,6 +487,23 @@ export const vOfferView = v.object({
 });
 
 /**
+ * RereviewView
+ *
+ * A rerun of H01 or H02 on a fact the RM recorded, with its conclusion before and after (BR-38).
+ */
+export const vRereviewView = v.object({
+  seq: v.pipe(v.number(), v.integer()),
+  rule_id: v.string(),
+  evidence_id: v.string(),
+  previous_evidence_id: v.string(),
+  conclusion: v.string(),
+  before: v.unknown(),
+  after: v.unknown(),
+  by: v.string(),
+  at: v.string()
+});
+
+/**
  * Return
  */
 export const vReturn = v.object({
@@ -352,6 +539,26 @@ export const vDraftView = v.object({
   model: v.record(v.string(), v.unknown()),
   from_template: v.boolean(),
   edited_by_rm: v.boolean()
+});
+
+/**
+ * HandoffPackage
+ *
+ * What the RM hands to appraisal (DR-05): the evidence it stood on, read back from the engine.
+ */
+export const vHandoffPackage = v.object({
+  case_id: v.string(),
+  rule_set_version: v.string(),
+  handed_off_by: v.string(),
+  handed_off_at: v.string(),
+  level: v.pipe(v.number(), v.integer()),
+  outcome: v.string(),
+  product_id: v.nullable(v.string()),
+  need: vSegment,
+  eta: vEtaView,
+  handoff: vHandoffView,
+  documents: v.array(vDocumentStatus),
+  evidence_ids: v.array(v.string())
 });
 
 /**
@@ -425,6 +632,27 @@ export const vSignInOptions = v.object({
 });
 
 /**
+ * SignedUp
+ */
+export const vSignedUp = v.object({
+  user: vDemoUser,
+  created: v.boolean()
+});
+
+/**
+ * TaskView
+ *
+ * What the case waits on from the signed-in user's role (engine.workflow.AdvisoryCase.tasks).
+ */
+export const vTaskView = v.object({
+  kind: v.string(),
+  item: v.nullable(v.string()),
+  item_name: v.nullable(v.string()),
+  status: v.string(),
+  due: v.nullable(v.string())
+});
+
+/**
  * ValidationError
  */
 export const vValidationError = v.object({
@@ -440,6 +668,15 @@ export const vValidationError = v.object({
  */
 export const vHttpValidationError = v.object({
   detail: v.optional(v.array(vValidationError))
+});
+
+/**
+ * Verification
+ */
+export const vVerification = v.object({
+  item: v.string(),
+  result: v.string(),
+  note: v.optional(v.pipe(v.string(), v.maxLength(1000)), '')
 });
 
 /**
@@ -519,7 +756,22 @@ export const vCaseDetail = v.object({
   tables_only: v.boolean(),
   customer_advice: v.nullable(vCustomerAdvice),
   conversation: v.array(vAnswerView),
-  opinions: v.array(vOpinionView)
+  opinions: v.array(vOpinionView),
+  level: v.pipe(v.number(), v.integer()),
+  tasks: v.array(vTaskView),
+  progress: vProgress,
+  documents: v.array(vDocumentStatus),
+  eta: v.nullable(vEtaView),
+  handoff: v.nullable(vHandoffView),
+  lifecycle: v.array(vLifecycleStep),
+  rereviews: v.array(vRereviewView)
+});
+
+/**
+ * Withdrawal
+ */
+export const vWithdrawal = v.object({
+  reason: v.optional(v.pipe(v.string(), v.maxLength(1000)), '')
 });
 
 /**
@@ -551,6 +803,20 @@ export const vSignInResponse = vDemoUser;
  */
 export const vGetMeResponse = vDemoUser;
 
+export const vRequestCodeBody = vCodeRequest;
+
+/**
+ * Successful Response
+ */
+export const vRequestCodeResponse = vCodeSent;
+
+export const vVerifyCodeBody = vCodeCheck;
+
+/**
+ * Successful Response
+ */
+export const vVerifyCodeResponse = vSignedUp;
+
 export const vListCasesQuery = v.object({
   q: v.optional(v.string(), ''),
   limit: v.optional(v.pipe(v.number(), v.integer()), 50)
@@ -569,6 +835,11 @@ export const vListCasesResponse = v.array(vCaseSummary);
  * Successful Response
  */
 export const vListRecentCasesResponse = v.array(vRecentCase);
+
+/**
+ * Successful Response
+ */
+export const vGetQueueResponse = vQueue;
 
 export const vGetCasePath = v.object({
   sme_id: v.string()
@@ -589,6 +860,80 @@ export const vRecordConsentPath = v.object({
  * Successful Response
  */
 export const vRecordConsentResponse = vCaseDetail;
+
+export const vWithdrawConsentBody = vWithdrawal;
+
+export const vWithdrawConsentPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vWithdrawConsentResponse = vCaseDetail;
+
+export const vMarkDocumentBody = vDocumentMark;
+
+export const vMarkDocumentPath = v.object({
+  sme_id: v.string(),
+  code: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vMarkDocumentResponse = vCaseDetail;
+
+export const vRequestDocumentsBody = vDocumentRequest;
+
+export const vRequestDocumentsPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vRequestDocumentsResponse = vCaseDetail;
+
+export const vRecordVerificationBody = vVerification;
+
+export const vRecordVerificationPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vRecordVerificationResponse = vCaseDetail;
+
+export const vRecordEtaBody = vEtaRecord;
+
+export const vRecordEtaPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vRecordEtaResponse = vCaseDetail;
+
+export const vGetHandoffPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vGetHandoffResponse = vHandoffPackage;
+
+export const vHandOffPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vHandOffResponse = vHandoffPackage;
 
 export const vRequestDraftPath = v.object({
   sme_id: v.string()

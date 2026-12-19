@@ -85,6 +85,13 @@ class DataStore:
             "FROM working_capital_cases ORDER BY sme_id"
         )
 
+    def sme_id_for_tax_code(self, tax_code: str) -> str | None:
+        """The case a customer signs up to: the one row with this tax code, or None."""
+        row = self._con.execute(
+            "SELECT sme_id FROM working_capital_cases WHERE ma_so_thue_gia_lap = ?", (tax_code.strip(),)
+        ).fetchone()
+        return row[0] if row else None
+
     def products(self) -> list[dict]:
         return [dict(r) for r in self._con.execute("SELECT * FROM financing_products ORDER BY rowid")]
 

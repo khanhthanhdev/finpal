@@ -18,6 +18,7 @@ from typing import Annotated, Any, Literal
 from engine import CaseResult, DataStore, evaluate_case
 from engine.data import num
 from engine.evidence import Ledger
+from engine.handoff import REPAYMENT_SOURCE
 from engine.output_check import PLACEHOLDER, Draft, render
 from engine.scenarios import Scenario
 from engine.workflow import COMPUTED, SENT, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase, Rejected
@@ -233,12 +234,114 @@ class EvaluationView(BaseModel):
 class CustomerAdvice(BaseModel):
     """What the customer reads once the RM has sent the approved advice: rendered text, no placeholders."""
 
+    version: int  # which sending of advice on this case this is, 1 for the first
     outcome: str
     product_id: str | None
     advice: str | None  # None: the RM approved the engine's tables, with no draft text
     missing_documents: list[str]
     notice: str
-    version: int  # which sending of advice on this case this is, 1 for the first
+    # When the bank next updates the customer (H01): the RM's date, else the response ETA. None: not known yet.
+    next_update: str | None
+
+
+class DocumentEvent(BaseModel):
+    """One thing done about a document, as the log holds it: a customer's mark, an RM request or check."""
+
+    seq: int
+    event: str  # mark_document, request_documents or record_verification
+    role: str
+    at: str
+    status: str | None  # mark_document: da_co or hen_nop
+    result: str | None  # record_verification: dat or khong_dat
+    due: str | None  # the date a promised document will come
+    note: str  # masked before it was logged
+
+
+class DocumentStatus(BaseModel):
+    """A document on the case's checklist: the chosen offer's (P09), then the rest of the credit file."""
+
+    code: str
+    name: str
+    available: bool | None  # in the credit file of the data package; None: the data cannot tell
+    status: str  # co_san, thieu, chua_kiem, hen_nop, cho_xac_minh, can_bo_sung or da_xac_minh
+    due: str | None
+    history: list[DocumentEvent]  # every submission and check, oldest first; nothing is overwritten
+
+
+class TaskView(BaseModel):
+    """What the case waits on from the signed-in user's role (engine.workflow.AdvisoryCase.tasks)."""
+
+    kind: str
+    item: str | None  # the document code, for document tasks
+    item_name: str | None
+    status: str  # can_lam, da_hen, cho or xong
+    due: str | None
+
+
+class Progress(BaseModel):
+    done: int
+    total: int
+
+
+class EtaView(BaseModel):
+    """H01, its latest run: the response ETA against the latest response that still pays on time."""
+
+    evidence_id: str
+    deadline: str | None  # the critical payment, as P05 counts it
+    latest_response: str | None
+    processing_deadline: str | None  # what the RM queue sorts on
+    response_eta: str | None  # None: not known yet
+    funds_eta: str | None  # P02's disbursement date
+    funds_after_response: str | None
+    # H01's inputs: latest_response is the deadline plus the days the customer bridges alone, less the
+    # product's days to disburse. None when no offer was chosen.
+    bridge_days: int | None
+    disburse_days: int | None
+    next_update: str | None
+    timing: str  # khong_ap_dung, tre_han, chua_xac_dinh, xac_minh_truoc or du_phong_song_song
+    note: str | None  # why the ETA is not known, as the RM logged it
+
+
+class HandoffView(BaseModel):
+    """H02, its latest run: the three conditions for handing the case to appraisal, and the handoff."""
+
+    evidence_id: str
+    level: int  # 2 preliminary review, 3 ready for appraisal
+    ready: bool
+    product: bool
+    repayment_source: bool
+    documents: bool
+    repayment_source_documented: bool  # a dated receivable, order or harvest, not cash flow coming back
+    repayment_source_verification: str | None  # the RM's check: dat or khong_dat
+    missing_documents: list[str]
+    handed_off_at: str | None  # the latest handoff
+    handed_off_by: str | None
+    handed_off_current: bool  # that handoff stands on this H02 run
+
+
+class LifecycleStep(BaseModel):
+    """An accepted event that moved the case to another state."""
+
+    seq: int
+    event: str
+    state: str
+    actor: str
+    role: str
+    at: str
+
+
+class RereviewView(BaseModel):
+    """A rerun of H01 or H02 on a fact the RM recorded, with its conclusion before and after (BR-38)."""
+
+    seq: int
+    rule_id: str
+    evidence_id: str
+    previous_evidence_id: str
+    conclusion: str  # the output field compared: timing for H01, level for H02
+    before: Any
+    after: Any
+    by: str
+    at: str
 
 
 class ScenarioView(BaseModel):
@@ -305,6 +408,14 @@ class CaseDetail(BaseModel):
     customer_advice: CustomerAdvice | None  # sent cases only
     conversation: list[AnswerView]  # the RM's questions to the assistant; staff only
     opinions: list[OpinionView]  # the appraiser's opinions on the current draft, oldest first; staff only
+    level: int  # intake level: 1 until the engine has a result, then H02's
+    tasks: list[TaskView]  # what the case waits on from this user's role
+    progress: Progress  # of the customer's tasks
+    documents: list[DocumentStatus]  # empty until the engine has a result
+    eta: EtaView | None  # staff only
+    handoff: HandoffView | None  # staff only
+    lifecycle: list[LifecycleStep]  # staff only
+    rereviews: list[RereviewView]  # staff only
 
 
 class OpinionView(BaseModel):
@@ -326,6 +437,71 @@ class Opinion(BaseModel):
 class Consent(BaseModel):
     cic: bool
     customer_data: bool
+    tax_invoice: bool = False  # tax returns and e-invoices: recorded, blocks no data yet (DQ-10)
+    # How the customer gave consent to the RM, giay or dien_thoai; the RM must name it, a customer leaves it out.
+    channel: str | None = None
+
+
+class Withdrawal(BaseModel):
+    reason: str = Field("", max_length=1000)
+
+
+class DocumentMark(BaseModel):
+    status: str  # da_co or hen_nop
+    due: str | None = None  # ISO date, for hen_nop
+    note: str = Field("", max_length=1000)
+
+
+class DocumentRequest(BaseModel):
+    codes: list[str] = Field(min_length=1, max_length=30)
+    note: str = Field("", max_length=1000)
+
+
+class Verification(BaseModel):
+    item: str  # a document code, or nguon_tra_no for the repayment source
+    result: str  # dat or khong_dat
+    note: str = Field("", max_length=1000)
+
+
+class EtaRecord(BaseModel):
+    response_eta: str | None = None  # ISO date; None: the credit contact cannot give one yet
+    next_update: str | None = None
+    note: str = Field("", max_length=1000)
+
+
+class QueueItem(BaseModel):
+    sme_id: str
+    ten_doanh_nghiep: str
+    state: str
+    kind: str
+    item: str | None
+    processing_deadline: str | None  # H01; None when the case needs no money
+    evidence_id: str | None  # the H01 run the deadline comes from
+
+
+class Queue(BaseModel):
+    """The signed-in staff member's tasks over every logged case, the nearest deadline first."""
+
+    counts: dict[str, int]  # tasks by kind
+    items: list[QueueItem]
+    unreadable: list[str]  # cases logged under another rule set, which refuse to replay
+
+
+class HandoffPackage(BaseModel):
+    """What the RM hands to appraisal (DR-05): the evidence it stood on, read back from the engine."""
+
+    case_id: str
+    rule_set_version: str
+    handed_off_by: str
+    handed_off_at: str
+    level: int
+    outcome: str
+    product_id: str | None
+    need: Segment
+    eta: EtaView
+    handoff: HandoffView
+    documents: list[DocumentStatus]
+    evidence_ids: list[str]
 
 
 class Approval(BaseModel):
@@ -474,9 +650,99 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
         checks=[CheckView(rule_id=c.rule_id, passed=c.passed, detail=c.detail) for c in case.checks] if staff else [],
         tables_only=case.tables_only,
         customer_advice=_customer_advice(case) if case.state == SENT else None,
-        conversation=_conversation(case) if staff else [],
+        conversation=_conversation(case) if staff and case.result else [],
         opinions=_opinions(case) if staff else [],
+        level=case.level,
+        tasks=_tasks(case, user.role),
+        progress=Progress(**case.progress()),
+        documents=_documents(case) if case.result else [],
+        eta=_eta_view(case, *case.current("H01")) if staff and case.result else None,
+        handoff=_handoff_view(case, *case.current("H02")) if staff and case.result else None,
+        lifecycle=[
+            LifecycleStep(seq=e.seq, event=e.event, state=e.to_state, actor=e.actor, role=e.role, at=e.recorded_at)
+            for e in case.log
+            if e.accepted and e.to_state != e.from_state
+        ]
+        if staff
+        else [],
+        rereviews=[_rereview(case, r) for r in case.rereviews()] if staff and case.result else [],
     )
+
+
+def _documents(case: AdvisoryCase) -> list[DocumentStatus]:
+    return [
+        DocumentStatus(
+            code=d["code"],
+            name=d["name"],
+            available=d["available"],
+            status=d["status"],
+            due=d["due"],
+            history=[
+                DocumentEvent(
+                    seq=e.seq,
+                    event=e.event,
+                    role=e.role,
+                    at=e.recorded_at,
+                    status=e.detail.get("status"),
+                    result=e.detail.get("result"),
+                    due=e.detail.get("due"),
+                    note=e.detail["note"],
+                )
+                for e in d["history"]
+            ],
+        )
+        for d in case.documents()
+    ]
+
+
+def _tasks(case: AdvisoryCase, role: str) -> list[TaskView]:
+    names = {d["code"]: d["name"] for d in case.checklist()} if case.result else {}
+    return [TaskView(**t, item_name=names.get(t["item"])) for t in case.tasks(role)]
+
+
+def _eta_view(case: AdvisoryCase, ledger: Ledger, evidence_id: str) -> EtaView:
+    # The note goes with the run it was logged with; the engine's own run has none.
+    note = next(
+        (e.detail["note"] for e in case.log if e.event == "record_eta" and e.evidence_ids == (evidence_id,)), None
+    )
+    inputs = ledger[evidence_id].inputs
+    return EtaView(
+        evidence_id=evidence_id,
+        note=note,
+        bridge_days=inputs.get("working_capital_cases.so_ngay_co_the_tu_xoay"),
+        disburse_days=inputs.get("financing_products.so_ngay_giai_ngan"),
+        **ledger[evidence_id].output,
+    )
+
+
+def _handoff_view(case: AdvisoryCase, ledger: Ledger, evidence_id: str) -> HandoffView:
+    o, handoff = ledger[evidence_id].output, case.handed_off
+    return HandoffView(
+        evidence_id=evidence_id,
+        level=o["level"],
+        ready=o["ready"],
+        product=o["san_pham"],
+        repayment_source=o["nguon_tra_no"],
+        documents=o["chung_tu"],
+        repayment_source_documented=o["repayment_source_documented"],
+        repayment_source_verification=ledger[evidence_id].inputs["verifications"].get(REPAYMENT_SOURCE),
+        missing_documents=o["missing_documents"],
+        handed_off_at=handoff.recorded_at if handoff else None,
+        handed_off_by=handoff.actor if handoff else None,
+        handed_off_current=bool(handoff and handoff.detail["h02"] == evidence_id),
+    )
+
+
+def _rereview(case: AdvisoryCase, r: dict) -> RereviewView:
+    e = case.log[r["seq"] - 1]
+    return RereviewView(**r, by=e.actor, at=e.recorded_at)
+
+
+def _ledgers(case: AdvisoryCase) -> list[Ledger]:
+    """Every ledger of the case: the engine's, the RM's what-if scenarios and the H rule reruns."""
+    if case.result is None:
+        return []
+    return [case.result.ledger, *(s.ledger for s in case.scenarios), *case.followups]
 
 
 def _opinions(case: AdvisoryCase) -> list[OpinionView]:
@@ -555,12 +821,13 @@ def _scenario(case: AdvisoryCase, s: Scenario) -> ScenarioView:
 def _customer_advice(case: AdvisoryCase) -> CustomerAdvice:
     view = case.customer_view()
     return CustomerAdvice(
+        version=view["version"],
         outcome=view["outcome"],
         product_id=view["product"],
         advice=view["advice"],
         missing_documents=view["missing_documents"],
         notice=view["notice"],
-        version=view["version"],
+        next_update=case.output("H01")["next_update"],
     )
 
 
@@ -729,6 +996,41 @@ def list_recent_cases(user: User) -> list[RecentCase]:
     ]
 
 
+@router.get("/queue")
+def get_queue(user: User) -> Queue:
+    """The tasks every logged case has for the signed-in staff member, the nearest H01 processing
+    deadline first; a case without one, which needs no money, goes last."""
+    _staff_only(user)
+    names, items, unreadable = _summaries(), [], []
+    for sme_id, _, _ in case_store().latest():
+        if sme_id not in names:
+            continue
+        try:
+            case = _open(sme_id, user)
+        except HTTPException:  # logged under another rule set; it refuses to replay by design
+            unreadable.append(sme_id)
+            continue
+        ledger, h01 = case.current("H01") if case.result else (None, None)
+        deadline = ledger[h01].output["processing_deadline"] if ledger else None
+        items += [
+            QueueItem(
+                sme_id=sme_id,
+                ten_doanh_nghiep=names[sme_id].ten_doanh_nghiep,
+                state=case.state,
+                kind=t["kind"],
+                item=t["item"],
+                processing_deadline=deadline,
+                evidence_id=h01 if deadline else None,
+            )
+            for t in case.tasks(user.role)
+        ]
+    items.sort(key=lambda i: (i.processing_deadline is None, i.processing_deadline or "", i.sme_id))
+    counts: dict[str, int] = {}
+    for i in items:
+        counts[i.kind] = counts.get(i.kind, 0) + 1
+    return Queue(counts=counts, items=items, unreadable=sorted(unreadable))
+
+
 @router.get("/{sme_id}")
 def get_case(sme_id: str, user: User) -> CaseDetail:
     return _detail(_open(sme_id, user), user)
@@ -736,11 +1038,114 @@ def get_case(sme_id: str, user: User) -> CaseDetail:
 
 @router.post("/{sme_id}/consent")
 def record_consent(sme_id: str, body: Consent, user: User) -> CaseDetail:
-    """The RM records CIC and data consent; the system then runs the rule engine on the case."""
+    """A customer with an account consents on their own; the RM records consent the customer gave on
+    paper or by phone, naming the channel. The system then runs the rule engine on the case."""
     with _changing(sme_id, user) as case:
-        case.fire("record_consent", actor=user.id, role=user.role, cic=body.cic, customer_data=body.customer_data)
+        consent = {"cic": body.cic, "customer_data": body.customer_data, "tax_invoice": body.tax_invoice}
+        if user.role == "khach_hang":
+            case.fire("give_consent", actor=user.id, role=user.role, **consent)
+        else:
+            case.fire("record_consent", actor=user.id, role=user.role, channel=body.channel or "", **consent)
         case.fire("run_engine", actor="rule-engine", role="system", result=_evaluate(sme_id))
     return _draft_until_reviewable(sme_id, user)
+
+
+def _masked(case: AdvisoryCase, text: str) -> str:
+    """Free text masked before it is logged; with no result yet, the state machine refuses the event anyway."""
+    return mask_question(text, case.result) if case.result and text.strip() else text
+
+
+@router.post("/{sme_id}/withdraw-consent")
+def withdraw_consent(sme_id: str, body: Withdrawal, user: User) -> CaseDetail:
+    """The customer withdraws consent. The case stops and the customer stops seeing the advice; the log
+    stays. Only new consent runs the engine again."""
+    with _changing(sme_id, user) as case:
+        case.fire("withdraw_consent", actor=user.id, role=user.role, reason=_masked(case, body.reason))
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/documents/{code}")
+def mark_document(sme_id: str, code: str, body: DocumentMark, user: User) -> CaseDetail:
+    """The customer says a document is ready for the RM, or when it will come. Nothing is uploaded (DQ-04)."""
+    with _changing(sme_id, user) as case:
+        note = _masked(case, body.note)
+        case.fire(
+            "mark_document", actor=user.id, role=user.role, code=code, status=body.status, due=body.due, note=note
+        )
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/document-requests")
+def request_documents(sme_id: str, body: DocumentRequest, user: User) -> CaseDetail:
+    """The RM asks the customer for documents."""
+    with _changing(sme_id, user) as case:
+        case.fire("request_documents", actor=user.id, role=user.role, codes=body.codes, note=_masked(case, body.note))
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/verifications")
+def record_verification(sme_id: str, body: Verification, user: User) -> CaseDetail:
+    """The RM records what it verified: a document, or the repayment source (nguon_tra_no). The engine
+    reruns H02, the handoff conditions, on it."""
+    with _changing(sme_id, user) as case:
+        note = _masked(case, body.note)
+        case.fire("record_verification", actor=user.id, role=user.role, item=body.item, result=body.result, note=note)
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/eta")
+def record_eta(sme_id: str, body: EtaRecord, user: User) -> CaseDetail:
+    """The RM records the response ETA the credit contact gave, or that none is known yet and why, and the
+    next update. The engine reruns H01 on it against the payment deadline."""
+    with _changing(sme_id, user) as case:
+        case.fire(
+            "record_eta",
+            actor=user.id,
+            role=user.role,
+            response_eta=body.response_eta,
+            next_update=body.next_update,
+            note=_masked(case, body.note),
+        )
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/handoff")
+def hand_off(sme_id: str, user: User) -> HandoffPackage:
+    """The RM hands the case to appraisal once every H02 condition holds and the customer has the advice.
+    Appraisal itself is outside the product: this logs the handoff and returns its package."""
+    with _changing(sme_id, user) as case:
+        case.fire("hand_off", actor=user.id, role=user.role)
+        return _package(case)
+
+
+@router.get("/{sme_id}/handoff")
+def get_handoff(sme_id: str, user: User) -> HandoffPackage:
+    """The package of the latest handoff, read back from the evidence it stood on."""
+    _staff_only(user)
+    case = _open(sme_id, user)
+    if case.handed_off is None or case.result is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{sme_id} has not been handed off")
+    return _package(case)
+
+
+def _package(case: AdvisoryCase) -> HandoffPackage:
+    e, r = case.handed_off, case.result
+    ledger = {i: x for x in _ledgers(case) for i in (e.detail["h01"], e.detail["h02"]) if i in x}
+    c04 = r.cash.evidence["C04"]
+    return HandoffPackage(
+        case_id=case.case_id,
+        rule_set_version=case.rule_set_version,
+        handed_off_by=e.actor,
+        handed_off_at=e.recorded_at,
+        level=e.detail["level"],
+        outcome=r.decision.outcome,
+        product_id=r.decision.chosen.product_id if r.decision.chosen else None,
+        need=Segment(text=render("{{" + c04 + ".need}}", r.ledger), evidence_id=c04),
+        eta=_eta_view(case, ledger[e.detail["h01"]], e.detail["h01"]),
+        handoff=_handoff_view(case, ledger[e.detail["h02"]], e.detail["h02"]),
+        documents=_documents(case),
+        evidence_ids=list(e.evidence_ids),
+    )
 
 
 @router.post("/{sme_id}/draft")
@@ -958,9 +1363,8 @@ def _finish_ask(
 def get_evidence(sme_id: str, evidence_id: str, user: User) -> EvidenceView:
     _staff_only(user)
     case = _open(sme_id, user)
-    # The case's own evidence, or a what-if scenario's (staff only, like this route).
-    ledgers = [case.result.ledger, *(s.ledger for s in case.scenarios)] if case.result else []
-    ledger = next((x for x in ledgers if evidence_id in x), None)
+    # The case's own evidence, a what-if scenario's (staff only, like this route) or an H rule rerun's.
+    ledger = next((x for x in _ledgers(case) if evidence_id in x), None)
     if ledger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"no evidence {evidence_id}")
     return EvidenceView(**_plain(asdict(ledger[evidence_id])))

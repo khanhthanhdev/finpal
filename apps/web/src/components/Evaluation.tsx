@@ -1,6 +1,5 @@
 import type {
   ActionView,
-  DocumentView,
   EvaluationView,
   OfferView,
   ProductView,
@@ -587,32 +586,5 @@ export function ActionList({ actions }: { actions: ActionView[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-export function DocumentList({ documents }: { documents: DocumentView[] }) {
-  const availableCount = documents.filter((d) => d.available).length;
-  const missingCount = documents.length - availableCount;
-  return (
-    <div>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-medium text-ink-soft">Tổng hợp hồ sơ pháp lý & tài chính ({documents.length})</span>
-        <div className="flex items-center gap-2">
-          <Badge tone="ok">Có sẵn {availableCount}</Badge>
-          {missingCount > 0 && <Badge tone="warn">Còn thiếu {missingCount}</Badge>}
-        </div>
-      </div>
-      <ul className="divide-y divide-line border-y border-line text-sm">
-        {documents.map((d) => (
-          <li key={d.code} className="flex items-center justify-between gap-4 py-2.5">
-            <span className="text-ink-soft">{d.name}</span>
-            <Badge tone={d.available ? 'ok' : 'warn'}>{d.available ? 'Có sẵn' : 'Còn thiếu'}</Badge>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 text-xs text-ink-muted">
-        Bộ dữ liệu chỉ có giấy tờ chung của hồ sơ; giấy tờ riêng theo từng sản phẩm không được cung cấp.
-      </p>
-    </div>
   );
 }

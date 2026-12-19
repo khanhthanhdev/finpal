@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 PLACEHOLDER = re.compile(r"\{\{\s*(EV-[A-Za-z0-9-]+)(?:\.([A-Za-z_][A-Za-z0-9_.]*))?\s*\}\}")
 PRODUCT_ID = re.compile(r"\bP-[A-Z]+(?:-[A-Z]+)*\b")
-RULE_ID = re.compile(r"\b[CEPNDOV]\d{2}[a-c]?\b")
+RULE_ID = re.compile(r"\b[CEPNDOVH]\d{2}[a-c]?\b")
 CASE_ID = re.compile(r"\bSME\d{4}\b")
 # A document of the case, such as AR-SME0002-0061 (a receivable) or NCC-SME0001-01 (a supplier).
 DOCUMENT_ID = re.compile(r"\b[A-Z]{2,3}-SME\d{4}-\d+\b")

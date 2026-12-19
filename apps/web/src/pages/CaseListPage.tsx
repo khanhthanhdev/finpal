@@ -1,8 +1,9 @@
-import { listCasesOptions } from '@h4b/api-client';
+import { getQueueOptions, listCasesOptions } from '@h4b/api-client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { errorText } from '../caseCache';
-import { formatDate } from '../format';
+import { formatDate, STATE_LABELS, TASK_LABELS } from '../format';
+import { STATE_DOTS } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -56,6 +57,8 @@ export function CaseListPage({ q }: { q: string }) {
           )}
         </label>
       </div>
+
+      <RmQueue />
 
       <Card padding="none" className="mt-8 overflow-hidden">
         {cases.isError ? (
@@ -143,5 +146,85 @@ export function CaseListPage({ q }: { q: string }) {
         )}
       </Card>
     </section>
+  );
+}
+
+/** BR-32: the tasks of every case worked on, counted by kind, the nearest processing deadline (H01) first. */
+function RmQueue() {
+  const queue = useQuery(getQueueOptions());
+  if (!queue.data) return null;
+  const { counts, items, unreadable } = queue.data;
+  const next = items[0];
+  return (
+    <div className="mt-8 space-y-gutter">
+      <div className="grid gap-gutter lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <Card>
+          <p className="eyebrow">Việc tiếp theo</p>
+          {next ? (
+            <Link to="/cases/$smeId" params={{ smeId: next.sme_id }} className="group mt-3 block">
+              <span className="block text-display-sm group-hover:text-brand">
+                {TASK_LABELS[next.kind] ?? next.kind}
+              </span>
+              <span className="mt-1 block text-label text-ink-soft">
+                {next.ten_doanh_nghiep} · <span className="font-mono text-xs">{next.sme_id}</span>
+              </span>
+              <span className="mt-3 block text-caption text-ink-muted">
+                Hạn xử lý{' '}
+                <span className="font-medium text-ink tabular-nums">
+                  {next.processing_deadline ? formatDate(next.processing_deadline) : 'không có'}
+                </span>
+                {next.evidence_id && <span className="font-mono"> · {next.evidence_id}</span>}
+              </span>
+            </Link>
+          ) : (
+            <p className="mt-3 text-label text-ink-muted">Không còn việc nào chờ bạn.</p>
+          )}
+        </Card>
+        <Card>
+          <p className="eyebrow">Việc theo loại · {items.length}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {Object.entries(counts).map(([kind, n]) => (
+              <Badge key={kind}>
+                {TASK_LABELS[kind] ?? kind} <span className="font-mono">{n}</span>
+              </Badge>
+            ))}
+            {items.length === 0 && <span className="text-label text-ink-muted">Hàng đợi trống.</span>}
+          </div>
+          {unreadable.length > 0 && (
+            <p className="mt-3 text-caption text-ink-muted">
+              {unreadable.length} hồ sơ ghi bằng bộ luật cũ không mở lại được: {unreadable.join(', ')}.
+            </p>
+          )}
+        </Card>
+      </div>
+      {items.length > 0 && (
+        <Card padding="none" className="overflow-hidden">
+          <ul className="max-h-80 divide-y divide-line overflow-y-auto text-label">
+            {items.map((i) => (
+              <li key={`${i.sme_id}-${i.kind}-${i.item ?? ''}`}>
+                <Link
+                  to="/cases/$smeId"
+                  params={{ smeId: i.sme_id }}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-paper-sunken"
+                >
+                  <span className="w-28 shrink-0 text-ink-soft tabular-nums">
+                    {i.processing_deadline ? formatDate(i.processing_deadline) : '—'}
+                  </span>
+                  <span className="min-w-0 flex-1 font-medium text-ink">
+                    {TASK_LABELS[i.kind] ?? i.kind}
+                    {i.item && <span className="font-mono text-xs text-ink-muted"> · {i.item}</span>}
+                  </span>
+                  <span className="min-w-0 truncate text-ink-soft">{i.ten_doanh_nghiep}</span>
+                  <span className="inline-flex items-center gap-1.5 text-caption text-ink-muted">
+                    <span className={`dot ${STATE_DOTS[i.state] ?? 'bg-ink-faint'}`} />
+                    {STATE_LABELS[i.state] ?? i.state}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
   );
 }

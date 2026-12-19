@@ -16,14 +16,24 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from . import CaseResult, params
+from .evidence import Ledger
+from .handoff import (
+    INTAKE,
+    NOT_VERIFIED,
+    REPAYMENT_SOURCE,
+    UNKNOWN,
+    VERIFIED,
+    check_eta,
+    check_handoff,
+)
 from .output_check import PLACEHOLDER, CheckResult, Draft, check_answer, check_draft, render
 from .scenarios import Scenario, ScenarioRefused, run_scenario
 
-CREATED, CONSENTED, COMPUTED, DRAFTED, IN_REVIEW, APPROVED, SENT, CLOSED = (
+CREATED, CONSENTED, COMPUTED, DRAFTED, IN_REVIEW, APPROVED, SENT, CLOSED, WITHDRAWN = (
     "moi_tao",
     "da_dong_y",
     "da_tinh",
@@ -32,12 +42,25 @@ CREATED, CONSENTED, COMPUTED, DRAFTED, IN_REVIEW, APPROVED, SENT, CLOSED = (
     "da_duyet",
     "da_gui",
     "da_dong",
+    "da_thu_hoi",
 )
+
+# States where the case has an engine result and is still being worked: the customer marks
+# documents, and the RM asks for more, records what it verified and the response ETA.
+OPEN = (COMPUTED, IN_REVIEW, APPROVED, SENT)
 
 # (state, event) -> (role allowed to fire it, target). run_checks picks its target from the
 # O rules and logs itself as check_passed or check_failed.
 TRANSITIONS = {
+    # A customer with an account consents on their own. The RM records consent given outside the
+    # system, on paper or by phone, and names the channel (DQ-10).
+    (CREATED, "give_consent"): ("khach_hang", CONSENTED),
     (CREATED, "record_consent"): ("rm", CONSENTED),
+    (WITHDRAWN, "give_consent"): ("khach_hang", CONSENTED),
+    (WITHDRAWN, "record_consent"): ("rm", CONSENTED),
+    # Withdrawing stops the case: the result, the draft and the sent advice are dropped, and the
+    # log stays as it is. Only new consent runs the engine again.
+    **{(s, "withdraw_consent"): ("khach_hang", WITHDRAWN) for s in (*OPEN, CLOSED)},
     (CONSENTED, "run_engine"): ("system", COMPUTED),
     (COMPUTED, "submit_draft"): ("agent", DRAFTED),
     (DRAFTED, "run_checks"): ("system", None),
@@ -65,7 +88,22 @@ TRANSITIONS = {
     # The appraiser's opinion on the draft, for the RM to read before approving. It does not
     # gate the approval: cases approved before this event existed must still replay.
     (IN_REVIEW, "record_opinion"): ("tham_dinh", IN_REVIEW),
+    # Documents without uploads (DQ-04): the customer says a document is ready or when it will
+    # come, the RM asks for more and records what it verified. The RM also records the response
+    # ETA. A verification or an ETA reruns the H rule that reads it (BR-38); none moves the case.
+    **{(s, "mark_document"): ("khach_hang", s) for s in OPEN},
+    **{(s, "request_documents"): ("rm", s) for s in OPEN},
+    **{(s, "record_verification"): ("rm", s) for s in OPEN},
+    **{(s, "record_eta"): ("rm", s) for s in OPEN},
+    # The handoff to appraisal is a package the RM exports once H02 holds, after the customer has
+    # the advice (DQ-03). Appraisal itself stays outside the product (BR-26).
+    (SENT, "hand_off"): ("rm", SENT),
 }
+
+CONSENT_CHANNELS = ("giay", "dien_thoai")
+# A customer's mark on a document: they have it, or they will send it by a date.
+HAVE, PROMISED = "da_co", "hen_nop"
+DOCUMENT_MARKS = (HAVE, PROMISED)
 
 # The appraiser's stances; any stance but agreement needs a note saying why.
 AGREE = "dong_y"
@@ -119,6 +157,8 @@ class AdvisoryCase:
     approved_draft: Draft | None = None
     # The RM's what-if scenarios, S1 first; for the RM only, so nothing else reads them.
     scenarios: list[Scenario] = field(default_factory=list)
+    # Reruns of H01 or H02 on a fact the RM recorded, F1 first, one rule each (BR-38).
+    followups: list[Ledger] = field(default_factory=list)
     _log: list[LogEntry] = field(default_factory=list)
 
     @property
@@ -140,6 +180,157 @@ class AdvisoryCase:
     def template_due(self) -> bool:
         """The model has used its drafts; the next draft must come from the template."""
         return self.failed_attempts >= params.MAX_DRAFT_ATTEMPTS
+
+    def _accepted(self, *events: str) -> list[LogEntry]:
+        return [e for e in self._log if e.accepted and e.event in events]
+
+    @property
+    def verifications(self) -> dict[str, str]:
+        """What the RM verified, item -> dat or khong_dat; an item's latest record counts."""
+        return {e.detail["item"]: e.detail["result"] for e in self._accepted("record_verification")}
+
+    def current(self, rule: str) -> tuple[Ledger, str]:
+        """The latest run of H01 or H02, as (ledger, evidence id): its last rerun, else the engine's own."""
+        for ledger in reversed(self.followups):
+            found = [rec.evidence_id for rec in ledger.records() if rec.rule_id == rule]
+            if found:
+                return ledger, found[0]
+        return self.result.ledger, self.result.eta if rule == "H01" else self.result.handoff
+
+    def output(self, rule: str) -> dict:
+        ledger, evidence_id = self.current(rule)
+        return ledger[evidence_id].output
+
+    @property
+    def level(self) -> int:
+        """The intake level (DR-01, DR-02, DR-05): 1 until the engine has a result, then H02's."""
+        return INTAKE if self.result is None else self.output("H02")["level"]
+
+    @property
+    def handed_off(self) -> LogEntry | None:
+        """The latest handoff to appraisal, if any."""
+        return next(reversed(self._accepted("hand_off")), None)
+
+    def checklist(self) -> list[dict]:
+        """The documents asked of the customer: the chosen offer's (P09), then the rest of the case's
+        credit file. Each is {code, name, available}; available is None when the data cannot tell."""
+        chosen = self.result.decision.chosen
+        items = [dict(d) for d in chosen.documents] if chosen else []
+        seen = {d["code"] for d in items}
+        return items + [
+            {"code": d["ma_ho_so"], "name": d["ten_ho_so"], "available": d["trang_thai"] != "thieu"}
+            for d in self.result.data.documents
+            if d["ma_ho_so"] not in seen
+        ]
+
+    def documents(self) -> list[dict]:
+        """Each checklist document with its status, set by the last event about it, and those events.
+
+        Status: co_san (on file in the data), thieu (missing from it), chua_kiem (the data cannot
+        tell), hen_nop (the customer will send it by `due`), cho_xac_minh (the customer has it and
+        the RM has not checked it), can_bo_sung (the RM asked for it, or found it wanting) or
+        da_xac_minh (the RM verified it)."""
+        about = self._accepted("mark_document", "request_documents", "record_verification")
+        out = []
+        for d in self.checklist():
+            code = d["code"]
+            history = [
+                e for e in about if code in (e.detail.get("code"), e.detail.get("item"), *e.detail.get("codes", ()))
+            ]
+            status, due = {True: "co_san", False: "thieu", None: "chua_kiem"}[d["available"]], None
+            if history:
+                last = history[-1]
+                if last.event == "mark_document":
+                    status = PROMISED if last.detail["status"] == PROMISED else "cho_xac_minh"
+                    due = last.detail["due"]
+                elif last.event == "record_verification":
+                    status = "da_xac_minh" if last.detail["result"] == VERIFIED else "can_bo_sung"
+                else:
+                    status = "can_bo_sung"
+            out.append({**d, "status": status, "due": due, "history": history})
+        return out
+
+    def tasks(self, role: str) -> list[dict]:
+        """What the case waits on, for one role, each {kind, item, status, due}.
+
+        Staff get their open tasks. The customer gets the whole list, done ones included, so the page
+        shows progress; status is can_lam (theirs to do), da_hen (they set a date), cho (waiting on the
+        bank) or xong (done). Every task comes from the state, the log and H01 or H02, never from a
+        figure the client works out."""
+
+        def task(kind, item=None, status="can_lam", due=None):
+            return {"kind": kind, "item": item, "status": status, "due": due}
+
+        if role == "khach_hang":
+            out = [task("dong_y", status="can_lam" if self.state in (CREATED, WITHDRAWN) else "xong")]
+            if self.result is None:
+                return out
+            for d in self.documents():
+                status = {"co_san": None, "hen_nop": "da_hen", "cho_xac_minh": "cho", "da_xac_minh": "xong"}.get(
+                    d["status"], "can_lam"
+                )
+                if status:
+                    out.append(task("nop_giay_to", d["code"], status, d["due"]))
+            if self.state != CLOSED:
+                out.append(task("nhan_khuyen_nghi", status="xong" if self.state == SENT else "cho"))
+            return out
+        if role == "tham_dinh":
+            # An opinion is due on the draft now waiting for the RM, unless one is already logged for it.
+            arrived = max(
+                (e.seq for e in self._log if e.accepted and e.to_state == IN_REVIEW != e.from_state), default=0
+            )
+            opined = any(e.seq > arrived for e in self._accepted("record_opinion"))
+            return [task("y_kien")] if self.state == IN_REVIEW and not opined else []
+        if role != "rm":
+            return []
+        if self.state == WITHDRAWN:
+            return [task("thu_hoi")]
+        out = [
+            task(kind)
+            for state, kind in ((COMPUTED, "soan"), (IN_REVIEW, "duyet"), (APPROVED, "gui"))
+            if self.state == state
+        ]
+        if self.state not in OPEN:
+            return out
+        out += [task("xac_minh", d["code"]) for d in self.documents() if d["status"] == "cho_xac_minh"]
+        if self.output("H01")["timing"] == UNKNOWN:
+            out.append(task("nhap_eta"))
+        handoff, h02 = self.handed_off, self.current("H02")[1]
+        if handoff and handoff.detail["h02"] != h02 and not self.output("H02")["ready"]:
+            out.append(task("ra_lai"))  # a fact changed after the handoff, and the conditions no longer hold
+        elif self.state == SENT and self.output("H02")["ready"] and not (handoff and handoff.detail["h02"] == h02):
+            out.append(task("ban_giao"))
+        return out
+
+    def progress(self) -> dict[str, int]:
+        """How many of the customer's tasks are done, of how many."""
+        tasks = self.tasks("khach_hang")
+        return {"done": sum(t["status"] == "xong" for t in tasks), "total": len(tasks)}
+
+    def rereviews(self) -> list[dict]:
+        """Each rerun of H01 or H02 on a recorded fact, with the conclusion before and after it (BR-38).
+        The earlier evidence stays in its ledger; nothing of C to V reruns, so the advice stays as sent."""
+        conclusion = {"H01": "timing", "H02": "level"}
+        before = {"H01": (self.result.eta, self.result.ledger[self.result.eta].output)}
+        before["H02"] = (self.result.handoff, self.result.ledger[self.result.handoff].output)
+        out = []
+        for e in self._accepted("record_eta", "record_verification"):
+            rule, d = e.detail["rule"], e.detail
+            previous, earlier = before[rule]
+            key = conclusion[rule]
+            out.append(
+                {
+                    "seq": e.seq,
+                    "rule_id": rule,
+                    "evidence_id": d["evidence_id"],
+                    "previous_evidence_id": previous,
+                    "conclusion": key,
+                    "before": earlier[key],
+                    "after": d["output"][key],
+                }
+            )
+            before[rule] = (d["evidence_id"], d["output"])
+        return out
 
     def fire(self, event: str, actor: str, role: str, **payload: Any) -> str:
         """Applies one event and returns the new state, or raises Rejected."""
@@ -167,19 +358,42 @@ class AdvisoryCase:
         comes back in a state its log does not show.
         """
         case = cls(case_id)
+        # Before anything replays: entries logged under another rule set may lack what this one reads.
+        for e in entries:
+            if e.accepted and e.event == "run_engine" and e.detail["rule_set_version"] != case.rule_set_version:
+                raise ValueError(
+                    f"{case_id} was computed with rule set {e.detail['rule_set_version']}, not {case.rule_set_version}"
+                )
         for e in entries:
             case.clock = lambda at=e.recorded_at: datetime.fromisoformat(at)
             if not e.accepted:
                 case._log.append(e)  # a refused event changed nothing but the log
                 continue
             d = e.detail
-            if e.event == "record_consent":
-                case.fire(e.event, e.actor, e.role, cic=d["cic"], customer_data=d["customer_data"])
+            if e.event in ("record_consent", "give_consent"):
+                fields = ("cic", "customer_data", "tax_invoice", *(("channel",) if e.event == "record_consent" else ()))
+                case.fire(e.event, e.actor, e.role, **{k: d[k] for k in fields})
+            elif e.event == "withdraw_consent":
+                case.fire(e.event, e.actor, e.role, reason=d["reason"])
+            elif e.event == "mark_document":
+                case.fire(e.event, e.actor, e.role, code=d["code"], status=d["status"], due=d["due"], note=d["note"])
+            elif e.event == "request_documents":
+                case.fire(e.event, e.actor, e.role, codes=d["codes"], note=d["note"])
+            elif e.event == "record_verification":
+                # Reruns H02 on the verifications so far; its evidence must come out the same.
+                case.fire(e.event, e.actor, e.role, item=d["item"], result=d["result"], note=d["note"])
+            elif e.event == "record_eta":
+                case.fire(
+                    e.event,
+                    e.actor,
+                    e.role,
+                    response_eta=d["response_eta"],
+                    next_update=d["next_update"],
+                    note=d["note"],
+                )
+            elif e.event == "hand_off":
+                case.fire(e.event, e.actor, e.role)
             elif e.event == "run_engine":
-                if d["rule_set_version"] != case.rule_set_version:
-                    raise ValueError(
-                        f"{case_id} was computed with rule set {d['rule_set_version']}, not {case.rule_set_version}"
-                    )
                 case.fire(e.event, e.actor, e.role, result=evaluate())
             elif e.event == "submit_draft":
                 draft = Draft(d["outcome"], d["product"], d["text"])
@@ -255,10 +469,117 @@ class AdvisoryCase:
 
     # Handlers check their guard and return (logged event, target, detail, evidence ids).
 
-    def _record_consent(self, target, *, cic: bool, customer_data: bool):
+    def _require_masked(self, text: str, what: str) -> str:
+        """Free text is logged as it comes, so it must arrive masked, as a question does."""
+        unmasked = check_answer(text, self.result, rules=["O06"])[0]
+        if not unmasked.passed:
+            raise Rejected(f"the {what} holds {unmasked.detail}; mask it before recording")
+        return text.strip()
+
+    def _date(self, value: str | None, what: str) -> date | None:
+        """A date the RM or the customer gives, which may not lie before the data's evaluation date."""
+        if value is None:
+            return None
+        try:
+            day = date.fromisoformat(value)
+        except ValueError as e:
+            raise Rejected(f"the {what} {value!r} is not a date") from e
+        if day < self.result.data.evaluation_date:
+            raise Rejected(f"the {what} {value} is before the evaluation date {self.result.data.evaluation_date}")
+        return day
+
+    def _consent(self, cic: bool, customer_data: bool, tax_invoice: bool) -> dict:
+        # The third item, tax returns and e-invoices, is recorded only: no data waits on it yet (DQ-10).
         if not (cic and customer_data):
             raise Rejected("consent to the CIC check and to customer data use is required")
-        return "record_consent", target, {"cic": cic, "customer_data": customer_data}, ()
+        return {"cic": cic, "customer_data": customer_data, "tax_invoice": tax_invoice}
+
+    def _record_consent(self, target, *, cic: bool, customer_data: bool, channel: str, tax_invoice: bool = False):
+        """Consent the customer gave the RM outside the system; the RM names the channel (DQ-10)."""
+        detail = self._consent(cic, customer_data, tax_invoice)
+        if channel not in CONSENT_CHANNELS:
+            raise Rejected(f"consent the RM records needs its channel, one of {list(CONSENT_CHANNELS)}")
+        return "record_consent", target, {**detail, "channel": channel}, ()
+
+    def _give_consent(self, target, *, cic: bool, customer_data: bool, tax_invoice: bool = False):
+        return "give_consent", target, self._consent(cic, customer_data, tax_invoice), ()
+
+    def _withdraw_consent(self, target, *, reason: str = ""):
+        reason = self._require_masked(reason, "reason")
+        # The case stops: nothing computed from the customer's data stays readable, and the customer
+        # no longer sees the advice. The log keeps every earlier entry.
+        self.result, self.draft, self.approved_draft, self.checks = None, None, None, []
+        self.tables_only, self.failed_attempts = False, 0
+        return "withdraw_consent", target, {"reason": reason}, ()
+
+    def _mark_document(self, target, *, code: str, status: str, due: str | None = None, note: str = ""):
+        if code not in {d["code"] for d in self.checklist()}:
+            raise Rejected(f"{code} is not on this case's document list")
+        if status not in DOCUMENT_MARKS:
+            raise Rejected(f"status must be one of {list(DOCUMENT_MARKS)}, not {status!r}")
+        if status == PROMISED and due is None:
+            raise Rejected("a document promised for later needs the date it will come")
+        day = self._date(due, "promised date") if status == PROMISED else None
+        detail = {"code": code, "status": status, "due": day.isoformat() if day else None}
+        return "mark_document", target, {**detail, "note": self._require_masked(note, "note")}, ()
+
+    def _request_documents(self, target, *, codes: Sequence[str], note: str = ""):
+        codes = list(dict.fromkeys(codes))
+        unknown = sorted(set(codes) - {d["code"] for d in self.checklist()})
+        if not codes or unknown:
+            raise Rejected(
+                f"no documents {unknown} on this case's list" if unknown else "name the documents to ask for"
+            )
+        return "request_documents", target, {"codes": codes, "note": self._require_masked(note, "note")}, ()
+
+    def _rerun(self, check, **facts) -> tuple[str, dict]:
+        """Runs one H rule again in a ledger of its own, F<n>; returns its evidence id and output."""
+        r = self.result
+        ledger = Ledger(self.case_id, r.ledger.data_date, scope=f"F{len(self.followups) + 1}")
+        if check is check_eta:
+            evidence_id = check_eta(r.data, r.cash, r.decision, ledger, **facts)
+        else:
+            evidence_id = check_handoff(r.data, r.decision, ledger, **facts)
+        self.followups.append(ledger)
+        return evidence_id, ledger[evidence_id].output
+
+    def _record_verification(self, target, *, item: str, result: str, note: str = ""):
+        """The RM's check of a document, or of the repayment source (DR-04); H02 reruns on it."""
+        if item != REPAYMENT_SOURCE and item not in {d["code"] for d in self.checklist()}:
+            raise Rejected(f"{item} is neither on this case's document list nor {REPAYMENT_SOURCE}")
+        if result not in (VERIFIED, NOT_VERIFIED):
+            raise Rejected(f"result must be {VERIFIED} or {NOT_VERIFIED}, not {result!r}")
+        note = self._require_masked(note, "note")
+        if result == NOT_VERIFIED and not note:
+            raise Rejected("a document found wanting needs a note saying what is wrong")
+        evidence_id, output = self._rerun(check_handoff, verifications={**self.verifications, item: result})
+        detail = {"item": item, "result": result, "note": note, "rule": "H02"}
+        return "record_verification", target, {**detail, "evidence_id": evidence_id, "output": output}, (evidence_id,)
+
+    def _record_eta(self, target, *, response_eta: str | None = None, next_update: str | None = None, note: str = ""):
+        """The response ETA the credit contact gave and the next update; H01 reruns on them (DR-03).
+        An ETA nobody can give yet is recorded as unknown, with the reason."""
+        eta, update = self._date(response_eta, "response ETA"), self._date(next_update, "next update")
+        note = self._require_masked(note, "note")
+        if eta is None and not note:
+            raise Rejected("an ETA not known yet needs a note saying why")
+        evidence_id, output = self._rerun(check_eta, response_eta=eta, next_update=update)
+        detail = {"response_eta": eta and eta.isoformat(), "next_update": update and update.isoformat(), "note": note}
+        detail["rule"] = "H01"
+        return "record_eta", target, {**detail, "evidence_id": evidence_id, "output": output}, (evidence_id,)
+
+    def _hand_off(self, target):
+        """The RM confirms the case for appraisal once all three H02 conditions hold (DR-05)."""
+        h02 = self.current("H02")[1]
+        output = self.output("H02")
+        if not output["ready"]:
+            missing = [k for k in ("san_pham", "nguon_tra_no", "chung_tu") if not output[k]]
+            raise Rejected(f"the handoff needs every H02 condition; not met: {missing}")
+        if self.handed_off and self.handed_off.detail["h02"] == h02:
+            raise Rejected("the case was already handed off on this evidence")
+        h01 = self.current("H01")[1]
+        detail = {"level": output["level"], "h01": h01, "h02": h02}
+        return "hand_off", target, detail, (h02, h01, self.result.decision.evidence)
 
     def _run_engine(self, target, *, result: CaseResult):
         if result.data.case_id != self.case_id:

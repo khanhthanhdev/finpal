@@ -39,8 +39,17 @@ DEMO_USERS = {
 }
 
 
+def customer(sme_id: str) -> DemoUser:
+    """The customer of one case, as a demo user or as the account they made themselves (BR-28)."""
+    return DEMO_USERS.get(f"kh-{sme_id.lower()}") or DemoUser(
+        id=f"kh-{sme_id.lower()}", name=f"Khách hàng {sme_id}", role="khach_hang", sme_id=sme_id
+    )
+
+
 def current_user(request: Request) -> DemoUser:
-    user = DEMO_USERS.get(request.session.get("user_id", ""))
+    # A customer who signed in with a verification code carries their case in the signed session.
+    sme_id = request.session.get("account_sme_id")
+    user = customer(sme_id) if sme_id else DEMO_USERS.get(request.session.get("user_id", ""))
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in first")
     return user
@@ -68,16 +77,20 @@ def get_sign_in_options() -> SignInOptions:
     return SignInOptions(access_code_required=settings().demo_access_code is not None)
 
 
+def check_access_code(given: str | None) -> None:
+    """Every way in, demo sign-in or a customer's verification code, needs DEMO_ACCESS_CODE when set."""
+    code = settings().demo_access_code
+    if code is not None and not hmac.compare_digest((given or "").encode(), code.get_secret_value().encode()):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong or missing access code")
+
+
 @router.post("/session")
 def sign_in(body: SignIn, request: Request) -> DemoUser:
-    code = settings().demo_access_code
-    if code is not None and not hmac.compare_digest(
-        (body.access_code or "").encode(), code.get_secret_value().encode()
-    ):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong or missing access code")
+    check_access_code(body.access_code)
     user = DEMO_USERS.get(body.user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown demo user {body.user_id}")
+    request.session.clear()  # a customer account signed in before leaves nothing behind
     request.session["user_id"] = user.id
     return user
 

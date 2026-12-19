@@ -283,6 +283,29 @@ export type CaseDetail = {
    * Opinions
    */
   opinions: Array<OpinionView>;
+  /**
+   * Level
+   */
+  level: number;
+  /**
+   * Tasks
+   */
+  tasks: Array<TaskView>;
+  progress: Progress;
+  /**
+   * Documents
+   */
+  documents: Array<DocumentStatus>;
+  eta: EtaView | null;
+  handoff: HandoffView | null;
+  /**
+   * Lifecycle
+   */
+  lifecycle: Array<LifecycleStep>;
+  /**
+   * Rereviews
+   */
+  rereviews: Array<RereviewView>;
 };
 
 /**
@@ -400,6 +423,52 @@ export type Closure = {
 };
 
 /**
+ * CodeCheck
+ */
+export type CodeCheck = {
+  /**
+   * Challenge Id
+   */
+  challenge_id: string;
+  /**
+   * Code
+   */
+  code: string;
+};
+
+/**
+ * CodeRequest
+ */
+export type CodeRequest = {
+  /**
+   * Tax Code
+   */
+  tax_code: string;
+  /**
+   * Access Code
+   */
+  access_code?: string | null;
+};
+
+/**
+ * CodeSent
+ */
+export type CodeSent = {
+  /**
+   * Challenge Id
+   */
+  challenge_id: string;
+  /**
+   * Expires At
+   */
+  expires_at: string;
+  /**
+   * Demo Code
+   */
+  demo_code: string;
+};
+
+/**
  * Consent
  */
 export type Consent = {
@@ -411,6 +480,14 @@ export type Consent = {
    * Customer Data
    */
   customer_data: boolean;
+  /**
+   * Tax Invoice
+   */
+  tax_invoice?: boolean;
+  /**
+   * Channel
+   */
+  channel?: string | null;
 };
 
 /**
@@ -419,6 +496,10 @@ export type Consent = {
  * What the customer reads once the RM has sent the approved advice: rendered text, no placeholders.
  */
 export type CustomerAdvice = {
+  /**
+   * Version
+   */
+  version: number;
   /**
    * Outcome
    */
@@ -440,9 +521,9 @@ export type CustomerAdvice = {
    */
   notice: string;
   /**
-   * Version
+   * Next Update
    */
-  version: number;
+  next_update: string | null;
 };
 
 /**
@@ -487,6 +568,110 @@ export type DemoUser = {
    * Sme Id
    */
   sme_id?: string | null;
+};
+
+/**
+ * DocumentEvent
+ *
+ * One thing done about a document, as the log holds it: a customer's mark, an RM request or check.
+ */
+export type DocumentEvent = {
+  /**
+   * Seq
+   */
+  seq: number;
+  /**
+   * Event
+   */
+  event: string;
+  /**
+   * Role
+   */
+  role: string;
+  /**
+   * At
+   */
+  at: string;
+  /**
+   * Status
+   */
+  status: string | null;
+  /**
+   * Result
+   */
+  result: string | null;
+  /**
+   * Due
+   */
+  due: string | null;
+  /**
+   * Note
+   */
+  note: string;
+};
+
+/**
+ * DocumentMark
+ */
+export type DocumentMark = {
+  /**
+   * Status
+   */
+  status: string;
+  /**
+   * Due
+   */
+  due?: string | null;
+  /**
+   * Note
+   */
+  note?: string;
+};
+
+/**
+ * DocumentRequest
+ */
+export type DocumentRequest = {
+  /**
+   * Codes
+   */
+  codes: Array<string>;
+  /**
+   * Note
+   */
+  note?: string;
+};
+
+/**
+ * DocumentStatus
+ *
+ * A document on the case's checklist: the chosen offer's (P09), then the rest of the credit file.
+ */
+export type DocumentStatus = {
+  /**
+   * Code
+   */
+  code: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Available
+   */
+  available: boolean | null;
+  /**
+   * Status
+   */
+  status: string;
+  /**
+   * Due
+   */
+  due: string | null;
+  /**
+   * History
+   */
+  history: Array<DocumentEvent>;
 };
 
 /**
@@ -541,6 +726,80 @@ export type DraftView = {
    * Edited By Rm
    */
   edited_by_rm: boolean;
+};
+
+/**
+ * EtaRecord
+ */
+export type EtaRecord = {
+  /**
+   * Response Eta
+   */
+  response_eta?: string | null;
+  /**
+   * Next Update
+   */
+  next_update?: string | null;
+  /**
+   * Note
+   */
+  note?: string;
+};
+
+/**
+ * EtaView
+ *
+ * H01, its latest run: the response ETA against the latest response that still pays on time.
+ */
+export type EtaView = {
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
+  /**
+   * Deadline
+   */
+  deadline: string | null;
+  /**
+   * Latest Response
+   */
+  latest_response: string | null;
+  /**
+   * Processing Deadline
+   */
+  processing_deadline: string | null;
+  /**
+   * Response Eta
+   */
+  response_eta: string | null;
+  /**
+   * Funds Eta
+   */
+  funds_eta: string | null;
+  /**
+   * Funds After Response
+   */
+  funds_after_response: string | null;
+  /**
+   * Bridge Days
+   */
+  bridge_days: number | null;
+  /**
+   * Disburse Days
+   */
+  disburse_days: number | null;
+  /**
+   * Next Update
+   */
+  next_update: string | null;
+  /**
+   * Timing
+   */
+  timing: string;
+  /**
+   * Note
+   */
+  note: string | null;
 };
 
 /**
@@ -624,6 +883,109 @@ export type HttpValidationError = {
 };
 
 /**
+ * HandoffPackage
+ *
+ * What the RM hands to appraisal (DR-05): the evidence it stood on, read back from the engine.
+ */
+export type HandoffPackage = {
+  /**
+   * Case Id
+   */
+  case_id: string;
+  /**
+   * Rule Set Version
+   */
+  rule_set_version: string;
+  /**
+   * Handed Off By
+   */
+  handed_off_by: string;
+  /**
+   * Handed Off At
+   */
+  handed_off_at: string;
+  /**
+   * Level
+   */
+  level: number;
+  /**
+   * Outcome
+   */
+  outcome: string;
+  /**
+   * Product Id
+   */
+  product_id: string | null;
+  need: Segment;
+  eta: EtaView;
+  handoff: HandoffView;
+  /**
+   * Documents
+   */
+  documents: Array<DocumentStatus>;
+  /**
+   * Evidence Ids
+   */
+  evidence_ids: Array<string>;
+};
+
+/**
+ * HandoffView
+ *
+ * H02, its latest run: the three conditions for handing the case to appraisal, and the handoff.
+ */
+export type HandoffView = {
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
+  /**
+   * Level
+   */
+  level: number;
+  /**
+   * Ready
+   */
+  ready: boolean;
+  /**
+   * Product
+   */
+  product: boolean;
+  /**
+   * Repayment Source
+   */
+  repayment_source: boolean;
+  /**
+   * Documents
+   */
+  documents: boolean;
+  /**
+   * Repayment Source Documented
+   */
+  repayment_source_documented: boolean;
+  /**
+   * Repayment Source Verification
+   */
+  repayment_source_verification: string | null;
+  /**
+   * Missing Documents
+   */
+  missing_documents: Array<string>;
+  /**
+   * Handed Off At
+   */
+  handed_off_at: string | null;
+  /**
+   * Handed Off By
+   */
+  handed_off_by: string | null;
+  /**
+   * Handed Off Current
+   */
+  handed_off_current: boolean;
+};
+
+/**
  * Health
  */
 export type Health = {
@@ -643,6 +1005,38 @@ export type Health = {
    * Prompt Version
    */
   prompt_version: string;
+};
+
+/**
+ * LifecycleStep
+ *
+ * An accepted event that moved the case to another state.
+ */
+export type LifecycleStep = {
+  /**
+   * Seq
+   */
+  seq: number;
+  /**
+   * Event
+   */
+  event: string;
+  /**
+   * State
+   */
+  state: string;
+  /**
+   * Actor
+   */
+  actor: string;
+  /**
+   * Role
+   */
+  role: string;
+  /**
+   * At
+   */
+  at: string;
 };
 
 /**
@@ -893,6 +1287,20 @@ export type ProductView = {
 };
 
 /**
+ * Progress
+ */
+export type Progress = {
+  /**
+   * Done
+   */
+  done: number;
+  /**
+   * Total
+   */
+  total: number;
+};
+
+/**
  * Question
  */
 export type Question = {
@@ -908,6 +1316,62 @@ export type Question = {
    * Context
    */
   context?: Array<Passage>;
+};
+
+/**
+ * Queue
+ *
+ * The signed-in staff member's tasks over every logged case, the nearest deadline first.
+ */
+export type Queue = {
+  /**
+   * Counts
+   */
+  counts: {
+    [key: string]: number;
+  };
+  /**
+   * Items
+   */
+  items: Array<QueueItem>;
+  /**
+   * Unreadable
+   */
+  unreadable: Array<string>;
+};
+
+/**
+ * QueueItem
+ */
+export type QueueItem = {
+  /**
+   * Sme Id
+   */
+  sme_id: string;
+  /**
+   * Ten Doanh Nghiep
+   */
+  ten_doanh_nghiep: string;
+  /**
+   * State
+   */
+  state: string;
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Item
+   */
+  item: string | null;
+  /**
+   * Processing Deadline
+   */
+  processing_deadline: string | null;
+  /**
+   * Evidence Id
+   */
+  evidence_id: string | null;
 };
 
 /**
@@ -968,6 +1432,50 @@ export type RepaymentSource = {
    * Week
    */
   week?: number | null;
+};
+
+/**
+ * RereviewView
+ *
+ * A rerun of H01 or H02 on a fact the RM recorded, with its conclusion before and after (BR-38).
+ */
+export type RereviewView = {
+  /**
+   * Seq
+   */
+  seq: number;
+  /**
+   * Rule Id
+   */
+  rule_id: string;
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
+  /**
+   * Previous Evidence Id
+   */
+  previous_evidence_id: string;
+  /**
+   * Conclusion
+   */
+  conclusion: string;
+  /**
+   * Before
+   */
+  before: unknown;
+  /**
+   * After
+   */
+  after: unknown;
+  /**
+   * By
+   */
+  by: string;
+  /**
+   * At
+   */
+  at: string;
 };
 
 /**
@@ -1061,6 +1569,45 @@ export type SignInOptions = {
 };
 
 /**
+ * SignedUp
+ */
+export type SignedUp = {
+  user: DemoUser;
+  /**
+   * Created
+   */
+  created: boolean;
+};
+
+/**
+ * TaskView
+ *
+ * What the case waits on from the signed-in user's role (engine.workflow.AdvisoryCase.tasks).
+ */
+export type TaskView = {
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Item
+   */
+  item: string | null;
+  /**
+   * Item Name
+   */
+  item_name: string | null;
+  /**
+   * Status
+   */
+  status: string;
+  /**
+   * Due
+   */
+  due: string | null;
+};
+
+/**
  * ValidationError
  */
 export type ValidationError = {
@@ -1086,6 +1633,24 @@ export type ValidationError = {
   ctx?: {
     [key: string]: unknown;
   };
+};
+
+/**
+ * Verification
+ */
+export type Verification = {
+  /**
+   * Item
+   */
+  item: string;
+  /**
+   * Result
+   */
+  result: string;
+  /**
+   * Note
+   */
+  note?: string;
 };
 
 /**
@@ -1164,6 +1729,16 @@ export type WeekView = {
    * Balance
    */
   balance: number;
+};
+
+/**
+ * Withdrawal
+ */
+export type Withdrawal = {
+  /**
+   * Reason
+   */
+  reason?: string;
 };
 
 export type ListDemoUsersData = {
@@ -1257,6 +1832,56 @@ export type GetMeResponses = {
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
 
+export type RequestCodeData = {
+  body: CodeRequest;
+  path?: never;
+  query?: never;
+  url: '/api/accounts/code';
+};
+
+export type RequestCodeErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RequestCodeError = RequestCodeErrors[keyof RequestCodeErrors];
+
+export type RequestCodeResponses = {
+  /**
+   * Successful Response
+   */
+  200: CodeSent;
+};
+
+export type RequestCodeResponse = RequestCodeResponses[keyof RequestCodeResponses];
+
+export type VerifyCodeData = {
+  body: CodeCheck;
+  path?: never;
+  query?: never;
+  url: '/api/accounts/verify';
+};
+
+export type VerifyCodeErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type VerifyCodeError = VerifyCodeErrors[keyof VerifyCodeErrors];
+
+export type VerifyCodeResponses = {
+  /**
+   * Successful Response
+   */
+  200: SignedUp;
+};
+
+export type VerifyCodeResponse = VerifyCodeResponses[keyof VerifyCodeResponses];
+
 export type ListCasesData = {
   body?: never;
   path?: never;
@@ -1310,6 +1935,22 @@ export type ListRecentCasesResponses = {
 };
 
 export type ListRecentCasesResponse = ListRecentCasesResponses[keyof ListRecentCasesResponses];
+
+export type GetQueueData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: '/api/cases/queue';
+};
+
+export type GetQueueResponses = {
+  /**
+   * Successful Response
+   */
+  200: Queue;
+};
+
+export type GetQueueResponse = GetQueueResponses[keyof GetQueueResponses];
 
 export type GetCaseData = {
   body?: never;
@@ -1370,6 +2011,220 @@ export type RecordConsentResponses = {
 };
 
 export type RecordConsentResponse = RecordConsentResponses[keyof RecordConsentResponses];
+
+export type WithdrawConsentData = {
+  body: Withdrawal;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/withdraw-consent';
+};
+
+export type WithdrawConsentErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type WithdrawConsentError = WithdrawConsentErrors[keyof WithdrawConsentErrors];
+
+export type WithdrawConsentResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type WithdrawConsentResponse = WithdrawConsentResponses[keyof WithdrawConsentResponses];
+
+export type MarkDocumentData = {
+  body: DocumentMark;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+    /**
+     * Code
+     */
+    code: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/documents/{code}';
+};
+
+export type MarkDocumentErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type MarkDocumentError = MarkDocumentErrors[keyof MarkDocumentErrors];
+
+export type MarkDocumentResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type MarkDocumentResponse = MarkDocumentResponses[keyof MarkDocumentResponses];
+
+export type RequestDocumentsData = {
+  body: DocumentRequest;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/document-requests';
+};
+
+export type RequestDocumentsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RequestDocumentsError = RequestDocumentsErrors[keyof RequestDocumentsErrors];
+
+export type RequestDocumentsResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type RequestDocumentsResponse = RequestDocumentsResponses[keyof RequestDocumentsResponses];
+
+export type RecordVerificationData = {
+  body: Verification;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/verifications';
+};
+
+export type RecordVerificationErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RecordVerificationError = RecordVerificationErrors[keyof RecordVerificationErrors];
+
+export type RecordVerificationResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type RecordVerificationResponse = RecordVerificationResponses[keyof RecordVerificationResponses];
+
+export type RecordEtaData = {
+  body: EtaRecord;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/eta';
+};
+
+export type RecordEtaErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RecordEtaError = RecordEtaErrors[keyof RecordEtaErrors];
+
+export type RecordEtaResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type RecordEtaResponse = RecordEtaResponses[keyof RecordEtaResponses];
+
+export type GetHandoffData = {
+  body?: never;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/handoff';
+};
+
+export type GetHandoffErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetHandoffError = GetHandoffErrors[keyof GetHandoffErrors];
+
+export type GetHandoffResponses = {
+  /**
+   * Successful Response
+   */
+  200: HandoffPackage;
+};
+
+export type GetHandoffResponse = GetHandoffResponses[keyof GetHandoffResponses];
+
+export type HandOffData = {
+  body?: never;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/handoff';
+};
+
+export type HandOffErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type HandOffError = HandOffErrors[keyof HandOffErrors];
+
+export type HandOffResponses = {
+  /**
+   * Successful Response
+   */
+  200: HandoffPackage;
+};
+
+export type HandOffResponse = HandOffResponses[keyof HandOffResponses];
 
 export type RequestDraftData = {
   body?: never;

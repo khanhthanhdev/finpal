@@ -73,7 +73,7 @@ class Offer:
         return (self.tier, -self.coverage, self.cost, num(self.product, "so_ngay_giai_ngan"), -self.headroom)
 
 
-def _days_to_critical(data: CaseData, cash: CashPosition) -> tuple[int, str]:
+def days_to_critical(data: CaseData, cash: CashPosition) -> tuple[int, str]:
     """Days from the evaluation date to the payment the funds must arrive before.
 
     When the case has no critical payment date, the team assumes the start of the first
@@ -108,7 +108,7 @@ def price_offers(
     """Prices every eligible product against the need, best first. Requires need > 0."""
     case = data.case
     need = cash.need
-    days_to_critical, critical_basis = _days_to_critical(data, cash)
+    to_critical, critical_basis = days_to_critical(data, cash)
     self_bridge = num(case, "so_ngay_co_the_tu_xoay")
     recovery_end = data.weeks[(cash.recovery_week or len(data.weeks)) - 1].end
     on_file = {d["ma_ho_so"]: d for d in data.documents}
@@ -210,12 +210,12 @@ def price_offers(
         )
 
         # P05 timing
-        on_time = num(p, "so_ngay_giai_ngan") <= days_to_critical + self_bridge
+        on_time = num(p, "so_ngay_giai_ngan") <= to_critical + self_bridge
         ev["P05"] = ledger.add(
             "P05",
             {
                 "financing_products.so_ngay_giai_ngan": num(p, "so_ngay_giai_ngan"),
-                "days_to_critical": days_to_critical,
+                "days_to_critical": to_critical,
                 "days_to_critical_basis": critical_basis,
                 "working_capital_cases.so_ngay_co_the_tu_xoay": self_bridge,
             },

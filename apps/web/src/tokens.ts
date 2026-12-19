@@ -59,6 +59,7 @@ export const STATE_ORDER = [
   'moi_tao',
   'da_gui',
   'da_dong',
+  'da_thu_hoi',
 ] as const;
 
 // A distinct dot per workflow state (tokens.css --color-state-*), for places that show the state by colour alone.
@@ -71,6 +72,7 @@ export const STATE_DOTS: Record<string, string> = {
   da_duyet: 'bg-state-approved',
   da_gui: 'bg-state-sent',
   da_dong: 'bg-state-closed',
+  da_thu_hoi: 'bg-state-withdrawn',
 };
 
 export const STATE_TONES: Record<string, SemanticTone> = {
@@ -82,4 +84,5 @@ export const STATE_TONES: Record<string, SemanticTone> = {
   da_duyet: 'warn', // approved, and still waiting on the RM to send it
   da_gui: 'ok',
   da_dong: 'neutral',
+  da_thu_hoi: 'danger', // the customer withdrew consent: nothing of the case is readable
 };

@@ -125,6 +125,90 @@
         }
       }
     },
+    "/api/accounts/code": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Request Code",
+        "description": "Starts a sign-up or sign-in: finds the case by tax code and issues a one-time code. A tax code\nwith no case gets no account; the customer contacts an RM, who opens cases.",
+        "operationId": "request_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/verify": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Verify Code",
+        "description": "Checks the one-time code. The first success makes the customer's account; each success signs them in.",
+        "operationId": "verify_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedUp"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases": {
       "get": {
         "tags": [
@@ -208,6 +292,28 @@
         }
       }
     },
+    "/api/cases/queue": {
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Get Queue",
+        "description": "The tasks every logged case has for the signed-in staff member, the nearest H01 processing\ndeadline first; a case without one, which needs no money, goes last.",
+        "operationId": "get_queue",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queue"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}": {
       "get": {
         "tags": [
@@ -256,7 +362,7 @@
           "cases"
         ],
         "summary": "Record Consent",
-        "description": "The RM records CIC and data consent; the system then runs the rule engine on the case.",
+        "description": "A customer with an account consents on their own; the RM records consent the customer gave on\npaper or by phone, naming the channel. The system then runs the rule engine on the case.",
         "operationId": "record_consent",
         "parameters": [
           {
@@ -286,6 +392,364 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/withdraw-consent": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Withdraw Consent",
+        "description": "The customer withdraws consent. The case stops and the customer stops seeing the advice; the log\nstays. Only new consent runs the engine again.",
+        "operationId": "withdraw_consent",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Withdrawal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/documents/{code}": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Mark Document",
+        "description": "The customer says a document is ready for the RM, or when it will come. Nothing is uploaded (DQ-04).",
+        "operationId": "mark_document",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentMark"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/document-requests": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Request Documents",
+        "description": "The RM asks the customer for documents.",
+        "operationId": "request_documents",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/verifications": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Record Verification",
+        "description": "The RM records what it verified: a document, or the repayment source (nguon_tra_no). The engine\nreruns H02, the handoff conditions, on it.",
+        "operationId": "record_verification",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Verification"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/eta": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Record Eta",
+        "description": "The RM records the response ETA the credit contact gave, or that none is known yet and why, and the\nnext update. The engine reruns H01 on it against the payment deadline.",
+        "operationId": "record_eta",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EtaRecord"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cases/{sme_id}/handoff": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Hand Off",
+        "description": "The RM hands the case to appraisal once every H02 condition holds and the customer has the advice.\nAppraisal itself is outside the product: this logs the handoff and returns its package.",
+        "operationId": "hand_off",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffPackage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Get Handoff",
+        "description": "The package of the latest handoff, read back from the evidence it stood on.",
+        "operationId": "get_handoff",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffPackage"
                 }
               }
             }
@@ -1403,6 +1867,61 @@
             },
             "type": "array",
             "title": "Opinions"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskView"
+            },
+            "type": "array",
+            "title": "Tasks"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentStatus"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "eta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EtaView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HandoffView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lifecycle": {
+            "items": {
+              "$ref": "#/components/schemas/LifecycleStep"
+            },
+            "type": "array",
+            "title": "Lifecycle"
+          },
+          "rereviews": {
+            "items": {
+              "$ref": "#/components/schemas/RereviewView"
+            },
+            "type": "array",
+            "title": "Rereviews"
           }
         },
         "type": "object",
@@ -1418,7 +1937,15 @@
           "tables_only",
           "customer_advice",
           "conversation",
-          "opinions"
+          "opinions",
+          "level",
+          "tasks",
+          "progress",
+          "documents",
+          "eta",
+          "handoff",
+          "lifecycle",
+          "rereviews"
         ],
         "title": "CaseDetail"
       },
@@ -1587,6 +2114,75 @@
         ],
         "title": "Closure"
       },
+      "CodeCheck": {
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "title": "Challenge Id"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 1,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "code"
+        ],
+        "title": "CodeCheck"
+      },
+      "CodeRequest": {
+        "properties": {
+          "tax_code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Tax Code"
+          },
+          "access_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tax_code"
+        ],
+        "title": "CodeRequest"
+      },
+      "CodeSent": {
+        "properties": {
+          "challenge_id": {
+            "type": "string",
+            "title": "Challenge Id"
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "Expires At"
+          },
+          "demo_code": {
+            "type": "string",
+            "title": "Demo Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "expires_at",
+          "demo_code"
+        ],
+        "title": "CodeSent"
+      },
       "Consent": {
         "properties": {
           "cic": {
@@ -1596,6 +2192,22 @@
           "customer_data": {
             "type": "boolean",
             "title": "Customer Data"
+          },
+          "tax_invoice": {
+            "type": "boolean",
+            "title": "Tax Invoice",
+            "default": false
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
           }
         },
         "type": "object",
@@ -1607,6 +2219,10 @@
       },
       "CustomerAdvice": {
         "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
           "outcome": {
             "type": "string",
             "title": "Outcome"
@@ -1644,19 +2260,27 @@
             "type": "string",
             "title": "Notice"
           },
-          "version": {
-            "type": "integer",
-            "title": "Version"
+          "next_update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Update"
           }
         },
         "type": "object",
         "required": [
+          "version",
           "outcome",
           "product_id",
           "advice",
           "missing_documents",
           "notice",
-          "version"
+          "next_update"
         ],
         "title": "CustomerAdvice",
         "description": "What the customer reads once the RM has sent the approved advice: rendered text, no placeholders."
@@ -1735,6 +2359,186 @@
         ],
         "title": "DemoUser"
       },
+      "DocumentEvent": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "event",
+          "role",
+          "at",
+          "status",
+          "result",
+          "due",
+          "note"
+        ],
+        "title": "DocumentEvent",
+        "description": "One thing done about a document, as the log holds it: a customer's mark, an RM request or check."
+      },
+      "DocumentMark": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "DocumentMark"
+      },
+      "DocumentRequest": {
+        "properties": {
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Codes"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "codes"
+        ],
+        "title": "DocumentRequest"
+      },
+      "DocumentStatus": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "available": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentEvent"
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "available",
+          "status",
+          "due",
+          "history"
+        ],
+        "title": "DocumentStatus",
+        "description": "A document on the case's checklist: the chosen offer's (P09), then the rest of the credit file."
+      },
       "DocumentView": {
         "properties": {
           "code": {
@@ -1811,6 +2615,179 @@
           "edited_by_rm"
         ],
         "title": "DraftView"
+      },
+      "EtaRecord": {
+        "properties": {
+          "response_eta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Eta"
+          },
+          "next_update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Update"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "EtaRecord"
+      },
+      "EtaView": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "latest_response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Response"
+          },
+          "processing_deadline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processing Deadline"
+          },
+          "response_eta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Eta"
+          },
+          "funds_eta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funds Eta"
+          },
+          "funds_after_response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funds After Response"
+          },
+          "bridge_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bridge Days"
+          },
+          "disburse_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disburse Days"
+          },
+          "next_update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Update"
+          },
+          "timing": {
+            "type": "string",
+            "title": "Timing"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "deadline",
+          "latest_response",
+          "processing_deadline",
+          "response_eta",
+          "funds_eta",
+          "funds_after_response",
+          "bridge_days",
+          "disburse_days",
+          "next_update",
+          "timing",
+          "note"
+        ],
+        "title": "EtaView",
+        "description": "H01, its latest run: the response ETA against the latest response that still pays on time."
       },
       "EvaluationView": {
         "properties": {
@@ -1955,6 +2932,178 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HandoffPackage": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "rule_set_version": {
+            "type": "string",
+            "title": "Rule Set Version"
+          },
+          "handed_off_by": {
+            "type": "string",
+            "title": "Handed Off By"
+          },
+          "handed_off_at": {
+            "type": "string",
+            "title": "Handed Off At"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "need": {
+            "$ref": "#/components/schemas/Segment"
+          },
+          "eta": {
+            "$ref": "#/components/schemas/EtaView"
+          },
+          "handoff": {
+            "$ref": "#/components/schemas/HandoffView"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentStatus"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "rule_set_version",
+          "handed_off_by",
+          "handed_off_at",
+          "level",
+          "outcome",
+          "product_id",
+          "need",
+          "eta",
+          "handoff",
+          "documents",
+          "evidence_ids"
+        ],
+        "title": "HandoffPackage",
+        "description": "What the RM hands to appraisal (DR-05): the evidence it stood on, read back from the engine."
+      },
+      "HandoffView": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "product": {
+            "type": "boolean",
+            "title": "Product"
+          },
+          "repayment_source": {
+            "type": "boolean",
+            "title": "Repayment Source"
+          },
+          "documents": {
+            "type": "boolean",
+            "title": "Documents"
+          },
+          "repayment_source_documented": {
+            "type": "boolean",
+            "title": "Repayment Source Documented"
+          },
+          "repayment_source_verification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repayment Source Verification"
+          },
+          "missing_documents": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Documents"
+          },
+          "handed_off_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handed Off At"
+          },
+          "handed_off_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handed Off By"
+          },
+          "handed_off_current": {
+            "type": "boolean",
+            "title": "Handed Off Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "level",
+          "ready",
+          "product",
+          "repayment_source",
+          "documents",
+          "repayment_source_documented",
+          "repayment_source_verification",
+          "missing_documents",
+          "handed_off_at",
+          "handed_off_by",
+          "handed_off_current"
+        ],
+        "title": "HandoffView",
+        "description": "H02, its latest run: the three conditions for handing the case to appraisal, and the handoff."
+      },
       "Health": {
         "properties": {
           "status": {
@@ -1982,6 +3131,45 @@
           "prompt_version"
         ],
         "title": "Health"
+      },
+      "LifecycleStep": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "event",
+          "state",
+          "actor",
+          "role",
+          "at"
+        ],
+        "title": "LifecycleStep",
+        "description": "An accepted event that moved the case to another state."
       },
       "NegativeStretchView": {
         "properties": {
@@ -2336,6 +3524,24 @@
         "title": "ProductView",
         "description": "An in-scope product and the Appendix A conditions it fails, if any."
       },
+      "Progress": {
+        "properties": {
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "done",
+          "total"
+        ],
+        "title": "Progress"
+      },
       "Question": {
         "properties": {
           "question": {
@@ -2371,6 +3577,103 @@
           "question"
         ],
         "title": "Question"
+      },
+      "Queue": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "unreadable": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unreadable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counts",
+          "items",
+          "unreadable"
+        ],
+        "title": "Queue",
+        "description": "The signed-in staff member's tasks over every logged case, the nearest deadline first."
+      },
+      "QueueItem": {
+        "properties": {
+          "sme_id": {
+            "type": "string",
+            "title": "Sme Id"
+          },
+          "ten_doanh_nghiep": {
+            "type": "string",
+            "title": "Ten Doanh Nghiep"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "processing_deadline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processing Deadline"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sme_id",
+          "ten_doanh_nghiep",
+          "state",
+          "kind",
+          "item",
+          "processing_deadline",
+          "evidence_id"
+        ],
+        "title": "QueueItem"
       },
       "RecentCase": {
         "properties": {
@@ -2464,6 +3767,58 @@
         ],
         "title": "RepaymentSource",
         "description": "What repays a facility: a dated receivable, order or harvest, or cash back at the buffer."
+      },
+      "RereviewView": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "previous_evidence_id": {
+            "type": "string",
+            "title": "Previous Evidence Id"
+          },
+          "conclusion": {
+            "type": "string",
+            "title": "Conclusion"
+          },
+          "before": {
+            "title": "Before"
+          },
+          "after": {
+            "title": "After"
+          },
+          "by": {
+            "type": "string",
+            "title": "By"
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "rule_id",
+          "evidence_id",
+          "previous_evidence_id",
+          "conclusion",
+          "before",
+          "after",
+          "by",
+          "at"
+        ],
+        "title": "RereviewView",
+        "description": "A rerun of H01 or H02 on a fact the RM recorded, with its conclusion before and after (BR-38)."
       },
       "Return": {
         "properties": {
@@ -2617,6 +3972,78 @@
         ],
         "title": "SignInOptions"
       },
+      "SignedUp": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/DemoUser"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "created"
+        ],
+        "title": "SignedUp"
+      },
+      "TaskView": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Name"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "item",
+          "item_name",
+          "status",
+          "due"
+        ],
+        "title": "TaskView",
+        "description": "What the case waits on from the signed-in user's role (engine.workflow.AdvisoryCase.tasks)."
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -2656,6 +4083,30 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "Verification": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "result"
+        ],
+        "title": "Verification"
       },
       "VpbankAlternative": {
         "properties": {
@@ -2789,6 +4240,18 @@
           "balance"
         ],
         "title": "WeekView"
+      },
+      "Withdrawal": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Withdrawal"
       }
     }
   }

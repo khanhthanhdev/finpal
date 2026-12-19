@@ -32,6 +32,12 @@ CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
+-- A customer's own account (BR-28): one per case, made when the customer first proves the code sent to them.
+-- It holds no tax code and no contact detail.
+CREATE TABLE IF NOT EXISTS accounts (
+    sme_id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL
+);
 """
 
 # LogEntry's fields, in order.
@@ -67,6 +73,12 @@ class CaseStore:
                 " ORDER BY recorded_at DESC, case_id"
             )
             return self._con.execute(sql).fetchall()
+
+    def add_account(self, sme_id: str, created_at: str) -> bool:
+        """Creates the customer account of a case; False when it already exists."""
+        with self._lock, self._con:
+            cur = self._con.execute("INSERT OR IGNORE INTO accounts VALUES (?, ?)", (sme_id, created_at))
+            return cur.rowcount == 1
 
     def append(self, entries: list[LogEntry]) -> None:
         rows = []

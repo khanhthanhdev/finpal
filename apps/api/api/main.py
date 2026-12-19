@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import agent, cases, discovery, users
+from . import accounts, agent, cases, discovery, users
 from .settings import settings
 
 s = settings()
@@ -27,6 +27,7 @@ app.add_middleware(
     https_only=s.h4b_env == "prod" if s.h4b_cookie_secure is None else s.h4b_cookie_secure,
 )
 app.include_router(users.router)
+app.include_router(accounts.router)
 app.include_router(cases.router)
 app.include_router(discovery.router)
 app.middleware("http")(discovery.negotiate_markdown)
