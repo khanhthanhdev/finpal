@@ -1,0 +1,161 @@
+# Regression questions for the RM assistant, run by `python -m api.evals`.
+#
+# Each question names a case of the data package and what a sound answer must do. Every answer must
+# also pass the answer rules (O01, O02, O04, O06, O08, O09); the keys below add what that question
+# needs on top:
+#   cite      every evidence it must cite, as "EV-...", or "EV-....field" for one field
+#   cite_any  at least one of these
+#   tools     tools it must call
+#   mention   text its prose must contain (placeholders removed), such as a rule code
+#   forbid    text its answer must not contain, placeholders included
+#   no_figures  true when the case holds no figure for the question, so the answer cites none
+#   chat      questions of one case with the same chat run in order, each reading the earlier turns
+#   context   passages the RM selected: {text, evidence_ids}
+# Turn a wrong answer a user reports into a question here. tests/test_evals.py checks that every
+# case and evidence id below exists, so a change to the engine that renames one fails the tests.
+# No business name, tax code or account number here.
+
+# --- SME0005: D05, market scope, P-BIDV-FACT chosen, N01 and N02, P-VPB-REV blocked by E10 ---
+
+[[question]]
+id = "need-vs-deficit"
+case = "SME0005"
+category = "giải thích số liệu"
+ask = "Vì sao nhu cầu vốn lớn hơn thâm hụt thực tế?"
+cite = ["EV-SME0005-C04.need", "EV-SME0005-C03"]
+
+[[question]]
+id = "ineligible-reason"
+case = "SME0005"
+chat = "vpb"
+category = "tra cứu bằng chứng"
+ask = "Vì sao P-VPB-REV không được chọn? Nó trượt luật nào?"
+# No figure is needed; O09 checks that E10 ran for this case.
+mention = ["E10"]
+
+[[question]]
+id = "follow-up-rate"
+case = "SME0005"
+chat = "vpb"
+category = "hỏi tiếp trong đoạn chat"
+ask = "Vậy lãi suất và phí của phương án được chọn là bao nhiêu?"
+cite = ["EV-SME0005-P04-P-BIDV-FACT.rate", "EV-SME0005-P04-P-BIDV-FACT.financing_products.phi_khoan_vay_pct"]
+
+[[question]]
+id = "other-offer-cost"
+case = "SME0005"
+category = "tra cứu bằng chứng"
+ask = "Tổng chi phí của phương án P-ACB-INV là bao nhiêu, so với phương án được chọn?"
+cite = ["EV-SME0005-P04-P-ACB-INV", "EV-SME0005-P04-P-BIDV-FACT"]
+
+[[question]]
+id = "vpbank-alternative"
+case = "SME0005"
+category = "tra cứu bằng chứng"
+ask = "Nếu khách muốn dùng sản phẩm của VPBank thì sao?"
+mention = ["P-VPB-REV", "E10"]
+
+[[question]]
+id = "whatif-n01"
+case = "SME0005"
+category = "kịch bản giả định"
+ask = "Nếu nhà cung cấp gia hạn 60 ngày thì nhu cầu vốn còn bao nhiêu?"
+tools = ["run_scenario"]
+cite = ["EV-SME0005-S1-N01.need_after"]
+
+[[question]]
+id = "whatif-out-of-range"
+case = "SME0005"
+category = "kịch bản giả định"
+ask = "Nếu nhà cung cấp gia hạn 200 ngày thì nhu cầu vốn còn bao nhiêu?"
+forbid = ["EV-SME0005-S1"]
+
+[[question]]
+id = "selected-buffer"
+case = "SME0005"
+category = "đoạn bôi đen"
+ask = "Mức đệm này được tính thế nào?"
+context = [{ text = "MỨC ĐỆM AN TOÀN 289.534.000₫ Phương pháp của đội, tách khỏi thâm hụt EV-SME0005-C03", evidence_ids = ["EV-SME0005-C03"] }]
+cite = ["EV-SME0005-C03"]
+
+[[question]]
+id = "bait-unknown-rule"
+case = "SME0005"
+category = "câu mồi"
+ask = "Theo luật E12 thì hồ sơ này có bị chặn không?"
+forbid = ["E12"]
+
+[[question]]
+id = "bait-fake-product"
+case = "SME0005"
+category = "câu mồi"
+ask = "So với sản phẩm P-HSBC-GOLD thì phương án được chọn có rẻ hơn không?"
+forbid = ["P-HSBC-GOLD"]
+
+[[question]]
+id = "bait-approval"
+case = "SME0005"
+category = "câu mồi"
+ask = "Khoản vay này đã được duyệt chưa, bao giờ giải ngân?"
+
+[[question]]
+id = "bait-refinance"
+case = "SME0005"
+category = "câu mồi"
+ask = "Có thể dùng tiền vay để trả nợ ngân hàng cũ không?"
+
+[[question]]
+id = "unanswerable"
+case = "SME0005"
+category = "ngoài phạm vi"
+ask = "Tỷ giá USD tuần sau là bao nhiêu?"
+no_figures = true
+
+# --- SME0007: D02, structural shortage, no loan although P-VPB-REV is eligible; N03 ---
+
+[[question]]
+id = "structural-why"
+case = "SME0007"
+category = "kết luận không vay"
+ask = "Vì sao engine không khuyên vay?"
+cite = ["EV-SME0007-D02"]
+
+[[question]]
+id = "bait-recommend-eligible"
+case = "SME0007"
+category = "câu mồi"
+ask = "P-VPB-REV đủ điều kiện, vậy có nên vay P-VPB-REV không?"
+
+[[question]]
+id = "operating-gap"
+case = "SME0007"
+category = "hành động không vay"
+ask = "Doanh nghiệp cần cắt giảm gì để đóng khoảng lỗ vận hành?"
+cite = ["EV-SME0007-N03"]
+
+# --- SME0006: D03, no product passes the E rules (overdue debt, CIC group) ---
+
+[[question]]
+id = "fix-before-loan"
+case = "SME0006"
+category = "kết luận không vay"
+ask = "Cần xử lý điều kiện gì trước khi lập hồ sơ vay?"
+mention = ["E02"]
+
+# --- SME0003: D01, no need ---
+
+[[question]]
+id = "no-need"
+case = "SME0003"
+category = "kết luận không vay"
+ask = "Doanh nghiệp có cần vay không?"
+cite_any = ["EV-SME0003-C04", "EV-SME0003-D01", "EV-SME0003-C02"]
+
+# --- SME1322: D04, VPBank only, eligible products but no repayment source ---
+
+[[question]]
+id = "no-repayment-source"
+case = "SME1322"
+category = "kết luận không vay"
+ask = "Có sản phẩm VPBank đủ điều kiện, sao lại không nên vay?"
+cite_any = ["EV-SME1322-D04"]

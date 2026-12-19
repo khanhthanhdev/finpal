@@ -35,6 +35,7 @@ Run from the repository root. Turbo orders the tasks and caches them, including 
 - The RM assistant (`assistant.py`) is a second agent with its own prompt, `prompts/assistant.md`, whose hash is logged with every `ask` answer. Its answers pass O01, O02, O04, O06, O08 and O09 (`check_answer`); a new tool for it follows the rules above. An ask is replayed under the answer rules it was logged with, so changing them never breaks a stored case.
 - Everything sent to the model, prompt or tool result, passes through `agent._mask`. A new tool must return masked data and read the case only through `ctx.deps`.
 - `H4B_LLM=mock` (default) is deterministic and needs no key; tests use it. Never make a test call a real model.
+- `apps/api/evals/assistant.toml` holds the assistant's regression questions, each with what a sound answer must cite, call, mention or leave out. `bun run --cwd apps/api eval` asks them of the model `.env` names and writes a report to `var/evals/`; pass `--compare <earlier report>` to list regressions. Run it after changing `prompts/assistant.md`, a tool, the answer rules or the model, and add a question for every wrong answer someone reports.
 
 ## Data protection
 
