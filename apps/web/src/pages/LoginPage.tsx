@@ -4,6 +4,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorText } from '../caseCache';
 import { ROLE_LABELS } from '../format';
+import { BADGE_TONES } from '../tokens';
+import { Badge } from '../ui/Badge';
+import { Card, cardClass } from '../ui/Card';
+import { Input } from '../ui/Input';
 import { Logo } from './AppLayout';
 
 export function LoginPage() {
@@ -22,61 +26,60 @@ export function LoginPage() {
   });
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-paper-sunken px-4 py-12">
-      <div className="flex flex-col items-center text-center">
-        <Logo />
-        <h1 className="display mt-4 text-2xl sm:text-3xl">Tư vấn vốn lưu động</h1>
-        <p className="mt-1.5 text-sm text-ink-muted">Hệ thống hỗ trợ tư vấn vốn lưu động cho doanh nghiệp SME</p>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-paper-sunken px-4 py-16">
+      <div className="flex max-w-xl flex-col items-center text-center">
+        <Logo large />
+        <p className="eyebrow mt-8">Sandbox · Doanh nghiệp SME</p>
+        <h1 className="mt-3 text-display-lg sm:text-display-xl">Tư vấn vốn lưu động</h1>
+        <p className="mt-4 text-body text-ink-soft">Hệ thống hỗ trợ tư vấn vốn lưu động cho doanh nghiệp SME</p>
       </div>
 
-      <section className="card mt-6 w-full max-w-md p-6 shadow-float sm:p-7">
-        <p className="text-sm text-ink-muted">
+      <Card padding="lg" radius="panel" className="mt-10 w-full max-w-md shadow-float">
+        <p className="text-label text-ink-muted">
           Đăng nhập giả lập: chọn một người dùng demo để tiếp tục vào không gian làm việc.
         </p>
 
         {codeRequired && (
-          <label className="mt-5 block text-sm">
-            <span className="font-medium text-ink">Mã truy cập</span>
-            <input
+          <label className="mt-6 block">
+            <span className="text-label font-medium text-ink">Mã truy cập</span>
+            <Input
               type="password"
               value={code}
               onChange={(e) => setCode(e.target.value)}
               autoComplete="current-password"
               placeholder="Nhập mã truy cập"
-              className="field mt-1.5"
+              className="mt-2"
             />
           </label>
         )}
 
         {signIn.isError && (
-          <p className="mt-3 rounded-xl bg-rose px-3 py-2 text-sm text-rose-ink">
+          <p className={`mt-4 rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.danger}`}>
             {codeRequired
               ? 'Mã truy cập không đúng hoặc còn trống.'
               : `Chưa đăng nhập được: ${errorText(signIn.error)}`}
           </p>
         )}
 
-        <h2 className="section-title mt-6">Người dùng demo</h2>
+        <h2 className="eyebrow mt-8">Người dùng demo</h2>
         <ul className="mt-3 space-y-2">
-          {users.isPending && <li className="py-3 text-sm text-ink-muted">Đang tải danh sách…</li>}
+          {users.isPending && <li className="py-3 text-label text-ink-muted">Đang tải danh sách…</li>}
           {users.data?.map((u) => (
             <li key={u.id}>
               <button
                 type="button"
                 disabled={signIn.isPending}
                 onClick={() => signIn.mutate({ body: { user_id: u.id, access_code: codeRequired ? code : undefined } })}
-                className="group flex w-full items-center gap-3 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-paper-sunken disabled:opacity-50"
+                className={`group flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-paper disabled:opacity-50 ${cardClass({ tone: 'oat', padding: 'none', interactive: true })}`}
               >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sand text-xs font-medium text-ink-soft">
+                <span className="grid size-control-sm shrink-0 place-items-center rounded-full bg-paper text-caption font-medium text-ink-soft shadow-tile">
                   {u.name.slice(0, 1)}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-ink">{u.name}</span>
-                </span>
-                <span className="chip">{ROLE_LABELS[u.role]}</span>
+                <span className="min-w-0 flex-1 truncate text-label font-medium text-ink">{u.name}</span>
+                <Badge>{ROLE_LABELS[u.role]}</Badge>
                 <span
                   aria-hidden="true"
-                  className="text-sm text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+                  className="text-label text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
                 >
                   →
                 </span>
@@ -84,9 +87,9 @@ export function LoginPage() {
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
 
-      <p className="mt-5 text-center text-xs text-ink-faint">Môi trường sandbox · dữ liệu và danh tính giả lập</p>
+      <p className="mt-8 text-center text-caption text-ink-muted">Môi trường sandbox · dữ liệu và danh tính giả lập</p>
     </main>
   );
 }

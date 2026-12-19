@@ -10,6 +10,7 @@ import type {
 import type { ReactNode } from 'react';
 import {
   COLLATERAL_LABELS,
+  formatAmount,
   formatDate,
   formatPct,
   formatVnd,
@@ -20,10 +21,15 @@ import {
 } from '../format';
 import { useUi } from '../store';
 import { BADGE_TONES, DOT_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
+import { Badge, badgeClass } from '../ui/Badge';
+import { Card } from '../ui/Card';
+import { cx } from '../ui/cx';
 
 // The engine's tables as the API returns them. Nothing here computes or reorders a figure.
 
 const EYEBROW = 'eyebrow';
+// An evidence id as a small mono chip; it is visibly clickable, so it takes no underline.
+const EV_CHIP = `no-underline hover:bg-sand-strong ${badgeClass({ mono: true, size: 'sm' })}`;
 
 /** A figure or rule id that opens the evidence record behind it. */
 function Ev({ id, children, className = '' }: { id: string | undefined; children: ReactNode; className?: string }) {
@@ -43,14 +49,6 @@ function Ev({ id, children, className = '' }: { id: string | undefined; children
     >
       {children}
     </button>
-  );
-}
-
-function Badge({ tone, children }: { tone: SemanticTone; children: ReactNode }) {
-  return (
-    <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${BADGE_TONES[tone]}`}>
-      {children}
-    </span>
   );
 }
 
@@ -87,30 +85,37 @@ function documentStatus(available: boolean | null): { mark: string; label: strin
 function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
   const missing = offer.documents.filter((d) => d.available === false).length;
   return (
-    <div className="space-y-1.5 text-xs">
-      <p className="flex flex-wrap items-center gap-1.5">
-        <span className={`mr-0.5 ${EYEBROW}`}>Rủi ro</span>
+    <div className="space-y-3 text-caption">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-ink-muted">Rủi ro</span>
         {offer.risk_flags.length === 0 ? (
-          <span className="text-ink-muted">Không có cờ rủi ro</span>
+          <Badge size="sm" tone="ok" dot>
+            Không có cờ rủi ro
+          </Badge>
         ) : (
           offer.risk_flags.map((flag) => (
-            <Ev
-              key={flag}
-              id={offer.evidence.P10}
-              className="no-underline inline-flex items-center gap-1.5 text-ink-soft hover:text-ink"
-            >
-              <span className={`dot ${DOT_TONES[RISK_FLAG_TONES[flag] ?? 'neutral']}`} />
-              {RISK_FLAG_LABELS[flag] ?? flag}
+            <Ev key={flag} id={offer.evidence.P10} className="no-underline">
+              <Badge size="sm" tone={RISK_FLAG_TONES[flag] ?? 'neutral'} dot className="hover:bg-sand-strong">
+                {RISK_FLAG_LABELS[flag] ?? flag}
+              </Badge>
             </Ev>
           ))
         )}
-      </p>
+      </div>
       <details>
-        <summary className="cursor-pointer text-ink-soft">
-          <Ev id={offer.evidence.P09}>Giấy tờ ({offer.documents.length})</Ev>
-          {missing > 0 && <span className="text-butter-ink"> · thiếu {missing}</span>}
+        <summary className="flex cursor-pointer items-center gap-1.5 text-ink-muted hover:text-ink">
+          <span>Giấy tờ cần có</span>
+          <span className="text-ink-muted">{offer.documents.length}</span>
+          {missing > 0 && (
+            <Badge size="sm" tone="warn">
+              thiếu {missing}
+            </Badge>
+          )}
+          <Ev id={offer.evidence.P09} className={`ml-auto ${EV_CHIP}`}>
+            P09 ↗
+          </Ev>
         </summary>
-        <ul className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+        <ul className="mt-2.5 grid gap-x-4 gap-y-1.5 rounded-control bg-paper-sunken px-3.5 py-3 @xl:grid-cols-2">
           {offer.documents.map((d) => {
             const s = documentStatus(d.available);
             return (
@@ -131,45 +136,65 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
   const chosen = offers.find((o) => o.chosen);
   const tone = OUTCOME_TONES[decision.outcome] ?? 'neutral';
   return (
-    <section className="card p-5 sm:p-6">
+    <Card padding="lg">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+        <p className="eyebrow flex items-center gap-2">
           <span className={`dot ${DOT_TONES[tone]}`} />
           Kết luận của engine
         </p>
-        <Ev id={decision.evidence_id} className="chip font-mono text-[11px] no-underline hover:bg-sand-strong">
+        <Ev id={decision.evidence_id} className={EV_CHIP}>
           {decision.rule_id} ↗
         </Ev>
       </div>
-      <h2 className="display mt-2 text-xl leading-snug sm:text-2xl">
+      <h2 className="mt-4 text-display-md sm:text-display-lg">
         {OUTCOME_LABELS[decision.outcome] ?? decision.outcome}
       </h2>
       {chosen && (
-        <div className="mt-5 grid gap-4 border-t border-line pt-4 text-sm sm:grid-cols-3">
-          <div className="min-w-0">
-            <p className={EYEBROW}>Phương án đề xuất</p>
-            <p className="mt-1 font-medium text-ink">
-              <span className="font-mono text-xs">{chosen.product_id}</span> · {chosen.product_name}
-            </p>
-            <p className="text-xs text-ink-muted">{chosen.provider}</p>
-          </div>
-          <div className="min-w-0 tabular-nums">
-            <p className={EYEBROW}>Số tiền · Chi phí ước tính</p>
-            <p className="mt-1 font-medium text-ink">{formatVnd(chosen.amount)}</p>
-            <p className="text-xs text-ink-muted">Chi phí ước tính {formatVnd(chosen.cost)}</p>
-          </div>
-          <div className="min-w-0">
-            <p className={EYEBROW}>Nguồn trả nợ</p>
-            <p className="mt-1 text-ink-soft">
-              {chosen.repayment_source ? sourceText(chosen.repayment_source) : 'Chưa có nguồn trả nợ'}
-            </p>
-          </div>
+        // The same hairline stat row as each offer card, read in the same order: what, how much, at what cost,
+        // and how it is repaid.
+        <div className="@container mt-8">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-5 border-line border-t pt-5 @xl:grid-cols-[minmax(0,1fr)_auto_auto_minmax(0,0.9fr)] @xl:gap-x-0 @xl:divide-x @xl:divide-line">
+            <Stat label="Phương án đề xuất" value={chosen.product_name} wrap>
+              <span className="font-mono">{chosen.product_id}</span>
+              {!chosen.is_vpbank && <> · {chosen.provider}</>}
+            </Stat>
+            <Stat
+              label="Số tiền (đ)"
+              value={
+                <Ev id={chosen.evidence.P01} className={FIGURE_LINK}>
+                  {formatAmount(chosen.amount)}
+                </Ev>
+              }
+            >
+              phủ {formatPct(chosen.coverage)} nhu cầu
+            </Stat>
+            <Stat
+              label="Chi phí (đ)"
+              value={
+                <Ev id={chosen.evidence.P04} className={FIGURE_LINK}>
+                  {formatAmount(chosen.cost)}
+                </Ev>
+              }
+            >
+              ước tính · lãi {formatPct(chosen.rate)}/năm
+            </Stat>
+            {chosen.repayment_source ? (
+              <Stat label="Trả nợ dự kiến" value={formatDate(chosen.repayment_source.date)} wrap>
+                {SOURCE_LABELS[chosen.repayment_source.kind] ?? chosen.repayment_source.kind}
+                {chosen.repayment_source.document_id && ` ${chosen.repayment_source.document_id}`}
+                {chosen.repayment_source.week && `, tuần ${chosen.repayment_source.week}`}
+              </Stat>
+            ) : (
+              <Stat label="Trả nợ dự kiến" value={<span className="text-rose-ink">Chưa có</span>}>
+                chưa có nguồn trả nợ
+              </Stat>
+            )}
+          </dl>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
-
 export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) {
   const { decision, offers, products, vpbank_alternative } = evaluation;
   const blocked = products.filter((p) => !p.eligible);
@@ -180,16 +205,29 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
       ) : (
         <>
           {!decision.product_id && (
-            <p className={`rounded-xl p-3 text-sm ${BADGE_TONES.warn}`}>
-              Engine không đề xuất phương án vay nào ở hồ sơ này. Bảng dưới chỉ để RM đối chiếu.
+            <p className={`rounded-control p-3.5 text-label ${BADGE_TONES.warn}`}>
+              Engine không đề xuất phương án vay nào ở hồ sơ này. Các phương án dưới chỉ để RM đối chiếu.
             </p>
           )}
-          <OfferTable offers={offers} />
-          <p className="text-xs leading-relaxed text-ink-muted">
-            Thứ tự do engine xếp: lớp 1 {TIER_LABELS[1]}, lớp 2 {TIER_LABELS[2]}, lớp 3 {TIER_LABELS[3]}; trong cùng
-            lớp, phương án phủ nhiều hơn rồi tổng chi phí thấp hơn đứng trước. Lãi, phí và ngày giải ngân là số minh họa
-            của bộ dữ liệu. Danh sách giấy tờ theo loại nguồn tài trợ là giả định của nhóm; ✓ có sẵn, ✗ còn thiếu, ? dữ
-            liệu không theo dõi.
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-display-sm">So sánh phương án</h2>
+              <p className="mt-1 text-caption text-ink-muted">
+                Engine xếp theo lớp; trong cùng lớp, phủ nhiều hơn rồi rẻ hơn đứng trước.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[1, 2, 3].map((tier) => (
+                <Badge key={tier} size="sm" tone={TIER_TONES[tier]} dot>
+                  Lớp {tier} · {TIER_LABELS[tier]}
+                </Badge>
+              ))}
+            </div>
+          </div>
+          <OfferCards offers={offers} />
+          <p className="text-caption leading-relaxed text-ink-muted">
+            Lãi, phí và ngày giải ngân là số minh họa của bộ dữ liệu. Danh sách giấy tờ theo loại nguồn tài trợ là giả
+            định của nhóm; ✓ có sẵn, ✗ còn thiếu, ? dữ liệu không theo dõi.
           </p>
         </>
       )}
@@ -199,100 +237,168 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
   );
 }
 
-function OfferTable({ offers }: { offers: OfferView[] }) {
-  const th = `px-3 py-2.5 align-bottom ${EYEBROW}`;
+const TIER_TONES: Record<number, SemanticTone> = { 1: 'ok', 2: 'warn', 3: 'danger' };
+
+// One card per offer in the engine's order. A row of four figure tiles makes the offers comparable at a glance
+// as the eye moves down the list; the chosen one carries the brand ring.
+function OfferCards({ offers }: { offers: OfferView[] }) {
   return (
-    // Edge to edge in the tab card, so the rows' dividers are the only lines: no frame inside the frame.
-    <div className="-mx-5 overflow-x-auto border-b border-line sm:-mx-6">
-      <table className="w-full text-[13px] tabular-nums [&_td:first-child]:pl-5 sm:[&_td:first-child]:pl-6 [&_th:first-child]:pl-5 sm:[&_th:first-child]:pl-6 [&_td:last-child]:pr-5 sm:[&_td:last-child]:pr-6 [&_th:last-child]:pr-5 sm:[&_th:last-child]:pr-6">
-        <thead className="border-b border-line text-left">
-          <tr>
-            <th className={th}>#</th>
-            <th className={th}>Sản phẩm</th>
-            <th className={`${th} text-right`}>Số tiền</th>
-            <th className={`${th} text-right`}>Tổng chi phí</th>
-            <th className={th}>Tiền về · Dùng vốn</th>
-            <th className={th}>Bảo đảm · Nguồn trả nợ</th>
-          </tr>
-        </thead>
-        {offers.map((o) => (
-          <tbody
-            key={o.product_id}
-            className={`border-t border-line first:border-t-0 ${o.chosen ? 'bg-sky/50' : ''} ${o.excluded_by ? 'text-ink-faint' : ''}`}
-          >
-            <tr className="align-top">
-              <td className="px-3 pt-3 pb-1.5">
-                <p className="font-semibold text-ink">{o.rank ?? '–'}</p>
-                <Ev id={o.evidence.P06} className="whitespace-nowrap text-xs text-ink-muted">
-                  <span title={TIER_LABELS[o.tier]}>Lớp {o.tier}</span>
-                </Ev>
-              </td>
-              <td className="min-w-36 px-3 pt-3 pb-1.5">
-                <p className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-xs font-medium">{o.product_id}</span>
-                  {o.chosen && <Badge tone="info">Đề xuất</Badge>}
-                  {o.is_vpbank && <Badge tone="neutral">VPBank</Badge>}
-                </p>
-                <p className="mt-0.5 text-xs text-ink-muted">{o.product_name}</p>
-                {!o.is_vpbank && <p className="text-xs text-ink-muted">{o.provider}</p>}
-                {o.excluded_by && (
-                  <Ev id={o.evidence[o.excluded_by]} className="mt-1 inline-block text-left text-xs text-rose-ink">
-                    Loại khỏi xếp hạng: {ruleText(o.excluded_by)}
-                  </Ev>
-                )}
-              </td>
-              <td className="px-3 pt-3 pb-1.5 text-right">
-                <Ev id={o.evidence.P01} className="whitespace-nowrap font-medium">
-                  {formatVnd(o.amount)}
-                </Ev>
-                <p className="text-xs text-ink-muted">phủ {formatPct(o.coverage)} nhu cầu</p>
-              </td>
-              <td className="px-3 pt-3 pb-1.5 text-right">
-                <Ev id={o.evidence.P04} className="whitespace-nowrap font-medium">
-                  {formatVnd(o.cost)}
-                </Ev>
-                <p className="text-xs text-ink-muted">
-                  <Ev id={o.evidence.P03} className="whitespace-nowrap">
-                    lãi {formatPct(o.rate)}/năm
-                  </Ev>
-                </p>
-                <p className="whitespace-nowrap text-xs text-ink-muted">phí {formatPct(o.fee_pct)}</p>
-              </td>
-              <td className="px-3 pt-3 pb-1.5">
-                <p className="whitespace-nowrap">{formatDate(o.disbursement_date)}</p>
-                <p className="whitespace-nowrap text-xs text-ink-muted">sau {o.disbursement_days} ngày</p>
-                <Ev id={o.evidence.P05} className="mt-1 inline-block no-underline">
-                  <Badge tone={o.on_time ? 'neutral' : 'danger'}>{o.on_time ? 'Kịp hạn chi' : 'Trễ hạn chi'}</Badge>
-                </Ev>
-                <p className="mt-1.5 whitespace-nowrap text-xs">
-                  dùng{' '}
-                  <Ev id={o.evidence.P02} className="whitespace-nowrap">
-                    {o.days_of_use} ngày
-                  </Ev>
-                </p>
-                <p className="whitespace-nowrap text-xs text-ink-muted">tối đa {o.max_tenor_days}</p>
-              </td>
-              <td className="min-w-32 px-3 pt-3 pb-1.5">
-                <p>{COLLATERAL_LABELS[o.collateral] ?? o.collateral}</p>
-                <p className="mt-1 text-xs text-ink-muted">
-                  {o.repayment_source ? (
-                    sourceText(o.repayment_source)
-                  ) : (
-                    <span className="text-rose-ink">Chưa có nguồn trả nợ</span>
-                  )}
-                </p>
-              </td>
-            </tr>
-            <tr>
-              <td />
-              <td colSpan={5} className="px-3 pt-1 pb-3">
-                <OfferRisksAndDocuments offer={o} />
-              </td>
-            </tr>
-          </tbody>
-        ))}
-      </table>
+    <ol className="@container space-y-3">
+      {offers.map((o) => (
+        <li key={o.product_id}>
+          <OfferCard offer={o} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// A figure that opens its evidence: no dotted underline inside the cards, it turns blueberry on hover instead.
+const FIGURE_LINK = 'no-underline text-left hover:text-brand';
+
+/** One figure in a stat row: a plain label, the figure, and a line of context under it. No box of its own:
+ * hairlines between the stats keep the row one surface. */
+function Stat({
+  label,
+  value,
+  children,
+  wrap = false,
+}: {
+  label: string;
+  value: ReactNode;
+  children?: ReactNode;
+  /** A name rather than a figure, which may take two lines. */
+  wrap?: boolean;
+}) {
+  return (
+    <div className="min-w-0 @xl:px-4 @xl:first:pl-0 @xl:last:pr-0">
+      <dt className="text-caption text-ink-muted">{label}</dt>
+      <dd className={cx('mt-1 text-title text-ink tabular-nums', !wrap && 'whitespace-nowrap')}>{value}</dd>
+      {children && <dd className="mt-1.5 text-caption text-ink-muted">{children}</dd>}
     </div>
+  );
+}
+
+const STAT_ROW = 'grid grid-cols-2 gap-x-4 gap-y-5 @xl:grid-cols-4 @xl:gap-x-0 @xl:divide-x @xl:divide-line';
+
+function OfferCard({ offer: o }: { offer: OfferView }) {
+  // The bar draws the engine's coverage ratio; it caps at a full bar and computes nothing new.
+  const covered = Math.min(1, Math.max(0, Number(o.coverage)));
+  return (
+    <article
+      className={cx(
+        'rounded-tile bg-paper tabular-nums',
+        o.chosen ? 'shadow-raised ring-2 ring-brand' : 'ring-1 ring-line',
+        o.excluded_by && 'opacity-70',
+      )}
+    >
+      <header className="flex items-start gap-4 px-tile pt-5 pb-4">
+        <span
+          className={cx('w-6 shrink-0 text-display-sm', o.chosen ? 'text-brand' : 'text-ink-faint')}
+          title="Thứ hạng do engine xếp"
+        >
+          {o.rank ?? '–'}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="text-title text-ink">{o.product_name}</span>
+            {o.chosen && (
+              <Badge size="sm" tone="info" dot>
+                Đề xuất
+              </Badge>
+            )}
+            {o.is_vpbank && <Badge size="sm">VPBank</Badge>}
+          </p>
+          <p className="mt-0.5 text-caption text-ink-muted">
+            <span className="font-mono">{o.product_id}</span>
+            {!o.is_vpbank && <> · {o.provider}</>}
+          </p>
+        </div>
+        <Ev id={o.evidence.P06} className="no-underline shrink-0">
+          <Badge size="sm" tone={TIER_TONES[o.tier] ?? 'neutral'} dot title={TIER_LABELS[o.tier]}>
+            Lớp {o.tier}
+          </Badge>
+        </Ev>
+      </header>
+
+      {o.excluded_by && (
+        <Ev
+          id={o.evidence[o.excluded_by]}
+          className={`no-underline mx-tile mb-4 block rounded-control px-3.5 py-2.5 text-left text-caption ${BADGE_TONES.danger}`}
+        >
+          Loại khỏi xếp hạng: {ruleText(o.excluded_by)} ↗
+        </Ev>
+      )}
+
+      {/* The order an RM reads an offer in: how much, at what cost, when the money lands, for how long. */}
+      <dl className={`${STAT_ROW} border-line border-y px-tile py-4`}>
+        <Stat
+          label="Số tiền (đ)"
+          value={
+            <Ev id={o.evidence.P01} className={FIGURE_LINK}>
+              {formatAmount(o.amount)}
+            </Ev>
+          }
+        >
+          <span className="flex items-center gap-2">
+            <span className="h-1 flex-1 overflow-hidden rounded-full bg-sand" aria-hidden="true">
+              <span
+                className={cx('block h-full rounded-full', covered >= 1 ? 'bg-mint-ink' : 'bg-butter-ink')}
+                style={{ width: `${covered * 100}%` }}
+              />
+            </span>
+            <span className={covered >= 1 ? 'text-mint-ink' : 'text-butter-ink'}>{formatPct(o.coverage)}</span>
+          </span>
+        </Stat>
+        <Stat
+          label="Chi phí (đ)"
+          value={
+            <Ev id={o.evidence.P04} className={FIGURE_LINK}>
+              {formatAmount(o.cost)}
+            </Ev>
+          }
+        >
+          <Ev id={o.evidence.P03} className={FIGURE_LINK}>
+            lãi {formatPct(o.rate)}/năm
+          </Ev>
+          <span className="block">phí {formatPct(o.fee_pct)}</span>
+        </Stat>
+        <Stat label="Tiền về" value={formatDate(o.disbursement_date)}>
+          sau {o.disbursement_days} ngày
+          <Ev
+            id={o.evidence.P05}
+            className={cx(FIGURE_LINK, 'flex items-center gap-1.5', o.on_time ? 'text-mint-ink' : 'text-rose-ink')}
+          >
+            <span className={`dot ${o.on_time ? 'bg-mint-ink' : 'bg-rose-ink'}`} />
+            {o.on_time ? 'Kịp hạn chi' : 'Trễ hạn chi'}
+          </Ev>
+        </Stat>
+        <Stat
+          label="Dùng vốn"
+          value={
+            <Ev id={o.evidence.P02} className={FIGURE_LINK}>
+              {o.days_of_use} ngày
+            </Ev>
+          }
+        >
+          tối đa {o.max_tenor_days} ngày
+        </Stat>
+      </dl>
+
+      <div className="space-y-3 px-tile pt-4 pb-5">
+        <p className="text-caption text-ink-muted">
+          Bảo đảm <span className="text-ink">{COLLATERAL_LABELS[o.collateral] ?? o.collateral}</span>
+          <span className="mx-2 text-ink-faint">·</span>
+          Trả nợ từ{' '}
+          {o.repayment_source ? (
+            <span className="text-ink">{sourceText(o.repayment_source)}</span>
+          ) : (
+            <span className="text-rose-ink">chưa có nguồn trả nợ</span>
+          )}
+        </p>
+        <OfferRisksAndDocuments offer={o} />
+      </div>
+    </article>
   );
 }
 
@@ -300,7 +406,7 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
   const blocking = alt.blocking_rules ?? [];
   const gap = alt.cost_gap ?? 0;
   return (
-    <div className="border-t border-line pt-5 text-sm tabular-nums">
+    <div className="@container rounded-tile bg-paper-sunken px-tile py-5 text-sm tabular-nums">
       <p className={EYEBROW}>
         Phương án VPBank gần nhất ·{' '}
         <Ev id={alt.evidence_id} className="font-mono">
@@ -321,20 +427,47 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
         </>
       ) : (
         <>
-          <p className="mt-1.5">
-            <span className="font-mono font-medium">{alt.product_id}</span>
-            {alt.amount != null && <> · {formatVnd(alt.amount)}</>}
-            {alt.cost != null && <> · chi phí {formatVnd(alt.cost)}</>}
-            {alt.cost_gap != null &&
-              (gap > 0
-                ? `, đắt hơn phương án đề xuất ${formatVnd(gap)}`
-                : gap < 0
-                  ? `, rẻ hơn phương án đề xuất ${formatVnd(-gap)}`
-                  : ', bằng chi phí phương án đề xuất')}
-            .
-          </p>
+          <p className="mt-1.5 font-mono font-medium">{alt.product_id}</p>
+          {/* The engine's three figures for the alternative, each opening V01, in the offers' stat row. */}
+          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 border-line border-y py-4 @xl:grid-cols-3 @xl:gap-x-0 @xl:divide-x @xl:divide-line">
+            {alt.amount != null && (
+              <Stat
+                label="Số tiền (đ)"
+                value={
+                  <Ev id={alt.evidence_id} className={FIGURE_LINK}>
+                    {formatAmount(alt.amount)}
+                  </Ev>
+                }
+              />
+            )}
+            {alt.cost != null && (
+              <Stat
+                label="Chi phí (đ)"
+                value={
+                  <Ev id={alt.evidence_id} className={FIGURE_LINK}>
+                    {formatAmount(alt.cost)}
+                  </Ev>
+                }
+              />
+            )}
+            {alt.cost_gap != null && (
+              <Stat
+                label="So với phương án đề xuất (đ)"
+                value={
+                  <Ev
+                    id={alt.evidence_id}
+                    className={cx(FIGURE_LINK, gap > 0 ? 'text-rose-ink' : gap < 0 ? 'text-mint-ink' : 'text-ink')}
+                  >
+                    {gap > 0 ? `+${formatAmount(gap)}` : gap < 0 ? `−${formatAmount(-gap)}` : 'Bằng nhau'}
+                  </Ev>
+                }
+              >
+                {gap > 0 ? 'đắt hơn' : gap < 0 ? 'rẻ hơn' : 'cùng chi phí'}
+              </Stat>
+            )}
+          </dl>
           {alt.tier != null && alt.chosen_tier != null && (
-            <p className="mt-1 text-ink-soft">
+            <p className="mt-3 text-caption text-ink-muted">
               {alt.tier === alt.chosen_tier
                 ? `Cùng lớp ${alt.tier} (${TIER_LABELS[alt.tier]}) với phương án đề xuất.`
                 : `Xếp lớp ${alt.tier} (${TIER_LABELS[alt.tier]}); phương án đề xuất ở lớp ${alt.chosen_tier} (${TIER_LABELS[alt.chosen_tier]}).`}
@@ -362,7 +495,9 @@ function BlockedProducts({ products }: { products: ProductView[] }) {
             <p className="mt-1.5 flex flex-wrap gap-1.5">
               {p.failed_rules.map((rule) => (
                 <Ev key={rule} id={p.evidence[rule]} className="no-underline">
-                  <Badge tone="danger">{ruleText(rule)}</Badge>
+                  <Badge size="sm" tone="danger">
+                    {ruleText(rule)}
+                  </Badge>
                 </Ev>
               ))}
             </p>
@@ -393,7 +528,7 @@ export function ActionList({ actions }: { actions: ActionView[] }) {
         <li key={a.rule_id} className="py-5 text-sm tabular-nums first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-medium text-ink">{ACTION_TITLES[a.rule_id] ?? a.rule_id}</p>
-            <Ev id={a.evidence_id} className="chip font-mono text-[11px] no-underline hover:bg-sand-strong">
+            <Ev id={a.evidence_id} className={EV_CHIP}>
               {a.rule_id} ↗
             </Ev>
           </div>
@@ -413,16 +548,29 @@ export function ActionList({ actions }: { actions: ActionView[] }) {
                 </div>
                 <div>
                   <dt className={EYEBROW}>Điều chỉnh thời hạn</dt>
-                  <dd className="mt-1 text-sm text-ink-soft">
-                    {a.from_date && a.to_date ? `${formatDate(a.from_date)} → ${formatDate(a.to_date)}` : '—'}
+                  <dd className="mt-1 text-sm text-ink">
+                    {a.from_date && a.to_date ? (
+                      <>
+                        <span className="text-ink-muted">{formatDate(a.from_date)}</span> →{' '}
+                        <span className="fig">{formatDate(a.to_date)}</span>
+                      </>
+                    ) : (
+                      '—'
+                    )}
                   </dd>
                 </div>
                 <div>
                   <dt className={EYEBROW}>Chi phí · Nhu cầu sau</dt>
                   <dd className="mt-1 text-sm text-ink-soft">
-                    {a.cost != null ? formatVnd(a.cost) : 'Chưa có dữ liệu'}
+                    {a.cost != null ? (
+                      <span className="font-medium text-ink">{formatVnd(a.cost)}</span>
+                    ) : (
+                      'Chưa có dữ liệu'
+                    )}
                     {a.need_after != null && (
-                      <span className="block text-xs text-ink-muted">Còn lại {formatVnd(a.need_after)}</span>
+                      <span className="mt-0.5 block text-xs text-ink-muted">
+                        Còn lại <span className="fig">{formatVnd(a.need_after)}</span>
+                      </span>
                     )}
                   </dd>
                 </div>
@@ -432,7 +580,9 @@ export function ActionList({ actions }: { actions: ActionView[] }) {
               </p>
             </>
           ) : (
-            <p className="mt-2 text-ink-soft">Mỗi tháng chi vượt thu {formatVnd(a.amount)}.</p>
+            <p className="mt-2 text-ink-soft">
+              Mỗi tháng chi vượt thu <span className="fig">{formatVnd(a.amount)}</span>.
+            </p>
           )}
         </li>
       ))}

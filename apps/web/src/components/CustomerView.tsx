@@ -2,6 +2,9 @@ import type { CaseDetail } from '@h4b/api-client';
 import type { ReactNode } from 'react';
 import { OUTCOME_LABELS } from '../format';
 import { BADGE_TONES, DOT_TONES, OUTCOME_TONES } from '../tokens';
+import { Badge } from '../ui/Badge';
+import { Card } from '../ui/Card';
+import { Figures } from './Figures';
 
 // Shown until the API returns the approved advice, which carries the same notice.
 const NOTICE =
@@ -51,28 +54,28 @@ export function CustomerView({ detail }: { detail: CaseDetail }) {
 
   return (
     <>
-      <section className="card overflow-hidden">
-        <div className={`px-6 py-6 sm:px-8 ${BADGE_TONES[tone]} rounded-none border-0`}>
-          <p className="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase">
+      <Card padding="none" className="overflow-hidden">
+        <div className={`px-tile py-8 sm:px-tile-lg sm:py-10 ${BADGE_TONES[tone]}`}>
+          <p className="eyebrow flex items-center gap-2 text-current">
             <span className={`dot ${DOT_TONES[tone]}`} />
             Kết luận cho doanh nghiệp
           </p>
-          <h2 className="display mt-2 text-2xl text-ink sm:text-[1.75rem]">
+          <h2 className="mt-4 text-display-md text-ink sm:text-display-lg">
             {OUTCOME_LABELS[advice.outcome] ?? advice.outcome}
           </h2>
-          {guide && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{guide.meaning}</p>}
+          {guide && <p className="mt-4 max-w-2xl text-body text-ink-soft">{guide.meaning}</p>}
         </div>
         {advice.product_id && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-6 py-3.5 text-sm sm:px-8">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-tile py-4 text-label sm:px-tile-lg">
             <span className="text-ink-muted">Sản phẩm được đề xuất</span>
-            <span className="chip font-mono font-medium text-ink">{advice.product_id}</span>
+            <Badge mono>{advice.product_id}</Badge>
           </div>
         )}
-      </section>
+      </Card>
 
-      <section className="card p-6 sm:p-8">
-        <h3 className="display text-lg">Việc doanh nghiệp cần làm</h3>
-        <ol className="mt-4 space-y-4">
+      <Card padding="lg">
+        <h3 className="text-display-sm">Việc doanh nghiệp cần làm</h3>
+        <ol className="mt-6 space-y-5">
           {docs.length > 0 && (
             <Step n={1} title={`Bổ sung ${docs.length} giấy tờ còn thiếu`}>
               <ul className="mt-2 space-y-1.5">
@@ -99,15 +102,19 @@ export function CustomerView({ detail }: { detail: CaseDetail }) {
             </p>
           </Step>
         </ol>
-      </section>
+      </Card>
 
-      <section className="card p-6 sm:p-8">
-        <h3 className="display text-lg">Diễn giải chi tiết</h3>
-        <p className="mt-1 text-xs text-ink-muted">Nội dung đã được RM rà soát và duyệt gửi doanh nghiệp.</p>
-        <p className="mt-4 whitespace-pre-line text-[15px] leading-7 text-ink-soft tabular-nums">
-          {advice.advice ?? 'RM chưa gửi kèm phần diễn giải. Vui lòng liên hệ RM để được giải thích chi tiết.'}
+      <Card padding="lg">
+        <h3 className="text-display-sm">Diễn giải chi tiết</h3>
+        <p className="mt-2 text-caption text-ink-muted">Nội dung đã được RM rà soát và duyệt gửi doanh nghiệp.</p>
+        <p className="mt-5 whitespace-pre-line text-body text-ink-soft tabular-nums">
+          {advice.advice ? (
+            <Figures text={advice.advice} />
+          ) : (
+            'RM chưa gửi kèm phần diễn giải. Vui lòng liên hệ RM để được giải thích chi tiết.'
+          )}
         </p>
-      </section>
+      </Card>
 
       <Notice text={advice.notice} />
     </>
@@ -117,10 +124,10 @@ export function CustomerView({ detail }: { detail: CaseDetail }) {
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <li className="flex gap-4">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand text-xs font-semibold text-white">
+      <span className="grid size-8 shrink-0 place-items-center rounded-control bg-ink font-mono text-caption font-medium text-paper">
         {n}
       </span>
-      <div className="min-w-0 flex-1 pt-0.5 text-sm text-ink-soft">
+      <div className="min-w-0 flex-1 pt-1 text-label text-ink-soft">
         <p className="font-medium text-ink">{title}</p>
         {children}
       </div>
@@ -156,13 +163,13 @@ function Pending() {
   ] as const;
   return (
     <>
-      <section className="card p-6 sm:p-8">
-        <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-butter-ink uppercase">
+      <Card padding="lg">
+        <p className="eyebrow flex items-center gap-2 text-butter-ink">
           <span className="dot bg-butter-ink" />
           Đang xử lý
         </p>
-        <h2 className="display mt-2 text-2xl">Khuyến nghị đang được chuẩn bị</h2>
-        <p className="mt-2 text-sm text-ink-soft">
+        <h2 className="mt-4 text-display-md">Khuyến nghị đang được chuẩn bị</h2>
+        <p className="mt-3 text-body text-ink-soft">
           Doanh nghiệp chưa cần làm gì lúc này. Khuyến nghị sẽ hiện ở đây sau khi RM rà soát xong.
         </p>
         <ol className="mt-6 space-y-3 text-sm">
@@ -177,7 +184,7 @@ function Pending() {
             </li>
           ))}
         </ol>
-      </section>
+      </Card>
       <Notice text={NOTICE} />
     </>
   );

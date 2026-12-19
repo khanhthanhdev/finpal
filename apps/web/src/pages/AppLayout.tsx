@@ -5,13 +5,16 @@ import { useState } from 'react';
 import { ROLE_LABELS, STATE_LABELS } from '../format';
 import { useUi } from '../store';
 import { STATE_DOTS, STATE_ORDER } from '../tokens';
+import { Button } from '../ui/Button';
+import { cx } from '../ui/cx';
+import { Input } from '../ui/Input';
 
-// A vertical sidebar in the manner of Research and Distill: no fill of its own, a hairline to the right, the
-// selected row a grey pill. Staff get the cases already worked on under "Hồ sơ khách hàng", like Distill's threads.
+// The sidebar sits on the oat canvas with no frame of its own; the selected row is a white tile, as Clay marks
+// the chosen use case. Staff get the cases already worked on under "Hồ sơ", like Distill's threads.
 const NAV_ITEM =
-  'flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-soft transition-colors hover:bg-sand';
-const NAV_ACTIVE = { className: 'bg-sand font-medium text-ink' };
-const RAIL_ITEM = 'grid h-9 w-9 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-sand';
+  'flex h-control min-w-0 flex-1 items-center gap-2.5 rounded-control px-3 text-label text-ink-soft transition-[background-color,box-shadow] hover:bg-sand';
+const NAV_ACTIVE = { className: 'bg-paper font-medium text-ink shadow-tile hover:bg-paper' };
+const RAIL_ITEM = 'grid size-control place-items-center rounded-control text-ink-soft transition-colors hover:bg-sand';
 
 /** A panel outline with the side that opens or closes shaded: the sidebar's and the AI column's toggle. */
 export function PanelIcon({ side }: { side: 'left' | 'right' }) {
@@ -42,28 +45,29 @@ export function AppLayout({ me }: { me: DemoUser }) {
   const toggleLabel = folded ? 'Mở thanh bên' : 'Thu gọn thanh bên';
 
   return (
-    <div className={`min-h-screen bg-paper-sunken ${folded ? 'lg:pl-14' : 'lg:pl-56'}`}>
+    <div className={`min-h-screen bg-paper-sunken ${folded ? 'lg:pl-16' : 'lg:pl-64'}`}>
       <aside
-        className={`flex flex-col border-b border-line bg-paper px-3 pb-4 lg:fixed lg:inset-y-0 lg:left-0 lg:border-r lg:border-b-0 ${folded ? 'lg:w-14 lg:px-2' : 'lg:w-56'}`}
+        className={`flex flex-col border-b border-line px-3 pb-4 lg:fixed lg:inset-y-0 lg:left-0 lg:border-b-0 lg:pt-3 ${folded ? 'lg:w-16 lg:px-2.5' : 'lg:w-64 lg:px-4'}`}
       >
-        {/* As tall as the case header, so the brand and the case name sit on one line across the page. */}
-        <div className="flex h-14 shrink-0 items-center gap-1 lg:justify-center">
-          <Link to="/" className={`flex min-w-0 flex-1 items-center gap-2.5 px-2.5 ${wide}`}>
+        {/* As tall as the case header bar, so the brand and the case name line up across the page. */}
+        <div className="flex h-header shrink-0 items-center gap-1 lg:justify-center">
+          <Link to="/" className={`flex min-w-0 flex-1 items-center gap-2.5 px-1 ${wide}`}>
             <Logo />
-            <span className="truncate text-sm font-semibold tracking-tight">Tư vấn vốn lưu động</span>
+            <span className="truncate text-label font-semibold tracking-tight">Tư vấn vốn lưu động</span>
           </Link>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={toggleSidebar}
             title={toggleLabel}
             aria-label={toggleLabel}
             aria-expanded={!folded}
-            className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-sand hover:text-ink lg:grid"
+            className="max-lg:hidden"
           >
             <PanelIcon side="left" />
-          </button>
+          </Button>
         </div>
-        <nav className={`mt-2 min-h-0 lg:flex-1 lg:scroll-quiet ${wide}`}>
+        <nav className={`mt-3 min-h-0 lg:flex-1 lg:scroll-quiet ${wide}`}>
           {me.role === 'khach_hang' && me.sme_id ? (
             <Link to="/cases/$smeId" params={{ smeId: me.sme_id }} className={NAV_ITEM} activeProps={NAV_ACTIVE}>
               <FolderIcon />
@@ -74,7 +78,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
           )}
         </nav>
         {/* The folded rail keeps the one destination, as an icon. */}
-        <nav className={`mt-2 flex-1 flex-col items-center ${rail}`}>
+        <nav className={`mt-3 flex-1 flex-col items-center ${rail}`}>
           {me.role === 'khach_hang' && me.sme_id ? (
             <Link
               to="/cases/$smeId"
@@ -100,24 +104,29 @@ export function AppLayout({ me }: { me: DemoUser }) {
             </Link>
           )}
         </nav>
+        {/* The signed-in user as a white tile at the foot, like Clay's account switcher. */}
         <div
-          className={`mt-4 flex items-center gap-2.5 border-t border-line px-2.5 pt-4 ${folded ? 'lg:flex-col lg:px-0' : ''}`}
+          className={cx(
+            'mt-4 flex items-center gap-2.5 rounded-tile bg-paper p-2.5 shadow-tile',
+            // The folded rail has no room for a tile: the avatar and the sign-out button stack bare.
+            folded && 'lg:flex-col lg:bg-transparent lg:p-0 lg:shadow-none',
+          )}
         >
           <span
             title={`${me.name} · ${ROLE_LABELS[me.role]}`}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sand text-xs font-medium text-ink-soft"
+            className="grid size-control-sm shrink-0 place-items-center rounded-full bg-accent text-caption font-medium text-ink"
           >
             {me.name.slice(0, 1)}
           </span>
           <span className={`min-w-0 flex-1 ${wide}`}>
-            <span className="block truncate text-sm font-medium">{me.name}</span>
-            <span className="block truncate text-xs text-ink-muted">{ROLE_LABELS[me.role]}</span>
+            <span className="block truncate text-label font-medium">{me.name}</span>
+            <span className="block truncate text-caption text-ink-muted">{ROLE_LABELS[me.role]}</span>
           </span>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => signOut.mutate({})}
             disabled={signOut.isPending}
-            className="icon-btn border-0"
             title="Đăng xuất"
             aria-label="Đăng xuất"
           >
@@ -131,7 +140,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
             >
               <path d="M6 3H3.5v10H6M10 5l3 3-3 3M13 8H6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-          </button>
+          </Button>
         </div>
       </aside>
       {/* Each page sets its own width: the case page adds a full-height AI column on the right. */}
@@ -169,7 +178,7 @@ function CasesNav() {
   if (byState) shown.sort((a, b) => rank(a.state) - rank(b.state));
 
   const filterButton =
-    'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] tabular-nums transition-colors';
+    'inline-flex items-center gap-1.5 rounded-chip px-2 py-0.5 text-[11px] tabular-nums transition-colors';
 
   return (
     <div>
@@ -190,7 +199,7 @@ function CasesNav() {
           aria-expanded={open}
           aria-controls="recent-cases"
           aria-label={open ? 'Thu gọn hồ sơ đã xử lý' : 'Mở hồ sơ đã xử lý'}
-          className="grid h-7 w-6 shrink-0 place-items-center rounded-lg text-ink-faint transition-colors hover:bg-sand hover:text-ink"
+          className="grid h-control w-7 shrink-0 place-items-center rounded-control text-ink-faint transition-colors hover:bg-sand hover:text-ink"
         >
           <svg
             aria-hidden="true"
@@ -205,8 +214,8 @@ function CasesNav() {
         </button>
       </div>
       {open && (
-        <div id="recent-cases" className="mt-3 space-y-2.5">
-          <div className="flex items-center justify-between gap-2 px-2.5">
+        <div id="recent-cases" className="mt-5 space-y-3">
+          <div className="flex items-center justify-between gap-2 px-1">
             <p className="eyebrow">Đã xử lý · {all.length}</p>
             <button
               type="button"
@@ -229,29 +238,19 @@ function CasesNav() {
             </button>
           </div>
 
-          <label className="relative mx-1 block">
+          <label className="block">
             <span className="sr-only">Tìm trong hồ sơ đã xử lý</span>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            >
-              <circle cx="7" cy="7" r="4.5" />
-              <path d="M10.5 10.5 14 14" strokeLinecap="round" />
-            </svg>
-            <input
+            <Input
+              size="sm"
+              icon={<SearchIcon className="h-3.5 w-3.5" />}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm mã hoặc tên"
-              className="field rounded-full py-1.5 pl-8 text-xs"
             />
           </label>
 
           {counts.size > 0 && (
-            <fieldset className="flex flex-wrap gap-1 px-1">
+            <fieldset className="flex flex-wrap gap-1">
               <legend className="sr-only">Lọc theo trạng thái</legend>
               <button
                 type="button"
@@ -269,7 +268,7 @@ function CasesNav() {
                   aria-pressed={state === s}
                   aria-label={`${STATE_LABELS[s] ?? s}: ${counts.get(s)}`}
                   title={STATE_LABELS[s] ?? s}
-                  className={`${filterButton} ${state === s ? 'bg-paper text-ink ring-1 ring-ink' : 'bg-sand text-ink-soft hover:bg-sand-strong'}`}
+                  className={`${filterButton} ${state === s ? 'bg-paper text-ink shadow-tile' : 'bg-sand text-ink-soft hover:bg-sand-strong'}`}
                 >
                   <span className={`dot ${STATE_DOTS[s]}`} />
                   {counts.get(s)}
@@ -278,27 +277,27 @@ function CasesNav() {
             </fieldset>
           )}
 
-          {recent.isError && <p className="px-2.5 text-xs text-rose-ink">Không tải được danh sách.</p>}
+          {recent.isError && <p className="px-1 text-xs text-rose-ink">Không tải được danh sách.</p>}
           {recent.data && all.length === 0 && (
-            <p className="px-2.5 text-xs text-ink-muted">Chưa có hồ sơ nào. Mở một hồ sơ để bắt đầu.</p>
+            <p className="px-1 text-xs text-ink-muted">Chưa có hồ sơ nào. Mở một hồ sơ để bắt đầu.</p>
           )}
           {all.length > 0 && shown.length === 0 && (
-            <p className="px-2.5 text-xs text-ink-muted">Không có hồ sơ nào khớp.</p>
+            <p className="px-1 text-xs text-ink-muted">Không có hồ sơ nào khớp.</p>
           )}
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {shown.map((c) => (
               <li key={c.sme_id}>
                 <Link
                   to="/cases/$smeId"
                   params={{ smeId: c.sme_id }}
                   title={`${c.ten_doanh_nghiep} · ${STATE_LABELS[c.state] ?? c.state}`}
-                  className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-sand"
-                  activeProps={{ className: 'bg-sand' }}
+                  className="flex items-center gap-2.5 rounded-control px-3 py-2 transition-[background-color,box-shadow] hover:bg-sand"
+                  activeProps={{ className: 'bg-paper shadow-tile hover:bg-paper' }}
                 >
                   <span className={`dot ${STATE_DOTS[c.state] ?? 'bg-ink-faint'}`} />
                   <span className="sr-only">{STATE_LABELS[c.state] ?? c.state}:</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] text-ink">{c.ten_doanh_nghiep}</span>
+                    <span className="block truncate text-caption text-ink">{c.ten_doanh_nghiep}</span>
                     <span className="block font-mono text-[10px] text-ink-faint">{c.sme_id}</span>
                   </span>
                 </Link>
@@ -329,13 +328,32 @@ function FolderIcon() {
   );
 }
 
-export function Logo() {
+export function SearchIcon({ className }: { className: string }) {
   return (
-    <span className="grid h-7 w-7 place-items-center rounded-full border border-ink/80 text-ink" aria-hidden="true">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    >
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="M10.5 10.5 14 14" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function Logo({ large = false }: { large?: boolean }) {
+  return (
+    <span
+      className={`grid shrink-0 place-items-center bg-accent text-ink ${large ? 'size-12 rounded-tile' : 'size-8 rounded-control'}`}
+      aria-hidden="true"
+    >
       <svg
         aria-hidden="true"
         viewBox="0 0 16 16"
-        className="h-3.5 w-3.5"
+        className={large ? 'h-6 w-6' : 'h-4 w-4'}
         fill="none"
         stroke="currentColor"
         strokeWidth="1.6"

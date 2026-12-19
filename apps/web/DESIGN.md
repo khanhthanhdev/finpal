@@ -1,90 +1,131 @@
 # DESIGN.md — Hệ thống Thiết kế UI (Tư vấn Vốn Lưu Động)
 
-Tài liệu này định nghĩa nguyên tắc thẩm mỹ, **Design Tokens**, bố cục và chuẩn component cho `apps/web`, giúp toàn bộ MVP đạt độ rõ ràng, tin cậy và nhất quán cao.
+Tài liệu này định nghĩa nguyên tắc thẩm mỹ, **design token**, bốn **primitive** React, bố cục và quy tắc cho `apps/web`. Giá trị gốc nằm trong code; tài liệu này nói khi nào dùng cái gì.
 
 ---
 
 ## 1. Triết lý thiết kế & Sản phẩm tham chiếu
 
-Giao diện được xây dựng theo 5 nguyên tắc rút ra từ các sản phẩm fintech/treasury hàng đầu:
+Giao diện mô phỏng design system **Loam của Clay** (clay.com; mã màu đọc từ stylesheet của Clay) và giữ 4 nguyên tắc nghiệp vụ:
 
 | Nguyên tắc                | Học từ          | Áp dụng vào MVP này                                                                                                                                                |
 | :------------------------ | :-------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Editorial Calm**        | Mercury         | Nền trung tính sáng (`slate-50` / `white`), đường viền `1px` sắc nét thay cho bóng đổ nặng, khoảng trắng thoáng, typography rõ phân cấp.                           |
+| **Warm Tiles**            | Clay            | Tile trắng không viền nổi trên nền oat ấm, góc bo mềm, tiêu đề cỡ lớn tracking âm, eyebrow mono in hoa, nút chính màu đen, lime cho lời kêu gọi.                   |
 | **Exception-First Queue** | Ramp / Brex     | Ưu tiên thông tin giúp ra quyết định ngay: Verdict Bar trên cùng, thanh hành động RM luôn trong tầm mắt, cảnh báo điều kiện chặn (E-rules) và hồ sơ thiếu nổi bật. |
 | **Liquidity Clarity**     | Agicap / Float  | Tách bạch tuyệt đối **Thâm hụt thực tế (< 0)** và **Mức đệm an toàn (buffer)** trên cả KPI card lẫn biểu đồ 26 tuần.                                               |
-| **State-Only Color**      | Stripe          | Màu sắc bão hòa chỉ dùng để biểu đạt **trạng thái tài chính / ngữ nghĩa**, không dùng để trang trí.                                                                |
-| **Traceable AI**          | Midday / Tremor | Mọi con số trong bản nháp AI là một **citation chip** bấm được (`↗`), mở thẳng **Evidence Inspector Drawer** đối chiếu luật và dữ liệu gốc.                        |
+| **State-Only Color**      | Stripe          | Màu "trái cây" của Clay chỉ dùng cho **trạng thái / ngữ nghĩa**, ở dạng chữ, chấm hoặc chip nhỏ; không tô cả khối.                                                 |
+| **Traceable AI**          | Midday / Tremor | Mọi con số trong bản nháp AI là một link màu blueberry (`.ev`) bấm được, mở thẳng **Evidence Inspector Drawer** đối chiếu luật và dữ liệu gốc.                     |
 
 ---
 
-## 2. Hệ thống màu sắc (Color Tokens)
+## 2. Design token
 
-Tất cả token được định nghĩa tập trung tại [tokens.css](file:///C:/Users/Administrator/code/h4b/apps/web/src/tokens.css) (Tailwind v4 `@theme`) và [tokens.ts](file:///C:/Users/Administrator/code/h4b/apps/web/src/tokens.ts) (cho Recharts).
+Mọi token nằm ở **một chỗ**: [theme.css](src/theme.css), khối `@theme` của Tailwind v4. Mỗi token vừa là utility (`bg-paper`, `text-display-lg`, `p-tile`, `rounded-control`, `shadow-tile`) vừa là biến CSS (`var(--color-ink)`). [tokens.ts](src/tokens.ts) chép lại các màu Recharts cần, nên đổi màu thì đổi cả hai.
 
-### 2.1. Bề mặt & Chữ (Neutral Surfaces & Ink)
+`theme.css` có hai tầng. **Palette** (`oat-*`, `blueberry-*`, `matcha-*`, `lemon-*`, `pomegranate-*`, `ube-*`, `tangerine-*`, `slushie-*`, `lime-*`) là swatch gốc của Clay. **Vai trò** (`paper`, `ink`, `brand`, `mint`…) trỏ vào palette. Component chỉ dùng vai trò; cần màu mới thì thêm một vai trò trong `theme.css`, không dùng thẳng `bg-oat-300`.
 
-- **Canvas nền trang:** `--color-surface-canvas` (`#f8fafc` / `slate-50`)
-- **Bề mặt thẻ (Card / Drawer):** `--color-surface-card` (`#ffffff`)
-- **Bề mặt phụ (Table header / Sub-panel):** `--color-surface-subtle` (`#f1f5f9` / `slate-100`)
-- **Viền mặc định:** `--color-border-subtle` (`#e2e8f0` / `slate-200`)
-- **Viền tương tác / Focus:** `--color-border-strong` (`#cbd5e1` / `slate-300`) & `--color-brand-primary`
-- **Chữ chính:** `--color-ink-primary` (`#0f172a` / `slate-900`)
-- **Chữ phụ / Mô tả:** `--color-ink-secondary` (`#475569` / `slate-600`)
-- **Chữ mờ / Nhãn KPI:** `--color-ink-muted` (`#64748b` / `slate-500`)
+### 2.1. Màu
 
-### 2.2. Thương hiệu (Brand — VPBank Emerald)
+| Vai trò                                | Giá trị                       | Dùng cho                                                    |
+| :------------------------------------- | :---------------------------- | :---------------------------------------------------------- |
+| `paper`, `paper-raised`                | `#ffffff`                     | Tile, panel, drawer                                         |
+| `paper-sunken`                         | oat-200 `#f3f2ed`             | Nền trang (canvas), tile oat lồng trong tile trắng          |
+| `sand` / `sand-strong`                 | oat-300 / oat-400             | Nút phụ, chip trung tính, tab đang chọn, hover              |
+| `line` / `line-strong`                 | `#e8e4dc` / oat-400           | Đường kẻ trong tile                                         |
+| `ink`                                  | oat-900 `#1b1a18`             | Chữ chính, nút chính                                        |
+| `ink-soft` / `ink-muted` / `ink-faint` | oat-800 / `#6e6a63` / oat-600 | Chữ phụ / nhãn, eyebrow (đạt 4,5:1) / placeholder           |
+| `brand` (+`-hover`)                    | blueberry `#3859f9`           | Link, viền focus, con số có bằng chứng, đường số dư         |
+| `accent` (+`-strong`, `-soft`)         | lime `#cbd810`                | Logo, avatar, tối đa một nút `accent` mỗi màn, màu bôi chọn |
 
-- **Primary:** `--color-brand-primary` (`#047857` / `emerald-700`) — nút hành động chính (`Duyệt gửi khách hàng`, `Ghi nhận đồng ý`), logo, link mã SME.
-- **Primary Hover:** `--color-brand-primary-hover` (`#065f46` / `emerald-800`).
-- **Soft Tint:** `--color-brand-soft` (`#ecfdf5` / `emerald-50`) — nền citation chip, hàng Top 1 sản phẩm, thẻ VPBank Alternative.
+Màu trạng thái là nền nhạt cộng chữ đậm cùng họ, dùng qua `Badge` hoặc `BADGE_TONES` (`tokens.ts`):
 
-### 2.3. Màu ngữ nghĩa (State-Only Semantic Colors)
+| Tone      | Vai trò                | Swatch      | Dùng cho                                                   |
+| :-------- | :--------------------- | :---------- | :--------------------------------------------------------- |
+| `ok`      | `mint`, `mint-ink`     | matcha      | Đủ điều kiện, O-rules đạt, `RM đã duyệt`                   |
+| `warn`    | `butter`, `butter-ink` | lemon       | `Chờ RM duyệt`, chứng từ còn thiếu, lưu ý thẩm định        |
+| `danger`  | `rose`, `rose-ink`     | pomegranate | Thâm hụt âm, sản phẩm bị chặn, `O-fail`, **Không nên vay** |
+| `info`    | `sky`, `sky-ink`       | blueberry   | Phương án được đề xuất                                     |
+| `neutral` | `sand`, `ink-soft`     | oat         | Phạm vi, ngành, mã                                         |
 
-- **Positive / Eligible / Approved (`emerald`):** `#047857` trên nền `#ecfdf5`, viền `#a7f3d0`.
-  - Dùng cho: Đủ điều kiện (`E-pass`), O-rules đạt, trạng thái `RM đã duyệt`, tác động dòng tiền dương (`+320 tr ₫`).
-- **Warning / Buffer / Pending / Legal Notice (`amber`):** `#b45309` trên nền `#fffbeb`, viền `#fde68a`.
-  - Dùng cho: Đường mức đệm an toàn, trạng thái `Chờ RM duyệt`, chứng từ còn thiếu, **Banner miễn trừ trách nhiệm pháp lý**.
-- **Danger / Deficit / Blocked (`red`):** `#b91c1c` trên nền `#fef2f2`, viền `#fecaca`.
-  - Dùng cho: Thâm hụt âm (`< 0`), sản phẩm bị chặn (`E-fail`), `O-fail`, khuyến nghị **Không nên vay**.
-- **Neutral / Info (`slate`):** `#334155` trên nền `#f1f5f9`.
-  - Dùng cho: Phạm vi `Thị trường`, trạng thái `Mới tạo` / `Đã đóng`.
+Mỗi trạng thái workflow có một chấm `state-*`: mới tạo oat-600, đã đồng ý slushie, đã tính blueberry, đã soạn ube, chờ duyệt tangerine, đã duyệt matcha, đã đóng oat-800.
+
+### 2.2. Chữ
+
+Clay dùng Roobert, font trả phí và không có dấu tiếng Việt; app dùng **Be Vietnam Pro** (400/500/600) và **JetBrains Mono** thay Roobert Mono. Mỗi cỡ chữ mang sẵn line-height, tracking và weight, nên chỉ cần một class:
+
+| Token             | Cỡ / dòng / tracking              | Dùng cho                                  |
+| :---------------- | :-------------------------------- | :---------------------------------------- |
+| `text-display-xl` | 48px / 1 / −0.045em, 500          | Tiêu đề trang đăng nhập                   |
+| `text-display-lg` | 36px / 1.05 / −0.04em, 500        | Tiêu đề trang, kết luận engine            |
+| `text-display-md` | 28px / 1.15 / −0.035em, 500       | Con số KPI, tiêu đề phụ lớn               |
+| `text-display-sm` | 22px / 1.25 / −0.03em, 500        | Tên hồ sơ trên thanh header, tiêu đề tile |
+| `text-title`      | 17px / 1.35 / −0.02em, 500        | Tiêu đề panel                             |
+| `text-body`       | 15px / 1.7                        | Bản nháp AI, đoạn văn đọc                 |
+| `text-label`      | 14px / 1.4                        | Nút cỡ `md`, input, bảng, điều hướng      |
+| `text-caption`    | 13px / 1.45                       | Ghi chú, nút cỡ `sm`, badge               |
+| `.eyebrow`        | 11px mono in hoa, tracking 0.06em | Nhãn nhóm, tiêu đề cột, nhãn KPI          |
+
+Mọi con số tiền dùng `formatVnd`/`shortVnd` và `tabular-nums` (hoặc `.amount`); cột số tiền căn phải.
+
+Con số làm hai kiểu nổi bật. Con số có bằng chứng là link .ev màu blueberry, bấm để mở drawer. Con số không có bằng chứng để mở, như khuyến nghị đã duyệt gửi khách hàng, ghi chú thẩm định hay giả định kịch bản, được tô nền lime bằng .fig; <Figures text> ([Figures.tsx](src/components/Figures.tsx)) tìm số tiền, %, ngày, N ngày/tuần/tháng và uần N có sẵn trong văn bản để tô, không tự tính số nào.
+
+Trong một thẻ, các con số xếp thành hàng chỉ số ngăn bằng đường kẻ mảnh (`Stat` trong [Evaluation.tsx](src/components/Evaluation.tsx)), không đặt từng số vào ô bo tròn riêng lồng trong thẻ. Nhãn viết chữ thường, đơn vị đặt trong nhãn (`Số tiền (đ)`), dòng phụ ngắn ở dưới. Thứ tự theo cách RM đọc: số tiền, chi phí, tiền về, thời gian dùng vốn.
+
+Dữ liệu thô không bao giờ hiện thẳng dạng JSON. [Values.tsx](src/components/Values.tsx) hiển thị bản ghi thành hàng nhãn và giá trị: số được định dạng, ngày ISO thành dd/mm/yyyy, mảng bản ghi thành bảng, khoá EV-….field thành link mở bằng chứng. JSON gốc nằm gập trong Dữ liệu gốc (JSON). Nhật ký kiểm toán ([AuditLog.tsx](src/components/AuditLog.tsx)) là dòng thời gian: tên sự kiện tiếng Việt, người làm và vai trò, trạng thái trước và sau dạng badge, tóm tắt riêng cho từng loại sự kiện, bộ lọc Người dùng / Hệ thống và AI / Bị từ chối.
+
+### 2.3. Khoảng cách
+
+Bước cơ sở là 4px của Tailwind (`p-4` = 16px). Các khoảng bố cục lặp lại có tên:
+
+| Token                                   | Giá trị        | Dùng cho                                              |
+| :-------------------------------------- | :------------- | :---------------------------------------------------- |
+| `gutter`                                | 20px           | Khoảng giữa các tile (`gap-gutter`, `space-y-gutter`) |
+| `tile`                                  | 24px           | Đệm trong tile (`p-tile`)                             |
+| `tile-lg`                               | 32px           | Đệm trong tile chứa văn bản đọc                       |
+| `page`                                  | 32px           | Lề trang từ `lg`                                      |
+| `control-sm` / `control` / `control-lg` | 32 / 40 / 48px | Chiều cao nút, input, mục điều hướng                  |
+| `header`                                | 64px           | Thanh header hồ sơ và hàng logo sidebar               |
+
+### 2.4. Bo góc và bóng
+
+| Token             | Giá trị | Dùng cho                                          |
+| :---------------- | :------ | :------------------------------------------------ |
+| `rounded-chip`    | 8px     | Badge, icon KPI                                   |
+| `rounded-control` | 10px    | Nút, input, tab, tile oat nhỏ                     |
+| `rounded-tile`    | 20px    | Tile                                              |
+| `rounded-panel`   | 28px    | Panel đứng riêng: khung đăng nhập, cột AI, drawer |
+
+Nút là hình vuông bo góc, không bao giờ là viên thuốc; chỉ chấm trạng thái và avatar tròn.
+
+| Token           | Dùng cho                                                              |
+| :-------------- | :-------------------------------------------------------------------- |
+| `shadow-tile`   | Tile và input: vòng hairline 1px cùng bóng rất nhẹ, thay cho `border` |
+| `shadow-raised` | Hover của tile/nút bấm được                                           |
+| `shadow-float`  | Khung đăng nhập, drawer, tooltip biểu đồ                              |
+| `shadow-focus`  | Vòng focus blueberry của input                                        |
 
 ---
 
-## 3. Typography & Số liệu tài chính
+## 3. Primitive
 
-- **Font chính (`--font-sans`):** `Inter`, `-apple-system`, `BlinkMacSystemFont`, `Segoe UI`, `sans-serif`.
-- **Font kỹ thuật (`--font-mono`):** `JetBrains Mono`, `ui-monospace`, `SFMono-Regular`, `monospace` — dùng cho mã hồ sơ (`SME0009`), mã bằng chứng (`C02`, `E04`, `V01`), và nhật ký kiểm toán.
-- **Quy tắc bắt buộc cho mọi con số tài chính:**
-  - Luôn gắn class `.num` hoặc `tabular-nums` (`font-variant-numeric: tabular-nums`) cho mọi giá trị VND, tỷ lệ %, số tuần và cột số trong bảng.
-  - Căn phải (`text-right`) mọi cột số tiền trong bảng so sánh.
-  - Đơn vị tiền tệ: dùng `formatVnd` (`1.250.000.000 ₫`) trong KPI/bảng chi tiết và `shortVnd` (`1,3 tỷ`, `950 tr`) trên trục biểu đồ.
+Bốn primitive ở [src/ui](src/ui). Mỗi file xuất component và một hàm class cùng kiểu (`buttonClass`, `cardClass`, `badgeClass`), để một `Link` hay một nút đặc biệt mang đúng giao diện mà không bọc thêm. Không truyền `className` ghi đè thuộc tính mà primitive đã đặt (nền, bo góc, cỡ chữ); cần biến thể mới thì thêm vào primitive.
 
-| Cấp độ                     | Class chuẩn                                                         | Dùng cho                                       |
-| :------------------------- | :------------------------------------------------------------------ | :--------------------------------------------- |
-| Page Title                 | `text-xl font-semibold tracking-tight text-ink-primary`             | Tên doanh nghiệp, tiêu đề trang                |
-| Section / Verdict Headline | `text-base font-semibold text-ink-primary`                          | Kết luận chính của Engine, tiêu đề panel       |
-| KPI Figure                 | `text-lg font-bold tabular-nums`                                    | 4 chỉ số dòng tiền cốt lõi                     |
-| Body / AI Draft            | `text-sm leading-7 text-ink-secondary`                              | Nội dung bản nháp tư vấn (dễ đọc, thoáng dòng) |
-| Table / UI Control         | `text-xs` hoặc `text-sm`                                            | Bảng so sánh, tabs, nút hành động              |
-| Eyebrow / Label            | `text-[11px] font-semibold uppercase tracking-wider text-ink-muted` | Nhãn nhóm, tiêu đề cột                         |
+| Primitive           | Prop                                                                                                                           | Ghi chú                                                                              |
+| :------------------ | :----------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------- |
+| `Button`            | `variant`: `primary` (đen), `secondary` (oat, mặc định), `accent` (lime), `outline`, `ghost`; `size`: `sm`, `md`, `lg`, `icon` | `type` mặc định `button`. Mỗi vùng hành động có một `primary`.                       |
+| `Input`, `Textarea` | `size`: `sm`, `md`; `icon` cho icon bên trái                                                                                   | Giếng trắng `shadow-tile`, focus đổi sang `shadow-focus`. Bọc trong `<label>`.       |
+| `Card`              | `tone`: `paper`, `oat`; `padding`: `none`, `sm`, `md`, `lg`; `radius`: `tile`, `panel`; `interactive`; `as`                    | Tile oat dùng để lồng trong tile trắng. Nút có dáng tile dùng `cardClass`.           |
+| `Badge`             | `tone`: `ok`, `warn`, `danger`, `info`, `neutral`; `size`: `sm`, `md`; `mono`; `dot`                                           | `dot` là `true` (chấm theo tone) hoặc class chấm khác, như chấm trạng thái workflow. |
+
+Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, tab `.tabs-bar`/`.tab-item`, `.segmented`/`.segment`, `.amount`, `.ev`) ở [base.css](src/base.css) và chỉ đọc biến từ `theme.css`.
 
 ---
 
-## 4. Không gian, Bo góc & Độ sâu (Spacing, Radius, Elevation)
+## 4. Bố cục chung
 
-- **Lưới căn chỉnh:** Bội số `4px` (`gap-3` = 12px cho KPI grid, `gap-5` = 20px giữa các section/cột, `p-5` = 20px cho card chính).
-- **Container:** `max-w-7xl mx-auto px-4 sm:px-6` cho Staff Workspace; `max-w-3xl mx-auto` cho Customer Advisory View.
-- **Bo góc (Radius):**
-  - Card / Panel lớn: `rounded-xl` (`12px`)
-  - Button / Input / Sub-card: `rounded-lg` (`8px`)
-  - Citation chip / Tag nhỏ: `rounded` (`4px`) hoặc `rounded-md` (`6px`)
-  - Status badge / Pill: `rounded-full`
-- **Độ sâu (Elevation):**
-  - Card mặc định: `border border-slate-200 bg-white` (**không** dùng `shadow-md/lg`).
-  - Sticky RM Review Panel: `shadow-sm` nhẹ để tách khỏi cột phân tích.
-  - Evidence Inspector Drawer: `shadow-2xl` + backdrop `bg-slate-900/25 backdrop-blur-[1px]`.
+- **Canvas:** cả app nằm trên nền `paper-sunken`. Sidebar không có nền hay viền riêng; mục đang chọn là tile trắng `shadow-tile`, người dùng đăng nhập là tile trắng ở chân sidebar.
+- **Trang danh sách:** eyebrow, tiêu đề `display-lg`, mô tả `body`, ô tìm kiếm cùng hàng; bảng nằm trong một `Card padding="none"`.
+- **Khoảng cách:** tile cách nhau `gutter`; đệm trong tile `tile`, tile văn bản dùng `padding="lg"`.
 
 ---
 
@@ -92,13 +133,10 @@ Tất cả token được định nghĩa tập trung tại [tokens.css](file:///
 
 ### 5.1. RM Advisory Workspace (`/cases/:smeId` — Staff)
 
-1. **Header + Workflow Stepper:** Mã SME, tên doanh nghiệp, badge phạm vi (`Thị trường` / `Chỉ VPBank`), badge trạng thái, và thanh tiến trình 5 bước.
-2. **Consent Gate (chỉ khi `moi_tao`):** Card màu `amber-50` yêu cầu tick đồng ý CIC & dữ liệu khách hàng.
-3. **Tầng 1 — Verdict Bar:** Kết luận từ D-rules (màu theo outcome), nguồn trả nợ định danh, và lưới 4 KPI cards (mỗi card bấm được để mở Evidence Drawer).
-4. **Tầng 2 & 3 — 2 cột 65/35 (`lg:grid-cols-12`):**
-   - **Cột trái (`lg:col-span-8`):** Card chứa 5 tabs (`Dòng tiền 26 tuần`, `So sánh phương án`, `Phi tín dụng`, `Hồ sơ`, `Nhật ký`).
-   - **Cột phải (`lg:col-span-4 lg:sticky lg:top-20`):** RM Review Panel gồm Bản nháp AI (với inline citation chips), danh sách O01–O07, thanh hành động render **chỉ từ `allowed_events`**, và lưu ý miễn trừ trách nhiệm.
-
+1. **Thanh header nổi:** tile trắng cao `header`, dính ở đầu trang, cách mép trên 12px như thanh điều hướng của Clay. Chứa đường dẫn, tên doanh nghiệp (`display-sm`), mã SME, phạm vi và badge trạng thái.
+2. **Consent Gate (chỉ khi `moi_tao`):** tile `padding="lg"`; hai lựa chọn đồng ý là tile oat, chuyển trắng khi được tick; nút `primary` cỡ `lg`.
+3. **Verdict Bar:** kết luận của D-rules ở `display-lg`, ba dữ kiện (phương án, số tiền và chi phí, nguồn trả nợ) trên ba tile oat; dưới đó lưới 4 KPI tile, mỗi tile mở Evidence Drawer.
+4. **Hai cột từ `xl`:** cột trái là tile 5 tab (`Dòng tiền 26 tuần`, `So sánh phương án`, `Phi tín dụng`, `Hồ sơ`, `Nhật ký`); cột phải rộng 25rem (28rem từ `2xl`) là panel AI bo `panel`, dính ngay dưới thanh header, gồm bản nháp, ý kiến thẩm định, O-checks và thanh hành động render **chỉ từ `allowed_events`**.
 ### 5.2. Customer Advisory View (`/cases/:smeId` — Role `khach_hang`)
 
 - Bố cục 1 cột tối giản (`max-w-3xl`), **luôn đặt Banner lưu ý pháp lý ở trên cùng**.
@@ -111,10 +149,10 @@ Tất cả token được định nghĩa tập trung tại [tokens.css](file:///
 
 Sử dụng màu từ `CHART_COLORS` trong [tokens.ts](file:///C:/Users/Administrator/code/h4b/apps/web/src/tokens.ts):
 
-- **Đường số dư cuối tuần:** `CHART_COLORS.balance` (`#059669`), `strokeWidth={2.25}`, `isAnimationActive={false}` (tránh lag khi chuyển hồ sơ).
-- **Đường mức 0:** `ReferenceLine y={0}` màu `CHART_COLORS.zero` (`#dc2626`).
-- **Đường mức đệm an toàn:** `ReferenceLine y={cash.buffer}` màu `CHART_COLORS.buffer` (`#d97706`), `strokeDasharray="6 4"`.
-- **Vùng thâm hụt (< 0):** Tô mờ `CHART_COLORS.deficitFill` (`rgba(254, 202, 202, 0.45)`) để nổi bật độ sâu & thời lượng thiếu vốn.
+- **Đường số dư cuối tuần:** `CHART_COLORS.balance` (`#3859f9`, blueberry), `strokeWidth={2.25}`, `isAnimationActive={false}` (tránh lag khi chuyển hồ sơ).
+- **Đường mức 0:** `ReferenceLine y={0}` màu `CHART_COLORS.zero` (`#b21a3f`).
+- **Đường mức đệm an toàn:** `ReferenceLine y={cash.buffer}` màu `CHART_COLORS.buffer` (`#9f9b93`), `strokeDasharray="6 4"`.
+- **Vùng thâm hụt (< 0):** Tô mờ `CHART_COLORS.deficitFill` (`rgba(178, 26, 63, 0.06)`) để nổi bật độ sâu & thời lượng thiếu vốn.
 - **Trục & Tooltip:** Trục Y dùng `shortVnd`, trục X dùng `T1..T26`, Tooltip hiển thị đầy đủ `formatVnd` với `tabular-nums`.
 
 ---
@@ -126,4 +164,5 @@ Sử dụng màu từ `CHART_COLORS` trong [tokens.ts](file:///C:/Users/Administ
 - **DO:** Hiển thị `EvidenceDrawer` dạng key-value dễ đọc + `fix_hint` nổi bật, đặt JSON gốc trong `<details>` thu gọn.
 - **DON'T:** Không tự tính toán lại `need`, `deficit`, lãi suất, hay xếp hạng sản phẩm ở client.
 - **DON'T:** Không dùng từ ngữ ngụ ý khoản vay đã được phê duyệt hay giải ngân ở bất kỳ nút, badge hay tiêu đề nào.
-- **DON'T:** Không hardcode mã màu hex rải rác trong component; luôn dùng token từ `tokens.css` hoặc `tokens.ts`.
+- **DON'T:** Không hardcode mã màu hex, cỡ chữ hay khoảng cách rải rác trong component; dùng token từ `theme.css` (hoặc `tokens.ts` cho biểu đồ).
+- **DON'T:** Không dựng lại nút, input, tile hay chip bằng class rời; dùng primitive trong `src/ui`.

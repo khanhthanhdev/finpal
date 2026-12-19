@@ -1,27 +1,27 @@
 /**
- * Typed design tokens for Recharts and status chips.
- * Mirrors apps/web/src/tokens.css so chart/UI code never hardcodes hex values.
+ * Typed design tokens for Recharts and status tones.
+ * Mirrors apps/web/src/theme.css so chart/UI code never hardcodes hex values.
  */
 
 // The accent draws the balance; everything else is grey except the zero line, the one figure that is bad news.
 export const CHART_COLORS = {
-  balance: '#5266eb',
-  buffer: '#9696a3',
-  zero: '#c03a6b',
-  deficitFill: 'rgba(192, 58, 107, 0.06)',
-  grid: '#eceef2',
-  axisText: '#6b6b7b',
+  balance: '#3859f9',
+  buffer: '#9f9b93',
+  zero: '#b21a3f',
+  deficitFill: 'rgba(178, 26, 63, 0.06)',
+  grid: '#e8e4dc',
+  axisText: '#6e6a63',
 } as const;
 
 export type SemanticTone = 'ok' | 'warn' | 'danger' | 'neutral' | 'info';
 
-// A pale chip fill with a readable ink. Used for chips and small notices, never for whole cards.
+// A pale fruit fill with a readable ink: the Badge primitive and short notices, never whole cards.
 export const BADGE_TONES: Record<SemanticTone, string> = {
-  ok: 'bg-mint text-mint-ink border border-mint-edge',
-  warn: 'bg-butter text-butter-ink border border-butter-edge',
-  danger: 'bg-rose text-rose-ink border border-rose-edge',
-  neutral: 'bg-stone text-stone-ink border border-stone-edge',
-  info: 'bg-sky text-sky-ink border border-sky-edge',
+  ok: 'bg-mint text-mint-ink',
+  warn: 'bg-butter text-butter-ink',
+  danger: 'bg-rose text-rose-ink',
+  neutral: 'bg-sand text-ink-soft',
+  info: 'bg-sky text-sky-ink',
 };
 
 // The status dot that goes with a tone.

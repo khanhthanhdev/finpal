@@ -1,0 +1,147 @@
+/*
+ * Design tokens: the one source for colour, type, spacing, radius and shadow (Tailwind CSS v4 @theme).
+ * Every token becomes a utility (bg-paper, text-display-lg, p-tile, rounded-control, shadow-tile) and a CSS
+ * variable (var(--color-ink)). Modelled on Clay's "Loam" design system: the swatches are read from clay.com's
+ * stylesheet; the roles, scale and sizes adapt it to a dense banking workspace.
+ *
+ * Use the roles (section 2 onwards) in components. The palette (section 1) exists so the roles have a source;
+ * a component that needs a colour the roles lack gets a new role here, not a palette class.
+ * tokens.ts mirrors the colours the charts need; change both together. DESIGN.md explains when to use what.
+ */
+
+@theme {
+  /* 1. Palette: Clay's swatches. */
+  --color-oat-50: #fffcfa;
+  --color-oat-100: #f9f8f6;
+  --color-oat-200: #f3f2ed;
+  --color-oat-300: #eee9df;
+  --color-oat-400: #dad4c8;
+  --color-oat-500: #c0bbaf;
+  --color-oat-600: #9f9b93;
+  --color-oat-700: #85817a;
+  --color-oat-800: #55534e;
+  --color-oat-900: #1b1a18;
+
+  --color-blueberry-100: #d7ebfe;
+  --color-blueberry-400: #3859f9;
+  --color-blueberry-600: #2343e0;
+  --color-blueberry-700: #0053b5;
+  --color-matcha-100: #dbffe0;
+  --color-matcha-600: #078a52;
+  --color-matcha-700: #02693e;
+  --color-lemon-100: #fff8d2;
+  --color-lemon-800: #8a5206;
+  --color-pomegranate-100: #ffebec;
+  --color-pomegranate-700: #b21a3f;
+  --color-ube-100: #e9e4ff;
+  --color-ube-500: #8b5cf6;
+  --color-tangerine-600: #fa6900;
+  --color-slushie-800: #0089ad;
+  --color-lime-200: #eef673;
+  --color-lime-300: #cbd810;
+  --color-lime-400: #b5c00e;
+
+  /* 2. Surfaces: white tiles on an oat canvas, as Clay lays its customer tiles on an oat panel. */
+  --color-paper: #ffffff;
+  --color-paper-raised: #ffffff;
+  --color-paper-sunken: var(--color-oat-200);
+  --color-sand: var(--color-oat-300);
+  --color-sand-strong: var(--color-oat-400);
+  --color-line: #e8e4dc;
+  --color-line-strong: var(--color-oat-400);
+
+  /* 3. Ink: Clay's warm near-black and its oat greys. ink-muted is a step darker than oat-700, so small grey
+     text keeps 4.5:1 on white and on the oat canvas. */
+  --color-ink: var(--color-oat-900);
+  --color-ink-soft: var(--color-oat-800);
+  --color-ink-muted: #6e6a63;
+  --color-ink-faint: var(--color-oat-600);
+
+  /* 4. Accents. Blueberry marks what opens or links: links, focus, figures with evidence, the cash line.
+     Lime is Clay's call to action: the logo and one accent button per screen at most. */
+  --color-brand: var(--color-blueberry-400);
+  --color-brand-hover: var(--color-blueberry-600);
+  --color-accent: var(--color-lime-300);
+  --color-accent-strong: var(--color-lime-400);
+  --color-accent-soft: var(--color-lime-200);
+
+  /* 5. Status: a pale fruit fill with an ink that reads on it. Only for chips, dots and short notices. */
+  --color-mint: var(--color-matcha-100);
+  --color-mint-ink: var(--color-matcha-700);
+  --color-butter: var(--color-lemon-100);
+  --color-butter-ink: var(--color-lemon-800);
+  --color-rose: var(--color-pomegranate-100);
+  --color-rose-ink: var(--color-pomegranate-700);
+  --color-sky: var(--color-blueberry-100);
+  --color-sky-ink: var(--color-blueberry-700);
+
+  /* 6. Workflow states: one fruit each, so a case's state reads from its dot alone. */
+  --color-state-new: var(--color-oat-600);
+  --color-state-consented: var(--color-slushie-800);
+  --color-state-computed: var(--color-blueberry-400);
+  --color-state-drafted: var(--color-ube-500);
+  --color-state-review: var(--color-tangerine-600);
+  --color-state-approved: var(--color-matcha-600);
+  --color-state-closed: var(--color-oat-800);
+
+  /* 7. Type. Clay sets Roobert, a licensed face without Vietnamese; Be Vietnam Pro is the closest open grotesk
+     that has it, and JetBrains Mono stands in for Roobert Mono. Headings follow Clay: weight 500, tracking
+     tightening as the size grows. Each size carries its line height, tracking and weight. */
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-display-xl: 3rem;
+  --text-display-xl--line-height: 1;
+  --text-display-xl--letter-spacing: -0.045em;
+  --text-display-xl--font-weight: 500;
+  --text-display-lg: 2.25rem;
+  --text-display-lg--line-height: 1.05;
+  --text-display-lg--letter-spacing: -0.04em;
+  --text-display-lg--font-weight: 500;
+  --text-display-md: 1.75rem;
+  --text-display-md--line-height: 1.15;
+  --text-display-md--letter-spacing: -0.035em;
+  --text-display-md--font-weight: 500;
+  --text-display-sm: 1.375rem;
+  --text-display-sm--line-height: 1.25;
+  --text-display-sm--letter-spacing: -0.03em;
+  --text-display-sm--font-weight: 500;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.35;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 500;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.7;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.4;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.45;
+  --text-eyebrow: 0.6875rem;
+  --text-eyebrow--line-height: 1.2;
+  --text-eyebrow--letter-spacing: 0.06em;
+  --text-eyebrow--font-weight: 500;
+
+  /* 8. Spacing, on Tailwind's 4px step (p-4 is 1rem), plus the named distances the layout repeats. */
+  --spacing-gutter: 1.25rem; /* between tiles */
+  --spacing-tile: 1.5rem; /* inside a tile */
+  --spacing-tile-lg: 2rem; /* inside a tile that holds reading text */
+  --spacing-page: 2rem; /* page edge from lg */
+  --spacing-control-sm: 2rem; /* control heights */
+  --spacing-control: 2.5rem;
+  --spacing-control-lg: 3rem;
+  --spacing-header: 4rem; /* the case header bar */
+
+  /* 9. Radius: Clay's soft corners. Controls are rounded squares, never pills; only dots and avatars are round. */
+  --radius-chip: 0.5rem;
+  --radius-control: 0.625rem;
+  --radius-tile: 1.25rem;
+  --radius-panel: 1.75rem;
+
+  /* 10. Shadow. A tile has no border: a hairline ring and a breath of shadow lift it off the oat. */
+  --shadow-tile: 0 0 0 1px #1b1a180f, 0 1px 2px #1b1a180a;
+  --shadow-raised: 0 0 0 1px #1b1a1814, 0 2px 4px #1b1a180a, 0 8px 24px -6px #1b1a181f;
+  --shadow-float: 0 0 0 1px #1b1a180f, 0 2px 4px #1b1a180a, 0 24px 48px -12px #1b1a1829;
+  --shadow-focus: 0 0 0 1px var(--color-brand), 0 0 0 4px #3859f933;
+
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+}
