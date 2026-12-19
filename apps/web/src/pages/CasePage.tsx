@@ -70,25 +70,29 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const subHeader = (
     <header className="sticky top-0 z-30 bg-paper-sunken px-4 pt-3 sm:px-6 lg:px-page">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-tile bg-paper px-5 py-3 shadow-tile xl:h-header xl:flex-nowrap xl:py-0">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 lg:flex-nowrap">
-          {staff && (
-            <>
-              <Link to="/cases" search={{ q: '' }} className="shrink-0 text-label text-ink-muted hover:text-ink">
-                Hồ sơ
-              </Link>
-              <span aria-hidden="true" className="text-ink-faint">
-                /
-              </span>
-            </>
-          )}
-          {/* The name keeps its width up to 32rem; the details beside it give way first. */}
-          <h1 className="min-w-0 truncate text-display-sm lg:max-w-lg lg:shrink-0" title={summary.ten_doanh_nghiep}>
-            {summary.ten_doanh_nghiep}
-          </h1>
-          <Badge mono size="sm" className="shrink-0">
-            {summary.sme_id}
-          </Badge>
-          <p className="min-w-0 basis-full truncate text-caption text-ink-muted lg:basis-auto" title={meta}>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
+          {/* Breadcrumb, name and id stay on one line. From xl the name keeps its width up to 32rem and the
+              details beside it give way first; narrower, the name truncates so it never runs under the badges,
+              and the details take a line of their own. */}
+          <div className="flex min-w-0 items-center gap-x-3 max-xl:basis-full xl:shrink-0">
+            {staff && (
+              <>
+                <Link to="/cases" search={{ q: '' }} className="shrink-0 text-label text-ink-muted hover:text-ink">
+                  Hồ sơ
+                </Link>
+                <span aria-hidden="true" className="text-ink-faint">
+                  /
+                </span>
+              </>
+            )}
+            <h1 className="min-w-0 truncate text-display-sm xl:max-w-lg xl:shrink-0" title={summary.ten_doanh_nghiep}>
+              {summary.ten_doanh_nghiep}
+            </h1>
+            <Badge mono size="sm" className="shrink-0">
+              {summary.sme_id}
+            </Badge>
+          </div>
+          <p className="min-w-0 basis-full truncate text-caption text-ink-muted xl:basis-auto" title={meta}>
             {meta}
           </p>
         </div>
