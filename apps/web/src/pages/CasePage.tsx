@@ -111,15 +111,16 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   };
 
   // Under the title row, the RM's navigation and the case's next task share a second row of the same bar.
+  // Sticky from lg only: on a phone the bar takes half the screen, so it scrolls away with the page.
   const subHeader = (
-    <header className="sticky top-0 z-30 bg-paper-sunken px-4 pt-3 sm:px-6 lg:px-page">
+    <header className="z-30 bg-paper-sunken px-4 pt-3 sm:px-6 lg:sticky lg:top-0 lg:px-page">
       <div className="rounded-tile bg-paper shadow-tile">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 xl:h-header xl:flex-nowrap xl:py-0">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
-            {/* Breadcrumb, name and id stay on one line. From xl the name keeps its width up to 32rem and the
-              details beside it give way first; narrower, the name truncates so it never runs under the badges,
-              and the details take a line of their own. */}
-            <div className="flex min-w-0 items-center gap-x-3 max-xl:basis-full xl:shrink-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 2xl:h-header 2xl:flex-nowrap 2xl:py-0">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 2xl:flex-nowrap">
+            {/* Breadcrumb, name and id stay on one line. From 2xl the name keeps its width up to 32rem and the
+              details beside it give way first; narrower, the name truncates, the details take a line of their own
+              and the badges wrap on the line below, so nothing runs under anything else. */}
+            <div className="flex min-w-0 items-center gap-x-3 max-2xl:basis-full 2xl:shrink-0">
               {staff && (
                 <>
                   <Link to="/cases" search={{ q: '' }} className="shrink-0 text-label text-ink-muted hover:text-ink">
@@ -130,18 +131,21 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                   </span>
                 </>
               )}
-              <h1 className="min-w-0 truncate text-display-sm xl:max-w-lg xl:shrink-0" title={summary.ten_doanh_nghiep}>
+              <h1
+                className="min-w-0 truncate text-display-sm 2xl:max-w-lg 2xl:shrink-0"
+                title={summary.ten_doanh_nghiep}
+              >
                 {summary.ten_doanh_nghiep}
               </h1>
               <Badge mono size="sm" className="shrink-0">
                 {summary.sme_id}
               </Badge>
             </div>
-            <p className="min-w-0 basis-full truncate text-caption text-ink-muted xl:basis-auto" title={meta}>
+            <p className="min-w-0 basis-full truncate text-caption text-ink-muted 2xl:basis-auto" title={meta}>
               {meta}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 2xl:shrink-0 2xl:flex-nowrap">
             {staff ? (
               <>
                 <Badge>{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</Badge>
@@ -591,7 +595,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
 /** A view's main column and, from xl, a narrow column beside it. */
 function Columns({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
   return (
-    <div className={cx('grid items-start gap-gutter', aside ? 'xl:grid-cols-[minmax(0,1fr)_20rem]' : null)}>
+    <div className={cx('grid grid-cols-1 items-start gap-gutter', aside ? 'xl:grid-cols-[minmax(0,1fr)_20rem]' : null)}>
       <div className="min-w-0 space-y-gutter">{children}</div>
       {aside ? <aside className="min-w-0 space-y-gutter">{aside}</aside> : null}
     </div>
@@ -687,7 +691,18 @@ function PurposeCard({ detail: { eta, profile } }: { detail: CaseDetail }) {
     <SideCard title="Kiểm mục đích vay (DR-14)">
       <dl className="divide-y divide-line text-label">
         {[
-          ['Hóa đơn thụ hưởng', `${eta.critical_bill} · ${eta.critical_bill_supplier ?? ''}`],
+          [
+            'Hóa đơn thụ hưởng',
+            // One id to a line, so neither breaks at its hyphens.
+            <>
+              <span className="block whitespace-nowrap">{eta.critical_bill}</span>
+              {eta.critical_bill_supplier && (
+                <span className="block whitespace-nowrap text-caption text-ink-muted">
+                  {eta.critical_bill_supplier}
+                </span>
+              )}
+            </>,
+          ],
           ['Số tiền còn phải trả', formatVnd(eta.critical_bill_amount)],
           ['Đến hạn', eta.deadline ? formatDate(eta.deadline) : '—'],
           ...(profile?.existing_debt != null
@@ -699,7 +714,7 @@ function PurposeCard({ detail: { eta, profile } }: { detail: CaseDetail }) {
               ]
             : []),
         ].map(([k, v]) => (
-          <div key={k} className="py-2 first:pt-0 last:pb-0">
+          <div key={k as string} className="py-2 first:pt-0 last:pb-0">
             <dt className="text-caption text-ink-muted">{k}</dt>
             <dd className="mt-0.5 text-ink tabular-nums">{v}</dd>
           </div>
@@ -1009,38 +1024,45 @@ function KpiCards({ cash }: { cash: CashView }) {
     },
   ] as const;
 
+  // Four across only when the column holds four cards wide enough for a ten-digit amount; else two by two.
   return (
-    <div className="grid grid-cols-1 gap-gutter sm:grid-cols-2 2xl:grid-cols-4">
-      {kpis.map((k) => (
-        <button
-          key={k.label}
-          type="button"
-          onClick={() => k.ev && open(k.ev)}
-          className={`group flex flex-col text-left ${cardClass({ interactive: true })}`}
-        >
-          {/* The label gets the whole header row; the evidence id sits at the foot so it never truncates the label. */}
-          <span className="flex w-full items-center gap-2.5">
-            <span className={`grid size-7 shrink-0 place-items-center rounded-chip ${k.tint}`}>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              >
-                <path d={KPI_ICONS[k.icon]} strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-gutter @lg:grid-cols-2 @[60rem]:grid-cols-4">
+        {kpis.map((k) => (
+          <button
+            key={k.label}
+            type="button"
+            onClick={() => k.ev && open(k.ev)}
+            className={`group @container flex flex-col text-left ${cardClass({ interactive: true })}`}
+          >
+            {/* The label gets the whole header row; the evidence id sits at the foot so it never truncates the label. */}
+            <span className="flex w-full items-center gap-2.5">
+              <span className={`grid size-7 shrink-0 place-items-center rounded-chip ${k.tint}`}>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <path d={KPI_ICONS[k.icon]} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+              <span className="eyebrow min-w-0">{k.label}</span>
             </span>
-            <span className="eyebrow min-w-0">{k.label}</span>
-          </span>
-          <span className={`mt-3 block text-display-md ${k.alert ? 'text-rose-ink' : 'text-ink'}`}>{k.figure}</span>
-          <span className="mt-1 block flex-1 text-caption text-ink-muted">{k.note}</span>
-          <span className="mt-3 border-t border-line pt-2.5 font-mono text-[11px] text-ink-faint group-hover:text-brand">
-            {k.ev} ↗
-          </span>
-        </button>
-      ))}
+            <span
+              className={`mt-3 block text-display-sm @[14rem]:text-display-md ${k.alert ? 'text-rose-ink' : 'text-ink'}`}
+            >
+              {k.figure}
+            </span>
+            <span className="mt-1 block flex-1 text-caption text-ink-muted">{k.note}</span>
+            <span className="mt-3 border-t border-line pt-2.5 font-mono text-[11px] text-ink-faint group-hover:text-brand">
+              {k.ev} ↗
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -1126,7 +1148,8 @@ function CashChart({ cash, deferral }: { cash: CashView; deferral?: ActionView }
               stroke="none"
               label={{
                 value: `Đáy tuần ${cash.lowest_week} · ${shortVnd(cash.lowest)}`,
-                position: 'bottom',
+                // Beside the dot when it sits at either end of the chart, so the label never runs off its edge.
+                position: cash.lowest_week > cash.weeks.length - 4 ? 'left' : cash.lowest_week < 4 ? 'right' : 'bottom',
                 fontSize: 11,
                 fill: CHART_COLORS.axisText,
               }}

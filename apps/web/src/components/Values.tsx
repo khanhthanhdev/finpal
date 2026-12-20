@@ -97,7 +97,7 @@ function Key({ name }: { name: string }) {
 function RowTable({ rows }: { rows: Row[] }) {
   const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))];
   return (
-    <div className="overflow-x-auto rounded-control bg-paper-sunken">
+    <div className="relative overflow-x-auto rounded-control bg-paper-sunken">
       <table className="w-full text-caption">
         <thead>
           <tr className="border-line border-b">

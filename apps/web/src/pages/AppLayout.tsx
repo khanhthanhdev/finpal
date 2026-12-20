@@ -1,7 +1,7 @@
 import { type DemoUser, listRecentCasesOptions, signOutMutation } from '@h4b/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, Outlet, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { ROLE_LABELS, STATE_LABELS } from '../format';
 import { useUi } from '../store';
 import { STATE_DOTS, STATE_ORDER } from '../tokens';
@@ -39,15 +39,35 @@ export function AppLayout({ me }: { me: DemoUser }) {
 
   const folded = !useUi((s) => s.sidebarOpen);
   const toggleSidebar = useUi((s) => s.toggleSidebar);
-  // Below lg the sidebar stacks on top of the page and never folds; from lg it folds to a 3.5rem rail of icons.
+  // Below lg the sidebar is a bar with the brand and a menu button, and the menu covers the page while open;
+  // from lg it is a column that folds to a 3.5rem rail of icons.
+  const [menu, setMenu] = useState(false);
+  // Opening a page from the menu closes it.
+  const path = useLocation({ select: (l) => l.pathname });
+  const [shownAt, setShownAt] = useState(path);
+  if (shownAt !== path) {
+    setShownAt(path);
+    setMenu(false);
+  }
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menu]);
   const wide = folded ? 'lg:hidden' : '';
   const rail = folded ? 'hidden lg:flex' : 'hidden';
   const toggleLabel = folded ? 'Mở thanh bên' : 'Thu gọn thanh bên';
+  const menuBody = menu ? '' : 'max-lg:hidden';
 
   return (
     <div className={`min-h-screen bg-paper-sunken ${folded ? 'lg:pl-16' : 'lg:pl-64'}`}>
       <aside
-        className={`flex flex-col border-b border-line px-3 pb-4 lg:fixed lg:inset-y-0 lg:left-0 lg:border-b-0 lg:pt-3 ${folded ? 'lg:w-16 lg:px-2.5' : 'lg:w-64 lg:px-4'}`}
+        className={cx(
+          'flex flex-col border-b border-line px-3 lg:fixed lg:inset-y-0 lg:left-0 lg:border-b-0 lg:pt-3 lg:pb-4',
+          folded ? 'lg:w-16 lg:px-2.5' : 'lg:w-64 lg:px-4',
+          menu && 'max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:overflow-y-auto max-lg:bg-paper-sunken max-lg:pb-4',
+        )}
       >
         {/* As tall as the case header bar, so the brand and the case name line up across the page. */}
         <div className="flex h-header shrink-0 items-center gap-1 lg:justify-center">
@@ -66,8 +86,31 @@ export function AppLayout({ me }: { me: DemoUser }) {
           >
             <PanelIcon side="left" />
           </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setMenu(!menu)}
+            aria-label={menu ? 'Đóng menu' : 'Mở menu'}
+            aria-expanded={menu}
+            aria-controls="app-menu"
+            className="lg:hidden"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            >
+              <path d={menu ? 'M4 4l8 8M12 4l-8 8' : 'M2.5 4.5h11M2.5 8h11M2.5 11.5h11'} strokeLinecap="round" />
+            </svg>
+          </Button>
         </div>
-        <nav className={`mt-3 min-h-0 lg:flex-1 lg:scroll-quiet ${wide}`}>
+        <nav
+          id="app-menu"
+          className={`mt-3 shrink-0 lg:min-h-0 lg:flex-1 lg:shrink lg:scroll-quiet ${wide} ${menuBody}`}
+        >
           {me.role === 'khach_hang' && me.sme_id ? (
             <Link to="/cases/$smeId" params={{ smeId: me.sme_id }} className={NAV_ITEM} activeProps={NAV_ACTIVE}>
               <FolderIcon />
@@ -108,6 +151,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
         <div
           className={cx(
             'mt-4 flex items-center gap-2.5 rounded-tile bg-paper p-2.5 shadow-tile',
+            menuBody,
             // The folded rail has no room for a tile: the avatar and the sign-out button stack bare.
             folded && 'lg:flex-col lg:bg-transparent lg:p-0 lg:shadow-none',
           )}

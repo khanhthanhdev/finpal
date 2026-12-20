@@ -144,12 +144,15 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
       {/* Two lines: the verdict and the product it picked, on a band in the verdict's colour so each kind of
           conclusion reads at a glance, then the figures behind it as one strip that wraps on a narrow card. */}
       <div className={cx('flex flex-wrap items-baseline gap-x-3 gap-y-1 px-tile py-3', BADGE_TONES[tone])}>
-        <span className={`dot shrink-0 -translate-y-0.5 ${DOT_TONES[tone]}`} />
-        <h2 className="text-display-sm">{OUTCOME_LABELS[decision.outcome] ?? decision.outcome}</h2>
+        {/* The dot sits inside the heading, so a verdict that wraps keeps its dot on its first line. */}
+        <h2 className="text-display-sm">
+          <span className={`dot mr-3 -translate-y-0.5 ${DOT_TONES[tone]}`} />
+          {OUTCOME_LABELS[decision.outcome] ?? decision.outcome}
+        </h2>
         {chosen && (
           <p className="min-w-0 text-title text-ink">
             {chosen.product_name}
-            <span className="ml-2 font-mono text-caption text-ink-muted">
+            <span className="ml-2 whitespace-nowrap font-mono text-caption text-ink-muted">
               {chosen.product_id}
               {!chosen.is_vpbank && ` · ${chosen.provider}`}
             </span>
@@ -161,12 +164,12 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
       </div>
       {chosen && (
         <dl className="flex flex-wrap gap-x-5 gap-y-2 px-tile py-3">
-          <Metric className="whitespace-nowrap" label="Số tiền" note={`phủ ${formatPct(chosen.coverage)}`}>
+          <Metric label="Số tiền" note={`phủ ${formatPct(chosen.coverage)}`}>
             <Ev id={chosen.evidence.P01} className={FIGURE_LINK}>
               {formatAmount(chosen.amount)} đ
             </Ev>
           </Metric>
-          <Metric className="whitespace-nowrap" label="Chi phí ước tính" note={`lãi ${formatPct(chosen.rate)}/năm`}>
+          <Metric label="Chi phí ước tính" note={`lãi ${formatPct(chosen.rate)}/năm`}>
             <Ev id={chosen.evidence.P04} className={FIGURE_LINK}>
               {formatAmount(chosen.cost)} đ
             </Ev>
@@ -174,7 +177,7 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
           {source ? (
             <Metric
               // The last figure takes what is left of the line; its note wraps there before the figure drops a line.
-              className="min-w-[16rem] flex-1"
+              className="min-w-0 flex-1 sm:min-w-[16rem]"
               label="Trả nợ dự kiến"
               note={
                 <>
@@ -187,7 +190,7 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
               {formatDate(source.date)}
             </Metric>
           ) : (
-            <Metric className="min-w-[16rem] flex-1" label="Trả nợ dự kiến" note="chưa có nguồn trả nợ">
+            <Metric className="min-w-0 flex-1 sm:min-w-[16rem]" label="Trả nợ dự kiến" note="chưa có nguồn trả nợ">
               <span className="text-rose-ink">Chưa có</span>
             </Metric>
           )}
@@ -197,7 +200,8 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
   );
 }
 
-/** One figure in the verdict's strip: a quiet label, the figure, and a short note, read along one baseline. */
+/** One figure in the verdict's strip: a quiet label, the figure, and a short note, read along one baseline; on a
+ * narrow card the note drops below the figure instead of running past the card's edge. */
 function Metric({
   label,
   note,
@@ -210,7 +214,7 @@ function Metric({
   className?: string;
 }) {
   return (
-    <div className={cx('flex items-baseline gap-2', className)}>
+    <div className={cx('flex flex-wrap items-baseline gap-x-2', className)}>
       <dt className="shrink-0 whitespace-nowrap text-caption text-ink-muted">{label}</dt>
       <dd className="shrink-0 whitespace-nowrap text-title text-ink tabular-nums">{children}</dd>
       <dd className="min-w-0 text-caption text-ink-muted">{note}</dd>
@@ -328,8 +332,8 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
       <p className="mt-1 text-caption text-ink-muted">
         Phương án engine xếp đầu{vpbank ? ' và phương án VPBank gần nhất' : ' và phương án kế tiếp'}, cùng một khung.
       </p>
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-label tabular-nums">
+      <div className="relative mt-4 overflow-x-auto">
+        <table className="w-full min-w-[30rem] text-label tabular-nums">
           <thead>
             <tr className="border-b border-line">
               <th className="w-40 py-3 pr-4" />
@@ -691,7 +695,8 @@ export function ActionList({
           <ul className="mt-2 space-y-2">
             {skipped.map((s) => (
               <li key={s.rule_id} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-label">
-                <span className="font-medium text-ink">{ACTION_TITLES[s.rule_id] ?? s.rule_id}:</span>
+                {/* On a phone the action takes its own line and the reason the next. */}
+                <span className="w-full font-medium text-ink sm:w-auto">{ACTION_TITLES[s.rule_id] ?? s.rule_id}:</span>
                 <span className="min-w-0 flex-1 text-ink-soft">{SKIP_REASON_LABELS[s.reason] ?? s.reason}</span>
                 <Ev id={s.evidence_id} className={EV_CHIP}>
                   {s.rule_id} ↗
@@ -719,7 +724,7 @@ function ActionItems({
       {actions.map((a) => {
         const answer = plan?.responses.find((r) => r.action === a.rule_id);
         return (
-          <li key={a.rule_id} className="py-5 text-sm tabular-nums first:pt-0 last:pb-0">
+          <li key={a.rule_id} className="@container py-5 text-sm tabular-nums first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-medium text-ink">{ACTION_TITLES[a.rule_id] ?? a.rule_id}</p>
               <span className="flex items-center gap-2">
@@ -735,7 +740,8 @@ function ActionItems({
             </div>
             {a.document ? (
               <>
-                <dl className="mt-3 grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                {/* Four across only when the card is wide enough for each label on one line. */}
+                <dl className="mt-3 grid gap-4 text-xs @md:grid-cols-2 @3xl:grid-cols-4">
                   <div>
                     <dt className={EYEBROW}>Chứng từ · Đối tác</dt>
                     <dd className="mt-1 text-sm text-ink">

@@ -11,10 +11,11 @@ export type BadgeStyle = { tone?: SemanticTone; size?: keyof typeof SIZES; mono?
 
 export const badgeClass = ({ tone = 'neutral', size = 'md', mono = false }: BadgeStyle = {}) =>
   cx(
-    'inline-flex items-center gap-1.5 whitespace-nowrap rounded-chip font-medium',
+    // A short label stays on one line; a long one, such as a conclusion, wraps inside its box instead of spilling out.
+    'inline-flex max-w-full items-center gap-1.5 rounded-chip font-medium',
     BADGE_TONES[tone],
     SIZES[size],
-    mono && 'font-mono',
+    mono && 'whitespace-nowrap font-mono', // an id never breaks at its hyphens
   );
 
 /** A status or label chip. `dot` adds the tone's dot, or the dot class given, such as a workflow state's. */
@@ -29,7 +30,7 @@ export function Badge({
 }: ComponentProps<'span'> & BadgeStyle & { dot?: boolean | string }) {
   return (
     <span className={cx(badgeClass({ tone, size, mono }), className)} {...props}>
-      {dot && <span className={cx('dot', typeof dot === 'string' ? dot : DOT_TONES[tone])} />}
+      {dot && <span className={cx('dot shrink-0', typeof dot === 'string' ? dot : DOT_TONES[tone])} />}
       {children}
     </span>
   );

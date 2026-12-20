@@ -96,8 +96,10 @@ export function CaseListPage({ q }: { q: string }) {
         {cases.isError ? (
           <p className="px-5 py-6 text-label text-rose-ink">{errorText(cases.error)}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-label">
+          // relative: the screen-reader text inside is placed against the scroll box, not the page, so it never
+          // widens the page on a phone.
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-label">
               <thead className="border-b border-line">
                 <tr>
                   <th className={th}>Mã hồ sơ</th>
@@ -241,7 +243,7 @@ function RmQueue() {
   const th = 'eyebrow px-5 py-3.5 text-left';
   const td = 'px-5 py-4 align-top';
   return (
-    <div className="mt-8 grid items-start gap-gutter xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="mt-8 grid grid-cols-1 items-start gap-gutter xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-gutter">
         <div className="grid grid-cols-2 gap-gutter 2xl:grid-cols-4">
           {Object.entries(counts).map(([kind, n]) => (
@@ -266,8 +268,8 @@ function RmQueue() {
         {cases.size > 0 && (
           <Card padding="none" className="overflow-hidden">
             <h2 className="section-title px-5 pt-5">Hồ sơ cần xử lý · {cases.size}</h2>
-            <div className="overflow-x-auto">
-              <table className="mt-2 w-full text-label">
+            <div className="relative overflow-x-auto">
+              <table className="mt-2 w-full min-w-[44rem] text-label">
                 <thead className="border-b border-line">
                   <tr>
                     <th className={th}>Hồ sơ</th>
