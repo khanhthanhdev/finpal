@@ -45,7 +45,7 @@ const NOTE_FORMS = {
 } as const;
 type NoteEvent = keyof typeof NOTE_FORMS;
 
-/** The draft, its O checks and the RM's review actions. Which actions show comes from allowed_events alone. */
+/** The draft and the RM's review actions; its O checks sit beside it in CheckList. Which actions show comes from allowed_events alone. */
 export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
   const queryClient = useQueryClient();
   const path = { path: { sme_id: smeId } };
@@ -71,7 +71,7 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
   const reopen = useMutation({ ...reopenCaseMutation(), ...handlers });
   const pending = [redraft, approve, send, sendBack, close, reopen].some((m) => m.isPending);
 
-  const { draft, checks, tables_only, can_request_draft, allowed_events, state, opinions, customer_advice } = detail;
+  const { draft, tables_only, can_request_draft, allowed_events, state, opinions, customer_advice } = detail;
   // Before the agent has drafted anything there is nothing to review, and the card stays off the page.
   if (!draft && !tables_only && !can_request_draft) return null;
   const can = (event: string) => allowed_events.includes(event);
@@ -86,7 +86,7 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
   return (
     <Card padding="none" className={cx('overflow-hidden', waiting && 'ring-2 ring-state-review')}>
       <div className={cx('space-y-4 px-tile', folded ? 'py-3' : 'py-4')}>
-        {/* One status line above the text: where the draft stands and whether it passed its checks. The model and
+        {/* One status line above the text: where the draft stands. The model and
             prompt behind it are in the audit log. */}
         <div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -131,7 +131,6 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
                 </Button>
               ))}
           </div>
-          {!folded && checks.length > 0 && <CheckSummary checks={checks} />}
         </div>
 
         {!folded && (opinions.length > 0 || state === 'cho_duyet') && <Opinions opinions={opinions} />}
@@ -365,26 +364,27 @@ function OpinionForm({ smeId }: { smeId: string }) {
   );
 }
 
-/** The O checks in one line; the list opens on its own when any check failed. */
-function CheckSummary({ checks }: { checks: CheckView[] }) {
+/** The O checks of the current draft, one per line, for the column beside it. */
+export function CheckList({ checks }: { checks: CheckView[] }) {
   const failed = checks.filter((c) => !c.passed).length;
   return (
-    // A quiet line under the title while every check passes; a failure opens the list in a rose box.
-    <details open={failed > 0} className={`mt-1.5 text-caption ${failed ? 'text-rose-ink' : 'text-mint-ink'}`}>
-      <summary className="cursor-pointer">
-        {failed
-          ? `${failed}/${checks.length} kiểm tra đầu ra không đạt`
-          : `Đạt ${checks.length}/${checks.length} kiểm tra đầu ra`}
-      </summary>
-      <ul
-        className={`mt-2 space-y-1 rounded-control px-3.5 py-3 ${failed ? BADGE_TONES.danger : 'bg-paper-sunken text-ink-soft'}`}
-      >
+    <div>
+      <p className={`text-caption ${failed ? 'text-rose-ink' : 'text-ink-muted'}`}>
+        {failed ? `${failed}/${checks.length} kiểm tra không đạt` : `Đạt ${checks.length}/${checks.length} kiểm tra`}
+      </p>
+      <ul className="mt-3 divide-y divide-line">
         {checks.map((c) => (
-          <li key={c.rule_id} title={c.detail} className={c.passed ? '' : 'font-medium text-rose-ink'}>
-            {c.passed ? '✓' : '✗'} <span className="font-mono">{c.rule_id}</span> {CHECK_LABELS[c.rule_id] ?? ''}
+          <li key={c.rule_id} title={c.detail} className="flex items-center gap-2 py-2 text-label">
+            <span className="font-mono text-caption font-medium text-ink">{c.rule_id}</span>
+            <span className={cx('min-w-0 flex-1', c.passed ? 'text-ink-soft' : 'font-medium text-rose-ink')}>
+              {CHECK_LABELS[c.rule_id] ?? ''}
+            </span>
+            <Badge size="sm" tone={c.passed ? 'ok' : 'danger'}>
+              {c.passed ? 'Đạt' : 'Không đạt'}
+            </Badge>
           </li>
         ))}
       </ul>
-    </details>
+    </div>
   );
 }

@@ -23,9 +23,10 @@ import {
   TIMING_LABELS,
 } from '../format';
 import { useUi } from '../store';
-import { OUTCOME_TONES, type SemanticTone, STATE_DOTS } from '../tokens';
+import { BADGE_TONES, OUTCOME_TONES, type SemanticTone, STATE_DOTS, STATE_TONES } from '../tokens';
 import { Badge, badgeClass } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
 
 // The case's work after the engine: what it waits on, how it got here, its documents, the response ETA (H01) and
@@ -76,103 +77,199 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   );
 }
 
-/** BR-33: where the case stands, what it waits on, how it got here and what changed since the advice. */
-export function CaseOverview({ detail }: { detail: CaseDetail }) {
-  const { evaluation, eta, handoff, tasks, lifecycle, rereviews, level } = detail;
-  const outcome = evaluation?.decision.outcome;
-  return (
-    <div className="space-y-8">
-      <dl className="grid gap-3 sm:grid-cols-3">
-        <Fact label="Kết luận">
-          {outcome ? (
-            <>
-              <Badge tone={OUTCOME_TONES[outcome] ?? 'neutral'} dot>
-                {OUTCOME_LABELS[outcome] ?? outcome}
-              </Badge>
-              {evaluation && <EvidenceChip id={evaluation.decision.evidence_id} />}
-            </>
-          ) : (
-            'Chưa có'
-          )}
-        </Fact>
-        <Fact label="Mức tiếp nhận">
-          <span className="font-medium text-ink">{LEVEL_LABELS[level] ?? level}</span>
-          {handoff && <EvidenceChip id={handoff.evidence_id} />}
-        </Fact>
-        <Fact label="Hạn xử lý">
-          <span className="font-medium text-ink tabular-nums">{day(eta?.processing_deadline, 'Không có')}</span>
-          {eta && <EvidenceChip id={eta.evidence_id} />}
-        </Fact>
-      </dl>
+/** The views of the case page, grouped in its navigation as the RM works through a case. */
+export type CaseView = 'dashboard' | 'cash' | 'offers' | 'draft' | 'documents' | 'eta' | 'handoff' | 'audit';
 
-      <Section title={`Việc cần làm (${tasks.length})`}>
-        {tasks.length === 0 ? (
-          <p className="text-label text-ink-muted">Hồ sơ không chờ việc nào của bạn.</p>
-        ) : (
-          <ul className="divide-y divide-line border-y border-line text-sm">
-            {tasks.map((t) => (
-              <li key={`${t.kind}-${t.item ?? ''}`} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="text-ink">
-                  {TASK_LABELS[t.kind] ?? t.kind}
-                  {t.item_name && <span className="text-ink-muted"> · {t.item_name}</span>}
+/** Where each kind of task is done. */
+export const TASK_VIEWS: Record<string, CaseView> = {
+  soan: 'draft',
+  duyet: 'draft',
+  gui: 'draft',
+  y_kien: 'draft',
+  xac_minh: 'documents',
+  nhap_eta: 'eta',
+  ban_giao: 'handoff',
+  ra_lai: 'handoff',
+  thu_hoi: 'audit',
+};
+
+// A step in a row of steps: done steps mint, the current one ink, the rest faint.
+const STEP = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-chip px-3 py-1 text-caption font-medium';
+
+// The path a case takes to the customer; closed and withdrawn cases leave it and show as their own state.
+const PATH = ['moi_tao', 'da_dong_y', 'da_tinh', 'da_soan', 'cho_duyet', 'da_duyet', 'da_gui'] as const;
+
+/** BR-33: the states the case passed through, the current one filled. */
+export function LifecycleBar({ detail }: { detail: CaseDetail }) {
+  // On the path, every state before the current one is behind the case; off it, the states it went through are.
+  const at = PATH.indexOf(detail.state as (typeof PATH)[number]);
+  const seen = new Set(detail.lifecycle.map((s) => s.state));
+  const done = (s: (typeof PATH)[number]) => (at >= 0 ? PATH.indexOf(s) < at : s === 'moi_tao' || seen.has(s));
+  const off = at < 0;
+  return (
+    <section className="space-y-3">
+      <h3 className="section-title">Vòng đời hồ sơ</h3>
+      <ol className="flex flex-wrap gap-2">
+        {PATH.map((s) => {
+          const current = s === detail.state;
+          return (
+            <li
+              key={s}
+              aria-current={current ? 'step' : undefined}
+              className={cx(
+                STEP,
+                current ? 'bg-ink text-paper' : done(s) ? 'bg-mint text-mint-ink' : 'bg-paper-sunken text-ink-faint',
+              )}
+            >
+              {done(s) && '✓'} {STATE_LABELS[s] ?? s}
+            </li>
+          );
+        })}
+        {off && (
+          <li className={cx(STEP, BADGE_TONES[STATE_TONES[detail.state] ?? 'neutral'])}>
+            <span className={`dot ${STATE_DOTS[detail.state] ?? 'bg-ink-faint'}`} />
+            {STATE_LABELS[detail.state] ?? detail.state}
+          </li>
+        )}
+      </ol>
+    </section>
+  );
+}
+
+/** What the case waits on, each with a button to the view where it is done. */
+export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view: CaseView) => void }) {
+  const { tasks } = detail;
+  return (
+    <Section title={`Việc cần làm của hồ sơ (${tasks.length})`}>
+      {tasks.length === 0 ? (
+        <p className="text-label text-ink-muted">Hồ sơ không chờ việc nào của bạn.</p>
+      ) : (
+        <ul className="space-y-2">
+          {tasks.map((t) => {
+            const view = TASK_VIEWS[t.kind];
+            return (
+              <li
+                key={`${t.kind}-${t.item ?? ''}`}
+                className="flex flex-wrap items-center gap-3 rounded-control bg-paper-sunken px-4 py-3"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-ink">{TASK_LABELS[t.kind] ?? t.kind}</span>
+                  {t.item_name && <span className="block text-caption text-ink-muted">{t.item_name}</span>}
                 </span>
                 {t.kind === 'ra_lai' && <Badge tone="danger">Dữ kiện đổi sau bàn giao</Badge>}
+                {view && (
+                  <Button size="sm" variant="outline" onClick={() => onOpen(view)}>
+                    Mở {VIEW_LABELS[view].charAt(0).toLowerCase() + VIEW_LABELS[view].slice(1)}
+                  </Button>
+                )}
               </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+            );
+          })}
+        </ul>
+      )}
+    </Section>
+  );
+}
 
-      <Section title="Vòng đời hồ sơ">
-        <ol className="space-y-2.5">
-          {lifecycle.map((s) => (
-            <li key={s.seq} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-              <span className={`dot ${STATE_DOTS[s.state] ?? 'bg-ink-faint'}`} />
-              <span className="font-medium text-ink">{STATE_LABELS[s.state] ?? s.state}</span>
-              <span className="text-caption text-ink-muted">
-                {formatDateTime(s.at)} · {s.actor}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </Section>
+export const VIEW_LABELS: Record<CaseView, string> = {
+  dashboard: 'Dashboard hồ sơ',
+  cash: 'Dòng tiền',
+  offers: 'Phương án vốn',
+  draft: 'Bản tư vấn',
+  documents: 'Tài liệu hồ sơ',
+  eta: 'Xác minh theo ETA',
+  handoff: 'Bàn giao thẩm định',
+  audit: 'Nhật ký',
+};
 
-      <Section title="Rà lại khi dữ kiện đổi">
-        {rereviews.length === 0 ? (
-          <p className="text-label text-ink-muted">
-            Chưa có dữ kiện nào thay đổi. Khi RM ghi ETA hoặc kết quả xác minh, engine chạy lại đúng luật bị ảnh hưởng
-            và giữ kết quả trước để đối chiếu.
+/** The case's state changes, newest first, for the right-hand column. */
+export function CaseLog({ detail }: { detail: CaseDetail }) {
+  return (
+    <ol className="divide-y divide-line">
+      {[...detail.lifecycle].reverse().map((s) => (
+        <li key={s.seq} className="py-2.5 first:pt-0 last:pb-0">
+          <p className="flex items-center gap-2 text-label font-medium text-ink">
+            <span className={`dot ${STATE_DOTS[s.state] ?? 'bg-ink-faint'}`} />
+            {STATE_LABELS[s.state] ?? s.state}
           </p>
+          <p className="mt-0.5 pl-3.5 text-caption text-ink-muted">
+            {s.actor} · {formatDateTime(s.at)}
+          </p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The engine's conclusion, the level reached and the processing deadline, each with its evidence. */
+export function CaseFacts({ detail }: { detail: CaseDetail }) {
+  const { evaluation, eta, handoff, level } = detail;
+  const outcome = evaluation?.decision.outcome;
+  return (
+    <dl className="space-y-3">
+      <Fact label="Kết luận của bộ máy">
+        {outcome ? (
+          <>
+            <Badge tone={OUTCOME_TONES[outcome] ?? 'neutral'} dot>
+              {OUTCOME_LABELS[outcome] ?? outcome}
+            </Badge>
+            {evaluation && <EvidenceChip id={evaluation.decision.evidence_id} />}
+          </>
         ) : (
-          <ul className="divide-y divide-line border-y border-line text-sm">
-            {[...rereviews].reverse().map((r) => {
-              const label = (v: unknown) =>
-                r.rule_id === 'H01' ? (TIMING_LABELS[String(v)] ?? String(v)) : (LEVEL_LABELS[Number(v)] ?? String(v));
-              const changed = JSON.stringify(r.before) !== JSON.stringify(r.after);
-              return (
-                <li key={r.seq} className="space-y-1.5 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge mono size="sm">
-                      {r.rule_id}
-                    </Badge>
-                    <span className={changed ? 'font-medium text-ink' : 'text-ink-soft'}>
-                      {label(r.before)} → {label(r.after)}
-                    </span>
-                    {!changed && <Badge size="sm">Kết luận không đổi</Badge>}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
-                    <EvidenceChip id={r.previous_evidence_id} />→<EvidenceChip id={r.evidence_id} />
-                    <span>
-                      {r.by} · {formatDateTime(r.at)}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          'Chưa có'
         )}
-      </Section>
-    </div>
+      </Fact>
+      <Fact label="Mức tiếp nhận">
+        <span className="font-medium text-ink">{LEVEL_LABELS[level] ?? level}</span>
+        {handoff && <EvidenceChip id={handoff.evidence_id} />}
+      </Fact>
+      <Fact label="Hạn xử lý">
+        <span className="font-medium text-ink tabular-nums">{day(eta?.processing_deadline, 'Không có')}</span>
+        {eta && <EvidenceChip id={eta.evidence_id} />}
+      </Fact>
+    </dl>
+  );
+}
+
+/** What changed since the advice: each rerun rule, before and after. */
+export function Rereviews({ detail }: { detail: CaseDetail }) {
+  const { rereviews } = detail;
+  return (
+    <Section title="Rà lại khi dữ kiện đổi">
+      {rereviews.length === 0 ? (
+        <p className="text-label text-ink-muted">
+          Chưa có dữ kiện nào thay đổi. Khi RM ghi ETA hoặc kết quả xác minh, engine chạy lại đúng luật bị ảnh hưởng và
+          giữ kết quả trước để đối chiếu.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line text-sm">
+          {[...rereviews].reverse().map((r) => {
+            const label = (v: unknown) =>
+              r.rule_id === 'H01' ? (TIMING_LABELS[String(v)] ?? String(v)) : (LEVEL_LABELS[Number(v)] ?? String(v));
+            const changed = JSON.stringify(r.before) !== JSON.stringify(r.after);
+            return (
+              <li key={r.seq} className="space-y-1.5 py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge mono size="sm">
+                    {r.rule_id}
+                  </Badge>
+                  <span className={changed ? 'font-medium text-ink' : 'text-ink-soft'}>
+                    {label(r.before)} → {label(r.after)}
+                  </span>
+                  {!changed && <Badge size="sm">Kết luận không đổi</Badge>}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
+                  <EvidenceChip id={r.previous_evidence_id} />→<EvidenceChip id={r.evidence_id} />
+                  <span>
+                    {r.by} · {formatDateTime(r.at)}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Section>
   );
 }
 
@@ -342,19 +439,28 @@ function History({ doc }: { doc: DocumentStatus }) {
   );
 }
 
-/** BR-35, BR-36: the response ETA against the payment deadline (H01) and the handoff conditions (H02). */
-export function HandoffPanel({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
-  const { eta, handoff } = detail;
-  if (!eta || !handoff) return null;
+/** BR-36: the three intake levels (H02), the one reached filled. */
+export function LevelSteps({ level }: { level: number }) {
   return (
-    <div className="space-y-8">
-      <EtaSection smeId={smeId} eta={eta} canRecord={detail.allowed_events.includes('record_eta')} />
-      <HandoffSection smeId={smeId} handoff={handoff} detail={detail} />
-    </div>
+    <ol className="flex flex-wrap gap-2">
+      {[1, 2, 3].map((n) => (
+        <li
+          key={n}
+          aria-current={n === level ? 'step' : undefined}
+          className={cx(
+            STEP,
+            n === level ? 'bg-ink text-paper' : n < level ? 'bg-mint text-mint-ink' : 'bg-paper-sunken text-ink-faint',
+          )}
+        >
+          {n < level && '✓'} {LEVEL_LABELS[n]}
+        </li>
+      ))}
+    </ol>
   );
 }
 
-function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaView; canRecord: boolean }) {
+/** BR-35: the response ETA against the payment deadline (H01). */
+export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaView; canRecord: boolean }) {
   const [response, setResponse] = useState('');
   const [update, setUpdate] = useState('');
   const [note, setNote] = useState('');
@@ -439,7 +545,16 @@ function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaView; ca
   );
 }
 
-function HandoffSection({ smeId, handoff, detail }: { smeId: string; handoff: HandoffView; detail: CaseDetail }) {
+/** BR-36: the handoff conditions (H02) and the handoff itself. */
+export function HandoffSection({
+  smeId,
+  handoff,
+  detail,
+}: {
+  smeId: string;
+  handoff: HandoffView;
+  detail: CaseDetail;
+}) {
   const queryClient = useQueryClient();
   const [note, setNote] = useState('');
   const refresh = useRefresh(smeId);

@@ -120,7 +120,8 @@
   .tab-item:hover {
     color: var(--color-ink);
   }
-  .tab-item[aria-selected="true"] {
+  .tab-item[aria-selected="true"],
+  .tab-item[aria-current="page"] {
     background-color: var(--color-sand);
     color: var(--color-ink);
   }

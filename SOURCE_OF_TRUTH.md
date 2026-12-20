@@ -277,7 +277,7 @@ BRD mục 4 diễn giải BR-01 đến BR-38. Tên, ưu tiên và trạng thái 
 | BR-30 | Khách hàng đánh dấu giấy tờ "đã có" hoặc "hẹn nộp" kèm ngày, bổ sung sau; mọi lần gửi được giữ lại. Tải tệp: đã bỏ khỏi MVP | Chưa xếp | Đã làm | `mark_document`; lịch sử từng giấy tờ đọc từ nhật ký |
 | BR-31 | Việc cần làm của khách có trạng thái từng việc và tiến độ | Chưa xếp | Đã làm | Việc cần làm và tiến độ dựng từ nhật ký và P09 (`AdvisoryCase.tasks`, `progress`); màn khách hàng |
 | BR-32 | Hàng đợi của RM: đếm việc theo loại, việc tiếp theo, hạn xử lý | M | Đã làm | `GET /api/cases/queue`; hạn xử lý là `processing_deadline` của H01 |
-| BR-33 | Dashboard của một hồ sơ: vòng đời, việc cần làm, kết luận | M | Đã làm | Tab Tổng quan của trang hồ sơ; mức tiếp nhận từ H02 |
+| BR-33 | Dashboard của một hồ sơ: vòng đời, việc cần làm, kết luận | M | Đã làm | Dashboard hồ sơ, màn đầu của trang hồ sơ; mức tiếp nhận từ H02 |
 | BR-34 | RM yêu cầu khách bổ sung và ghi kết quả xác minh giấy tờ | Chưa xếp | Đã làm | `request_documents`, `record_verification` |
 | BR-35 | Xác minh theo hạn chi: ETA phản hồi, ETA tiền dùng được, mốc cập nhật | Chưa xếp | Đã làm | `record_eta`, H01; mốc cập nhật hiện trên màn khách hàng |
 | BR-36 | Bàn giao thẩm định: ba mức tiếp nhận, ba điều kiện chuyển | Chưa xếp | Đã làm | H02, `hand_off`, `GET /api/cases/{sme_id}/handoff` trả gói thông tin (DQ-03). Mức 1 là hồ sơ chưa có kết quả engine |
@@ -392,19 +392,19 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 | Màn hình | File trong `apps/web/src` | Vai | Use case | Sự kiện gọi được | Luật hiện trên màn |
 |---|---|---|---|---|---|
 | Đăng nhập demo, khách tạo tài khoản bằng mã | `pages/LoginPage.tsx` | Mọi vai | SU-09 | | |
-| Hàng đợi RM: đếm việc, việc tiếp theo, hạn xử lý; danh sách hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | H01 |
+| Dashboard chung của RM: ô đếm việc theo loại, bảng hồ sơ cần xử lý (trạng thái, việc tiếp theo, hạn xử lý), danh sách mọi hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | H01 |
 | Hồ sơ: ghi đồng ý kèm kênh | `pages/CasePage.tsx` | `rm` | UC-01 | `record_consent` | |
-| Hồ sơ: tab Tổng quan (vòng đời, việc cần làm, kết luận, mức tiếp nhận, các lần rà lại) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-10, UC-12 | | D, H01, H02 |
-| Hồ sơ: tab Dòng tiền 26 tuần | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04 |
-| Hồ sơ: tab So sánh phương án | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03, UC-04 | | E, P, D, V01 |
-| Hồ sơ: tab Phi tín dụng | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03 | | N01 đến N03 |
-| Hồ sơ: tab Giấy tờ (khách đánh dấu, RM yêu cầu bổ sung và xác minh) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-03, UC-13 | `request_documents`, `record_verification` | P09, H02 |
-| Hồ sơ: tab ETA và bàn giao | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-14, UC-15 | `record_eta`, `record_verification`, `hand_off` | H01, H02 |
-| Hồ sơ: tab Nhật ký | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-06, UC-09 | | |
-| Bản nháp và duyệt | `components/ReviewPanel.tsx` | `rm`, `tham_dinh` | UC-05, UC-06, UC-09 | `approve`, `send`, `return`, `close`, `reopen`, `record_opinion` | O01 đến O08 |
+| Hồ sơ: header có điều hướng 4 nhóm và việc tiếp theo; Dashboard hồ sơ (kết luận, KPI, vòng đời, việc cần làm, các lần rà lại; cột phải: tình trạng, nhật ký hồ sơ) | `pages/CasePage.tsx`, `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-10, UC-12 | | D, H01, H02 |
+| Hồ sơ: Phân tích › Dòng tiền | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04 |
+| Hồ sơ: Phân tích › Phương án vốn, phần so sánh phương án | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03, UC-04 | | E, P, D, V01 |
+| Hồ sơ: Phân tích › Phương án vốn, phần biện pháp không cần vay | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03 | | N01 đến N03 |
+| Hồ sơ: Tài liệu hồ sơ (khách đánh dấu, RM yêu cầu bổ sung và xác minh; cột phải: thông tin doanh nghiệp) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-03, UC-13 | `request_documents`, `record_verification` | P09, H02 |
+| Hồ sơ: Xử lý và bàn giao › Xác minh theo ETA, Bàn giao thẩm định | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-14, UC-15 | `record_eta`, `record_verification`, `hand_off` | H01, H02 |
+| Hồ sơ: Nhật ký | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-06, UC-09 | | |
+| Hồ sơ: Phân tích › Bản tư vấn (bản nháp và duyệt; cột phải: kiểm tra O, nhật ký) | `components/ReviewPanel.tsx` | `rm`, `tham_dinh` | UC-05, UC-06, UC-09 | `approve`, `send`, `return`, `close`, `reopen`, `record_opinion` | O01 đến O08 |
 | Trợ lý hỏi đáp | `components/AssistantPanel.tsx` | `rm` | UC-07 | `ask`, `run_scenario` | N01, N02 của what-if |
 | Ngăn bằng chứng | `components/EvidenceDrawer.tsx` | `rm`, `tham_dinh` | UC-09 | | Mọi luật |
-| Màn khách hàng: đồng ý, việc cần làm và tiến độ, đánh dấu giấy tờ, khuyến nghị đã gửi, mốc cập nhật, thu hồi | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-02, SU-03, SU-05 đến SU-07, SU-10, SU-11 | `give_consent`, `mark_document`, `withdraw_consent` | H01 (mốc cập nhật) |
+| Màn khách hàng: thanh 5 bước, đồng ý, việc cần làm và tiến độ, đánh dấu giấy tờ, khuyến nghị đã gửi, mốc cập nhật, thu hồi | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-02, SU-03, SU-05 đến SU-07, SU-10, SU-11 | `give_consent`, `mark_document`, `withdraw_consent` | H01 (mốc cập nhật) |
 
 ### 8.2 Màn hình trong ref chưa có trong app
 

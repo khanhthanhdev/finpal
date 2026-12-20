@@ -1,7 +1,7 @@
-import { type CashView, type DemoUser, getCaseOptions, recordConsentMutation } from '@h4b/api-client';
+import { type CaseDetail, type CashView, type DemoUser, getCaseOptions, recordConsentMutation } from '@h4b/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -16,14 +16,27 @@ import {
 import { errorText, refreshCase } from '../caseCache';
 import { AssistantPanel } from '../components/AssistantPanel';
 import { AuditLog } from '../components/AuditLog';
-import { CaseOverview, DocumentChecklist, HandoffPanel } from '../components/CaseWork';
+import {
+  CaseFacts,
+  CaseLog,
+  type CaseView,
+  DocumentChecklist,
+  EtaSection,
+  HandoffSection,
+  LevelSteps,
+  LifecycleBar,
+  Rereviews,
+  TASK_VIEWS,
+  TaskList,
+  VIEW_LABELS,
+} from '../components/CaseWork';
 import { ChatWindow } from '../components/ChatWindow';
 import { CustomerView } from '../components/CustomerView';
 import { ActionList, OfferComparison, VerdictBar } from '../components/Evaluation';
 import { EvidenceDrawer } from '../components/EvidenceDrawer';
-import { ReviewPanel } from '../components/ReviewPanel';
+import { CheckList, ReviewPanel } from '../components/ReviewPanel';
 import { SelectionAsk } from '../components/SelectionAsk';
-import { CHANNEL_LABELS, formatAmount, formatDate, formatVnd, STATE_LABELS, shortVnd } from '../format';
+import { CHANNEL_LABELS, formatAmount, formatDate, formatVnd, STATE_LABELS, shortVnd, TASK_LABELS } from '../format';
 import { useUi } from '../store';
 import { CHART_COLORS, STATE_DOTS, STATE_TONES } from '../tokens';
 import { Badge, badgeClass } from '../ui/Badge';
@@ -31,11 +44,9 @@ import { Button } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
 import { cx } from '../ui/cx';
 
-type Tab = 'overview' | 'cash' | 'offers' | 'actions' | 'documents' | 'handoff' | 'audit';
-
 export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const detail = useQuery(getCaseOptions({ path: { sme_id: smeId } }));
-  const [tab, setTab] = useState<Tab>('overview');
+  const [view, setView] = useState<CaseView>('dashboard');
   const [aiOpen, setAiOpen] = useState(false);
   const page = useRef<HTMLDivElement>(null);
 
@@ -68,50 +79,60 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   // A white bar floating on the canvas, as Clay's navigation does, pinned while the page scrolls. From xl it is
   // one row, as tall as the sidebar's brand row; narrower screens wrap it. The canvas behind it hides the
   // content scrolling under the gap above the bar.
+  const d = detail.data;
+  const open = (v: CaseView) => {
+    setView(v);
+    window.scrollTo({ top: 0 });
+  };
+
+  // Under the title row, the RM's navigation and the case's next task share a second row of the same bar.
   const subHeader = (
     <header className="sticky top-0 z-30 bg-paper-sunken px-4 pt-3 sm:px-6 lg:px-page">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-tile bg-paper px-5 py-3 shadow-tile xl:h-header xl:flex-nowrap xl:py-0">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
-          {/* Breadcrumb, name and id stay on one line. From xl the name keeps its width up to 32rem and the
+      <div className="rounded-tile bg-paper shadow-tile">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 xl:h-header xl:flex-nowrap xl:py-0">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
+            {/* Breadcrumb, name and id stay on one line. From xl the name keeps its width up to 32rem and the
               details beside it give way first; narrower, the name truncates so it never runs under the badges,
               and the details take a line of their own. */}
-          <div className="flex min-w-0 items-center gap-x-3 max-xl:basis-full xl:shrink-0">
-            {staff && (
-              <>
-                <Link to="/cases" search={{ q: '' }} className="shrink-0 text-label text-ink-muted hover:text-ink">
-                  Hồ sơ
-                </Link>
-                <span aria-hidden="true" className="text-ink-faint">
-                  /
-                </span>
-              </>
-            )}
-            <h1 className="min-w-0 truncate text-display-sm xl:max-w-lg xl:shrink-0" title={summary.ten_doanh_nghiep}>
-              {summary.ten_doanh_nghiep}
-            </h1>
-            <Badge mono size="sm" className="shrink-0">
-              {summary.sme_id}
-            </Badge>
-          </div>
-          <p className="min-w-0 basis-full truncate text-caption text-ink-muted xl:basis-auto" title={meta}>
-            {meta}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {staff ? (
-            <>
-              <Badge>{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</Badge>
-              <Badge tone={stateTone} dot={STATE_DOTS[state] ?? 'bg-ink-faint'}>
-                {STATE_LABELS[state] ?? state}
+            <div className="flex min-w-0 items-center gap-x-3 max-xl:basis-full xl:shrink-0">
+              {staff && (
+                <>
+                  <Link to="/cases" search={{ q: '' }} className="shrink-0 text-label text-ink-muted hover:text-ink">
+                    Hồ sơ
+                  </Link>
+                  <span aria-hidden="true" className="text-ink-faint">
+                    /
+                  </span>
+                </>
+              )}
+              <h1 className="min-w-0 truncate text-display-sm xl:max-w-lg xl:shrink-0" title={summary.ten_doanh_nghiep}>
+                {summary.ten_doanh_nghiep}
+              </h1>
+              <Badge mono size="sm" className="shrink-0">
+                {summary.sme_id}
               </Badge>
-            </>
-          ) : (
-            // Customers see two plain states, not the internal workflow.
-            <Badge tone={state === 'da_gui' ? 'ok' : state === 'da_thu_hoi' ? 'danger' : 'warn'} dot>
-              {state === 'da_gui' ? 'Đã có khuyến nghị' : state === 'da_thu_hoi' ? 'Đã thu hồi đồng ý' : 'Đang xử lý'}
-            </Badge>
-          )}
+            </div>
+            <p className="min-w-0 basis-full truncate text-caption text-ink-muted xl:basis-auto" title={meta}>
+              {meta}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {staff ? (
+              <>
+                <Badge>{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</Badge>
+                <Badge tone={stateTone} dot={STATE_DOTS[state] ?? 'bg-ink-faint'}>
+                  {STATE_LABELS[state] ?? state}
+                </Badge>
+              </>
+            ) : (
+              // Customers see two plain states, not the internal workflow.
+              <Badge tone={state === 'da_gui' ? 'ok' : state === 'da_thu_hoi' ? 'danger' : 'warn'} dot>
+                {state === 'da_gui' ? 'Đã có khuyến nghị' : state === 'da_thu_hoi' ? 'Đã thu hồi đồng ý' : 'Đang xử lý'}
+              </Badge>
+            )}
+          </div>
         </div>
+        {staff && computed && <CaseNav view={view} onOpen={open} detail={d} />}
       </div>
     </header>
   );
@@ -120,89 +141,213 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
     return (
       <div>
         {subHeader}
-        <div className="mx-auto max-w-3xl space-y-gutter px-4 py-10 sm:px-6">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-page">
           <CustomerView smeId={smeId} detail={detail.data} />
         </div>
       </div>
     );
   }
 
-  const tabs: ReadonlyArray<readonly [Tab, string, number | null]> = [
-    ['overview', 'Tổng quan', detail.data.tasks.length],
-    ['cash', 'Dòng tiền 26 tuần', null],
-    ['offers', 'So sánh phương án', evaluation?.offers.length ?? 0],
-    ['actions', 'Phi tín dụng', evaluation?.actions.length ?? 0],
-    ['documents', 'Giấy tờ', detail.data.documents.length],
-    ['handoff', 'ETA và bàn giao', null],
-    ['audit', 'Nhật ký', null],
-  ];
+  // Each view is a main column and a narrow column beside it, as the RM wireframes lay out every step.
+  const body = (() => {
+    if (!(computed && cash && evaluation && d.eta && d.handoff)) {
+      return (
+        <Columns>
+          {state === 'da_thu_hoi' && (
+            <Card tone="oat">
+              <p className="text-label font-medium text-rose-ink">Khách hàng đã thu hồi đồng ý dùng dữ liệu.</p>
+              <p className="mt-1 text-label text-ink-muted">
+                Hồ sơ dừng: kết quả phân tích và khuyến nghị không còn hiển thị, nhật ký giữ nguyên. Chỉ khi khách đồng
+                ý lại thì engine mới chạy lại.
+              </p>
+            </Card>
+          )}
+          {allowed_events.includes('record_consent') && <ConsentCard smeId={smeId} />}
+          <Card>
+            <AuditLog smeId={smeId} />
+          </Card>
+        </Columns>
+      );
+    }
+    switch (view) {
+      case 'dashboard':
+        return (
+          <Columns
+            aside={
+              <>
+                <SideCard title="Tình trạng hồ sơ">
+                  <CaseFacts detail={d} />
+                  <div className="mt-4 grid gap-2">
+                    <Button variant="outline" onClick={() => open('offers')}>
+                      Xem phương án vốn
+                    </Button>
+                    <Button variant="outline" onClick={() => open('handoff')}>
+                      Kiểm điều kiện bàn giao
+                    </Button>
+                  </div>
+                </SideCard>
+                <SideCard title="Nhật ký hồ sơ">
+                  <CaseLog detail={d} />
+                </SideCard>
+              </>
+            }
+          >
+            <VerdictBar evaluation={evaluation} />
+            <KpiCards cash={cash} />
+            <Card>
+              <LifecycleBar detail={d} />
+            </Card>
+            <Card>
+              <TaskList detail={d} onOpen={open} />
+            </Card>
+            <Card>
+              <Rereviews detail={d} />
+            </Card>
+          </Columns>
+        );
+      case 'cash':
+        return (
+          <Columns aside={<NextCard detail={d} label="Xem phương án vốn" onClick={() => open('offers')} />}>
+            <KpiCards cash={cash} />
+            <Card>
+              <CashChart cash={cash} />
+            </Card>
+          </Columns>
+        );
+      case 'offers':
+        return (
+          <Columns aside={<NextCard detail={d} label="Mở bản tư vấn" onClick={() => open('draft')} />}>
+            <VerdictBar evaluation={evaluation} />
+            <Card>
+              <h2 className="text-display-sm">Biện pháp không cần vay</h2>
+              <p className="mt-1 mb-5 text-caption text-ink-muted">Làm trước khi vay để giảm nhu cầu vốn.</p>
+              <ActionList actions={evaluation.actions} />
+            </Card>
+            <Card>
+              <OfferComparison evaluation={evaluation} />
+            </Card>
+          </Columns>
+        );
+      case 'draft':
+        return (
+          <Columns
+            aside={
+              <>
+                {d.checks.length > 0 && (
+                  <SideCard title="Kiểm tra tự động">
+                    <CheckList checks={d.checks} />
+                  </SideCard>
+                )}
+                <SideCard title="Nhật ký">
+                  <CaseLog detail={d} />
+                </SideCard>
+              </>
+            }
+          >
+            <ReviewPanel smeId={smeId} detail={d} />
+          </Columns>
+        );
+      case 'documents':
+        return (
+          <Columns
+            aside={
+              <SideCard title="Thông tin doanh nghiệp">
+                <dl className="divide-y divide-line text-label">
+                  {[
+                    ['Mã hồ sơ', summary.sme_id],
+                    ['Loại hình', summary.loai_hinh],
+                    ['Ngành', summary.nganh],
+                    ['Phạm vi', summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'],
+                    ['Ngày chi trọng yếu', summary.ngay_chi_trong_yeu ? formatDate(summary.ngay_chi_trong_yeu) : '—'],
+                  ].map(([k, v]) => (
+                    <div key={k} className="py-2.5 first:pt-0 last:pb-0">
+                      <dt className="text-caption text-ink-muted">{k}</dt>
+                      <dd className="mt-0.5 text-ink">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </SideCard>
+            }
+          >
+            <Card>
+              <h2 className="mb-4 text-display-sm">Tài liệu của hồ sơ</h2>
+              <DocumentChecklist smeId={smeId} detail={d} />
+            </Card>
+          </Columns>
+        );
+      case 'eta':
+        return (
+          <Columns
+            aside={
+              <>
+                <SideCard title="Tình trạng hồ sơ">
+                  <CaseFacts detail={d} />
+                  <Button variant="outline" onClick={() => open('documents')} className="mt-4 w-full">
+                    Mở tài liệu hồ sơ
+                  </Button>
+                </SideCard>
+                <Button variant="primary" size="lg" onClick={() => open('handoff')} className="w-full">
+                  Kiểm điều kiện bàn giao
+                </Button>
+              </>
+            }
+          >
+            <Card>
+              <EtaSection smeId={smeId} eta={d.eta} canRecord={allowed_events.includes('record_eta')} />
+            </Card>
+          </Columns>
+        );
+      case 'handoff':
+        return (
+          <Columns
+            aside={
+              <>
+                <SideCard title="Nhật ký hồ sơ">
+                  <CaseLog detail={d} />
+                </SideCard>
+                <Card tone="oat">
+                  <p className="text-caption text-ink-muted">
+                    Thẩm định và quyết định tín dụng do bộ phận riêng của ngân hàng làm, độc lập với RM.
+                  </p>
+                </Card>
+              </>
+            }
+          >
+            <Card>
+              <h2 className="text-display-sm">Mức tiếp nhận của hồ sơ</h2>
+              <div className="mt-4">
+                <LevelSteps level={d.handoff.level} />
+              </div>
+            </Card>
+            <Card>
+              <HandoffSection smeId={smeId} handoff={d.handoff} detail={d} />
+            </Card>
+          </Columns>
+        );
+      case 'audit':
+        return (
+          <Columns>
+            <Card>
+              <AuditLog smeId={smeId} />
+            </Card>
+          </Columns>
+        );
+    }
+  })();
 
   return (
     <div>
       {subHeader}
-      <div>
-        <div
-          ref={page}
-          // The round assistant button floats in the bottom-right corner; the content stops short of its column so
-          // it never covers a button or a figure scrolling past it.
-          className={cx(
-            'mx-auto max-w-6xl px-4 pt-gutter pb-24 sm:px-6 lg:px-page',
-            canAsk && computed && 'sm:pr-24 lg:pr-24',
-          )}
-        >
-          <div className="min-w-0 space-y-gutter">
-            {state === 'da_thu_hoi' && (
-              <Card tone="oat">
-                <p className="text-label font-medium text-rose-ink">Khách hàng đã thu hồi đồng ý dùng dữ liệu.</p>
-                <p className="mt-1 text-label text-ink-muted">
-                  Hồ sơ dừng: kết quả phân tích và khuyến nghị không còn hiển thị, nhật ký giữ nguyên. Chỉ khi khách
-                  đồng ý lại thì engine mới chạy lại.
-                </p>
-              </Card>
-            )}
-            {allowed_events.includes('record_consent') && <ConsentCard smeId={smeId} />}
-            {evaluation && <VerdictBar evaluation={evaluation} />}
-            {/* The draft the customer will read sits with the verdict it explains, where the RM reviews it. */}
-            {computed && <ReviewPanel smeId={smeId} detail={detail.data} />}
-            {cash && <KpiCards cash={cash} />}
-            {computed && cash && evaluation ? (
-              <Card padding="none" className="overflow-hidden">
-                <div role="tablist" aria-label="Chi tiết phân tích" className="tabs-bar border-b border-line p-2.5">
-                  {tabs.map(([id, label, count]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === id}
-                      onClick={() => setTab(id)}
-                      className="tab-item"
-                    >
-                      <span>{label}</span>
-                      {count !== null && (
-                        <Badge mono size="sm">
-                          {count}
-                        </Badge>
-                      )}
-                    </button>
-                  ))}
-                </div>
-                <div role="tabpanel" className="p-tile">
-                  {tab === 'overview' && <CaseOverview detail={detail.data} />}
-                  {tab === 'cash' && <CashChart cash={cash} />}
-                  {tab === 'offers' && <OfferComparison evaluation={evaluation} />}
-                  {tab === 'actions' && <ActionList actions={evaluation.actions} />}
-                  {tab === 'documents' && <DocumentChecklist smeId={smeId} detail={detail.data} />}
-                  {tab === 'handoff' && <HandoffPanel smeId={smeId} detail={detail.data} />}
-                  {tab === 'audit' && <AuditLog smeId={smeId} />}
-                </div>
-              </Card>
-            ) : (
-              <Card>
-                <AuditLog smeId={smeId} />
-              </Card>
-            )}
-          </div>
-        </div>
+      <div
+        ref={page}
+        // The round assistant button floats in the bottom-right corner; the content stops short of its column so
+        // it never covers a button or a figure scrolling past it.
+        className={cx(
+          'mx-auto max-w-7xl px-4 pt-gutter pb-24 sm:px-6 lg:px-page',
+          canAsk && computed && 'sm:pr-24 lg:pr-24',
+        )}
+      >
+        {body}
       </div>
 
       {/* The assistant, for the RM's own questions: closed, one round button in the bottom-right corner; open, a
@@ -247,6 +392,160 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
         />
       )}
       <EvidenceDrawer smeId={smeId} />
+    </div>
+  );
+}
+
+/** A view's main column and, from xl, a narrow column beside it. */
+function Columns({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
+  return (
+    <div className={cx('grid items-start gap-gutter', aside ? 'xl:grid-cols-[minmax(0,1fr)_20rem]' : null)}>
+      <div className="min-w-0 space-y-gutter">{children}</div>
+      {aside ? <aside className="min-w-0 space-y-gutter">{aside}</aside> : null}
+    </div>
+  );
+}
+
+function SideCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <h3 className="section-title mb-4">{title}</h3>
+      {children}
+    </Card>
+  );
+}
+
+/** The case's standing beside an analysis view, and the button to the next step of the work. */
+function NextCard({ detail, label, onClick }: { detail: CaseDetail; label: string; onClick: () => void }) {
+  return (
+    <>
+      <SideCard title="Tình trạng hồ sơ">
+        <CaseFacts detail={detail} />
+      </SideCard>
+      <Button variant="primary" size="lg" onClick={onClick} className="w-full">
+        {label}
+      </Button>
+    </>
+  );
+}
+
+// The case page's navigation: single views, and groups that open a menu of their views.
+const NAV: ReadonlyArray<CaseView | readonly [string, readonly CaseView[]]> = [
+  'dashboard',
+  ['Phân tích', ['cash', 'offers', 'draft']],
+  'documents',
+  ['Xử lý và bàn giao', ['eta', 'handoff']],
+  'audit',
+];
+
+const VIEW_HINTS: Partial<Record<CaseView, string>> = {
+  cash: 'Số dư 26 tuần, thâm hụt và mức đệm',
+  offers: 'Biện pháp không cần vay và so sánh phương án',
+  draft: 'Duyệt bản nháp gửi khách',
+  eta: 'Hạn chi và ETA phản hồi (H01)',
+  handoff: 'Ba điều kiện sang mức 3 (H02)',
+};
+
+function CaseNav({ view, onOpen, detail }: { view: CaseView; onOpen: (v: CaseView) => void; detail: CaseDetail }) {
+  const [menu, setMenu] = useState<string | null>(null);
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const outside = (e: MouseEvent) => {
+      if (!nav.current?.contains(e.target as Node)) setMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenu(null);
+    };
+    document.addEventListener('mousedown', outside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', outside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menu]);
+  // The API lists the case's tasks in the order they should be done; the first is the RM's next step.
+  const next = detail.tasks[0];
+  const nextView = next ? TASK_VIEWS[next.kind] : undefined;
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-2.5 py-2">
+      <nav ref={nav} aria-label="Hồ sơ" className="tabs-bar min-w-0 flex-1">
+        {NAV.map((entry) => {
+          if (typeof entry === 'string') {
+            return (
+              <button
+                key={entry}
+                type="button"
+                aria-current={view === entry ? 'page' : undefined}
+                onClick={() => onOpen(entry)}
+                className="tab-item"
+              >
+                {VIEW_LABELS[entry]}
+              </button>
+            );
+          }
+          const [label, views] = entry;
+          const inside = views.includes(view);
+          return (
+            <div key={label} className="relative">
+              <button
+                type="button"
+                aria-current={inside ? 'page' : undefined}
+                aria-expanded={menu === label}
+                aria-haspopup="menu"
+                onClick={() => setMenu(menu === label ? null : label)}
+                className="tab-item"
+              >
+                {inside ? `${label} · ${VIEW_LABELS[view]}` : label}
+                <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor">
+                  <path d="M3 4.5l3 3 3-3" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              {menu === label && (
+                <div
+                  role="menu"
+                  className="absolute top-full left-0 z-40 mt-1.5 w-72 rounded-tile bg-paper p-1.5 shadow-float"
+                >
+                  {views.map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenu(null);
+                        onOpen(v);
+                      }}
+                      className={cx(
+                        'block w-full rounded-control px-3 py-2 text-left hover:bg-sand',
+                        v === view && 'bg-sand',
+                      )}
+                    >
+                      <span className="block text-label font-medium text-ink">{VIEW_LABELS[v]}</span>
+                      <span className="block text-caption text-ink-muted">{VIEW_HINTS[v]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+      {next && (
+        <button
+          type="button"
+          disabled={!nextView}
+          onClick={() => nextView && onOpen(nextView)}
+          className="flex min-w-0 max-w-md items-center gap-3 rounded-control bg-mint px-3.5 py-2 text-left text-mint-ink transition-colors hover:bg-mint/70"
+        >
+          <span className="eyebrow shrink-0 text-current">Việc tiếp theo</span>
+          <span className="min-w-0 truncate text-label font-medium text-ink">
+            {TASK_LABELS[next.kind] ?? next.kind}
+            {next.item_name && ` · ${next.item_name}`}
+          </span>
+          <span aria-hidden="true">→</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -405,7 +704,7 @@ function KpiCards({ cash }: { cash: CashView }) {
   ] as const;
 
   return (
-    <div className="grid grid-cols-1 gap-gutter sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-gutter sm:grid-cols-2 2xl:grid-cols-4">
       {kpis.map((k) => (
         <button
           key={k.label}

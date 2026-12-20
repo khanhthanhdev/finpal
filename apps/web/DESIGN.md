@@ -124,7 +124,7 @@ Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, 
 ## 4. Bố cục chung
 
 - **Canvas:** cả app nằm trên nền `paper-sunken`. Sidebar không có nền hay viền riêng; mục đang chọn là tile trắng `shadow-tile`, người dùng đăng nhập là tile trắng ở chân sidebar.
-- **Trang danh sách:** eyebrow, tiêu đề `display-lg`, mô tả `body`, ô tìm kiếm cùng hàng; bảng nằm trong một `Card padding="none"`.
+- **Dashboard chung (RM):** eyebrow, tiêu đề `display-lg`, mô tả `body`, ô tìm kiếm cùng hàng; dưới là ô đếm việc theo loại, bảng hồ sơ cần xử lý (một dòng mỗi hồ sơ: trạng thái, việc tiếp theo, hạn xử lý) và bảng mọi hồ sơ, mỗi bảng trong một `Card padding="none"`.
 - **Khoảng cách:** tile cách nhau `gutter`; đệm trong tile `tile`, tile văn bản dùng `padding="lg"`.
 
 ---
@@ -133,14 +133,20 @@ Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, 
 
 ### 5.1. RM Advisory Workspace (`/cases/:smeId` — Staff)
 
-1. **Thanh header nổi:** tile trắng cao `header`, dính ở đầu trang, cách mép trên 12px như thanh điều hướng của Clay. Chứa đường dẫn, tên doanh nghiệp (`display-sm`), mã SME, phạm vi và badge trạng thái.
-2. **Consent Gate (chỉ khi `moi_tao`):** tile `padding="lg"`; hai lựa chọn đồng ý là tile oat, chuyển trắng khi được tick; nút `primary` cỡ `lg`.
-3. **Verdict Bar:** hai dòng. Dòng đầu là một dải nền theo màu của kết luận (`OUTCOME_TONES`: xanh lá nên tài trợ, xanh dương chưa cần vốn, vàng có điều kiện hoặc chỉ tài trợ một phần, hồng không nên vay), gồm chấm màu, kết luận của D-rules ở `display-sm`, phương án đề xuất (tên và mã) và mã luật mở Evidence Drawer ở mép phải. Dòng sau, trên nền trắng: dải số liệu "nhãn · số · ghi chú" (số tiền, chi phí ước tính, trả nợ dự kiến) đọc trên một baseline, mỗi số mở Evidence Drawer; mục cuối lấy phần còn lại của dòng nên dải tự xuống dòng ở màn hẹp. Lưới 4 KPI tile nằm dưới thẻ bản nháp.
-4. **Bản nháp trong trang:** tile "Bản nháp gửi khách hàng" nằm ngay dưới Verdict Bar, chứa O-checks, ý kiến thẩm định, văn bản nháp đầy đủ, chạy hết bề ngang thẻ và không cắt bớt, vì RM phải đọc hết trước khi duyệt và một hàng hành động render **chỉ từ `allowed_events`**: hành động chính bên trái, hành động phụ dạng ghost bên phải. Khi RM hoặc thẩm định phải xử lý, tile có viền cam `state-review`; khi đã gửi, tile thu gọn còn một dòng với badge trạng thái, nút "Xem bản đã gửi" và các hành động còn lại.
-5. **Một cột nội dung, Trợ lý AI nổi:** nội dung rộng tối đa `6xl`. Trợ lý AI là nút tròn ở góc dưới bên phải và chỉ mở hỏi đáp. Bấm vào mở một cửa sổ nổi trên trang (mặc định 352×560px ở góc dưới bên phải): kéo thanh tiêu đề để di chuyển, kéo cạnh hoặc góc để đổi kích thước (tối thiểu 300×320px), bấm đúp thanh tiêu đề để về chỗ cũ. Cửa sổ luôn nằm trong màn hình, giữ vị trí và kích thước khi chuyển hồ sơ, và nằm dưới drawer bằng chứng. Nội dung trang chừa một cột 96px bên phải cho nút tròn, nên nút không bao giờ che chữ hay nút bấm; cửa sổ chat đang mở thì nằm đè lên trang.
+Bố cục theo ref giao diện RM: mỗi bước công việc là một màn riêng, gồm cột chính và một cột phải rộng 20rem (từ `xl`; hẹp hơn thì cột phải xuống dưới). Nội dung rộng tối đa `7xl`.
+
+1. **Thanh header nổi:** tile trắng dính ở đầu trang, cách mép trên 12px như thanh điều hướng của Clay. Dòng trên chứa đường dẫn, tên doanh nghiệp (`display-sm`), mã SME, phạm vi và badge trạng thái. Dòng dưới, ngăn bằng viền `line`, là điều hướng của hồ sơ và ô **Việc tiếp theo** (nền mint) mở màn của việc đầu tiên trong `tasks`.
+2. **Điều hướng 4 nhóm:** Dashboard hồ sơ · Phân tích ▾ (Dòng tiền, Phương án vốn, Bản tư vấn) · Tài liệu hồ sơ · Xử lý và bàn giao ▾ (Xác minh theo ETA, Bàn giao thẩm định) · Nhật ký. Mục đang mở dùng `.tab-item[aria-current="page"]`; nhóm có menu ghi kèm tên màn đang mở. Mỗi màn có nút ở cột phải dẫn sang bước kế tiếp.
+3. **Consent Gate (chỉ khi `moi_tao`):** tile `padding="lg"`; hai lựa chọn đồng ý là tile oat, chuyển trắng khi được tick; nút `primary` cỡ `lg`. Chưa tính xong thì chưa có điều hướng, chỉ có Consent Gate và nhật ký.
+4. **Dashboard hồ sơ:** cột chính gồm Verdict Bar, lưới 4 KPI tile (2 cột, 4 cột từ `2xl`), thanh vòng đời (các trạng thái đã qua nền mint, trạng thái hiện tại nền ink), việc cần làm (mỗi việc một nút mở màn của nó) và các lần rà lại. Cột phải: tình trạng hồ sơ (kết luận, mức tiếp nhận, hạn xử lý, mỗi mục kèm mã bằng chứng) và nhật ký hồ sơ.
+5. **Verdict Bar:** hai dòng. Dòng đầu là một dải nền theo màu của kết luận (`OUTCOME_TONES`: xanh lá nên tài trợ, xanh dương chưa cần vốn, vàng có điều kiện hoặc chỉ tài trợ một phần, hồng không nên vay), gồm chấm màu, kết luận của D-rules ở `display-sm`, phương án đề xuất (tên và mã) và mã luật mở Evidence Drawer ở mép phải. Dòng sau, trên nền trắng: dải số liệu "nhãn · số · ghi chú" (số tiền, chi phí ước tính, trả nợ dự kiến), mỗi số mở Evidence Drawer.
+6. **Bản tư vấn:** tile "Bản nháp gửi khách hàng" ở cột chính chứa ý kiến thẩm định, văn bản nháp đầy đủ, không cắt bớt, và một hàng hành động render **chỉ từ `allowed_events`**: hành động chính bên trái, hành động phụ dạng ghost bên phải. Khi RM hoặc thẩm định phải xử lý, tile có viền cam `state-review`; khi đã gửi, tile thu gọn còn một dòng. Cột phải liệt kê từng kiểm tra O kèm badge Đạt hoặc Không đạt, rồi nhật ký.
+7. **Trợ lý AI nổi:** nút tròn ở góc dưới bên phải, chỉ mở hỏi đáp. Bấm vào mở một cửa sổ nổi trên trang (mặc định 352×560px ở góc dưới bên phải): kéo thanh tiêu đề để di chuyển, kéo cạnh hoặc góc để đổi kích thước (tối thiểu 300×320px), bấm đúp thanh tiêu đề để về chỗ cũ. Cửa sổ luôn nằm trong màn hình, giữ vị trí và kích thước khi chuyển hồ sơ, và nằm dưới drawer bằng chứng. Nội dung trang chừa một cột 96px bên phải cho nút tròn, nên nút không bao giờ che chữ hay nút bấm.
+
 ### 5.2. Customer Advisory View (`/cases/:smeId` — Role `khach_hang`)
 
-- Bố cục 1 cột tối giản (`max-w-3xl`), **luôn đặt Banner lưu ý pháp lý ở trên cùng**.
+- Thanh 5 bước ở đầu trang (Tạo tài khoản, Đồng ý dữ liệu, Nộp hồ sơ, RM xem và duyệt, Nhận khuyến nghị): bước đã qua nền mint có dấu ✓, bước hiện tại nền ink. Bước đọc từ dữ liệu API: còn quyền `give_consent` là bước 2, đã có `customer_advice` là bước 5, còn giấy tờ "Cần làm" là bước 3, còn lại là bước 4.
+- Cột chính và cột phải 20rem, nội dung rộng tối đa `6xl`. Khi đã có khuyến nghị, cột chính là khuyến nghị, cột phải là "Bước tiếp theo" với nút "Xem việc cần làm"; màn việc cần làm có nút quay lại khuyến nghị. Lưu ý pháp lý luôn có ở cột phải.
 - Không hiển thị thuật ngữ nội bộ (`O01–O07`, `E04`, tên model, audit log).
 - Chỉ hiển thị `customer_advice`, có khi `state === 'da_gui'` (RM đã duyệt rồi gửi), kèm số phiên bản API trả về.
 

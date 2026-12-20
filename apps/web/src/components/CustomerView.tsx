@@ -14,6 +14,7 @@ import { BADGE_TONES, DOT_TONES, OUTCOME_TONES, type SemanticTone } from '../tok
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
+import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
 import { Figures } from './Figures';
 
@@ -54,26 +55,128 @@ const OUTCOME_GUIDE: Record<string, { meaning: string; next: string }> = {
   },
 };
 
-/** What the customer reads and does: consent first; then the conclusion once the RM sent it, the to-do list
- * with its documents, and the RM-approved explanation. */
+const STEPS = ['Tạo tài khoản', 'Đồng ý dữ liệu', 'Nộp hồ sơ', 'RM xem và duyệt', 'Nhận khuyến nghị'] as const;
+
+/** What the customer reads and does, as the five steps of their journey: consent first; then the conclusion once
+ * the RM sent it, or the to-do list with its documents, each in the main column with what to do next beside it. */
 export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
-  if (detail.allowed_events.includes('give_consent')) {
-    return (
+  const [view, setView] = useState<'advice' | 'todo'>('advice');
+  const consent = detail.allowed_events.includes('give_consent');
+  const advice = detail.customer_advice;
+  const docsDue = detail.tasks.some((t) => t.kind === 'nop_giay_to' && t.status === 'can_lam');
+  const step = consent ? 2 : advice ? 5 : docsDue ? 3 : 4;
+  const withdraw = detail.allowed_events.includes('withdraw_consent') && <Withdraw smeId={smeId} />;
+
+  let main: ReactNode;
+  let aside: ReactNode;
+  if (consent) {
+    main = <CustomerConsent smeId={smeId} withdrawn={detail.state === 'da_thu_hoi'} />;
+    aside = (
       <>
-        <CustomerConsent smeId={smeId} withdrawn={detail.state === 'da_thu_hoi'} />
+        <SideCard title="Dữ liệu của bạn được xử lý thế nào">
+          <ul className="list-disc space-y-2 pl-4 text-label text-ink-soft">
+            <li>Mọi con số do bộ máy quy tắc của ngân hàng tính, không phải do trợ lý viết.</li>
+            <li>Bạn chỉ thấy khuyến nghị sau khi RM đã duyệt.</li>
+            <li>Mỗi lần đồng ý hoặc thu hồi đều được ghi lại kèm thời điểm.</li>
+          </ul>
+        </SideCard>
         <Notice text={NOTICE} />
       </>
     );
+  } else if (advice && view === 'advice') {
+    const guide = OUTCOME_GUIDE[advice.outcome];
+    main = <Advice detail={detail} />;
+    aside = (
+      <>
+        <SideCard title="Bước tiếp theo">
+          {guide && <p className="text-label text-ink-soft">{guide.next}</p>}
+          <Button variant="primary" size="lg" onClick={() => setView('todo')} className="mt-4 w-full">
+            Xem việc cần làm
+          </Button>
+        </SideCard>
+        <SideCard title="Liên hệ RM khi cần giải thích">
+          <p className="text-label text-ink-soft">
+            RM phụ trách sẽ giải thích chi tiết và hướng dẫn hồ sơ. Mọi khoản vay vẫn cần ngân hàng thẩm định.
+          </p>
+        </SideCard>
+        <Notice text={advice.notice} />
+        {withdraw}
+      </>
+    );
+  } else {
+    main = (
+      <>
+        {!advice && <Pending />}
+        <Todo smeId={smeId} detail={detail} />
+      </>
+    );
+    aside = (
+      <>
+        {advice && (
+          <Button variant="outline" size="lg" onClick={() => setView('advice')} className="w-full">
+            ← Xem khuyến nghị
+          </Button>
+        )}
+        <SideCard title="Khi hồ sơ đủ">
+          <p className="text-label text-ink-soft">
+            RM sẽ báo bạn. Việc thẩm định do bộ phận riêng của ngân hàng làm, tách khỏi RM, và nằm ngoài phần tư vấn
+            này.
+          </p>
+        </SideCard>
+        <Notice text={advice?.notice ?? NOTICE} />
+        {withdraw}
+      </>
+    );
   }
+
   return (
-    <>
-      {detail.customer_advice ? <Advice detail={detail} /> : <Pending />}
-      <Todo smeId={smeId} detail={detail} />
-      {detail.allowed_events.includes('withdraw_consent') && <Withdraw smeId={smeId} />}
-    </>
+    <div className="space-y-gutter">
+      <Stepper step={step} />
+      <div className="grid items-start gap-gutter xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-gutter">{main}</div>
+        <aside className="min-w-0 space-y-gutter">{aside}</aside>
+      </div>
+    </div>
   );
 }
 
+/** The five steps of the customer's journey, those behind them ticked. */
+function Stepper({ step }: { step: number }) {
+  return (
+    <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 text-label">
+      {STEPS.map((label, i) => {
+        const n = i + 1;
+        return (
+          <li key={label} aria-current={n === step ? 'step' : undefined} className="flex items-center gap-2.5">
+            {i > 0 && <span aria-hidden="true" className="h-px w-5 bg-line-strong" />}
+            <span
+              className={cx(
+                'grid size-7 shrink-0 place-items-center rounded-full text-caption font-medium',
+                n < step && 'bg-mint text-mint-ink',
+                n === step && 'bg-ink text-paper',
+                n > step && 'border border-line-strong text-ink-faint',
+              )}
+            >
+              {n < step ? '✓' : n}
+            </span>
+            <span className={n === step ? 'font-medium text-ink' : n < step ? 'text-ink-soft' : 'text-ink-muted'}>
+              {label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function SideCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <h3 className="section-title mb-3">{title}</h3>
+      {children}
+    </Card>
+  );
+}
 function Advice({ detail }: { detail: CaseDetail }) {
   const advice = detail.customer_advice;
   if (!advice) return null;
@@ -108,22 +211,6 @@ function Advice({ detail }: { detail: CaseDetail }) {
       </Card>
 
       <Card padding="lg">
-        <h3 className="text-display-sm">Việc doanh nghiệp cần làm</h3>
-        <ol className="mt-6 space-y-5">
-          {guide && (
-            <Step n={1} title="Bước tiếp theo">
-              <p className="mt-1">{guide.next}</p>
-            </Step>
-          )}
-          <Step n={guide ? 2 : 1} title="Liên hệ RM khi cần giải thích">
-            <p className="mt-1">
-              RM phụ trách sẽ giải thích chi tiết và hướng dẫn hồ sơ. Mọi khoản vay vẫn cần ngân hàng thẩm định.
-            </p>
-          </Step>
-        </ol>
-      </Card>
-
-      <Card padding="lg">
         <h3 className="text-display-sm">Diễn giải chi tiết</h3>
         <p className="mt-2 text-caption text-ink-muted">
           Nội dung đã được RM rà soát, duyệt và gửi doanh nghiệp · Phiên bản {advice.version}
@@ -136,23 +223,7 @@ function Advice({ detail }: { detail: CaseDetail }) {
           )}
         </p>
       </Card>
-
-      <Notice text={advice.notice} />
     </>
-  );
-}
-
-function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
-  return (
-    <li className="flex gap-4">
-      <span className="grid size-8 shrink-0 place-items-center rounded-control bg-ink font-mono text-caption font-medium text-paper">
-        {n}
-      </span>
-      <div className="min-w-0 flex-1 pt-1 text-label text-ink-soft">
-        <p className="font-medium text-ink">{title}</p>
-        {children}
-      </div>
-    </li>
   );
 }
 
@@ -207,7 +278,6 @@ function Pending() {
           ))}
         </ol>
       </Card>
-      <Notice text={NOTICE} />
     </>
   );
 }
@@ -233,7 +303,7 @@ function CustomerConsent({ smeId, withdrawn }: { smeId: string; withdrawn: boole
   ] as const;
   return (
     <Card padding="lg">
-      <p className="eyebrow">{withdrawn ? 'Đã thu hồi đồng ý' : 'Bước 1 · Đồng ý dữ liệu'}</p>
+      <p className="eyebrow">{withdrawn ? 'Đã thu hồi đồng ý' : 'Bước 2 · Đồng ý dữ liệu'}</p>
       <h2 className="mt-3 text-display-sm">
         {withdrawn ? 'Đồng ý lại để tiếp tục nhận tư vấn' : 'Chọn dữ liệu ngân hàng được dùng'}
       </h2>
