@@ -304,19 +304,31 @@ export function DocumentChecklist({ smeId, detail }: { smeId: string; detail: Ca
         Danh sách theo phương án được chọn (P09), sau đó là giấy tờ chung của hồ sơ. Khách đánh dấu "đã có" hoặc "hẹn
         nộp" kèm ngày; MVP không nhận tệp tải lên.
       </p>
-      <ul className="divide-y divide-line border-y border-line">
-        {detail.documents.map((d) => (
-          <DocumentRow
-            key={d.code}
-            smeId={smeId}
-            doc={d}
-            canVerify={canVerify}
-            selectable={canRequest}
-            selected={chosen.includes(d.code)}
-            onSelect={(on) => setChosen((c) => (on ? [...c, d.code] : c.filter((x) => x !== d.code)))}
-          />
-        ))}
-      </ul>
+      {detail.documents.length === 0 ? (
+        <p className="rounded-control bg-paper-sunken px-3.5 py-3 text-label text-ink-muted">
+          Hồ sơ chưa có giấy tờ nào cần khách cung cấp.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line">
+          {detail.documents.map((d) => (
+            <DocumentRow
+              key={d.code}
+              smeId={smeId}
+              doc={d}
+              canVerify={canVerify}
+              selectable={canRequest}
+              selected={chosen.includes(d.code)}
+              onSelect={(on) => setChosen((c) => (on ? [...c, d.code] : c.filter((x) => x !== d.code)))}
+              onRequest={
+                canRequest && (d.status === 'thieu' || d.status === 'chua_kiem')
+                  ? () => request.mutate({ ...path, body: { codes: [d.code], note } })
+                  : undefined
+              }
+              requesting={request.isPending}
+            />
+          ))}
+        </ul>
+      )}
       {canRequest && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -350,6 +362,8 @@ function DocumentRow({
   selectable,
   selected,
   onSelect,
+  onRequest,
+  requesting,
 }: {
   smeId: string;
   doc: DocumentStatus;
@@ -357,6 +371,9 @@ function DocumentRow({
   selectable: boolean;
   selected: boolean;
   onSelect: (on: boolean) => void;
+  /** Asks the customer for this one document; only for one missing or not yet checked, and when allowed. */
+  onRequest?: () => void;
+  requesting: boolean;
 }) {
   const [note, setNote] = useState('');
   const refresh = useRefresh(smeId);
@@ -385,6 +402,11 @@ function DocumentRow({
           {DOCUMENT_STATUS_LABELS[doc.status] ?? doc.status}
           {doc.due && ` · ${formatDate(doc.due)}`}
         </Badge>
+        {onRequest && (
+          <Button size="sm" variant="ghost" disabled={requesting} onClick={onRequest}>
+            Yêu cầu
+          </Button>
+        )}
       </div>
       {canVerify && (
         <div className="flex flex-wrap items-center gap-2 pl-7">
@@ -482,6 +504,42 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
         {TIMING_LABELS[eta.timing] ?? eta.timing}
       </Badge>
       {eta.note && <p className="text-caption text-ink-muted">Lý do chưa có ETA: {eta.note}</p>}
+      {/* The milestones in the order the RM reasons about them; an ETA past the latest response is the warning. */}
+      <ol className="grid gap-2 sm:grid-cols-4">
+        {(
+          [
+            ['Hôm nay', new Date().toISOString().slice(0, 10)],
+            ['ETA phản hồi', eta.response_eta],
+            ['Phản hồi muộn nhất', eta.latest_response],
+            ['Hạn chi', eta.deadline],
+          ] as const
+        ).map(([label, date], i) => (
+          <li key={label} className="rounded-control border border-line px-3 py-2.5">
+            <span className="flex items-center gap-2 text-caption text-ink-muted">
+              <span className={cx('h-2 w-2 rounded-full', i === 3 ? 'bg-rose-ink' : date ? 'bg-ink' : 'bg-line')} />
+              {label}
+            </span>
+            <span className="mt-1 block text-sm font-medium text-ink tabular-nums">
+              {date ? formatDate(date) : 'Chưa có'}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {/* The three ways H01 can read the timing; the one the engine chose is filled. */}
+      <div className="grid gap-2 sm:grid-cols-3">
+        {(['xac_minh_truoc', 'du_phong_song_song', 'tre_han'] as const).map((t) => (
+          <div
+            key={t}
+            aria-current={eta.timing === t ? 'true' : undefined}
+            className={cx(
+              'rounded-control px-3 py-2.5 text-caption',
+              eta.timing === t ? BADGE_TONES[TIMING_TONES[t] ?? 'neutral'] : 'bg-paper-sunken text-ink-faint',
+            )}
+          >
+            {TIMING_LABELS[t]}
+          </div>
+        ))}
+      </div>
       {eta.latest_response && eta.bridge_days != null && eta.disburse_days != null && (
         <p className="text-caption text-ink-muted">
           Phản hồi muộn nhất = hạn chi trọng yếu + {eta.bridge_days} ngày khách tự xoay vốn − {eta.disburse_days} ngày
@@ -550,10 +608,12 @@ export function HandoffSection({
   smeId,
   handoff,
   detail,
+  onOpen,
 }: {
   smeId: string;
   handoff: HandoffView;
   detail: CaseDetail;
+  onOpen?: (view: CaseView) => void;
 }) {
   const queryClient = useQueryClient();
   const [note, setNote] = useState('');
@@ -573,8 +633,9 @@ export function HandoffSection({
     URL.revokeObjectURL(url);
   };
 
-  const conditions: [string, boolean, ReactNode][] = [
-    ['Điều kiện sản phẩm (luật E, quyết định D)', handoff.product, null],
+  // Each condition, whether H02 found it met, why not, and the view where the RM can fix it.
+  const conditions: [string, boolean, ReactNode, CaseView][] = [
+    ['Điều kiện sản phẩm (luật E, quyết định D)', handoff.product, null, 'offers'],
     [
       'Nguồn trả nợ đối chiếu được (P02)',
       handoff.repayment_source,
@@ -585,6 +646,7 @@ export function HandoffSection({
           : handoff.repayment_source_verification !== 'dat'
             ? 'Chờ RM đối chiếu bên trả, số tiền và ngày thu.'
             : null,
+      'handoff',
     ],
     [
       'Đủ chứng từ tối thiểu theo sản phẩm (P09)',
@@ -592,8 +654,21 @@ export function HandoffSection({
       handoff.missing_documents.length > 0
         ? `Còn: ${handoff.missing_documents.map((c) => names[c] ?? c).join(', ')}`
         : null,
+      'documents',
     ],
   ];
+  const canHandOff = detail.allowed_events.includes('hand_off');
+  // One line beside the button: why it is locked, taken from the same facts that lock it.
+  const locked = handoff.handed_off_current
+    ? null
+    : !handoff.ready
+      ? `Chưa đạt: ${conditions
+          .filter(([, met]) => !met)
+          .map(([label]) => label)
+          .join('; ')}.`
+      : !canHandOff
+        ? 'Bàn giao mở sau khi RM gửi khuyến nghị cho khách.'
+        : null;
 
   return (
     <Section title="Bàn giao thẩm định (H02)" aside={<EvidenceChip id={handoff.evidence_id} />}>
@@ -601,17 +676,29 @@ export function HandoffSection({
         {LEVEL_LABELS[handoff.level] ?? handoff.level}
       </Badge>
       <ul className="space-y-2.5">
-        {conditions.map(([label, met, hint]) => (
+        {conditions.map(([label, met, hint, view]) => (
           <li key={label} className="flex items-start gap-3 text-sm">
             <span
               className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] ${met ? 'bg-mint-ink text-white' : 'bg-rose text-rose-ink'}`}
             >
               {met ? '✓' : '✗'}
             </span>
-            <span>
+            <span className="min-w-0 flex-1">
               <span className="text-ink">{label}</span>
               {hint && <span className="mt-0.5 block text-caption text-ink-muted">{hint}</span>}
+              {onOpen && view !== 'handoff' && (
+                <button
+                  type="button"
+                  onClick={() => onOpen(view)}
+                  className="mt-0.5 block text-caption font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+                >
+                  Mở {VIEW_LABELS[view]} →
+                </button>
+              )}
             </span>
+            <Badge size="sm" tone={met ? 'ok' : 'warn'} className="shrink-0">
+              {met ? 'Đạt' : 'Chưa đạt'}
+            </Badge>
           </li>
         ))}
       </ul>
@@ -645,7 +732,7 @@ export function HandoffSection({
       )}
       {verify.isError && <p className="text-label text-rose-ink">{errorText(verify.error)}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        {detail.allowed_events.includes('hand_off') && (
+        {canHandOff && (
           <Button
             variant="primary"
             disabled={!handoff.ready || handoff.handed_off_current || handOff.isPending}
@@ -654,6 +741,7 @@ export function HandoffSection({
             Bàn giao thẩm định
           </Button>
         )}
+        {locked && <span className="text-caption text-ink-muted">{locked}</span>}
         {handoff.handed_off_at && (
           <>
             <span className="text-caption text-ink-muted">
@@ -666,9 +754,6 @@ export function HandoffSection({
           </>
         )}
       </div>
-      {!detail.allowed_events.includes('hand_off') && handoff.ready && (
-        <p className="text-caption text-ink-muted">Bàn giao mở sau khi RM gửi khuyến nghị cho khách.</p>
-      )}
       {handOff.isError && <p className="text-label text-rose-ink">{errorText(handOff.error)}</p>}
       <p className="text-caption text-ink-muted">
         Bàn giao là gói thông tin xuất ra; thẩm định và quyết định tín dụng do bộ phận riêng của ngân hàng thực hiện.

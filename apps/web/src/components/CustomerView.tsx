@@ -7,12 +7,13 @@ import {
   withdrawConsentMutation,
 } from '@h4b/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { errorText, refreshCase } from '../caseCache';
 import { formatDate, formatDateTime, OUTCOME_LABELS, TASK_LABELS, TASK_STATUS_LABELS } from '../format';
 import { BADGE_TONES, DOT_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
 import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
+import { Button, buttonClass } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
@@ -55,7 +56,7 @@ const OUTCOME_GUIDE: Record<string, { meaning: string; next: string }> = {
   },
 };
 
-const STEPS = ['Tạo tài khoản', 'Đồng ý dữ liệu', 'Nộp hồ sơ', 'RM xem và duyệt', 'Nhận khuyến nghị'] as const;
+export const STEPS = ['Tạo tài khoản', 'Đồng ý dữ liệu', 'Nộp hồ sơ', 'RM xem và duyệt', 'Nhận khuyến nghị'] as const;
 
 /** What the customer reads and does, as the five steps of their journey: consent first; then the conclusion once
  * the RM sent it, or the to-do list with its documents, each in the main column with what to do next beside it. */
@@ -103,15 +104,38 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
         {withdraw}
       </>
     );
+  } else if (step === 3) {
+    main = <Submit smeId={smeId} detail={detail} />;
+    aside = (
+      <>
+        <SideCard title="Tình trạng hồ sơ">
+          <Progress detail={detail} />
+          <p className="mt-3 text-caption text-ink-muted">
+            RM thấy ngay mục bạn đánh dấu. Mục chưa có, bạn hẹn ngày nộp và bổ sung sau.
+          </p>
+        </SideCard>
+        <History detail={detail} />
+        <Notice text={NOTICE} />
+        {withdraw}
+      </>
+    );
   } else {
+    const requested = detail.documents.some((d) => d.status === 'can_bo_sung');
     main = (
       <>
         {!advice && <Pending />}
+        {requested && (
+          <p className={`rounded-tile px-5 py-4 text-label ${BADGE_TONES.warn}`}>
+            <span className="font-medium">RM cần thêm giấy tờ</span> để chuyển hồ sơ sang bước tiếp theo. Các mục có
+            nhãn "RM yêu cầu" ở dưới.
+          </p>
+        )}
         <Todo smeId={smeId} detail={detail} />
       </>
     );
     aside = (
       <>
+        <History detail={detail} />
         {advice && (
           <Button variant="outline" size="lg" onClick={() => setView('advice')} className="w-full">
             ← Xem khuyến nghị
@@ -141,7 +165,7 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
 }
 
 /** The five steps of the customer's journey, those behind them ticked. */
-function Stepper({ step }: { step: number }) {
+export function Stepper({ step }: { step: number }) {
   return (
     <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 text-label">
       {STEPS.map((label, i) => {
@@ -169,7 +193,7 @@ function Stepper({ step }: { step: number }) {
   );
 }
 
-function SideCard({ title, children }: { title: string; children: ReactNode }) {
+export function SideCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card>
       <h3 className="section-title mb-3">{title}</h3>
@@ -254,31 +278,28 @@ function Pending() {
     ['RM rà soát và gửi khuyến nghị', false],
   ] as const;
   return (
-    <>
-      <Card padding="lg">
-        <p className="eyebrow flex items-center gap-2 text-butter-ink">
-          <span className="dot bg-butter-ink" />
-          Đang xử lý
-        </p>
-        <h2 className="mt-4 text-display-md">Khuyến nghị đang được chuẩn bị</h2>
-        <p className="mt-3 text-body text-ink-soft">
-          Khuyến nghị sẽ hiện ở đây sau khi RM rà soát xong. Trong lúc chờ, doanh nghiệp có thể chuẩn bị giấy tờ bên
-          dưới.
-        </p>
-        <ol className="mt-6 space-y-3 text-sm">
-          {steps.map(([label, done]) => (
-            <li key={label} className="flex items-center gap-3">
-              <span
-                className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${done ? 'bg-mint-ink text-white' : 'border border-line-strong text-ink-faint'}`}
-              >
-                {done ? '✓' : ''}
-              </span>
-              <span className={done ? 'text-ink' : 'text-ink-muted'}>{label}</span>
-            </li>
-          ))}
-        </ol>
-      </Card>
-    </>
+    <Card padding="lg">
+      <p className="eyebrow flex items-center gap-2 text-butter-ink">
+        <span className="dot bg-butter-ink" />
+        Đang xử lý
+      </p>
+      <h2 className="mt-4 text-display-md">Khuyến nghị đang được chuẩn bị</h2>
+      <p className="mt-3 text-body text-ink-soft">
+        Khuyến nghị sẽ hiện ở đây sau khi RM rà soát xong. Trong lúc chờ, doanh nghiệp có thể chuẩn bị giấy tờ bên dưới.
+      </p>
+      <ol className="mt-6 space-y-3 text-sm">
+        {steps.map(([label, done]) => (
+          <li key={label} className="flex items-center gap-3">
+            <span
+              className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${done ? 'bg-mint-ink text-white' : 'border border-line-strong text-ink-faint'}`}
+            >
+              {done ? '✓' : ''}
+            </span>
+            <span className={done ? 'text-ink' : 'text-ink-muted'}>{label}</span>
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }
 
@@ -297,9 +318,27 @@ function CustomerConsent({ smeId, withdrawn }: { smeId: string; withdrawn: boole
   const consent = useMutation({ ...recordConsentMutation(), onSettled: (d) => refresh(d) });
   const option = `${cardClass({ tone: 'oat', padding: 'none' })} flex cursor-pointer items-start gap-3 px-4 py-3.5 text-label text-ink has-checked:bg-paper has-checked:shadow-tile`;
   const items = [
-    [cic, setCic, 'Tra cứu thông tin tín dụng CIC', 'Bắt buộc'],
-    [data, setData, 'Dùng dữ liệu tài khoản, công nợ và hóa đơn để dự báo dòng tiền', 'Bắt buộc'],
-    [tax, setTax, 'Dùng tờ khai thuế và hóa đơn điện tử', 'Tùy chọn'],
+    [
+      cic,
+      setCic,
+      'Tra cứu thông tin tín dụng CIC',
+      'Để RM biết các khoản vay hiện có và nghĩa vụ trả nợ sắp đến hạn.',
+      'Bắt buộc',
+    ],
+    [
+      data,
+      setData,
+      'Dùng dữ liệu tài khoản, công nợ và hóa đơn',
+      'Để dự báo thời điểm thiếu tiền và chọn thời điểm vay.',
+      'Bắt buộc',
+    ],
+    [
+      tax,
+      setTax,
+      'Dùng tờ khai thuế và hóa đơn điện tử',
+      'Giúp đối chiếu nguồn trả nợ. Có thể bổ sung sau.',
+      'Tùy chọn',
+    ],
   ] as const;
   return (
     <Card padding="lg">
@@ -308,11 +347,11 @@ function CustomerConsent({ smeId, withdrawn }: { smeId: string; withdrawn: boole
         {withdrawn ? 'Đồng ý lại để tiếp tục nhận tư vấn' : 'Chọn dữ liệu ngân hàng được dùng'}
       </h2>
       <p className="mt-2 text-label text-ink-muted">
-        Đây không phải hồ sơ xin vay. Ngân hàng chỉ phân tích dữ liệu sau khi doanh nghiệp đồng ý, và doanh nghiệp thu
-        hồi được bất cứ lúc nào.
+        Ngân hàng dùng các dữ liệu dưới đây để xem vì sao doanh nghiệp thiếu tiền và cách vay rẻ nhất. Bạn chọn từng
+        mục.
       </p>
       <div className="mt-6 space-y-2.5">
-        {items.map(([checked, set, label, need]) => (
+        {items.map(([checked, set, label, hint, need]) => (
           <label key={label} className={option}>
             <input
               type="checkbox"
@@ -320,22 +359,33 @@ function CustomerConsent({ smeId, withdrawn }: { smeId: string; withdrawn: boole
               onChange={(e) => set(e.target.checked)}
               className="mt-0.5 h-4 w-4 accent-ink"
             />
-            <span className="flex-1">{label}</span>
+            <span className="flex-1">
+              <span className="block font-medium">{label}</span>
+              <span className="mt-0.5 block text-caption text-ink-muted">{hint}</span>
+            </span>
             <Badge size="sm">{need}</Badge>
           </label>
         ))}
       </div>
-      <Button
-        variant="primary"
-        size="lg"
-        disabled={!cic || !data || consent.isPending}
-        onClick={() =>
-          consent.mutate({ path: { sme_id: smeId }, body: { cic, customer_data: data, tax_invoice: tax } })
-        }
-        className="mt-6"
-      >
-        {consent.isPending ? 'Đang phân tích…' : 'Đồng ý và bắt đầu'}
-      </Button>
+      <p className={`mt-5 rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.warn}`}>
+        Đồng ý này chỉ để tư vấn. Đây không phải hồ sơ xin vay và không đồng nghĩa ngân hàng sẽ cho vay.
+      </p>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <Button
+          variant="primary"
+          size="lg"
+          disabled={!cic || !data || consent.isPending}
+          onClick={() =>
+            consent.mutate({ path: { sme_id: smeId }, body: { cic, customer_data: data, tax_invoice: tax } })
+          }
+        >
+          {consent.isPending ? 'Đang phân tích…' : 'Đồng ý và tiếp tục'}
+        </Button>
+        <Link to="/welcome" className={buttonClass({ variant: 'outline', size: 'lg' })}>
+          Để sau
+        </Link>
+      </div>
+      <p className="mt-3 text-caption text-ink-muted">Bạn thu hồi đồng ý được bất cứ lúc nào, ngay trên trang này.</p>
       {consent.isError && <p className="mt-3 text-label text-rose-ink">{errorText(consent.error)}</p>}
     </Card>
   );
@@ -423,6 +473,7 @@ function TodoRow({
         <span className="min-w-0 flex-1 text-label text-ink">
           {task.item_name ?? TASK_LABELS[task.kind] ?? task.kind}
         </span>
+        {doc?.status === 'can_bo_sung' && <Badge tone="danger">RM yêu cầu</Badge>}
         <Badge tone={STATUS_TONES[task.status] ?? 'neutral'} dot>
           {TASK_STATUS_LABELS[task.status] ?? task.status}
           {task.due && ` · ${formatDate(task.due)}`}
@@ -439,7 +490,7 @@ function TodoRow({
             className="min-w-0 flex-1"
           />
           <Button size="sm" variant="outline" disabled={mark.isPending} onClick={() => send('da_co')}>
-            Đã có
+            Báo RM đã có
           </Button>
           {/* The field fills its box, so the box sets its width. */}
           <span className="w-40 shrink-0">
@@ -457,28 +508,84 @@ function TodoRow({
         </div>
       )}
       {mark.isError && <p className="text-caption text-rose-ink">{errorText(mark.error)}</p>}
-      {doc && doc.history.length > 0 && (
-        <details className="text-caption text-ink-muted">
-          <summary className="cursor-pointer select-none hover:text-ink">Lịch sử gửi ({doc.history.length})</summary>
-          <ol className="mt-1.5 space-y-1">
-            {doc.history.map((h) => (
-              <li key={h.seq}>
-                {formatDateTime(h.at)} ·{' '}
-                {h.role === 'rm'
-                  ? h.result === 'dat'
-                    ? 'RM xác minh đạt'
-                    : h.result === 'khong_dat'
-                      ? 'RM xác minh chưa đạt'
-                      : 'RM yêu cầu bổ sung'
-                  : h.status === 'hen_nop'
-                    ? `Hẹn nộp ${h.due ? formatDate(h.due) : ''}`
-                    : 'Báo đã có'}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
     </li>
+  );
+}
+
+/** SU-10: step 3, the first submission: one card per document the customer has to mark. */
+function Submit({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
+  const canMark = detail.allowed_events.includes('mark_document');
+  const docs = Object.fromEntries(detail.documents.map((d) => [d.code, d]));
+  const tasks = detail.tasks.filter((t) => t.kind === 'nop_giay_to');
+  return (
+    <>
+      <div>
+        <h2 className="text-display-md">Nộp hồ sơ ban đầu</h2>
+        <p className="mt-2 text-label text-ink-muted">
+          Với từng giấy tờ, báo RM là bạn đã có, hoặc hẹn ngày nộp. Chưa nhận tệp tải lên: RM nhận bản giấy hoặc qua
+          kênh đã thống nhất rồi xác minh.
+        </p>
+      </div>
+      {tasks.map((t) => (
+        <Card key={t.item ?? t.kind} padding="none" className="px-tile">
+          <ul>
+            <TodoRow smeId={smeId} task={t} doc={t.item ? docs[t.item] : undefined} canMark={canMark} />
+          </ul>
+        </Card>
+      ))}
+    </>
+  );
+}
+
+/** Done of total, as the API counts them. */
+function Progress({ detail }: { detail: CaseDetail }) {
+  const { done, total } = detail.progress;
+  return (
+    <div>
+      <p className="text-label text-ink-soft tabular-nums">
+        Xong {done}/{total} việc
+      </p>
+      <div
+        className="mt-2 h-2 overflow-hidden rounded-full bg-sand"
+        role="progressbar"
+        aria-valuenow={done}
+        aria-valuemin={0}
+        aria-valuemax={total}
+      >
+        <div className="h-full rounded-full bg-mint-ink" style={{ width: total ? `${(done / total) * 100}%` : 0 }} />
+      </div>
+    </div>
+  );
+}
+
+/** SU-11: every submission and RM answer on any document, newest first; nothing is overwritten. */
+function History({ detail }: { detail: CaseDetail }) {
+  const entries = detail.documents
+    .flatMap((d) => d.history.map((h) => ({ ...h, name: d.name })))
+    .sort((a, b) => b.seq - a.seq);
+  if (entries.length === 0) return null;
+  return (
+    <SideCard title="Lịch sử gửi">
+      <ol className="divide-y divide-line">
+        {entries.map((h) => (
+          <li key={`${h.seq}-${h.name}`} className="py-2 first:pt-0 last:pb-0">
+            <p className="text-label font-medium text-ink">{h.name}</p>
+            <p className="text-caption text-ink-muted">
+              {formatDateTime(h.at)} ·{' '}
+              {h.role === 'rm'
+                ? h.result === 'dat'
+                  ? 'RM xác minh đạt'
+                  : h.result === 'khong_dat'
+                    ? 'RM xác minh chưa đạt'
+                    : 'RM yêu cầu bổ sung'
+                : h.status === 'hen_nop'
+                  ? `Hẹn nộp ${h.due ? formatDate(h.due) : ''}`
+                  : 'Báo đã có'}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </SideCard>
   );
 }
 

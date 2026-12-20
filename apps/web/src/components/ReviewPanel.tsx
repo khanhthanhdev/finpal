@@ -11,7 +11,7 @@ import {
   sendAdviceMutation,
 } from '@h4b/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { errorText, refreshCase } from '../caseCache';
 import { formatDateTime, OPINION_LABELS } from '../format';
 import { BADGE_TONES, DOT_TONES, OPINION_TONES } from '../tokens';
@@ -45,8 +45,18 @@ const NOTE_FORMS = {
 } as const;
 type NoteEvent = keyof typeof NOTE_FORMS;
 
-/** The draft and the RM's review actions; its O checks sit beside it in CheckList. Which actions show comes from allowed_events alone. */
-export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
+/** The draft, and the RM's review actions as a card of their own for the column beside it; the O checks sit there
+ * too, in CheckList. Both parts share the edit and note state, so the page lays them out through `layout`. Which
+ * actions show comes from allowed_events alone. */
+export function ReviewPanel({
+  smeId,
+  detail,
+  layout,
+}: {
+  smeId: string;
+  detail: CaseDetail;
+  layout: (draft: ReactNode, actions: ReactNode) => ReactNode;
+}) {
   const queryClient = useQueryClient();
   const path = { path: { sme_id: smeId } };
   const [editedText, setEditedText] = useState<string | null>(null); // null: the draft as it stands
@@ -72,65 +82,56 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
   const pending = [redraft, approve, send, sendBack, close, reopen].some((m) => m.isPending);
 
   const { draft, tables_only, can_request_draft, allowed_events, state, opinions, customer_advice } = detail;
-  // Before the agent has drafted anything there is nothing to review, and the card stays off the page.
-  if (!draft && !tables_only && !can_request_draft) return null;
+  // Before the agent has drafted anything there is nothing to review.
+  if (!draft && !tables_only && !can_request_draft) {
+    return layout(
+      <Card>
+        <p className="text-label text-ink-muted">Hồ sơ chưa có bản nháp.</p>
+      </Card>,
+      null,
+    );
+  }
   const can = (event: string) => allowed_events.includes(event);
-  const hasActions =
-    can('approve') || can('send') || (Object.keys(NOTE_FORMS) as NoteEvent[]).some(can) || can_request_draft;
+  const noteEvents = (Object.keys(NOTE_FORMS) as NoteEvent[]).filter(can);
+  const hasActions = can('approve') || can('send') || noteEvents.length > 0 || can_request_draft;
   const canOpine = can('record_opinion');
   // Someone has to act on the draft: the card carries the review state's colour so it is not missed.
   const waiting = can('approve') || can('send') || canOpine;
   // Once sent, the card folds to one line; the text the customer sees is one click away.
-  const folded = Boolean(customer_advice) && !expanded && editedText === null && !note;
+  const folded = Boolean(customer_advice) && !expanded && editedText === null;
 
-  return (
+  const draftCard = (
     <Card padding="none" className={cx('overflow-hidden', waiting && 'ring-2 ring-state-review')}>
       <div className={cx('space-y-4 px-tile', folded ? 'py-3' : 'py-4')}>
-        {/* One status line above the text: where the draft stands. The model and
-            prompt behind it are in the audit log. */}
-        <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <h3
-              className="flex-1 text-title"
-              title={draft ? `${String(draft.model.name)} · ${String(draft.model.prompt_version)}` : undefined}
-            >
-              Bản nháp gửi khách hàng
-            </h3>
-            {customer_advice ? (
-              <Badge size="sm" tone="ok" dot>
-                Đã gửi · bản {customer_advice.version}
+        {/* One status line above the text: where the draft stands. The model and prompt behind it are in the
+            audit log. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h3
+            className="flex-1 text-title"
+            title={draft ? `${String(draft.model.name)} · ${String(draft.model.prompt_version)}` : undefined}
+          >
+            Bản nháp gửi khách hàng
+          </h3>
+          {customer_advice ? (
+            <Badge size="sm" tone="ok" dot>
+              Đã gửi · bản {customer_advice.version}
+            </Badge>
+          ) : state === 'da_duyet' ? (
+            <Badge size="sm" tone="warn" dot>
+              {draft?.edited_by_rm ? 'Đã sửa và duyệt, chưa gửi' : 'Đã duyệt, chưa gửi'}
+            </Badge>
+          ) : (
+            state === 'cho_duyet' && (
+              <Badge size="sm" dot="bg-state-review">
+                Chờ RM duyệt
               </Badge>
-            ) : state === 'da_duyet' ? (
-              <Badge size="sm" tone="warn" dot>
-                {draft?.edited_by_rm ? 'Đã sửa và duyệt, chưa gửi' : 'Đã duyệt, chưa gửi'}
-              </Badge>
-            ) : (
-              state === 'cho_duyet' && (
-                <Badge size="sm" dot="bg-state-review">
-                  Chờ RM duyệt
-                </Badge>
-              )
-            )}
-            {customer_advice && (
-              <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
-                {folded ? 'Xem bản đã gửi' : 'Thu gọn'}
-              </Button>
-            )}
-            {/* Folded, the card keeps one line: what is left to do with a sent draft sits in it. */}
-            {folded &&
-              (Object.keys(NOTE_FORMS) as NoteEvent[]).filter(can).map((event) => (
-                <Button
-                  key={event}
-                  variant="ghost"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => setNote({ event, text: '' })}
-                  className="text-ink-muted"
-                >
-                  {NOTE_FORMS[event].button}
-                </Button>
-              ))}
-          </div>
+            )
+          )}
+          {customer_advice && (
+            <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
+              {folded ? 'Xem bản đã gửi' : 'Thu gọn'}
+            </Button>
+          )}
         </div>
 
         {!folded && (opinions.length > 0 || state === 'cho_duyet') && <Opinions opinions={opinions} />}
@@ -143,11 +144,9 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
         )}
 
         {!folded && draft && editedText === null && (
-          <div>
-            <p className="whitespace-pre-line text-body text-ink-soft">
-              <Segments segments={draft.segments} />
-            </p>
-          </div>
+          <p className="whitespace-pre-line text-body text-ink-soft">
+            <Segments segments={draft.segments} />
+          </p>
         )}
 
         {editedText !== null && (
@@ -175,99 +174,128 @@ export function ReviewPanel({ smeId, detail }: { smeId: string; detail: CaseDeta
       </div>
 
       {canOpine && <OpinionForm smeId={smeId} />}
+    </Card>
+  );
 
-      {(hasActions || note || error) && !folded && (
-        <div className="space-y-3 border-t border-line px-tile py-4">
-          {note && (
-            <div>
-              <label className="block text-caption font-medium text-ink-soft">
-                {NOTE_FORMS[note.event].label}
-                <Textarea
-                  value={note.text}
-                  onChange={(e) => setNote({ ...note, text: e.target.value })}
-                  rows={3}
-                  className="mt-2"
-                />
-              </label>
-              <div className="mt-3 flex gap-2">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={pending || !note.text.trim()}
-                  onClick={() => {
-                    if (note.event === 'return') sendBack.mutate({ ...path, body: { comment: note.text } });
-                    else if (note.event === 'close') close.mutate({ ...path, body: { reason: note.text } });
-                    else reopen.mutate({ ...path, body: { reason: note.text } });
-                  }}
-                >
-                  {NOTE_FORMS[note.event].confirm}
-                </Button>
-                <Button size="sm" onClick={() => setNote(null)}>
-                  Hủy
-                </Button>
-              </div>
-            </div>
-          )}
+  // Draft, approve, send: the step the case is on is filled, those behind it ticked.
+  const at = customer_advice ? 3 : state === 'da_duyet' ? 2 : state === 'cho_duyet' || state === 'da_soan' ? 1 : 0;
+  const actionsCard = (hasActions || error) && (
+    <Card>
+      <h3 className="section-title">Duyệt và gửi</h3>
+      <ol className="mt-3 flex flex-wrap gap-1.5">
+        {['Nháp', 'Duyệt', 'Gửi'].map((label, i) => (
+          <li
+            key={label}
+            aria-current={i === at ? 'step' : undefined}
+            className={cx(
+              'rounded-chip px-2.5 py-0.5 text-caption font-medium',
+              i === at ? 'bg-ink text-paper' : i < at ? 'bg-mint text-mint-ink' : 'bg-paper-sunken text-ink-faint',
+            )}
+          >
+            {i < at && '✓ '}
+            {i + 1} {label}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-label text-ink-soft">
+        Người nhận: <span className="font-medium text-ink">khách hàng {detail.summary.sme_id}</span>. Khách chỉ thấy bản
+        đã duyệt và đã gửi
+        {customer_advice ? `, hiện là phiên bản ${customer_advice.version}` : ''}. Sửa bản nháp thì phải duyệt lại.
+      </p>
 
-          {error && (
-            <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.danger}`}>
-              Chưa thực hiện được: {error}
-            </p>
-          )}
-
-          {/* Two tiers: the step that moves the case forward, then the quieter ways to change course. */}
-          {hasActions && !note && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-wrap gap-2">
-                {can('approve') && (
-                  <Button
-                    variant="primary"
-                    disabled={pending}
-                    onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
-                  >
-                    {editedText === null ? 'Duyệt nội dung' : 'Duyệt bản đã sửa'}
-                  </Button>
-                )}
-                {can('send') && (
-                  <Button variant="primary" disabled={pending} onClick={() => send.mutate(path)}>
-                    Gửi khách hàng
-                  </Button>
-                )}
-                {can_request_draft && (
-                  <Button variant="primary" disabled={pending} onClick={() => redraft.mutate(path)}>
-                    Yêu cầu agent soạn lại
-                  </Button>
-                )}
-                {can('approve') && draft && (
-                  <Button disabled={pending} onClick={() => setEditedText(editedText === null ? draft.text : null)}>
-                    {editedText === null ? 'Sửa' : 'Bỏ phần sửa'}
-                  </Button>
-                )}
-              </div>
-              <div className="ml-auto flex flex-wrap gap-1 empty:hidden">
-                {(Object.keys(NOTE_FORMS) as NoteEvent[]).filter(can).map((event) => (
-                  <Button
-                    key={event}
-                    variant="ghost"
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => setNote({ event, text: '' })}
-                    className="text-ink-muted"
-                  >
-                    {NOTE_FORMS[event].button}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {(can('approve') || can('send')) && !note && (
-            <p className="text-[11px] text-ink-faint">Duyệt nội dung tư vấn, không phải quyết định cấp tín dụng.</p>
-          )}
+      {note && (
+        <div className="mt-4">
+          <label className="block text-caption font-medium text-ink-soft">
+            {NOTE_FORMS[note.event].label}
+            <Textarea
+              value={note.text}
+              onChange={(e) => setNote({ ...note, text: e.target.value })}
+              rows={3}
+              className="mt-2"
+            />
+          </label>
+          <div className="mt-3 flex gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={pending || !note.text.trim()}
+              onClick={() => {
+                if (note.event === 'return') sendBack.mutate({ ...path, body: { comment: note.text } });
+                else if (note.event === 'close') close.mutate({ ...path, body: { reason: note.text } });
+                else reopen.mutate({ ...path, body: { reason: note.text } });
+              }}
+            >
+              {NOTE_FORMS[note.event].confirm}
+            </Button>
+            <Button size="sm" onClick={() => setNote(null)}>
+              Hủy
+            </Button>
+          </div>
         </div>
+      )}
+
+      {error && (
+        <p className={`mt-4 rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.danger}`}>
+          Chưa thực hiện được: {error}
+        </p>
+      )}
+
+      {/* Two tiers: the step that moves the case forward, full width, then the quieter ways to change course. */}
+      {hasActions && !note && (
+        <div className="mt-4 space-y-2">
+          {can('approve') && (
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={pending}
+              onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
+              className="w-full"
+            >
+              {editedText === null ? 'Duyệt nội dung' : 'Duyệt bản đã sửa'}
+            </Button>
+          )}
+          {can('send') && (
+            <Button variant="primary" size="lg" disabled={pending} onClick={() => send.mutate(path)} className="w-full">
+              Gửi khách hàng
+            </Button>
+          )}
+          {can_request_draft && (
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={pending}
+              onClick={() => redraft.mutate(path)}
+              className="w-full"
+            >
+              Yêu cầu agent soạn lại
+            </Button>
+          )}
+          <div className="flex flex-wrap gap-2 empty:hidden">
+            {can('approve') && draft && (
+              <Button
+                variant="outline"
+                disabled={pending}
+                onClick={() => setEditedText(editedText === null ? draft.text : null)}
+              >
+                {editedText === null ? 'Sửa' : 'Bỏ phần sửa'}
+              </Button>
+            )}
+            {noteEvents.map((event) => (
+              <Button key={event} variant="outline" disabled={pending} onClick={() => setNote({ event, text: '' })}>
+                {NOTE_FORMS[event].button}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(can('approve') || can('send')) && !note && (
+        <p className="mt-3 text-[11px] text-ink-faint">Duyệt nội dung tư vấn, không phải quyết định cấp tín dụng.</p>
       )}
     </Card>
   );
+
+  return layout(draftCard, actionsCard || null);
 }
 
 /** The appraiser's opinions on the current draft, for the RM to read before approving. */

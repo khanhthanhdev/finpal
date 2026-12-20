@@ -6,10 +6,13 @@ import { AppLayout } from './pages/AppLayout';
 import { CaseListPage } from './pages/CaseListPage';
 import { CasePage } from './pages/CasePage';
 import { LoginPage } from './pages/LoginPage';
+import { SignUpPage, WelcomePage } from './pages/WelcomePage';
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet });
 
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: '/login', component: LoginPage });
+const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomePage });
+const signUpRoute = createRoute({ getParentRoute: () => rootRoute, path: '/signup', component: SignUpPage });
 
 // Every route below needs a session; the user and role come from the API, never from the client.
 const appRoute = createRoute({
@@ -19,7 +22,7 @@ const appRoute = createRoute({
     try {
       return { me: await context.queryClient.ensureQueryData(getMeOptions()) };
     } catch {
-      throw redirect({ to: '/login' });
+      throw redirect({ to: '/welcome' });
     }
   },
   component: function AppRoute() {
@@ -59,7 +62,12 @@ const caseRoute = createRoute({
 
 export function createAppRouter(queryClient: QueryClient) {
   return createRouter({
-    routeTree: rootRoute.addChildren([loginRoute, appRoute.addChildren([indexRoute, casesRoute, caseRoute])]),
+    routeTree: rootRoute.addChildren([
+      loginRoute,
+      welcomeRoute,
+      signUpRoute,
+      appRoute.addChildren([indexRoute, casesRoute, caseRoute]),
+    ]),
     context: { queryClient },
     defaultPreload: 'intent',
     // TanStack Query owns freshness; the router runs the loader every time and lets the cache decide.

@@ -1,18 +1,11 @@
-import {
-  getSignInOptionsOptions,
-  listDemoUsersOptions,
-  requestCodeMutation,
-  signInMutation,
-  verifyCodeMutation,
-} from '@h4b/api-client';
+import { getSignInOptionsOptions, listDemoUsersOptions, signInMutation } from '@h4b/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorText } from '../caseCache';
 import { ROLE_LABELS } from '../format';
 import { BADGE_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
 import { Input } from '../ui/Input';
 import { Logo } from './AppLayout';
@@ -96,94 +89,14 @@ export function LoginPage() {
         </ul>
       </Card>
 
-      <CustomerSignUp accessCode={codeRequired ? code : undefined} />
+      <p className="mt-6 text-label text-ink-muted">
+        Doanh nghiệp chưa có tài khoản?{' '}
+        <Link to="/signup" className="font-medium text-ink underline decoration-dotted underline-offset-4">
+          Tạo tài khoản bằng mã số thuế
+        </Link>
+      </p>
 
       <p className="mt-8 text-center text-caption text-ink-muted">Môi trường sandbox · dữ liệu và danh tính giả lập</p>
     </main>
-  );
-}
-
-/** BR-28, SU-09: a business signs up, or signs in again, with its tax code and a one-time code. The tax code
- * only finds the case; the sandbox has no SMS or email, so the API returns the code to show here. */
-function CustomerSignUp({ accessCode }: { accessCode?: string }) {
-  const [taxCode, setTaxCode] = useState('');
-  const [code, setCode] = useState('');
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const request = useMutation(requestCodeMutation());
-  const verify = useMutation({
-    ...verifyCodeMutation(),
-    onSuccess: () => {
-      queryClient.clear();
-      navigate({ to: '/' });
-    },
-  });
-  const sent = request.data;
-
-  return (
-    <Card padding="lg" radius="panel" className="mt-6 w-full max-w-md shadow-float">
-      <h2 className="eyebrow">Doanh nghiệp · tạo tài khoản hoặc đăng nhập</h2>
-      <p className="mt-3 text-label text-ink-muted">
-        Nhập mã số thuế của doanh nghiệp. Ngân hàng gửi mã xác minh tới liên hệ đã đăng ký; mã số thuế chỉ dùng để tìm
-        hồ sơ và không được lưu.
-      </p>
-      {!sent ? (
-        <form
-          className="mt-5 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            request.mutate({ body: { tax_code: taxCode, access_code: accessCode } });
-          }}
-        >
-          <Input
-            value={taxCode}
-            onChange={(e) => setTaxCode(e.target.value)}
-            placeholder="Mã số thuế"
-            className="flex-1"
-          />
-          <Button type="submit" variant="primary" disabled={!taxCode.trim() || request.isPending}>
-            Gửi mã
-          </Button>
-        </form>
-      ) : (
-        <form
-          className="mt-5 space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            verify.mutate({ body: { challenge_id: sent.challenge_id, code } });
-          }}
-        >
-          <p className={`rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.info}`}>
-            Sandbox chưa có SMS hay email, nên mã hiện ở đây:{' '}
-            <span className="font-mono font-medium">{sent.demo_code}</span>
-          </p>
-          <div className="flex gap-2">
-            <Input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="Mã xác minh 6 số"
-              className="flex-1"
-            />
-            <Button type="submit" variant="primary" disabled={!code.trim() || verify.isPending}>
-              Xác minh
-            </Button>
-          </div>
-          <button type="button" onClick={() => request.reset()} className="text-caption text-ink-muted hover:text-ink">
-            Nhập lại mã số thuế
-          </button>
-        </form>
-      )}
-      {(request.isError || verify.isError) && (
-        <p className={`mt-4 rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.danger}`}>
-          {request.isError
-            ? errorText(request.error).includes('access code')
-              ? 'Mã truy cập không đúng hoặc còn trống.'
-              : 'Chưa có hồ sơ với mã số thuế này. Vui lòng liên hệ RM.'
-            : errorText(verify.error)}
-        </p>
-      )}
-    </Card>
   );
 }

@@ -257,6 +257,128 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
 
 const TIER_TONES: Record<number, SemanticTone> = { 1: 'ok', 2: 'warn', 3: 'danger' };
 
+/** The engine's first option beside the nearest VPBank one (V01), or the runner-up when the first is VPBank's,
+ * row by row, with why the first ranks first. Every figure is the engine's; the page only lines them up. */
+export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
+  const { offers, vpbank_alternative: alt } = evaluation;
+  const first = offers.find((o) => o.chosen) ?? offers[0];
+  if (!first) return <p className="text-sm text-ink-muted">Engine không định giá phương án vay nào cho hồ sơ này.</p>;
+  const vpbank = alt && !first.is_vpbank ? offers.find((o) => o.product_id === alt.product_id) : undefined;
+  const second = vpbank ?? offers.find((o) => o !== first);
+  const cols = second ? [first, second] : [first];
+  const rows: [string, (o: OfferView) => ReactNode][] = [
+    [
+      'Số tiền',
+      (o) => (
+        <>
+          <Ev id={o.evidence.P01}>{formatVnd(o.amount)}</Ev>
+          <span className="block text-caption text-ink-muted">phủ {formatPct(o.coverage)} nhu cầu</span>
+        </>
+      ),
+    ],
+    [
+      'Chi phí ước tính',
+      (o) => (
+        <>
+          <Ev id={o.evidence.P04}>{formatVnd(o.cost)}</Ev>
+          <span className="block text-caption text-ink-muted">
+            lãi {formatPct(o.rate)}/năm · phí {formatPct(o.fee_pct)}
+          </span>
+        </>
+      ),
+    ],
+    [
+      'Tiền về',
+      (o) => (
+        <>
+          {formatDate(o.disbursement_date)}
+          <Badge size="sm" tone={o.on_time ? 'ok' : 'danger'} className="ml-2">
+            {o.on_time ? 'Kịp hạn chi' : 'Trễ hạn chi'}
+          </Badge>
+        </>
+      ),
+    ],
+    [
+      'Lớp',
+      (o) => (
+        <Badge size="sm" tone={TIER_TONES[o.tier]} dot>
+          Lớp {o.tier} · {TIER_LABELS[o.tier]}
+        </Badge>
+      ),
+    ],
+    ['Bảo đảm', (o) => COLLATERAL_LABELS[o.collateral] ?? o.collateral],
+    ['Trả nợ từ', (o) => (o.repayment_source ? sourceText(o.repayment_source) : 'Chưa có nguồn trả nợ')],
+    [
+      'Cần lưu ý',
+      (o) => (o.risk_flags.length === 0 ? 'Không có' : o.risk_flags.map((f) => RISK_FLAG_LABELS[f] ?? f).join(', ')),
+    ],
+  ];
+  const reason = !second
+    ? 'Chỉ có một phương án được định giá.'
+    : first.tier !== second.tier
+      ? `${first.product_name} ở lớp ${first.tier} (${TIER_LABELS[first.tier]}), ${second.product_name} ở lớp ${second.tier} (${TIER_LABELS[second.tier]}); lớp thấp hơn đứng trước.`
+      : `Cả hai cùng lớp ${first.tier} (${TIER_LABELS[first.tier]}); trong cùng lớp, phương án phủ nhiều hơn rồi rẻ hơn đứng trước.`;
+  return (
+    <div>
+      <h2 className="text-display-sm">So hai phương án đầu</h2>
+      <p className="mt-1 text-caption text-ink-muted">
+        Phương án engine xếp đầu{vpbank ? ' và phương án VPBank gần nhất' : ' và phương án kế tiếp'}, cùng một khung.
+      </p>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-label tabular-nums">
+          <thead>
+            <tr className="border-b border-line">
+              <th className="w-40 py-3 pr-4" />
+              {cols.map((o) => (
+                <th key={o.product_id} className="py-3 pr-4 text-left align-bottom font-normal">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-caption text-ink-muted">
+                      {o.rank ?? '–'} · {o.product_id}
+                    </span>
+                    {o.chosen && (
+                      <Badge size="sm" tone="info">
+                        Đề xuất
+                      </Badge>
+                    )}
+                    {o === vpbank && <Badge size="sm">VPBank gần nhất</Badge>}
+                  </span>
+                  <span className="mt-1 block font-medium text-ink">{o.product_name}</span>
+                  <span className="block text-caption text-ink-muted">{o.provider}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, cell]) => (
+              <tr key={label} className="border-b border-line last:border-b-0">
+                <th className="py-3 pr-4 text-left align-top font-normal text-ink-muted">{label}</th>
+                {cols.map((o) => (
+                  <td key={o.product_id} className="py-3 pr-4 align-top text-ink">
+                    {cell(o)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={`mt-4 rounded-control px-3.5 py-3 text-label ${BADGE_TONES.ok}`}>
+        <span className="font-medium">Lý do xếp hạng:</span> {reason}
+        {vpbank && alt?.cost_gap != null && alt.cost_gap > 0 && (
+          <>
+            {' '}
+            Phương án VPBank đắt hơn{' '}
+            <Ev id={alt.evidence_id} className="font-medium">
+              {formatVnd(alt.cost_gap)}
+            </Ev>{' '}
+            so với phương án đề xuất (V01).
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 // One card per offer in the engine's order. A row of four figure tiles makes the offers comparable at a glance
 // as the eye moves down the list; the chosen one carries the brand ring.
 function OfferCards({ offers }: { offers: OfferView[] }) {
