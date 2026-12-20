@@ -10,7 +10,7 @@ import { Card, cardClass } from '../ui/Card';
 import { Input } from '../ui/Input';
 import { Logo } from './AppLayout';
 
-export function LoginPage() {
+export function LoginPage({ only }: { only?: string }) {
   const users = useQuery(listDemoUsersOptions());
   const options = useQuery(getSignInOptionsOptions());
   const codeRequired = options.data?.access_code_required ?? false;
@@ -64,28 +64,32 @@ export function LoginPage() {
         <h2 className="eyebrow mt-8">Người dùng demo</h2>
         <ul className="mt-3 space-y-2">
           {users.isPending && <li className="py-3 text-label text-ink-muted">Đang tải danh sách…</li>}
-          {users.data?.map((u) => (
-            <li key={u.id}>
-              <button
-                type="button"
-                disabled={signIn.isPending}
-                onClick={() => signIn.mutate({ body: { user_id: u.id, access_code: codeRequired ? code : undefined } })}
-                className={`group flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-paper disabled:opacity-50 ${cardClass({ tone: 'oat', padding: 'none', interactive: true })}`}
-              >
-                <span className="grid size-control-sm shrink-0 place-items-center rounded-full bg-paper text-caption font-medium text-ink-soft shadow-tile">
-                  {u.name.slice(0, 1)}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-label font-medium text-ink">{u.name}</span>
-                <Badge>{ROLE_LABELS[u.role]}</Badge>
-                <span
-                  aria-hidden="true"
-                  className="text-label text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+          {users.data
+            ?.filter((u) => !only || u.id === only)
+            .map((u) => (
+              <li key={u.id}>
+                <button
+                  type="button"
+                  disabled={signIn.isPending}
+                  onClick={() =>
+                    signIn.mutate({ body: { user_id: u.id, access_code: codeRequired ? code : undefined } })
+                  }
+                  className={`group flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-paper disabled:opacity-50 ${cardClass({ tone: 'oat', padding: 'none', interactive: true })}`}
                 >
-                  →
-                </span>
-              </button>
-            </li>
-          ))}
+                  <span className="grid size-control-sm shrink-0 place-items-center rounded-full bg-paper text-caption font-medium text-ink-soft shadow-tile">
+                    {u.name.slice(0, 1)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-label font-medium text-ink">{u.name}</span>
+                  <Badge>{ROLE_LABELS[u.role]}</Badge>
+                  <span
+                    aria-hidden="true"
+                    className="text-label text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+                  >
+                    →
+                  </span>
+                </button>
+              </li>
+            ))}
         </ul>
       </Card>
 

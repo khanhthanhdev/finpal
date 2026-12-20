@@ -10,7 +10,15 @@ import { SignUpPage, WelcomePage } from './pages/WelcomePage';
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Outlet });
 
-const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: '/login', component: LoginPage });
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/login',
+  // as: the one demo user to list, when a staff button on the public pages sent the visitor here.
+  validateSearch: v.object({ as: v.optional(v.string()) }),
+  component: function LoginRoute() {
+    return <LoginPage only={loginRoute.useSearch().as} />;
+  },
+});
 const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomePage });
 const signUpRoute = createRoute({ getParentRoute: () => rootRoute, path: '/signup', component: SignUpPage });
 

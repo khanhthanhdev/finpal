@@ -1,4 +1,10 @@
-import { getSignInOptionsOptions, requestCodeMutation, verifyCodeMutation } from '@h4b/api-client';
+import {
+  getSignInOptionsOptions,
+  listDemoUsersOptions,
+  requestCodeMutation,
+  signInMutation,
+  verifyCodeMutation,
+} from '@h4b/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
@@ -36,18 +42,68 @@ const PREPARE = [
 const NOTICE =
   'Đây là dịch vụ tư vấn. Tạo tài khoản và nộp hồ sơ không phải đăng ký vay và không đồng nghĩa ngân hàng sẽ cho vay.';
 
+// The staff a visitor can enter as, by the role the API gives each demo user: the label, then a shorter one for
+// a phone, where the two share a row.
+const STAFF_ENTRIES = [
+  ['rm', 'Tôi là RM', 'Tôi là RM'],
+  ['tham_dinh', 'Tôi là chuyên viên thẩm định', 'Tôi là thẩm định'],
+] as const;
+
+/** One button per staff role: signs in as that role's demo user and opens their workspace. When the demo
+ * needs an access code, the login page asks for it with only that user listed. */
+function StaffEntries() {
+  const users = useQuery(listDemoUsersOptions());
+  const options = useQuery(getSignInOptionsOptions());
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const signIn = useMutation({
+    ...signInMutation(),
+    onSuccess: () => {
+      queryClient.clear(); // nothing cached for the previous user survives
+      navigate({ to: '/' });
+    },
+  });
+  return STAFF_ENTRIES.map(([role, label, short]) => {
+    const user = users.data?.find((u) => u.role === role);
+    return (
+      <Button
+        key={role}
+        variant="ghost"
+        size="sm"
+        className="bg-sand lg:bg-transparent"
+        aria-label={label}
+        disabled={!user || !options.data || signIn.isPending}
+        onClick={() => {
+          if (!user) return;
+          if (options.data?.access_code_required) navigate({ to: '/login', search: { as: user.id } });
+          else signIn.mutate({ body: { user_id: user.id } });
+        }}
+      >
+        <span className="sm:hidden">{short}</span>
+        <span className="hidden sm:inline">{label}</span>
+      </Button>
+    );
+  });
+}
+
 function PublicShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-paper-sunken">
-      <header className="flex items-center gap-3 border-b border-line bg-paper px-4 py-3 sm:px-6 lg:px-page">
+      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-paper px-4 py-3 sm:px-6 lg:px-page">
         <Link to="/welcome" className="flex items-center gap-3">
           <Logo />
           <span className="text-title">Tư vấn vốn lưu động</span>
         </Link>
-        <span className="ml-auto hidden text-label text-ink-muted sm:inline">Đã có tài khoản?</span>
-        <Link to="/login" className={buttonClass({ variant: 'outline', size: 'sm' })}>
-          Đăng nhập
-        </Link>
+        {/* Below lg: logo and Đăng nhập on one row, the two staff entries sharing the row below. From lg: one row. */}
+        <span className="ml-auto flex items-center gap-3 lg:order-last lg:ml-0">
+          <span className="hidden text-label text-ink-muted sm:inline">Đã có tài khoản?</span>
+          <Link to="/login" className={buttonClass({ variant: 'outline', size: 'sm' })}>
+            Đăng nhập
+          </Link>
+        </span>
+        <div className="order-last grid w-full grid-cols-2 gap-2 lg:order-none lg:ml-auto lg:flex lg:w-auto lg:gap-1">
+          <StaffEntries />
+        </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-page">{children}</main>
     </div>
