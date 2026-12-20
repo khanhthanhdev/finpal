@@ -3587,6 +3587,13 @@
             "type": "object",
             "title": "Counts"
           },
+          "outcomes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Outcomes"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/QueueItem"
@@ -3605,6 +3612,7 @@
         "type": "object",
         "required": [
           "counts",
+          "outcomes",
           "items",
           "unreadable"
         ],
@@ -3661,6 +3669,28 @@
               }
             ],
             "title": "Evidence Id"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "outcome_evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome Evidence Id"
           }
         },
         "type": "object",
@@ -3671,7 +3701,9 @@
           "kind",
           "item",
           "processing_deadline",
-          "evidence_id"
+          "evidence_id",
+          "outcome",
+          "outcome_evidence_id"
         ],
         "title": "QueueItem"
       },

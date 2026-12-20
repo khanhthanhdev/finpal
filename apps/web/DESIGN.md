@@ -124,7 +124,7 @@ Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, 
 ## 4. Bố cục chung
 
 - **Canvas:** cả app nằm trên nền `paper-sunken`. Sidebar không có nền hay viền riêng; mục đang chọn là tile trắng `shadow-tile`, người dùng đăng nhập là tile trắng ở chân sidebar.
-- **Dashboard chung (RM):** eyebrow, tiêu đề `display-lg`, mô tả `body`, ô tìm kiếm cùng hàng; cột phải là thẻ mở hồ sơ mới (nhập mã SME, rồi ghi đồng ý ngay trong thẻ); dưới là ô đếm việc theo loại, bảng hồ sơ cần xử lý (một dòng mỗi hồ sơ: trạng thái, việc tiếp theo, hạn xử lý) và bảng mọi hồ sơ, mỗi bảng trong một `Card padding="none"`.
+- **Dashboard chung (RM):** eyebrow, tiêu đề `display-lg`, mô tả `body`, ô tìm kiếm cùng hàng; cột phải là thẻ mở hồ sơ mới (nhập mã SME, rồi ghi đồng ý ngay trong thẻ); dưới là ô đếm việc theo loại cùng ô Tạm dừng vay (API đếm theo kết luận), bảng hồ sơ cần xử lý (một dòng mỗi hồ sơ: kết luận của bộ máy kèm mã bằng chứng, trạng thái, việc tiếp theo, hạn xử lý) và bảng mọi hồ sơ, mỗi bảng trong một `Card padding="none"`.
 - **Khoảng cách:** tile cách nhau `gutter`; đệm trong tile `tile`, tile văn bản dùng `padding="lg"`.
 
 ---

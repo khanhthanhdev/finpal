@@ -3,8 +3,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorText } from '../caseCache';
-import { formatDate, STATE_LABELS, TASK_LABELS } from '../format';
-import { STATE_DOTS, STATE_TONES } from '../tokens';
+import { formatDate, OUTCOME_LABELS, STATE_LABELS, TASK_LABELS } from '../format';
+import { OUTCOME_TONES, STATE_DOTS, STATE_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -197,7 +197,7 @@ function OpenCase() {
 function RmQueue() {
   const queue = useQuery(getQueueOptions());
   if (!queue.data) return null;
-  const { counts, items, unreadable } = queue.data;
+  const { counts, outcomes, items, unreadable } = queue.data;
   const cases = new Map<string, { next: QueueItem; rest: QueueItem[] }>();
   for (const i of items) {
     const c = cases.get(i.sme_id);
@@ -217,6 +217,12 @@ function RmQueue() {
               {COUNT_LABELS[kind] && <p className="mt-1 text-caption text-ink-muted">{COUNT_LABELS[kind][1]}</p>}
             </Card>
           ))}
+          {/* Counted by the API over every computed case, by the D02 conclusion; not a task. */}
+          <Card>
+            <p className="eyebrow">Tạm dừng vay</p>
+            <p className="mt-3 text-display-md tabular-nums">{outcomes.khong_nen_vay_thieu_hut_co_cau ?? 0}</p>
+            <p className="mt-1 text-caption text-ink-muted">Thiếu hụt có tính cơ cấu (D02)</p>
+          </Card>
           {items.length === 0 && (
             <Card className="col-span-full">
               <p className="text-label text-ink-muted">Hàng đợi trống: không còn việc nào chờ bạn.</p>
@@ -231,6 +237,7 @@ function RmQueue() {
                 <thead className="border-b border-line">
                   <tr>
                     <th className={th}>Hồ sơ</th>
+                    <th className={th}>Kết luận của bộ máy</th>
                     <th className={th}>Trạng thái</th>
                     <th className={th}>Việc tiếp theo</th>
                     <th className={th}>Hạn xử lý</th>
@@ -246,6 +253,20 @@ function RmQueue() {
                           </span>
                           <span className="mt-0.5 block font-mono text-caption text-ink-muted">{next.sme_id}</span>
                         </Link>
+                      </td>
+                      <td className={td}>
+                        {next.outcome ? (
+                          <>
+                            <Badge tone={OUTCOME_TONES[next.outcome] ?? 'neutral'} dot>
+                              {OUTCOME_LABELS[next.outcome] ?? next.outcome}
+                            </Badge>
+                            <span className="mt-1 block font-mono text-[11px] text-ink-faint">
+                              {next.outcome_evidence_id}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-ink-muted">Chưa tính</span>
+                        )}
                       </td>
                       <td className={td}>
                         <Badge

@@ -393,7 +393,7 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 |---|---|---|---|---|---|
 | Trang mở đầu giới thiệu hành trình 5 bước, và bước 1 tạo tài khoản bằng mã số thuế và mã xác minh | `pages/WelcomePage.tsx` | Chưa đăng nhập | SU-09 | | |
 | Đăng nhập demo | `pages/LoginPage.tsx` | Mọi vai | | | |
-| Dashboard chung của RM: ô đếm việc theo loại, thẻ mở hồ sơ mới theo mã SME rồi ghi đồng ý, bảng hồ sơ cần xử lý (trạng thái, việc tiếp theo, hạn xử lý), danh sách mọi hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | H01 |
+| Dashboard chung của RM: ô đếm việc theo loại và ô Tạm dừng vay (số hồ sơ có kết luận D02), thẻ mở hồ sơ mới theo mã SME rồi ghi đồng ý, bảng hồ sơ cần xử lý (kết luận của bộ máy kèm mã bằng chứng D, trạng thái, việc tiếp theo, hạn xử lý), danh sách mọi hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | D, H01 |
 | Hồ sơ và Dashboard chung: ghi đồng ý kèm kênh | `pages/CasePage.tsx`, `pages/CaseListPage.tsx` | `rm` | UC-01 | `record_consent` | |
 | Hồ sơ: header có điều hướng 4 nhóm và việc tiếp theo; Dashboard hồ sơ (kết luận, KPI, vòng đời, việc cần làm, các lần rà lại; cột phải: tình trạng, nhật ký hồ sơ) | `pages/CasePage.tsx`, `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-10, UC-12 | | D, H01, H02 |
 | Hồ sơ: Phân tích › Dòng tiền (đánh dấu tuần thấp nhất, thẻ kết quả tại hạn chi) | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04 |

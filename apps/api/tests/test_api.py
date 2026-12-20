@@ -1053,6 +1053,11 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
         ("SME0071", "2026-12-14"),
     ]
     assert queue["counts"] == {"duyet": 2, "nhap_eta": 2} and queue["unreadable"] == []
+    # Each row carries the conclusion the case page shows, with the D record it comes from.
+    decision = client.get("/api/cases/SME1091").json()["evaluation"]["decision"]
+    row = next(i for i in queue["items"] if i["sme_id"] == "SME1091")
+    assert (row["outcome"], row["outcome_evidence_id"]) == ("tai_tro_thieu_hut", decision["evidence_id"])
+    assert sum(queue["outcomes"].values()) == 2 and queue["outcomes"]["tai_tro_thieu_hut"] >= 1
 
     sign_in(client, "kh-sme1091")
     case = client.post("/api/cases/SME1091/documents/dk_kd", json={"status": "da_co", "note": "Bản sao"}).json()

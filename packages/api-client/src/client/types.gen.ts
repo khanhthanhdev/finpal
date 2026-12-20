@@ -1331,6 +1331,12 @@ export type Queue = {
     [key: string]: number;
   };
   /**
+   * Outcomes
+   */
+  outcomes: {
+    [key: string]: number;
+  };
+  /**
    * Items
    */
   items: Array<QueueItem>;
@@ -1372,6 +1378,14 @@ export type QueueItem = {
    * Evidence Id
    */
   evidence_id: string | null;
+  /**
+   * Outcome
+   */
+  outcome: string | null;
+  /**
+   * Outcome Evidence Id
+   */
+  outcome_evidence_id: string | null;
 };
 
 /**

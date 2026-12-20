@@ -411,7 +411,9 @@ export const vQueueItem = v.object({
   kind: v.string(),
   item: v.nullable(v.string()),
   processing_deadline: v.nullable(v.string()),
-  evidence_id: v.nullable(v.string())
+  evidence_id: v.nullable(v.string()),
+  outcome: v.nullable(v.string()),
+  outcome_evidence_id: v.nullable(v.string())
 });
 
 /**
@@ -421,6 +423,7 @@ export const vQueueItem = v.object({
  */
 export const vQueue = v.object({
   counts: v.record(v.string(), v.pipe(v.number(), v.integer())),
+  outcomes: v.record(v.string(), v.pipe(v.number(), v.integer())),
   items: v.array(vQueueItem),
   unreadable: v.array(v.string())
 });

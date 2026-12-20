@@ -477,12 +477,15 @@ class QueueItem(BaseModel):
     item: str | None
     processing_deadline: str | None  # H01; None when the case needs no money
     evidence_id: str | None  # the H01 run the deadline comes from
+    outcome: str | None  # the D rules' conclusion; None before the engine has run
+    outcome_evidence_id: str | None  # the D record the conclusion comes from
 
 
 class Queue(BaseModel):
     """The signed-in staff member's tasks over every logged case, the nearest deadline first."""
 
     counts: dict[str, int]  # tasks by kind
+    outcomes: dict[str, int]  # computed cases by the D rules' conclusion, whether or not they have tasks
     items: list[QueueItem]
     unreadable: list[str]  # cases logged under another rule set, which refuse to replay
 
@@ -1001,7 +1004,7 @@ def get_queue(user: User) -> Queue:
     """The tasks every logged case has for the signed-in staff member, the nearest H01 processing
     deadline first; a case without one, which needs no money, goes last."""
     _staff_only(user)
-    names, items, unreadable = _summaries(), [], []
+    names, items, unreadable, outcomes = _summaries(), [], [], {}
     for sme_id, _, _ in case_store().latest():
         if sme_id not in names:
             continue
@@ -1012,6 +1015,9 @@ def get_queue(user: User) -> Queue:
             continue
         ledger, h01 = case.current("H01") if case.result else (None, None)
         deadline = ledger[h01].output["processing_deadline"] if ledger else None
+        decision = case.result.decision if case.result else None
+        if decision:
+            outcomes[decision.outcome] = outcomes.get(decision.outcome, 0) + 1
         items += [
             QueueItem(
                 sme_id=sme_id,
@@ -1021,6 +1027,8 @@ def get_queue(user: User) -> Queue:
                 item=t["item"],
                 processing_deadline=deadline,
                 evidence_id=h01 if deadline else None,
+                outcome=decision.outcome if decision else None,
+                outcome_evidence_id=decision.evidence if decision else None,
             )
             for t in case.tasks(user.role)
         ]
@@ -1028,7 +1036,7 @@ def get_queue(user: User) -> Queue:
     counts: dict[str, int] = {}
     for i in items:
         counts[i.kind] = counts.get(i.kind, 0) + 1
-    return Queue(counts=counts, items=items, unreadable=sorted(unreadable))
+    return Queue(counts=counts, outcomes=outcomes, items=items, unreadable=sorted(unreadable))
 
 
 @router.get("/{sme_id}")
