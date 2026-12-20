@@ -16,6 +16,7 @@ export const vActionView = v.object({
   to_date: v.nullable(v.string()),
   cost: v.nullable(v.pipe(v.number(), v.integer())),
   need_after: v.nullable(v.pipe(v.number(), v.integer())),
+  balances_after: v.nullable(v.array(v.pipe(v.number(), v.integer()))),
   evidence_id: v.string()
 });
 
@@ -313,6 +314,8 @@ export const vHandoffView = v.object({
   conditions_met: v.pipe(v.number(), v.integer()),
   repayment_source_documented: v.boolean(),
   repayment_source_verification: v.nullable(v.string()),
+  draws_on_existing_limit: v.boolean(),
+  existing_limit_verification: v.nullable(v.string()),
   missing_documents: v.array(v.string()),
   handed_off_at: v.nullable(v.string()),
   handed_off_by: v.nullable(v.string()),
@@ -399,6 +402,29 @@ export const vOpinionView = v.object({
 });
 
 /**
+ * PartnerResponse
+ */
+export const vPartnerResponse = v.object({
+  action: v.string(),
+  response: v.string(),
+  note: v.optional(v.pipe(v.string(), v.maxLength(1000)), '')
+});
+
+/**
+ * PartnerResponseView
+ *
+ * A non-credit action's counterparty answer, as H03 read it, and the RM's note with it.
+ */
+export const vPartnerResponseView = v.object({
+  action: v.string(),
+  response: v.string(),
+  on_time: v.boolean(),
+  covers_need: v.boolean(),
+  note: v.nullable(v.string()),
+  at: v.nullable(v.string())
+});
+
+/**
  * Passage
  *
  * A passage the RM selected on the case page to ask about, and the evidence ids shown in it.
@@ -406,6 +432,19 @@ export const vOpinionView = v.object({
 export const vPassage = v.object({
   text: v.pipe(v.string(), v.minLength(1), v.maxLength(1500), v.regex(/\S/)),
   evidence_ids: v.optional(v.pipe(v.array(v.string()), v.maxLength(20)))
+});
+
+/**
+ * PlanView
+ *
+ * H03, its latest run: the main plan (DR-08), the agreed non-credit action or the D rules' loan.
+ */
+export const vPlanView = v.object({
+  evidence_id: v.string(),
+  main_plan: v.string(),
+  action: v.nullable(v.string()),
+  action_evidence_id: v.nullable(v.string()),
+  responses: v.array(vPartnerResponseView)
 });
 
 /**
@@ -700,6 +739,17 @@ export const vSignedUp = v.object({
 });
 
 /**
+ * SkippedActionView
+ *
+ * An N rule that found no action, with the reason it recorded (actions.SKIP_REASONS).
+ */
+export const vSkippedActionView = v.object({
+  rule_id: v.string(),
+  reason: v.string(),
+  evidence_id: v.string()
+});
+
+/**
  * StructureView
  *
  * DR-10 as the D record logged it: the block test behind a D02 conclusion, read back, not recomputed.
@@ -796,6 +846,7 @@ export const vEvaluationView = v.object({
   offers: v.array(vOfferView),
   products: v.array(vProductView),
   actions: v.array(vActionView),
+  skipped_actions: v.array(vSkippedActionView),
   vpbank_alternative: v.nullable(vVpbankAlternative),
   documents: v.array(vDocumentView)
 });
@@ -856,6 +907,7 @@ export const vCaseDetail = v.object({
   profile: v.nullable(vProfileView),
   eta: v.nullable(vEtaView),
   handoff: v.nullable(vHandoffView),
+  plan: v.nullable(vPlanView),
   lifecycle: v.array(vLifecycleStep),
   rereviews: v.array(vRereviewView)
 });
@@ -1000,6 +1052,17 @@ export const vRecordVerificationPath = v.object({
  * Successful Response
  */
 export const vRecordVerificationResponse = vCaseDetail;
+
+export const vRecordPartnerResponseBody = vPartnerResponse;
+
+export const vRecordPartnerResponsePath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vRecordPartnerResponseResponse = vCaseDetail;
 
 export const vRecordEtaBody = vEtaRecord;
 

@@ -110,6 +110,8 @@ export const TASK_LABELS: Record<string, string> = {
   duyet: 'Duyệt bản nháp',
   gui: 'Gửi khách hàng',
   xac_minh: 'Xác minh giấy tờ',
+  xac_nhan_gia_han: 'Hỏi nhà cung cấp gia hạn',
+  xac_nhan_thu_som: 'Hỏi người mua trả sớm',
   nhap_eta: 'Nhập ETA phản hồi',
   ban_giao: 'Bàn giao thẩm định',
   ra_lai: 'Rà lại sau bàn giao',
@@ -136,6 +138,30 @@ export const DOCUMENT_STATUS_LABELS: Record<string, string> = {
   cho_xac_minh: 'Chờ RM xác minh',
   can_bo_sung: 'Cần bổ sung',
   da_xac_minh: 'Đã xác minh',
+};
+
+// engine.actions.SKIP_REASONS: why an N rule found no action.
+export const SKIP_REASON_LABELS: Record<string, string> = {
+  khong_thieu_von: 'Hồ sơ không thiếu vốn, nên không cần dời khoản nào',
+  khong_co_hoa_don_den_han: 'Không có hóa đơn nhà cung cấp nào đến hạn trước tuần thấp nhất',
+  nam_trong_chi_thuong_xuyen: 'Hóa đơn đến hạn nằm trong mức chi thường xuyên: dời nó không đổi dòng tiền tuần',
+  khong_giam_nhu_cau: 'Có chứng từ để đề nghị, nhưng dời nó không làm nhu cầu vốn giảm',
+  khong_co_hoa_don_da_xac_nhan:
+    'Chưa có hóa đơn bán hàng nào người mua đã xác nhận công nợ và đến hạn sau khi thiếu hụt bắt đầu',
+  nam_trong_thu_thuong_xuyen: 'Hóa đơn nằm trong mức thu thường xuyên: thu sớm không đổi dòng tiền tuần',
+  khong_lo_van_hanh: 'Biên lợi nhuận gộp đã bù được chi phí vận hành',
+};
+
+// H03 (DR-08): a counterparty's answer, and the main plan it leads to.
+export const PARTNER_RESPONSE_LABELS: Record<string, string> = {
+  chua_xac_nhan: 'Chưa xác nhận · kịch bản',
+  dong_y: 'Đối tác đồng ý',
+  tu_choi: 'Đối tác từ chối',
+};
+export const PLAN_LABELS: Record<string, string> = {
+  phi_tin_dung: 'Biện pháp không cần vay',
+  khoan_vay: 'Khoản vay theo kết luận',
+  khong_vay: 'Không vay, theo kết luận',
 };
 
 // H01 timings (Decision Rules DR-12, DR-13).

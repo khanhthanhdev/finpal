@@ -2,8 +2,10 @@ import type {
   ActionView,
   EvaluationView,
   OfferView,
+  PlanView,
   ProductView,
   RepaymentSource,
+  SkippedActionView,
   VpbankAlternative,
 } from '@h4b/api-client';
 import type { ReactNode } from 'react';
@@ -14,7 +16,9 @@ import {
   formatPct,
   formatVnd,
   OUTCOME_LABELS,
+  PARTNER_RESPONSE_LABELS,
   RULE_LABELS,
+  SKIP_REASON_LABELS,
   SOURCE_LABELS,
   TIER_LABELS,
 } from '../format';
@@ -659,73 +663,133 @@ const ACTION_TITLES: Record<string, string> = {
   N03: 'Thu hẹp khoản chi vượt thu hằng tháng',
 };
 
-export function ActionList({ actions }: { actions: ActionView[] }) {
-  if (actions.length === 0)
-    return <p className="text-sm text-ink-muted">Engine không nêu hành động phi tín dụng nào cho hồ sơ này.</p>;
+const RESPONSE_TONES: Record<string, SemanticTone> = { chua_xac_nhan: 'warn', dong_y: 'ok', tu_choi: 'danger' };
+
+export function ActionList({
+  actions,
+  skipped,
+  plan,
+  respond,
+}: {
+  actions: ActionView[];
+  skipped: SkippedActionView[];
+  /** H03: each counterparty's answer; null for a viewer who may not see it. */
+  plan: PlanView | null;
+  /** The controls to record a counterparty's answer, when the viewer may. */
+  respond?: (rule: string) => ReactNode;
+}) {
+  return (
+    <>
+      {actions.length === 0 ? (
+        <p className="text-sm text-ink-muted">Engine không nêu hành động phi tín dụng nào cho hồ sơ này.</p>
+      ) : (
+        <ActionItems actions={actions} plan={plan} respond={respond} />
+      )}
+      {skipped.length > 0 && (
+        <div className="mt-5 border-t border-line pt-4">
+          <p className={EYEBROW}>Không áp dụng cho hồ sơ này</p>
+          <ul className="mt-2 space-y-2">
+            {skipped.map((s) => (
+              <li key={s.rule_id} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-label">
+                <span className="font-medium text-ink">{ACTION_TITLES[s.rule_id] ?? s.rule_id}:</span>
+                <span className="min-w-0 flex-1 text-ink-soft">{SKIP_REASON_LABELS[s.reason] ?? s.reason}</span>
+                <Ev id={s.evidence_id} className={EV_CHIP}>
+                  {s.rule_id} ↗
+                </Ev>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ActionItems({
+  actions,
+  plan,
+  respond,
+}: {
+  actions: ActionView[];
+  plan: PlanView | null;
+  respond?: (rule: string) => ReactNode;
+}) {
   return (
     <ul className="divide-y divide-line">
-      {actions.map((a) => (
-        <li key={a.rule_id} className="py-5 text-sm tabular-nums first:pt-0 last:pb-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-medium text-ink">{ACTION_TITLES[a.rule_id] ?? a.rule_id}</p>
-            <Ev id={a.evidence_id} className={EV_CHIP}>
-              {a.rule_id} ↗
-            </Ev>
-          </div>
-          {a.document ? (
-            <>
-              <dl className="mt-3 grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <dt className={EYEBROW}>Chứng từ · Đối tác</dt>
-                  <dd className="mt-1 text-sm text-ink">
-                    <span className="font-mono text-xs">{a.document}</span>
-                    {a.counterparty && <span className="block text-xs text-ink-muted">{a.counterparty}</span>}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={EYEBROW}>Giá trị</dt>
-                  <dd className="mt-1 text-sm font-medium text-ink">{formatVnd(a.amount)}</dd>
-                </div>
-                <div>
-                  <dt className={EYEBROW}>Điều chỉnh thời hạn</dt>
-                  <dd className="mt-1 text-sm text-ink">
-                    {a.from_date && a.to_date ? (
-                      <>
-                        <span className="text-ink-muted">{formatDate(a.from_date)}</span> →{' '}
-                        <span className="fig">{formatDate(a.to_date)}</span>
-                      </>
-                    ) : (
-                      '—'
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={EYEBROW}>Chi phí · Nhu cầu sau</dt>
-                  <dd className="mt-1 text-sm text-ink-soft">
-                    {a.cost != null ? (
-                      <span className="font-medium text-ink">{formatVnd(a.cost)}</span>
-                    ) : (
-                      'Chưa có dữ liệu'
-                    )}
-                    {a.need_after != null && (
-                      <span className="mt-0.5 block text-xs text-ink-muted">
-                        Còn lại <span className="fig">{formatVnd(a.need_after)}</span>
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-              <p className="mt-2.5 text-xs text-ink-muted">
-                Chỉ có hiệu lực khi đối tác đồng ý. Kết luận của engine vẫn tính trên dự báo gốc.
+      {actions.map((a) => {
+        const answer = plan?.responses.find((r) => r.action === a.rule_id);
+        return (
+          <li key={a.rule_id} className="py-5 text-sm tabular-nums first:pt-0 last:pb-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-medium text-ink">{ACTION_TITLES[a.rule_id] ?? a.rule_id}</p>
+              <span className="flex items-center gap-2">
+                {answer && (
+                  <Badge tone={RESPONSE_TONES[answer.response] ?? 'neutral'} dot>
+                    {PARTNER_RESPONSE_LABELS[answer.response] ?? answer.response}
+                  </Badge>
+                )}
+                <Ev id={a.evidence_id} className={EV_CHIP}>
+                  {a.rule_id} ↗
+                </Ev>
+              </span>
+            </div>
+            {a.document ? (
+              <>
+                <dl className="mt-3 grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <dt className={EYEBROW}>Chứng từ · Đối tác</dt>
+                    <dd className="mt-1 text-sm text-ink">
+                      <span className="font-mono text-xs">{a.document}</span>
+                      {a.counterparty && <span className="block text-xs text-ink-muted">{a.counterparty}</span>}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={EYEBROW}>Giá trị</dt>
+                    <dd className="mt-1 text-sm font-medium text-ink">{formatVnd(a.amount)}</dd>
+                  </div>
+                  <div>
+                    <dt className={EYEBROW}>Điều chỉnh thời hạn</dt>
+                    <dd className="mt-1 text-sm text-ink">
+                      {a.from_date && a.to_date ? (
+                        <>
+                          <span className="text-ink-muted">{formatDate(a.from_date)}</span> →{' '}
+                          <span className="fig">{formatDate(a.to_date)}</span>
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={EYEBROW}>Chi phí · Nhu cầu sau</dt>
+                    <dd className="mt-1 text-sm text-ink-soft">
+                      {a.cost != null ? (
+                        <span className="font-medium text-ink">{formatVnd(a.cost)}</span>
+                      ) : (
+                        'Chưa có dữ liệu'
+                      )}
+                      {a.need_after != null && (
+                        <span className="mt-0.5 block text-xs text-ink-muted">
+                          Còn lại <span className="fig">{formatVnd(a.need_after)}</span>
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-2.5 text-xs text-ink-muted">
+                  Chỉ có hiệu lực khi đối tác đồng ý. Kết luận của engine vẫn tính trên dự báo gốc.
+                  {answer?.note && <span className="block text-ink-soft">Ghi chú: {answer.note}</span>}
+                </p>
+                {answer && respond?.(a.rule_id)}
+              </>
+            ) : (
+              <p className="mt-2 text-ink-soft">
+                Mỗi tháng chi vượt thu <span className="fig">{formatVnd(a.amount)}</span>.
               </p>
-            </>
-          ) : (
-            <p className="mt-2 text-ink-soft">
-              Mỗi tháng chi vượt thu <span className="fig">{formatVnd(a.amount)}</span>.
-            </p>
-          )}
-        </li>
-      ))}
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

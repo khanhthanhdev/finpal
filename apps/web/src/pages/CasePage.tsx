@@ -1,4 +1,5 @@
 import {
+  type ActionView,
   type CaseDetail,
   type CashView,
   type DemoUser,
@@ -31,9 +32,11 @@ import {
   DocumentChecklist,
   EtaSection,
   EvidenceChip,
+  ExistingLimitCheck,
   HandoffSection,
   LevelSteps,
   LifecycleBar,
+  PartnerAnswer,
   Rereviews,
   TASK_VIEWS,
   TaskList,
@@ -53,6 +56,7 @@ import {
   formatVnd,
   LEVEL_LABELS,
   OUTCOME_LABELS,
+  PLAN_LABELS,
   STATE_LABELS,
   shortVnd,
   TASK_LABELS,
@@ -274,7 +278,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           >
             <KpiCards cash={cash} />
             <Card>
-              <CashChart cash={cash} />
+              <CashChart cash={cash} deferral={evaluation.actions.find((a) => a.rule_id === 'N01')} />
             </Card>
             {summary.ngay_chi_trong_yeu && (
               <Card>
@@ -312,6 +316,12 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
             aside={
               <>
                 <NextCard detail={d} label="Mở bản tư vấn" onClick={() => open('draft')} />
+                <PlanCard detail={d} />
+                {d.handoff?.draws_on_existing_limit && (
+                  <SideCard title="Hạn mức hiện hữu">
+                    <ExistingLimitCheck smeId={smeId} detail={d} />
+                  </SideCard>
+                )}
                 <PurposeCard detail={d} />
               </>
             }
@@ -320,7 +330,16 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
             <Card>
               <h2 className="text-display-sm">Biện pháp không cần vay</h2>
               <p className="mt-1 mb-5 text-caption text-ink-muted">Làm trước khi vay để giảm nhu cầu vốn.</p>
-              <ActionList actions={evaluation.actions} />
+              <ActionList
+                actions={evaluation.actions}
+                skipped={evaluation.skipped_actions}
+                plan={d.plan}
+                respond={
+                  d.allowed_events.includes('record_partner_response')
+                    ? (rule) => <PartnerAnswer smeId={smeId} action={rule} />
+                    : undefined
+                }
+              />
             </Card>
             <Card>
               <TopTwo evaluation={evaluation} />
@@ -636,6 +655,26 @@ function StructureCard({ structure: s }: { structure: StructureView }) {
       </p>
       <div className="mt-3">
         <EvidenceChip id={s.evidence_id} />
+      </div>
+    </SideCard>
+  );
+}
+
+/** DR-08 (H03): the main plan, an agreed non-credit action that covers the need, else the D rules' loan. */
+function PlanCard({ detail: { plan } }: { detail: CaseDetail }) {
+  if (!plan) return null;
+  return (
+    <SideCard title="Kế hoạch chính (DR-08)">
+      <p className="text-title text-ink">{PLAN_LABELS[plan.main_plan] ?? plan.main_plan}</p>
+      <p className="mt-1 text-label text-ink-soft">
+        {plan.main_plan === 'phi_tin_dung'
+          ? `Đối tác đã đồng ý ${plan.action}, kịp hạn chi và lấp đủ nhu cầu; khoản vay thành phương án dự phòng.`
+          : plan.responses.length > 0
+            ? 'Biện pháp không cần vay thành kế hoạch chính khi đối tác đồng ý, kịp hạn chi và lấp đủ nhu cầu.'
+            : 'Hồ sơ không có biện pháp nào cần đối tác đồng ý.'}
+      </p>
+      <div className="mt-3">
+        <EvidenceChip id={plan.evidence_id} />
       </div>
     </SideCard>
   );
@@ -1006,7 +1045,10 @@ function KpiCards({ cash }: { cash: CashView }) {
   );
 }
 
-function CashChart({ cash }: { cash: CashView }) {
+function CashChart({ cash, deferral }: { cash: CashView; deferral?: ActionView }) {
+  // N01's own balance line (C01 with the bill moved), drawn beside the forecast; nothing is computed here.
+  const after = deferral?.balances_after;
+  const data = after ? cash.weeks.map((w, i) => ({ ...w, after: after[i] })) : cash.weeks;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1017,6 +1059,11 @@ function CashChart({ cash }: { cash: CashView }) {
             Mức đệm {shortVnd(cash.buffer)}
           </Legend>
           <Legend color={CHART_COLORS.zero}>Mức 0</Legend>
+          {after && deferral?.to_date && (
+            <Legend color={CHART_COLORS.deferral} dashed>
+              Nếu nhà cung cấp gia hạn tới {formatDate(deferral.to_date)}
+            </Legend>
+          )}
           {cash.negative_stretches.length > 0 && (
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm bg-rose-ink/15" /> Giai đoạn âm
@@ -1026,7 +1073,7 @@ function CashChart({ cash }: { cash: CashView }) {
       </div>
       <div className="mt-6 h-72 sm:h-80">
         <ResponsiveContainer>
-          <LineChart data={cash.weeks} margin={{ top: 16, right: 20, left: 8 }}>
+          <LineChart data={data} margin={{ top: 16, right: 20, left: 8 }}>
             <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
             {/* Numeric so a one-week stretch still gets a band, half a week either side of its point. */}
             <XAxis
@@ -1084,6 +1131,17 @@ function CashChart({ cash }: { cash: CashView }) {
                 fill: CHART_COLORS.axisText,
               }}
             />
+            {after && (
+              <Line
+                dataKey="after"
+                name="Nếu nhà cung cấp gia hạn"
+                stroke={CHART_COLORS.deferral}
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                isAnimationActive={false}
+              />
+            )}
             <Line
               dataKey="balance"
               name="Số dư"

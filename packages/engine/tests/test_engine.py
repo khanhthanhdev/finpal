@@ -404,6 +404,32 @@ def test_supplier_deferral_moves_the_bill_behind_the_shortage(results):
     )
     assert a.need_after == _need_with_shift(r.cash, a.amount, 4, 7) == 4_806_000_000
     assert a.cost is None
+    # The balance line if the supplier agrees: weeks 4 to 7 higher by the bill, the rest as forecast.
+    after = r.ledger[a.evidence].output["balances_after"]
+    assert [x - b for x, b in zip(after, r.cash.balances)] == [a.amount if 4 <= k <= 7 else 0 for k in range(1, 27)]
+    assert min(after) == r.ledger[a.evidence].output["lowest_after"]
+
+
+@pytest.mark.parametrize(
+    ("sme_id", "reasons"),
+    [
+        # No need at all: nothing to defer or collect early; the margin covers operating cost.
+        ("SME0003", {"N01": "khong_thieu_von", "N02": "khong_thieu_von", "N03": "khong_lo_van_hanh"}),
+        # The bill due by the lowest week is no larger than the week's run-rate outflow.
+        ("SME0002", {"N01": "nam_trong_chi_thuong_xuyen", "N03": "khong_lo_van_hanh"}),
+        # Deferring the bill leaves the need as it is, and no buyer has confirmed an invoice.
+        (
+            "SME0062",
+            {"N01": "khong_giam_nhu_cau", "N02": "khong_co_hoa_don_da_xac_nhan", "N03": "khong_lo_van_hanh"},
+        ),
+    ],
+)
+def test_an_n_rule_that_finds_no_action_records_why(store, sme_id, reasons):
+    r = evaluate_case(store, sme_id)
+    skipped = {e.rule_id: e.output for e in r.ledger.records() if e.rule_id[0] == "N" and not e.output["applies"]}
+    assert {rule: out["reason"] for rule, out in skipped.items()} == reasons
+    # A rule that skipped proposes no action; every other N rule did.
+    assert {a.rule_id for a in r.actions} == {"N01", "N02", "N03"} - reasons.keys()
 
 
 def test_supplier_deferral_picks_the_large_bill_not_a_routine_one(results):

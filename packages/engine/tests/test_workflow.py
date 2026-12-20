@@ -630,6 +630,69 @@ def test_each_h02_condition_alone_keeps_the_case_at_level_2(sme1091, left_out):
         case.fire("hand_off", "rm-01", "rm")
 
 
+def consented(result) -> AdvisoryCase:
+    case = AdvisoryCase(result.data.case_id, clock=lambda: datetime(2026, 12, 10, tzinfo=UTC))
+    case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="giay")
+    case.fire("run_engine", "engine", "system", result=result)
+    return case
+
+
+def test_an_agreed_action_that_covers_the_need_becomes_the_main_plan(store, sme1091):
+    # SME0026: D lends on the existing line (P-EXIST); deferring bill AP-SME0026-0037 by 30 days
+    # would close the whole need (N01 need_after 0), so once the supplier agrees it is the plan (DR-08).
+    r = evaluate_case(store, "SME0026")
+    case = consented(r)
+    assert case.output("H03") | {"main_plan": "khoan_vay", "pending": ["N01"]} == case.output("H03")
+    task = {"kind": "xac_nhan_gia_han", "item": "AP-SME0026-0037", "status": "can_lam", "due": "2026-12-19"}
+    assert task in case.tasks("rm")
+    with pytest.raises(Rejected, match="needs a note"):
+        case.fire("record_partner_response", "rm-01", "rm", action="N01", response="tu_choi")
+    with pytest.raises(Rejected, match="no N02 action"):
+        case.fire("record_partner_response", "rm-01", "rm", action="N02", response="dong_y")
+    with pytest.raises(Rejected, match="needs role rm"):
+        case.fire("record_partner_response", "kh", "khach_hang", action="N01", response="dong_y")
+    case.fire("record_partner_response", "rm-01", "rm", action="N01", response="dong_y")
+    out = case.output("H03")
+    assert (out["main_plan"], out["action"], out["action_evidence"], out["pending"]) == (
+        "phi_tin_dung",
+        "N01",
+        "EV-SME0026-N01",
+        [],
+    )
+    assert task not in case.tasks("rm")
+    # The D conclusion stays: the loan is now the fallback, and the engine's own H03 is kept.
+    assert case.result.decision.rule_id == "D05" and r.ledger[r.plan].output["main_plan"] == "khoan_vay"
+    case.fire("record_partner_response", "rm-01", "rm", action="N01", response="tu_choi", note="NCC không đồng ý")
+    assert case.output("H03")["main_plan"] == "khoan_vay"
+    assert [(x["before"], x["after"]) for x in case.rereviews()] == [
+        ("khoan_vay", "phi_tin_dung"),
+        ("phi_tin_dung", "khoan_vay"),
+    ]
+    rebuilt = AdvisoryCase.replay("SME0026", stored(case.log), lambda: r)
+    assert stored(rebuilt.log) == stored(case.log) and rebuilt.output("H03") == case.output("H03")
+
+    # An agreement that does not close the whole need leaves the loan as the plan: SME1091's
+    # deferral still leaves a need, so its supplier's yes changes nothing.
+    other = computed_case(sme1091)
+    other.fire("record_partner_response", "rm-01", "rm", action="N01", response="dong_y")
+    assert other.output("H03") | {"main_plan": "khoan_vay", "agreed": ["N01"]} == other.output("H03")
+
+
+def test_an_existing_line_found_short_takes_the_product_condition_away(store):
+    r = evaluate_case(store, "SME0026")
+    case = consented(r)
+    assert case.output("H02")["draws_on_existing_limit"] and case.output("H02")["san_pham"]
+    case.fire("record_verification", "rm-01", "rm", item="han_muc_hien_huu", result="khong_dat", note="Hạn mức đã dùng")
+    assert not case.output("H02")["san_pham"]
+    case.fire("record_verification", "rm-01", "rm", item="han_muc_hien_huu", result="dat")
+    assert case.output("H02")["san_pham"]
+    # A case offered no existing line has no such item to verify: SME0003 needs no money, so no offer.
+    with pytest.raises(Rejected, match="not on this case's document list"):
+        consented(evaluate_case(store, "SME0003")).fire(
+            "record_verification", "rm-01", "rm", item="han_muc_hien_huu", result="dat"
+        )
+
+
 def test_a_case_without_a_dated_repayment_document_or_without_a_product_never_reaches_level_3(store):
     # SME0009's offer is repaid from cash flow coming back, not a document: an exception for credit (DR-04).
     sme0009 = evaluate_case(store, "SME0009")

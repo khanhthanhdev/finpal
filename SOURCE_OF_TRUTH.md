@@ -3,7 +3,7 @@
 | Mục | Nội dung |
 |---|---|
 | Cập nhật | 20/12/2026 |
-| Bộ luật engine | `RULE_SET_VERSION = 0.6.0` |
+| Bộ luật engine | `RULE_SET_VERSION = 0.7.0` |
 | Kiểm tự động | `packages/engine/tests/test_source_of_truth.py` so file này và BRD với engine; CI đỏ khi lệch |
 | Dữ liệu cá nhân | Chỉ gọi hồ sơ theo `sme_id`. Không tên doanh nghiệp, mã số thuế, số tài khoản |
 
@@ -61,7 +61,7 @@ Mã đã phát hành thì không đổi nghĩa và không dùng lại. Thứ gì
 | SU | Use case khách hàng tự làm | Mục 7.2 | SU-11 |
 | C, E, P, N, D, V, H, O + hai chữ số | Luật engine | Code; danh mục ở mục 5 | Xem mục 5 |
 | `EV-<sme_id>-<luật>` | Bản ghi bằng chứng | Engine sinh khi chạy | |
-| DQ | Quyết định, còn mở hoặc đã chốt | Mục 9 | DQ-11 |
+| DQ | Quyết định, còn mở hoặc đã chốt | Mục 9 | DQ-12 |
 | DR | Bí danh từ tài liệu "Decision Rules" | Mục 5.2; không dùng trên giao diện hay BRD | |
 | YC | Bí danh của BR trong bản BRD gửi mentor | Mục 6.1; không dùng trên giao diện hay BRD | |
 
@@ -75,7 +75,7 @@ Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/work
 
 | Vai | Ai | Được làm |
 |---|---|---|
-| `rm` | RM khối SME | Ghi đồng ý khách đưa ngoài hệ thống kèm kênh, duyệt, sửa, gửi khách hàng, trả lại, đóng, mở lại, hỏi trợ lý, chạy what-if, yêu cầu bổ sung giấy tờ, ghi kết quả xác minh, ghi ETA phản hồi, bàn giao thẩm định |
+| `rm` | RM khối SME | Ghi đồng ý khách đưa ngoài hệ thống kèm kênh, duyệt, sửa, gửi khách hàng, trả lại, đóng, mở lại, hỏi trợ lý, chạy what-if, yêu cầu bổ sung giấy tờ, ghi kết quả xác minh, ghi ETA phản hồi, ghi câu trả lời của đối tác, bàn giao thẩm định |
 | `tham_dinh` | Chuyên viên thẩm định | Đọc hồ sơ, bằng chứng, nhật ký, gói bàn giao; ghi ý kiến khi hồ sơ chờ duyệt |
 | `khach_hang` | Chủ SME, kế toán, hộ kinh doanh | Tạo tài khoản bằng mã xác minh; tự đồng ý và thu hồi; đánh dấu giấy tờ đã có hoặc hẹn nộp; đọc hồ sơ của mình khi RM đã gửi |
 | `system` | Rule engine | Chạy luật, chạy kiểm tra O |
@@ -135,7 +135,7 @@ Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/work
 | `request_documents` | `rm` | `cho_duyet` | `cho_duyet` | |
 | `request_documents` | `rm` | `da_duyet` | `da_duyet` | |
 | `request_documents` | `rm` | `da_gui` | `da_gui` | |
-| `record_verification` | `rm` | `da_tinh` | `da_tinh` | Một giấy tờ P09 hoặc `nguon_tra_no` là `dat` hoặc `khong_dat`; chạy lại H02 trong sổ bằng chứng riêng `EV-<sme_id>-F<n>-H02` (BR-38) |
+| `record_verification` | `rm` | `da_tinh` | `da_tinh` | Một giấy tờ P09, `nguon_tra_no`, hoặc `han_muc_hien_huu` khi hồ sơ có phương án rút hạn mức hiện hữu, là `dat` hoặc `khong_dat`; chạy lại H02 trong sổ bằng chứng riêng `EV-<sme_id>-F<n>-H02` (BR-38) |
 | `record_verification` | `rm` | `cho_duyet` | `cho_duyet` | |
 | `record_verification` | `rm` | `da_duyet` | `da_duyet` | |
 | `record_verification` | `rm` | `da_gui` | `da_gui` | |
@@ -143,11 +143,15 @@ Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/work
 | `record_eta` | `rm` | `cho_duyet` | `cho_duyet` | |
 | `record_eta` | `rm` | `da_duyet` | `da_duyet` | |
 | `record_eta` | `rm` | `da_gui` | `da_gui` | |
+| `record_partner_response` | `rm` | `da_tinh` | `da_tinh` | Nhà cung cấp (N01) hoặc người mua (N02) `dong_y` hay `tu_choi`, từ chối phải có ghi chú (DR-08); chạy lại H03 trong sổ `EV-<sme_id>-F<n>-H03` |
+| `record_partner_response` | `rm` | `cho_duyet` | `cho_duyet` | |
+| `record_partner_response` | `rm` | `da_duyet` | `da_duyet` | |
+| `record_partner_response` | `rm` | `da_gui` | `da_gui` | |
 | `hand_off` | `rm` | `da_gui` | `da_gui` | Chỉ khi lần chạy H02 mới nhất cho mức 3; mỗi lần chạy H02 bàn giao một lần; xuất gói thông tin, không thêm vai hay trạng thái (DQ-03) |
 
 ## 5. Danh mục luật
 
-Engine chạy các nhóm theo thứ tự cố định C → E → P → N → D → V → H. Mỗi lần chạy một luật ghi đúng một bản ghi bằng chứng. Nhóm H chạy lại mỗi khi RM ghi một dữ kiện nó đọc (`record_eta`, `record_verification`), trong sổ bằng chứng riêng; nó không đổi con số hay kết luận nào của C đến V. Luật O chạy trên bản nháp và câu trả lời của trợ lý. Cột Tham số ghi tên trong `params.py`; giá trị và lý do đọc ở đó.
+Engine chạy các nhóm theo thứ tự cố định C → E → P → N → D → V → H. Mỗi lần chạy một luật ghi đúng một bản ghi bằng chứng. Nhóm H chạy lại mỗi khi RM ghi một dữ kiện nó đọc (`record_eta`, `record_verification`, `record_partner_response`), trong sổ bằng chứng riêng; nó không đổi con số hay kết luận nào của C đến V. Luật O chạy trên bản nháp và câu trả lời của trợ lý. Cột Tham số ghi tên trong `params.py`; giá trị và lý do đọc ở đó.
 
 ### 5.1 Mã luật đang có hiệu lực
 
@@ -183,9 +187,9 @@ Engine chạy các nhóm theo thứ tự cố định C → E → P → N → D 
 | P08 | Loại phương án dùng vốn vượt xa kỳ hạn tối đa | `TENOR_EXCLUDE_RATIO` | Phương pháp |
 | P09 | Giấy tờ theo nguồn tài trợ: có sẵn, thiếu, chưa kiểm được | `PRODUCT_DOCUMENTS` (giả định của đội) | Phương pháp |
 | P10 | Cờ rủi ro đọc từ các bằng chứng trên, không có ngưỡng riêng | | Phương pháp |
-| N01 | Xin nhà cung cấp lùi hạn hóa đơn gây thiếu hụt | `SUPPLIER_EXTENSION_DAYS`, `SCENARIO_EXTENSION_DAYS`, `SCENARIO_SHARE_PCT` | Phương pháp |
-| N02 | Đề nghị bên mua trả sớm hóa đơn đã xác nhận, có chiết khấu | `EARLY_PAYMENT_DISCOUNT_ANNUAL`, `SCENARIO_DISCOUNT_ANNUAL_PCT`, `SCENARIO_SHARE_PCT` | Phương pháp |
-| N03 | Khoảng lỗ vận hành cần đóng mỗi tháng | | Phương pháp |
+| N01 | Xin nhà cung cấp lùi hạn hóa đơn gây thiếu hụt. Từ 0.7.0 ghi thêm đường số dư 26 tuần nếu nhà cung cấp đồng ý (C01 với hóa đơn đã dời); không áp dụng thì ghi lý do | `SUPPLIER_EXTENSION_DAYS`, `SCENARIO_EXTENSION_DAYS`, `SCENARIO_SHARE_PCT` | Phương pháp |
+| N02 | Đề nghị bên mua trả sớm hóa đơn đã xác nhận, có chiết khấu; không áp dụng thì ghi lý do | `EARLY_PAYMENT_DISCOUNT_ANNUAL`, `SCENARIO_DISCOUNT_ANNUAL_PCT`, `SCENARIO_SHARE_PCT` | Phương pháp |
+| N03 | Khoảng lỗ vận hành cần đóng mỗi tháng; không lỗ vận hành thì ghi lý do. Từ 0.7.0 mỗi luật N ghi một bản ghi ở mọi lần chạy, `applies` sai kèm mã lý do trong `actions.SKIP_REASONS` khi không tìm được hành động | | Phương pháp |
 | D01 | `khong_can_von`: nhu cầu bằng 0 | | Phương pháp |
 | D02 | `khong_nen_vay_thieu_hut_co_cau`: hai khối tuần liền nhau âm và không có nguồn trả nợ đã chứng minh | `STRUCTURAL_BLOCK_WEEKS`, `SPIKE_MEDIAN_MULTIPLE` | Phương pháp |
 | D03 | `xu_ly_truoc_khi_vay`: không sản phẩm nào qua mọi luật E | | Phương pháp |
@@ -195,7 +199,8 @@ Engine chạy các nhóm theo thứ tự cố định C → E → P → N → D 
 | D07 | `chua_du_nguon_tin_dung`: không phương án nào phủ tới mức tối thiểu | `PARTIAL_COVERAGE` | Phương pháp |
 | V01 | Phương án VPBank thay thế cho hồ sơ thị trường, kèm chênh chi phí hoặc luật đang chặn | | Phương pháp |
 | H01 | Hạn xử lý và ETA: hạn phản hồi muộn nhất để tiền của phương án chọn vẫn về trước ngày chi trọng yếu (cùng phép tính kịp hạn của P05), ETA tiền dùng được từ P02, so ETA phản hồi RM nhập với hạn đó: `chua_xac_dinh`, `xac_minh_truoc`, `du_phong_song_song`, `tre_han` hoặc `khong_ap_dung`. Từ 0.6.0 ghi thêm số ngày từ ngày chốt dữ liệu tới hạn chi, và nghĩa vụ trọng yếu: hóa đơn phải trả còn mở lớn nhất đến hạn đúng ngày chi trọng yếu (bằng nhau thì mã nhỏ hơn), kèm số hóa đơn đến hạn ngày đó | | Phương pháp |
-| H02 | Ba điều kiện bàn giao thẩm định: D đã chọn một phương án (nên phương án đó qua mọi luật E); nguồn trả nợ P02 có chứng từ (không phải dòng tiền phục hồi) và RM xác minh đạt; mọi giấy tờ P09 của phương án được RM xác minh đạt, hoặc có sẵn và không bị xác minh không đạt. Đủ ba thì mức tiếp nhận 3, thiếu thì mức 2 | | Phương pháp |
+| H02 | Ba điều kiện bàn giao thẩm định: D đã chọn một phương án (nên phương án đó qua mọi luật E); nguồn trả nợ P02 có chứng từ (không phải dòng tiền phục hồi) và RM xác minh đạt; mọi giấy tờ P09 của phương án được RM xác minh đạt, hoặc có sẵn và không bị xác minh không đạt. Đủ ba thì mức tiếp nhận 3, thiếu thì mức 2. Từ 0.7.0, phương án rút hạn mức hiện hữu mất điều kiện sản phẩm khi RM xác minh hạn mức đó không đủ | | Phương pháp |
+| H03 | Kế hoạch chính (DR-08): biện pháp N01 hoặc N02 mà đối tác đã đồng ý, kịp hạn chi (N02: tiền về không muộn hơn ngày chi trọng yếu) và lấp đủ nhu cầu (nhu cầu sau bằng 0) là `phi_tin_dung`; không có thì `khoan_vay` khi D chọn phương án, `khong_vay` khi không. Không đổi kết luận D; khoản vay thành dự phòng | | Phương pháp |
 | O01 | Mọi con số là placeholder trỏ tới sổ bằng chứng của đúng hồ sơ | | Bảo vệ |
 | O02 | Kết luận và sản phẩm khớp quyết định D; không khuyên sản phẩm khác | | Bảo vệ |
 | O03 | Khuyên vay thì phải dẫn nguồn trả nợ có ngày | | Bảo vệ |
@@ -223,7 +228,7 @@ Cột Mã engine để trống nghĩa là engine chưa có luật nào: điều 
 | DR-05 | Chuyển thẩm định khi đủ ba điều kiện: điều kiện sản phẩm, nguồn trả nợ đối chiếu được, chứng từ tối thiểu (mức 3) | H02 | | BR-36 |
 | DR-06 | Còn thiếu điều kiện hoặc có ngoại lệ thì giữ mức 2 | H02 | | BR-36 |
 | DR-07 | Ca minh họa SME0009; không phải luật | | | |
-| DR-08 | Phương án phi tín dụng đã xác nhận, kịp hạn và lấp đủ thì là kế hoạch chính | N01, N02, O07 | Trạng thái "đối tác đã xác nhận" | BR-07 |
+| DR-08 | Phương án phi tín dụng đã xác nhận, kịp hạn và lấp đủ thì là kế hoạch chính | N01, N02, O07, H03 | Bản tư vấn gửi khách chưa đổi theo kế hoạch chính (DQ-12) | BR-07 |
 | DR-09 | Báo riêng đáy cuối tuần, ngày chi trọng yếu, nhu cầu gồm đệm và từng đợt âm | C01 đến C04 | Số thiếu tại đúng hạn chi | BR-03, BR-21 |
 | DR-10 | Tạm dừng khuyến nghị vay khi hai khối 4 tuần âm và chưa có nguồn trả nợ | D02 | | BR-08 |
 | DR-11 | Phạm vi phi tín dụng: gia hạn và thu sớm; hướng khác khi có đầu mối | N01 đến N03 | | BR-07 |
@@ -251,7 +256,7 @@ BRD mục 4 diễn giải BR-01 đến BR-38. Tên, ưu tiên và trạng thái 
 | BR-04 | Áp đủ điều kiện Phụ lục A, nêu mọi điều kiện chặn | M | Đã làm | E01a đến E10 |
 | BR-05 | Tôn trọng phạm vi tư vấn của hồ sơ | M | Đã làm | E01a, O02 |
 | BR-06 | So sánh phương án trên số tiền, chi phí, thời điểm, kỳ hạn, giấy tờ, rủi ro | M | Đã làm | P01 đến P10 |
-| BR-07 | Nêu hành động không cần vay, không để khoản vay che phương án rẻ hơn | M | Đã làm | N01 đến N03, O07 |
+| BR-07 | Nêu hành động không cần vay, không để khoản vay che phương án rẻ hơn | M | Đã làm | N01 đến N03, O07; RM ghi đối tác đồng ý hay không (`record_partner_response`), H03 chọn kế hoạch chính (DR-08) |
 | BR-08 | Kết luận có nên vay không; nếu không thì nói lý do và việc thay thế | M | Đã làm | D01 đến D04 |
 | BR-09 | Khoản vay khuyến nghị có nguồn trả nợ có tên và ngày | M | Đã làm | P02, D04, O03 |
 | BR-10 | Phương án VPBank thay thế cho hồ sơ thị trường | M | Đã làm | V01, O05 |
@@ -278,7 +283,7 @@ BRD mục 4 diễn giải BR-01 đến BR-38. Tên, ưu tiên và trạng thái 
 | BR-31 | Việc cần làm của khách có trạng thái từng việc và tiến độ | Chưa xếp | Đã làm | Việc cần làm và tiến độ dựng từ nhật ký và P09 (`AdvisoryCase.tasks`, `progress`); màn khách hàng |
 | BR-32 | Hàng đợi của RM: đếm việc theo loại, việc tiếp theo, hạn xử lý | M | Đã làm | `GET /api/cases/queue`; hạn xử lý là `processing_deadline` của H01. Mỗi việc của nhân viên kèm một câu ghép theo mẫu cố định trong `TASK_TEXTS` (`apps/api/api/cases.py`): tên giấy tờ và hạn xử lý, không dùng model |
 | BR-33 | Dashboard của một hồ sơ: vòng đời, việc cần làm, kết luận | M | Đã làm | Dashboard hồ sơ, màn đầu của trang hồ sơ; mức tiếp nhận từ H02 |
-| BR-34 | RM yêu cầu khách bổ sung và ghi kết quả xác minh giấy tờ | Chưa xếp | Đã làm | `request_documents`, `record_verification` |
+| BR-34 | RM yêu cầu khách bổ sung và ghi kết quả xác minh giấy tờ | Chưa xếp | Đã làm | `request_documents`, `record_verification`; cả hạn mức hiện hữu mà phương án định rút |
 | BR-35 | Xác minh theo hạn chi: ETA phản hồi, ETA tiền dùng được, mốc cập nhật | Chưa xếp | Đã làm | `record_eta`, H01; mốc cập nhật hiện trên màn khách hàng |
 | BR-36 | Bàn giao thẩm định: ba mức tiếp nhận, ba điều kiện chuyển | Chưa xếp | Đã làm | H02, `hand_off`, `GET /api/cases/{sme_id}/handoff` trả gói thông tin (DQ-03). Mức 1 là hồ sơ chưa có kết quả engine |
 | BR-37 | Tách Duyệt và Gửi; bản tư vấn có số phiên bản | M | Đã làm | `send`, trạng thái `da_gui`; `customer_view` chỉ đọc hồ sơ `da_gui` và trả `version` (DQ-02) |
@@ -348,7 +353,7 @@ Nghĩa của từng mã lấy từ mục 3.4 của bản BRD gửi mentor ngày 
 | SU-01 | Nhận ra nghĩa vụ sắp đến hạn và liên hệ RM | BR-23 | Ngoài hệ thống; cảnh báo tự động là lộ trình |
 | SU-02 | Cung cấp thông tin và đồng ý dùng dữ liệu | BR-29 | Đã làm: `give_consent`, `withdraw_consent` |
 | SU-03 | Đọc khuyến nghị đã được RM duyệt | BR-13, BR-14 | Đã làm |
-| SU-04 | Xin nhà cung cấp hoặc người mua xác nhận | BR-07, BR-31 | Ngoài hệ thống; bản tư vấn nêu việc này qua N01 và N02 |
+| SU-04 | Xin nhà cung cấp hoặc người mua xác nhận | BR-07, BR-31 | Việc xin là ngoài hệ thống; bản tư vấn nêu việc này qua N01 và N02, RM ghi câu trả lời (`record_partner_response`) |
 | SU-05 | Bổ sung chứng từ nguồn trả nợ | BR-30, BR-34 | Đã làm, không tải tệp (DQ-04): khách đánh dấu giấy tờ, RM xác minh nguồn trả nợ |
 | SU-06 | Theo dõi việc đang chờ và mốc cập nhật | BR-31, BR-35 | Đã làm |
 | SU-07 | Nhận tư vấn khi chưa nên vay hoặc tạm dừng vay | BR-08 | Đã làm |
@@ -396,9 +401,9 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 | Dashboard chung của RM: ô đếm việc theo loại và ô Tạm dừng vay (số hồ sơ có kết luận D02), thẻ mở hồ sơ mới theo mã SME rồi ghi đồng ý, lọc mọi hồ sơ theo phạm vi và trạng thái, bảng hồ sơ cần xử lý (kết luận của bộ máy kèm mã bằng chứng D, trạng thái, việc tiếp theo, hạn xử lý), danh sách mọi hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | D, H01 |
 | Hồ sơ và Dashboard chung: ghi đồng ý kèm kênh | `pages/CasePage.tsx`, `pages/CaseListPage.tsx` | `rm` | UC-01 | `record_consent` | |
 | Hồ sơ: header có điều hướng 4 nhóm và việc tiếp theo; Dashboard hồ sơ (kết luận, KPI, vòng đời, việc cần làm, các lần rà lại; cột phải: tình trạng, tiến độ chứng từ và điều kiện bàn giao, nhật ký hồ sơ; header có ngày chốt dữ liệu và số ngày còn lại tới hạn chi của H01) | `pages/CasePage.tsx`, `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-10, UC-12 | | D, H01, H02 |
-| Hồ sơ: Phân tích › Dòng tiền (đánh dấu tuần thấp nhất, thẻ kết quả tại hạn chi kèm nghĩa vụ trọng yếu của H01; cột phải: rà cơ cấu DR-10 đọc từ bằng chứng D, điểm chưa chắc ghép từ giấy tờ, H01 và H02) | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04, D |
+| Hồ sơ: Phân tích › Dòng tiền (đánh dấu tuần thấp nhất, đường số dư nếu nhà cung cấp gia hạn của N01, thẻ kết quả tại hạn chi kèm nghĩa vụ trọng yếu của H01; cột phải: rà cơ cấu DR-10 đọc từ bằng chứng D, điểm chưa chắc ghép từ giấy tờ, H01 và H02) | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04, D, N01 |
 | Hồ sơ: Phân tích › Phương án vốn, phần so hai phương án đầu và bảng đủ mọi phương án; cột phải: kiểm mục đích vay DR-14 (hóa đơn thụ hưởng từ H01, dư nợ hiện hữu) | `components/Evaluation.tsx`, `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-03, UC-04 | | E, P, D, V01, H01 |
-| Hồ sơ: Phân tích › Phương án vốn, phần biện pháp không cần vay | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03 | | N01 đến N03 |
+| Hồ sơ: Phân tích › Phương án vốn, phần biện pháp không cần vay (câu trả lời của đối tác và nút ghi; luật N không áp dụng kèm lý do); cột phải: kế hoạch chính (H03), hạn mức hiện hữu và nút ghi kết quả xác minh | `components/Evaluation.tsx`, `components/CaseWork.tsx`, `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-03 | `record_partner_response`, `record_verification` | N01 đến N03, H02, H03 |
 | Hồ sơ: Tài liệu hồ sơ (khách đánh dấu, RM yêu cầu bổ sung theo từng dòng hoặc nhiều dòng và xác minh, nhóm giấy tờ theo phương án hay hồ sơ chung; cột phải: thông tin doanh nghiệp và quan hệ ngân hàng theo ngày chốt dữ liệu) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-03, UC-13 | `request_documents`, `record_verification` | P09, H02 |
 | Hồ sơ: Xử lý và bàn giao › Xác minh theo ETA (mốc thời gian, ba cách đọc thời điểm; cột phải: giấy tờ chờ xác minh), Bàn giao thẩm định (trạng thái từng điều kiện, lý do khóa; cột phải: gói bàn giao gồm gì, khách đã nhận gì) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-14, UC-15 | `record_eta`, `record_verification`, `hand_off` | H01, H02 |
 | Hồ sơ: Nhật ký | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-06, UC-09 | | |
@@ -431,6 +436,7 @@ Bảng đầu ghi câu hỏi như lúc nó được nêu; cột Đề xuất là
 | DQ-08 | SU-01, SU-05, SU-08 nghĩa là gì; phần BRD đã bổ sung ngoài repo gồm những bước nào | `deliverables/brd/BRD.md` vẫn là bản 1.0 ngày 15/12/2026 | | Gộp phần bổ sung vào file này trước, rồi mới sửa BRD | Mục 9.1 |
 | DQ-09 | Bản BRD nào là bản nộp | Hai bản song song. `deliverables/brd/BRD.md` 1.0 ngày 15/12/2026 ghi bộ luật 0.4.1 và dùng mã của file này. Bản gửi mentor trên Google Docs ngày 17/12/2026 ghi bộ luật 0.3.0, dùng mã YC và đánh số UC, US khác | | Giữ `BRD.md` làm bản nộp, vì test buộc nó khớp engine. Gộp mục 3.3, 3.4 và US-09 đến US-12 của bản gửi mentor vào đó, đổi sang mã chuẩn theo mục 6.1 và 7.3 | Mục 9.1 |
 | DQ-10 | Sau DQ-01: hồ sơ chưa có tài khoản khách thì ai ghi đồng ý; mục thứ ba chặn dữ liệu nào; thu hồi đồng ý thì hồ sơ ra sao | Bản demo có 4 tài khoản khách cho 1.350 hồ sơ. Chỉ vai `rm` gọi được `record_consent`, với hai cờ `cic` và `customer_data` | Khách tự đồng ý ba mục; bản gửi mentor ghi thu hồi qua RM (YC-26) | Thêm một sự kiện đồng ý cho vai `khach_hang`. Giữ `record_consent` của RM cho khách đồng ý ngoài hệ thống và ghi rõ kênh. Mục thứ ba chỉ ghi nhận, chưa chặn dữ liệu nào trong MVP | Mục 9.1 |
+| DQ-12 | Khi đối tác đã đồng ý và H03 chọn biện pháp không cần vay làm kế hoạch chính, bản tư vấn gửi khách có đổi theo không | H03 chỉ hiện cho RM. Bản nháp vẫn theo kết luận D và nêu mọi biện pháp N (O07); khoản vay đề xuất ghi là dự phòng khi bên kia chưa đồng ý | Biện pháp đã xác nhận đứng đầu bản tư vấn | Giữ D là kết luận. Muốn bản tư vấn đổi theo thì thêm luật O kiểm bản nháp nói đúng kế hoạch chính của H03, và RM mở lại hồ sơ để soạn lại | Chưa chốt |
 | DQ-11 | ETA lấy từ đâu | Engine đã tính ngày giải ngân (P02) và kịp hạn chi hay không (P05) từ dữ liệu sản phẩm. Bộ dữ liệu không có ETA phản hồi; DR-03 ghi ETA đó do đầu mối tín dụng cung cấp và RM ghi lại | Màn xác minh có ETA phản hồi, ETA tiền dùng được và mốc cập nhật | ETA tiền dùng được đọc từ P02. ETA phản hồi là dữ kiện RM nhập qua một sự kiện có nhật ký; engine chỉ so nó với hạn chi. Chưa ai nhập thì hiện "chưa xác định" | Mục 9.1 |
 
 ### 9.1 Kết quả

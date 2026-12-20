@@ -22,13 +22,17 @@ from typing import Any
 from . import CaseResult, params
 from .evidence import Ledger
 from .handoff import (
+    EXISTING_LIMIT,
     INTAKE,
     NOT_VERIFIED,
+    PARTNER_DECLINED,
+    PARTNER_RESPONSES,
     REPAYMENT_SOURCE,
     UNKNOWN,
     VERIFIED,
     check_eta,
     check_handoff,
+    check_plan,
 )
 from .output_check import PLACEHOLDER, CheckResult, Draft, check_answer, check_draft, render
 from .scenarios import Scenario, ScenarioRefused, run_scenario
@@ -95,12 +99,16 @@ TRANSITIONS = {
     **{(s, "request_documents"): ("rm", s) for s in OPEN},
     **{(s, "record_verification"): ("rm", s) for s in OPEN},
     **{(s, "record_eta"): ("rm", s) for s in OPEN},
+    # A counterparty's answer to a non-credit action (DR-08), which reruns H03.
+    **{(s, "record_partner_response"): ("rm", s) for s in OPEN},
     # The handoff to appraisal is a package the RM exports once H02 holds, after the customer has
     # the advice (DQ-03). Appraisal itself stays outside the product (BR-26).
     (SENT, "hand_off"): ("rm", SENT),
 }
 
 CONSENT_CHANNELS = ("giay", "dien_thoai")
+# The RM task each non-credit action raises until its counterparty answers.
+PARTNER_TASKS = {"N01": "xac_nhan_gia_han", "N02": "xac_nhan_thu_som"}
 # A customer's mark on a document: they have it, or they will send it by a date.
 HAVE, PROMISED = "da_co", "hen_nop"
 DOCUMENT_MARKS = (HAVE, PROMISED)
@@ -189,13 +197,18 @@ class AdvisoryCase:
         """What the RM verified, item -> dat or khong_dat; an item's latest record counts."""
         return {e.detail["item"]: e.detail["result"] for e in self._accepted("record_verification")}
 
+    @property
+    def partner_responses(self) -> dict[str, str]:
+        """What each counterparty answered, N rule -> dong_y or tu_choi; a rule's latest record counts."""
+        return {e.detail["action"]: e.detail["response"] for e in self._accepted("record_partner_response")}
+
     def current(self, rule: str) -> tuple[Ledger, str]:
-        """The latest run of H01 or H02, as (ledger, evidence id): its last rerun, else the engine's own."""
+        """The latest run of H01, H02 or H03, as (ledger, evidence id): its last rerun, else the engine's own."""
         for ledger in reversed(self.followups):
             found = [rec.evidence_id for rec in ledger.records() if rec.rule_id == rule]
             if found:
                 return ledger, found[0]
-        return self.result.ledger, self.result.eta if rule == "H01" else self.result.handoff
+        return self.result.ledger, {"H01": self.result.eta, "H02": self.result.handoff, "H03": self.result.plan}[rule]
 
     def output(self, rule: str) -> dict:
         ledger, evidence_id = self.current(rule)
@@ -293,6 +306,17 @@ class AdvisoryCase:
         if self.state not in OPEN:
             return out
         out += [task("xac_minh", d["code"]) for d in self.documents() if d["status"] == "cho_xac_minh"]
+        # A non-credit action waits on its counterparty until the RM records the answer (DR-08).
+        pending = self.output("H03")["pending"]
+        # Due when the action must take effect: before the bill falls due (N01), or by the day the buyer's
+        # money is wanted (N02).
+        out += [
+            task(
+                PARTNER_TASKS[a.rule_id], a.document, due=(a.from_date if a.rule_id == "N01" else a.to_date).isoformat()
+            )
+            for a in self.result.actions
+            if a.rule_id in pending
+        ]
         if self.output("H01")["timing"] == UNKNOWN:
             out.append(task("nhap_eta"))
         handoff, h02 = self.handed_off, self.current("H02")[1]
@@ -310,11 +334,11 @@ class AdvisoryCase:
     def rereviews(self) -> list[dict]:
         """Each rerun of H01 or H02 on a recorded fact, with the conclusion before and after it (BR-38).
         The earlier evidence stays in its ledger; nothing of C to V reruns, so the advice stays as sent."""
-        conclusion = {"H01": "timing", "H02": "level"}
-        before = {"H01": (self.result.eta, self.result.ledger[self.result.eta].output)}
-        before["H02"] = (self.result.handoff, self.result.ledger[self.result.handoff].output)
+        conclusion = {"H01": "timing", "H02": "level", "H03": "main_plan"}
+        r = self.result
+        before = {rule: (i, r.ledger[i].output) for rule, i in (("H01", r.eta), ("H02", r.handoff), ("H03", r.plan))}
         out = []
-        for e in self._accepted("record_eta", "record_verification"):
+        for e in self._accepted("record_eta", "record_verification", "record_partner_response"):
             rule, d = e.detail["rule"], e.detail
             previous, earlier = before[rule]
             key = conclusion[rule]
@@ -391,6 +415,8 @@ class AdvisoryCase:
                     next_update=d["next_update"],
                     note=d["note"],
                 )
+            elif e.event == "record_partner_response":
+                case.fire(e.event, e.actor, e.role, action=d["action"], response=d["response"], note=d["note"])
             elif e.event == "hand_off":
                 case.fire(e.event, e.actor, e.role)
             elif e.event == "run_engine":
@@ -538,15 +564,23 @@ class AdvisoryCase:
         ledger = Ledger(self.case_id, r.ledger.data_date, scope=f"F{len(self.followups) + 1}")
         if check is check_eta:
             evidence_id = check_eta(r.data, r.cash, r.decision, ledger, **facts)
+        elif check is check_plan:
+            evidence_id = check_plan(r.data, r.decision, r.actions, ledger, **facts)
         else:
             evidence_id = check_handoff(r.data, r.decision, ledger, **facts)
         self.followups.append(ledger)
         return evidence_id, ledger[evidence_id].output
 
     def _record_verification(self, target, *, item: str, result: str, note: str = ""):
-        """The RM's check of a document, or of the repayment source (DR-04); H02 reruns on it."""
-        if item != REPAYMENT_SOURCE and item not in {d["code"] for d in self.checklist()}:
-            raise Rejected(f"{item} is neither on this case's document list nor {REPAYMENT_SOURCE}")
+        """The RM's check of a document, of the repayment source (DR-04), or of the existing line an offer
+        draws on; H02 reruns on it."""
+        items = {REPAYMENT_SOURCE, *(d["code"] for d in self.checklist())}
+        if any(o.product["nguon_tai_san"] == EXISTING_LIMIT for o in self.result.offers):
+            items.add(EXISTING_LIMIT)
+        if item not in items:
+            raise Rejected(
+                f"{item} is not on this case's document list, nor {REPAYMENT_SOURCE} or an offered existing line"
+            )
         if result not in (VERIFIED, NOT_VERIFIED):
             raise Rejected(f"result must be {VERIFIED} or {NOT_VERIFIED}, not {result!r}")
         note = self._require_masked(note, "note")
@@ -567,6 +601,24 @@ class AdvisoryCase:
         detail = {"response_eta": eta and eta.isoformat(), "next_update": update and update.isoformat(), "note": note}
         detail["rule"] = "H01"
         return "record_eta", target, {**detail, "evidence_id": evidence_id, "output": output}, (evidence_id,)
+
+    def _record_partner_response(self, target, *, action: str, response: str, note: str = ""):
+        """What the supplier or buyer answered to a non-credit action (DR-08); H03 reruns on it."""
+        if action not in {a.rule_id for a in self.result.actions if a.counterparty}:
+            raise Rejected(f"the engine proposed no {action} action with a counterparty in this case")
+        if response not in PARTNER_RESPONSES:
+            raise Rejected(f"response must be one of {list(PARTNER_RESPONSES)}, not {response!r}")
+        note = self._require_masked(note, "note")
+        if response == PARTNER_DECLINED and not note:
+            raise Rejected("a declined action needs a note saying why")
+        evidence_id, output = self._rerun(check_plan, responses={**self.partner_responses, action: response})
+        detail = {"action": action, "response": response, "note": note, "rule": "H03"}
+        return (
+            "record_partner_response",
+            target,
+            {**detail, "evidence_id": evidence_id, "output": output},
+            (evidence_id,),
+        )
 
     def _hand_off(self, target):
         """The RM confirms the case for appraisal once all three H02 conditions hold (DR-05)."""

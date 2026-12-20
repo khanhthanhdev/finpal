@@ -651,6 +651,59 @@
         }
       }
     },
+    "/api/cases/{sme_id}/partner-responses": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "Record Partner Response",
+        "description": "The RM records whether the supplier (N01) or the buyer (N02) agreed to the action. The engine\nreruns H03, the main plan (DR-08), on it.",
+        "operationId": "record_partner_response",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerResponse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}/eta": {
       "post": {
         "tags": [
@@ -1491,6 +1544,20 @@
             ],
             "title": "Need After"
           },
+          "balances_after": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balances After"
+          },
           "evidence_id": {
             "type": "string",
             "title": "Evidence Id"
@@ -1506,6 +1573,7 @@
           "to_date",
           "cost",
           "need_after",
+          "balances_after",
           "evidence_id"
         ],
         "title": "ActionView",
@@ -1984,6 +2052,16 @@
               }
             ]
           },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lifecycle": {
             "items": {
               "$ref": "#/components/schemas/LifecycleStep"
@@ -2023,6 +2101,7 @@
           "profile",
           "eta",
           "handoff",
+          "plan",
           "lifecycle",
           "rereviews"
         ],
@@ -2997,6 +3076,13 @@
             "type": "array",
             "title": "Actions"
           },
+          "skipped_actions": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedActionView"
+            },
+            "type": "array",
+            "title": "Skipped Actions"
+          },
           "vpbank_alternative": {
             "anyOf": [
               {
@@ -3022,6 +3108,7 @@
           "offers",
           "products",
           "actions",
+          "skipped_actions",
           "vpbank_alternative",
           "documents"
         ],
@@ -3265,6 +3352,21 @@
             ],
             "title": "Repayment Source Verification"
           },
+          "draws_on_existing_limit": {
+            "type": "boolean",
+            "title": "Draws On Existing Limit"
+          },
+          "existing_limit_verification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Limit Verification"
+          },
           "missing_documents": {
             "items": {
               "type": "string"
@@ -3310,6 +3412,8 @@
           "conditions_met",
           "repayment_source_documented",
           "repayment_source_verification",
+          "draws_on_existing_limit",
+          "existing_limit_verification",
           "missing_documents",
           "handed_off_at",
           "handed_off_by",
@@ -3674,6 +3778,83 @@
         "title": "OpinionView",
         "description": "One appraiser opinion, as the record_opinion event logged it."
       },
+      "PartnerResponse": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "response": {
+            "type": "string",
+            "title": "Response"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "response"
+        ],
+        "title": "PartnerResponse"
+      },
+      "PartnerResponseView": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "response": {
+            "type": "string",
+            "title": "Response"
+          },
+          "on_time": {
+            "type": "boolean",
+            "title": "On Time"
+          },
+          "covers_need": {
+            "type": "boolean",
+            "title": "Covers Need"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "response",
+          "on_time",
+          "covers_need",
+          "note",
+          "at"
+        ],
+        "title": "PartnerResponseView",
+        "description": "A non-credit action's counterparty answer, as H03 read it, and the RM's note with it."
+      },
       "Passage": {
         "properties": {
           "text": {
@@ -3698,6 +3879,57 @@
         ],
         "title": "Passage",
         "description": "A passage the RM selected on the case page to ask about, and the evidence ids shown in it."
+      },
+      "PlanView": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "main_plan": {
+            "type": "string",
+            "title": "Main Plan"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "action_evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Evidence Id"
+          },
+          "responses": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerResponseView"
+            },
+            "type": "array",
+            "title": "Responses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "main_plan",
+          "action",
+          "action_evidence_id",
+          "responses"
+        ],
+        "title": "PlanView",
+        "description": "H03, its latest run: the main plan (DR-08), the agreed non-credit action or the D rules' loan."
       },
       "ProductView": {
         "properties": {
@@ -4335,6 +4567,30 @@
           "created"
         ],
         "title": "SignedUp"
+      },
+      "SkippedActionView": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_id",
+          "reason",
+          "evidence_id"
+        ],
+        "title": "SkippedActionView",
+        "description": "An N rule that found no action, with the reason it recorded (actions.SKIP_REASONS)."
       },
       "StructureView": {
         "properties": {

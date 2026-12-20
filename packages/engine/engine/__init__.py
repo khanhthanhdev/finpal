@@ -16,7 +16,7 @@ from .data import CaseData, DataStore
 from .decision import Decision, decide
 from .eligibility import ProductEligibility, evaluate_eligibility
 from .evidence import Ledger
-from .handoff import check_eta, check_handoff
+from .handoff import check_eta, check_handoff, check_plan
 from .params import RULE_SET_VERSION
 from .pricing import Offer, price_offers
 
@@ -33,6 +33,7 @@ class CaseResult:
     ledger: Ledger
     eta: str  # H01's evidence id, before anyone recorded a response ETA
     handoff: str  # H02's evidence id, before the RM verified anything
+    plan: str  # H03's evidence id, before any counterparty answered
 
 
 def evaluate_case(store: DataStore, sme_id: str) -> CaseResult:
@@ -49,7 +50,8 @@ def evaluate(data: CaseData, products: list[dict]) -> CaseResult:
     missing = [d for d in data.documents if d["trang_thai"] == "thieu"]
     eta = check_eta(data, cash, decision, ledger)
     handoff = check_handoff(data, decision, ledger)
-    return CaseResult(data, cash, eligibility, offers, actions, decision, missing, ledger, eta, handoff)
+    plan = check_plan(data, decision, actions, ledger)
+    return CaseResult(data, cash, eligibility, offers, actions, decision, missing, ledger, eta, handoff, plan)
 
 
 __all__ = ["RULE_SET_VERSION", "CaseResult", "DataStore", "evaluate", "evaluate_case"]

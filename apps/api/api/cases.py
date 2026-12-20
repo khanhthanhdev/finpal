@@ -17,9 +17,10 @@ from functools import cache
 from typing import Annotated, Any, Literal
 
 from engine import CaseResult, DataStore, evaluate_case, params
+from engine.actions import SKIP_REASONS
 from engine.data import num
 from engine.evidence import Ledger
-from engine.handoff import REPAYMENT_SOURCE
+from engine.handoff import EXISTING_LIMIT, REPAYMENT_SOURCE
 from engine.output_check import PLACEHOLDER, Draft, render
 from engine.scenarios import Scenario
 from engine.workflow import COMPUTED, SENT, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase, Rejected
@@ -199,6 +200,16 @@ class ActionView(BaseModel):
     to_date: str | None
     cost: int | None
     need_after: int | None
+    # C01 with the document moved, if the counterparty agrees (N01); None for the other rules.
+    balances_after: list[int] | None
+    evidence_id: str
+
+
+class SkippedActionView(BaseModel):
+    """An N rule that found no action, with the reason it recorded (actions.SKIP_REASONS)."""
+
+    rule_id: str
+    reason: str
     evidence_id: str
 
 
@@ -251,6 +262,7 @@ class EvaluationView(BaseModel):
     offers: list[OfferView]
     products: list[ProductView]
     actions: list[ActionView]
+    skipped_actions: list[SkippedActionView]
     vpbank_alternative: VpbankAlternative | None
     documents: list[DocumentView]
 
@@ -383,10 +395,33 @@ class HandoffView(BaseModel):
     conditions_met: int  # of the three above
     repayment_source_documented: bool  # a dated receivable, order or harvest, not cash flow coming back
     repayment_source_verification: str | None  # the RM's check: dat or khong_dat
+    draws_on_existing_limit: bool  # the chosen offer draws on a line the customer already has
+    existing_limit_verification: str | None  # the RM's check of that line: dat or khong_dat
     missing_documents: list[str]
     handed_off_at: str | None  # the latest handoff
     handed_off_by: str | None
     handed_off_current: bool  # that handoff stands on this H02 run
+
+
+class PartnerResponseView(BaseModel):
+    """A non-credit action's counterparty answer, as H03 read it, and the RM's note with it."""
+
+    action: str  # N01 or N02
+    response: str  # chua_xac_nhan, dong_y or tu_choi
+    on_time: bool
+    covers_need: bool
+    note: str | None
+    at: str | None
+
+
+class PlanView(BaseModel):
+    """H03, its latest run: the main plan (DR-08), the agreed non-credit action or the D rules' loan."""
+
+    evidence_id: str
+    main_plan: str  # phi_tin_dung, khoan_vay or khong_vay
+    action: str | None  # the agreed action when main_plan is phi_tin_dung
+    action_evidence_id: str | None
+    responses: list[PartnerResponseView]
 
 
 class LifecycleStep(BaseModel):
@@ -488,6 +523,7 @@ class CaseDetail(BaseModel):
     profile: ProfileView | None  # staff only
     eta: EtaView | None  # staff only
     handoff: HandoffView | None  # staff only
+    plan: PlanView | None  # staff only
     lifecycle: list[LifecycleStep]  # staff only
     rereviews: list[RereviewView]  # staff only
 
@@ -532,9 +568,16 @@ class DocumentRequest(BaseModel):
 
 
 class Verification(BaseModel):
-    item: str  # a document code, or nguon_tra_no for the repayment source
+    # A document code, nguon_tra_no for the repayment source, or han_muc_hien_huu for an offered existing line.
+    item: str
     result: str  # dat or khong_dat
     note: str = Field("", max_length=1000)
+
+
+class PartnerResponse(BaseModel):
+    action: str  # N01 or N02
+    response: str  # dong_y or tu_choi
+    note: str = Field("", max_length=1000)  # required when the counterparty declined
 
 
 class EtaRecord(BaseModel):
@@ -746,6 +789,7 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
         profile=_profile(case) if staff and case.result else None,
         eta=_eta_view(case, *case.current("H01")) if staff and case.result else None,
         handoff=_handoff_view(case, *case.current("H02")) if staff and case.result else None,
+        plan=_plan_view(case, *case.current("H03")) if staff and case.result else None,
         lifecycle=[
             LifecycleStep(seq=e.seq, event=e.event, state=e.to_state, actor=e.actor, role=e.role, at=e.recorded_at)
             for e in case.log
@@ -788,6 +832,14 @@ def _uncertainties(case: AdvisoryCase, documents: list[DocumentStatus]) -> list[
         for d in documents
         if d.status == "hen_nop" and d.due
     ]
+    for a in case.result.actions:
+        if a.rule_id in case.output("H03")["pending"]:
+            who = (
+                "Nhà cung cấp chưa trả lời đề nghị gia hạn"
+                if a.rule_id == "N01"
+                else "Người mua chưa trả lời đề nghị trả sớm"
+            )
+            out.append(Uncertainty(kind="doi_tac", text=f"{who} hóa đơn {a.document}"))
     if case.output("H01")["timing"] == "chua_xac_dinh":
         out.append(Uncertainty(kind="eta", text="Chưa có ETA phản hồi của đầu mối tín dụng, chưa biết có kịp hạn chi"))
     h02 = case.output("H02")
@@ -855,6 +907,8 @@ TASK_TEXTS = {
     "gui": "Gửi bản tư vấn đã duyệt cho khách hàng",
     "y_kien": "Ghi ý kiến thẩm định cho bản nháp đang chờ RM duyệt",
     "xac_minh": "Xác minh {item} khách đã báo có",
+    "xac_nhan_gia_han": "Hỏi nhà cung cấp có đồng ý gia hạn hóa đơn {item}, rồi ghi kết quả",
+    "xac_nhan_thu_som": "Hỏi người mua có đồng ý trả sớm hóa đơn {item}, rồi ghi kết quả",
     "nhap_eta": "Hỏi đầu mối tín dụng và nhập ETA phản hồi",
     "ban_giao": "Bàn giao hồ sơ cho thẩm định",
     "ra_lai": "Rà lại hồ sơ: dữ kiện đổi sau bàn giao, điều kiện bàn giao không còn đủ",
@@ -871,9 +925,11 @@ def _tasks(case: AdvisoryCase, role: str) -> list[TaskView]:
         if template is None:
             return None
         sentence = template.format(item=names.get(t["item"], t["item"]))
-        # A withdrawn case has nothing left to do by the deadline.
-        if deadline and t["kind"] != "thu_hoi":
-            sentence += f" trước {date.fromisoformat(deadline):%d/%m/%Y}"
+        # A task with its own date (a counterparty's answer, due by the document's date) keeps it; a
+        # withdrawn case has nothing left to do by the deadline.
+        by = t["due"] or deadline
+        if by and t["kind"] != "thu_hoi":
+            sentence += f" trước {date.fromisoformat(by):%d/%m/%Y}"
         return sentence
 
     return [TaskView(**t, item_name=names.get(t["item"]), text=text(t)) for t in case.tasks(role)]
@@ -906,10 +962,34 @@ def _handoff_view(case: AdvisoryCase, ledger: Ledger, evidence_id: str) -> Hando
         conditions_met=sum(bool(o[k]) for k in ("san_pham", "nguon_tra_no", "chung_tu")),
         repayment_source_documented=o["repayment_source_documented"],
         repayment_source_verification=ledger[evidence_id].inputs["verifications"].get(REPAYMENT_SOURCE),
+        draws_on_existing_limit=o["draws_on_existing_limit"],
+        existing_limit_verification=ledger[evidence_id].inputs["verifications"].get(EXISTING_LIMIT),
         missing_documents=o["missing_documents"],
         handed_off_at=handoff.recorded_at if handoff else None,
         handed_off_by=handoff.actor if handoff else None,
         handed_off_current=bool(handoff and handoff.detail["h02"] == evidence_id),
+    )
+
+
+def _plan_view(case: AdvisoryCase, ledger: Ledger, evidence_id: str) -> PlanView:
+    record = ledger[evidence_id]
+    answers = {e.detail["action"]: e for e in case.log if e.accepted and e.event == "record_partner_response"}
+    return PlanView(
+        evidence_id=evidence_id,
+        main_plan=record.output["main_plan"],
+        action=record.output["action"],
+        action_evidence_id=record.output["action_evidence"],
+        responses=[
+            PartnerResponseView(
+                action=rule,
+                response=row["response"],
+                on_time=row["on_time"],
+                covers_need=row["covers_need"],
+                note=answers[rule].detail["note"] if rule in answers else None,
+                at=answers[rule].recorded_at if rule in answers else None,
+            )
+            for rule, row in record.inputs["actions"].items()
+        ],
     )
 
 
@@ -1111,9 +1191,15 @@ def _evaluation(r: CaseResult) -> EvaluationView:
                 to_date=a.to_date.isoformat() if a.to_date else None,
                 cost=a.cost,
                 need_after=a.need_after,
+                balances_after=r.ledger[a.evidence].output.get("balances_after"),
                 evidence_id=a.evidence,
             )
             for a in r.actions
+        ],
+        skipped_actions=[
+            SkippedActionView(rule_id=e.rule_id, reason=e.output["reason"], evidence_id=e.evidence_id)
+            for e in r.ledger.records()
+            if e.rule_id in SKIP_REASONS and not e.output["applies"]
         ],
         vpbank_alternative=VpbankAlternative(
             product_id=alt["product"],
@@ -1310,6 +1396,23 @@ def record_verification(sme_id: str, body: Verification, user: User) -> CaseDeta
     with _changing(sme_id, user) as case:
         note = _masked(case, body.note)
         case.fire("record_verification", actor=user.id, role=user.role, item=body.item, result=body.result, note=note)
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/partner-responses")
+def record_partner_response(sme_id: str, body: PartnerResponse, user: User) -> CaseDetail:
+    """The RM records whether the supplier (N01) or the buyer (N02) agreed to the action. The engine
+    reruns H03, the main plan (DR-08), on it."""
+    with _changing(sme_id, user) as case:
+        note = _masked(case, body.note)
+        case.fire(
+            "record_partner_response",
+            actor=user.id,
+            role=user.role,
+            action=body.action,
+            response=body.response,
+            note=note,
+        )
         return _detail(case, user)
 
 

@@ -43,6 +43,10 @@ export type ActionView = {
    */
   need_after: number | null;
   /**
+   * Balances After
+   */
+  balances_after: Array<number> | null;
+  /**
    * Evidence Id
    */
   evidence_id: string;
@@ -331,6 +335,7 @@ export type CaseDetail = {
   profile: ProfileView | null;
   eta: EtaView | null;
   handoff: HandoffView | null;
+  plan: PlanView | null;
   /**
    * Lifecycle
    */
@@ -897,6 +902,10 @@ export type EvaluationView = {
    * Actions
    */
   actions: Array<ActionView>;
+  /**
+   * Skipped Actions
+   */
+  skipped_actions: Array<SkippedActionView>;
   vpbank_alternative: VpbankAlternative | null;
   /**
    * Documents
@@ -1063,6 +1072,14 @@ export type HandoffView = {
    * Repayment Source Verification
    */
   repayment_source_verification: string | null;
+  /**
+   * Draws On Existing Limit
+   */
+  draws_on_existing_limit: boolean;
+  /**
+   * Existing Limit Verification
+   */
+  existing_limit_verification: string | null;
   /**
    * Missing Documents
    */
@@ -1341,6 +1358,56 @@ export type OpinionView = {
 };
 
 /**
+ * PartnerResponse
+ */
+export type PartnerResponse = {
+  /**
+   * Action
+   */
+  action: string;
+  /**
+   * Response
+   */
+  response: string;
+  /**
+   * Note
+   */
+  note?: string;
+};
+
+/**
+ * PartnerResponseView
+ *
+ * A non-credit action's counterparty answer, as H03 read it, and the RM's note with it.
+ */
+export type PartnerResponseView = {
+  /**
+   * Action
+   */
+  action: string;
+  /**
+   * Response
+   */
+  response: string;
+  /**
+   * On Time
+   */
+  on_time: boolean;
+  /**
+   * Covers Need
+   */
+  covers_need: boolean;
+  /**
+   * Note
+   */
+  note: string | null;
+  /**
+   * At
+   */
+  at: string | null;
+};
+
+/**
  * Passage
  *
  * A passage the RM selected on the case page to ask about, and the evidence ids shown in it.
@@ -1354,6 +1421,34 @@ export type Passage = {
    * Evidence Ids
    */
   evidence_ids?: Array<string>;
+};
+
+/**
+ * PlanView
+ *
+ * H03, its latest run: the main plan (DR-08), the agreed non-credit action or the D rules' loan.
+ */
+export type PlanView = {
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
+  /**
+   * Main Plan
+   */
+  main_plan: string;
+  /**
+   * Action
+   */
+  action: string | null;
+  /**
+   * Action Evidence Id
+   */
+  action_evidence_id: string | null;
+  /**
+   * Responses
+   */
+  responses: Array<PartnerResponseView>;
 };
 
 /**
@@ -1739,6 +1834,26 @@ export type SignedUp = {
    * Created
    */
   created: boolean;
+};
+
+/**
+ * SkippedActionView
+ *
+ * An N rule that found no action, with the reason it recorded (actions.SKIP_REASONS).
+ */
+export type SkippedActionView = {
+  /**
+   * Rule Id
+   */
+  rule_id: string;
+  /**
+   * Reason
+   */
+  reason: string;
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
 };
 
 /**
@@ -2369,6 +2484,36 @@ export type RecordVerificationResponses = {
 };
 
 export type RecordVerificationResponse = RecordVerificationResponses[keyof RecordVerificationResponses];
+
+export type RecordPartnerResponseData = {
+  body: PartnerResponse;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/partner-responses';
+};
+
+export type RecordPartnerResponseErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RecordPartnerResponseError = RecordPartnerResponseErrors[keyof RecordPartnerResponseErrors];
+
+export type RecordPartnerResponseResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type RecordPartnerResponseResponse = RecordPartnerResponseResponses[keyof RecordPartnerResponseResponses];
 
 export type RecordEtaData = {
   body: EtaRecord;

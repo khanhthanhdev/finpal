@@ -6,6 +6,8 @@
 // The accent draws the balance; everything else is grey except the zero line, the one figure that is bad news.
 export const CHART_COLORS = {
   balance: '#3859f9',
+  // The balance if the supplier agrees to the N01 deferral: --color-matcha-600.
+  deferral: '#078a52',
   buffer: '#9f9b93',
   zero: '#b21a3f',
   deficitFill: 'rgba(178, 26, 63, 0.06)',

@@ -16,7 +16,7 @@ from pydantic_ai.models.function import FunctionModel
 
 CONSENT = {"cic": True, "customer_data": True, "channel": "giay"}
 # What the RM records about a case it works on, in every state from computed to sent.
-FACTS = ["request_documents", "record_verification", "record_eta"]
+FACTS = ["request_documents", "record_verification", "record_eta", "record_partner_response"]
 
 
 @pytest.fixture
@@ -1084,7 +1084,17 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
         ("SME0071", "2026-12-14"),
         ("SME0071", "2026-12-14"),
     ]
-    assert queue["counts"] == {"duyet": 2, "nhap_eta": 2} and queue["unreadable"] == []
+    # Both cases wait on a supplier's answer to a deferral, and SME1091 also on a buyer's to paying early.
+    assert queue["counts"] == {"duyet": 2, "nhap_eta": 2, "xac_nhan_gia_han": 2, "xac_nhan_thu_som": 1}
+    assert queue["unreadable"] == []
+    ask = next(i for i in queue["items"] if i["kind"] == "xac_nhan_thu_som")
+    assert ask["text"] == "Hỏi người mua có đồng ý trả sớm hóa đơn AR-SME1091-0061, rồi ghi kết quả trước 17/12/2026"
+    plan = client.post(
+        "/api/cases/SME1091/partner-responses", json={"action": "N02", "response": "dong_y", "note": "Bên mua đồng ý"}
+    ).json()["plan"]
+    # N02 closes SME1091's whole need by 17/12, before the 19/12 payment: it becomes the plan (DR-08).
+    assert (plan["main_plan"], plan["action"], plan["evidence_id"]) == ("phi_tin_dung", "N02", "EV-SME1091-F1-H03")
+    assert next(r for r in plan["responses"] if r["action"] == "N02")["note"] == "Bên mua đồng ý"
     # Each row carries the conclusion the case page shows, with the D record it comes from.
     decision = client.get("/api/cases/SME1091").json()["evaluation"]["decision"]
     row = next(i for i in queue["items"] if i["sme_id"] == "SME1091")
@@ -1129,10 +1139,10 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
         "SME1091",
     }
     eta = client.post("/api/cases/SME1091/eta", json={"response_eta": "2026-12-23"}).json()["eta"]
-    assert (eta["evidence_id"], eta["timing"]) == ("EV-SME1091-F1-H01", "du_phong_song_song")
+    assert (eta["evidence_id"], eta["timing"]) == ("EV-SME1091-F2-H01", "du_phong_song_song")
     # Why 22/12 is the latest response for a 19/12 payment: 7 days the customer bridges, less 4 to disburse.
     assert (eta["deadline"], eta["bridge_days"], eta["disburse_days"]) == ("2026-12-19", 7, 4)
-    assert client.get("/api/cases/SME1091/evidence/EV-SME1091-F1-H01").json()["inputs"]["response_eta"] == "2026-12-23"
+    assert client.get("/api/cases/SME1091/evidence/EV-SME1091-F2-H01").json()["inputs"]["response_eta"] == "2026-12-23"
 
     missing = client.get("/api/cases/SME1091").json()["handoff"]["missing_documents"]
     for code in [*missing, "nguon_tra_no"]:
@@ -1143,7 +1153,7 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
     client.post("/api/cases/SME1091/send")
     package = client.post("/api/cases/SME1091/handoff").json()
     assert package["level"] == 3 and package["handoff"]["handed_off_current"]
-    assert package["eta"]["evidence_id"] == "EV-SME1091-F1-H01" and package["need"]["evidence_id"] == "EV-SME1091-C04"
+    assert package["eta"]["evidence_id"] == "EV-SME1091-F2-H01" and package["need"]["evidence_id"] == "EV-SME1091-C04"
     assert "ten_doanh_nghiep" not in json.dumps(package)
 
     restart()

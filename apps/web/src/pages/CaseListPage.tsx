@@ -187,6 +187,8 @@ const COUNT_LABELS: Record<string, readonly [string, string]> = {
   gui: ['Chờ gửi khách', 'Bản đã duyệt, chưa gửi'],
   xac_minh: ['Chứng từ chờ xác minh', 'Khách đã báo có, RM chưa ghi kết quả'],
   nhap_eta: ['Cần xác nhận ngày chi', 'Chưa có ETA phản hồi (H01)'],
+  xac_nhan_gia_han: ['Chờ nhà cung cấp', 'Chưa ghi nhà cung cấp có gia hạn (N01)'],
+  xac_nhan_thu_som: ['Chờ người mua', 'Chưa ghi người mua có trả sớm (N02)'],
   ban_giao: ['Sẵn sàng bàn giao', 'Đủ ba điều kiện H02'],
   ra_lai: ['Cần rà lại', 'Dữ kiện đổi sau bàn giao'],
   soan: ['Cần soạn lại', 'Yêu cầu agent soạn bản nháp'],

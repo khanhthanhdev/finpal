@@ -6,6 +6,7 @@ import {
   type HandoffView,
   handOffMutation,
   recordEtaMutation,
+  recordPartnerResponseMutation,
   recordVerificationMutation,
   requestDocumentsMutation,
 } from '@h4b/api-client';
@@ -16,8 +17,10 @@ import {
   DOCUMENT_STATUS_LABELS,
   formatDate,
   formatDateTime,
+  formatVnd,
   LEVEL_LABELS,
   OUTCOME_LABELS,
+  PLAN_LABELS,
   STATE_LABELS,
   TASK_LABELS,
   TIMING_LABELS,
@@ -87,6 +90,8 @@ export const TASK_VIEWS: Record<string, CaseView> = {
   gui: 'draft',
   y_kien: 'draft',
   xac_minh: 'documents',
+  xac_nhan_gia_han: 'offers',
+  xac_nhan_thu_som: 'offers',
   nhap_eta: 'eta',
   ban_giao: 'handoff',
   ra_lai: 'handoff',
@@ -245,7 +250,11 @@ export function Rereviews({ detail }: { detail: CaseDetail }) {
         <ul className="divide-y divide-line border-y border-line text-sm">
           {[...rereviews].reverse().map((r) => {
             const label = (v: unknown) =>
-              r.rule_id === 'H01' ? (TIMING_LABELS[String(v)] ?? String(v)) : (LEVEL_LABELS[Number(v)] ?? String(v));
+              r.rule_id === 'H01'
+                ? (TIMING_LABELS[String(v)] ?? String(v))
+                : r.rule_id === 'H03'
+                  ? (PLAN_LABELS[String(v)] ?? String(v))
+                  : (LEVEL_LABELS[Number(v)] ?? String(v));
             const changed = JSON.stringify(r.before) !== JSON.stringify(r.after);
             return (
               <li key={r.seq} className="space-y-1.5 py-3">
@@ -461,6 +470,99 @@ function History({ doc }: { doc: DocumentStatus }) {
         ))}
       </ol>
     </details>
+  );
+}
+
+/** DR-08: the RM records whether the supplier (N01) or the buyer (N02) agreed; H03 reruns on it. */
+export function PartnerAnswer({ smeId, action }: { smeId: string; action: string }) {
+  const [note, setNote] = useState('');
+  const refresh = useRefresh(smeId);
+  const answer = useMutation({ ...recordPartnerResponseMutation(), onSettled: (d) => refresh(d) });
+  const record = (response: 'dong_y' | 'tu_choi') =>
+    answer.mutate({ path: { sme_id: smeId }, body: { action, response, note } }, { onSuccess: () => setNote('') });
+  return (
+    <div className="mt-3 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          size="sm"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Ghi chú (bắt buộc khi đối tác từ chối)"
+          className="min-w-0 flex-1"
+        />
+        <Button size="sm" variant="outline" disabled={answer.isPending} onClick={() => record('dong_y')}>
+          Đối tác đồng ý
+        </Button>
+        <Button size="sm" variant="ghost" disabled={answer.isPending || !note.trim()} onClick={() => record('tu_choi')}>
+          Đối tác từ chối
+        </Button>
+      </div>
+      {answer.isError && <p className="text-caption text-rose-ink">{errorText(answer.error)}</p>}
+    </div>
+  );
+}
+
+/** The existing line the chosen offer draws on: what the data says is left, and the RM's check of it (H02). */
+export function ExistingLimitCheck({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
+  const [note, setNote] = useState('');
+  const refresh = useRefresh(smeId);
+  const verify = useMutation({ ...recordVerificationMutation(), onSettled: (d) => refresh(d) });
+  const { handoff, profile } = detail;
+  if (!handoff?.draws_on_existing_limit) return null;
+  const record = (result: 'dat' | 'khong_dat') =>
+    verify.mutate(
+      { path: { sme_id: smeId }, body: { item: 'han_muc_hien_huu', result, note } },
+      { onSuccess: () => setNote('') },
+    );
+  const status = handoff.existing_limit_verification;
+  return (
+    <div className="space-y-3">
+      <dl className="divide-y divide-line text-label">
+        {(
+          [
+            ['Hạn mức tổng', profile?.total_limit],
+            ['Hạn mức chưa dùng', profile?.unused_limit],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k} className="py-2 first:pt-0">
+            <dt className="text-caption text-ink-muted">{k}</dt>
+            <dd className="mt-0.5 text-ink tabular-nums">{v != null ? formatVnd(v) : '—'}</dd>
+          </div>
+        ))}
+      </dl>
+      <Badge tone={status === 'dat' ? 'ok' : status === 'khong_dat' ? 'danger' : 'warn'} dot>
+        {status === 'dat'
+          ? 'RM xác minh: rút được'
+          : status === 'khong_dat'
+            ? 'RM xác minh: không đủ'
+            : 'Chưa xác minh'}
+      </Badge>
+      {detail.allowed_events.includes('record_verification') && (
+        <div className="space-y-2">
+          <Input
+            size="sm"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Ghi chú (bắt buộc khi không đủ)"
+          />
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={verify.isPending} onClick={() => record('dat')}>
+              Rút được
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={verify.isPending || !note.trim()}
+              onClick={() => record('khong_dat')}
+            >
+              Không đủ
+            </Button>
+          </div>
+          {verify.isError && <p className="text-caption text-rose-ink">{errorText(verify.error)}</p>}
+        </div>
+      )}
+      <EvidenceChip id={handoff.evidence_id} />
+    </div>
   );
 }
 
