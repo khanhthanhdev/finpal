@@ -24,6 +24,47 @@ export function Figures({ text }: { text: string }) {
   );
 }
 
+// A section heading of a draft (O10): "## <heading>" on a line of its own.
+const HEADING = /^##[ \t]+(.+?)[ \t]*$/m;
+
+/** A draft cut at its "## " headings into titled sections; text before the first heading has no title. The
+ * segments of a figure never hold a heading, so only the text runs are cut. */
+export function sections(segments: Segment[]): { title: string | null; segments: Segment[] }[] {
+  let current: { title: string | null; segments: Segment[] } = { title: null, segments: [] };
+  const out = [current];
+  for (const s of segments) {
+    if (s.evidence_id) {
+      current.segments.push(s);
+      continue;
+    }
+    // split with one capturing group alternates text and headings: text, heading, text, heading, text…
+    s.text.split(new RegExp(HEADING.source, 'gm')).forEach((part, i) => {
+      if (i % 2) {
+        current = { title: part, segments: [] };
+        out.push(current);
+      } else if (part.trim()) {
+        current.segments.push({ ...s, text: (i ? part.replace(/^\n+/, '') : part).replace(/\n+$/, '') });
+      }
+    });
+  }
+  return out.filter((b) => b.title !== null || b.segments.length > 0);
+}
+
+/** A draft or advice laid out in its sections, each body drawn by `body`. */
+export function Sectioned({ segments, body }: { segments: Segment[]; body: (segments: Segment[]) => ReactNode }) {
+  return (
+    <div className="space-y-5">
+      {sections(segments).map((b, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a text's sections are fixed and never reorder
+        <section key={i}>
+          {b.title && <h4 className="text-title text-ink">{b.title}</h4>}
+          <p className="mt-1.5 whitespace-pre-line text-body text-ink-soft">{body(b.segments)}</p>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 // Punctuation that belongs to the word before it, and must not start a line.
 const TRAILING = /^[,.;:!?)\]…%]+/;
 

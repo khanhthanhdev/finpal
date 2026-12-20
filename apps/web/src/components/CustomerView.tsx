@@ -27,7 +27,7 @@ import { Button, buttonClass } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
-import { Figures } from './Figures';
+import { Figures, Sectioned } from './Figures';
 
 // Shown until the API returns the advice the RM sent, which carries the same notice.
 const NOTICE =
@@ -358,13 +358,18 @@ function Advice({ detail }: { detail: CaseDetail }) {
         <p className="mt-2 text-caption text-ink-muted">
           Nội dung đã được RM rà soát, duyệt và gửi doanh nghiệp · Phiên bản {advice.version}
         </p>
-        <p className="mt-5 whitespace-pre-line text-body text-ink-soft tabular-nums">
+        <div className="mt-5 tabular-nums">
           {advice.advice ? (
-            <Figures text={advice.advice} />
+            <Sectioned
+              segments={[{ text: advice.advice, evidence_id: null }]}
+              body={(s) => <Figures text={s.map((x) => x.text).join('')} />}
+            />
           ) : (
-            'RM chưa gửi kèm phần diễn giải. Vui lòng liên hệ RM để được giải thích chi tiết.'
+            <p className="text-body text-ink-soft">
+              RM chưa gửi kèm phần diễn giải. Vui lòng liên hệ RM để được giải thích chi tiết.
+            </p>
           )}
-        </p>
+        </div>
       </Card>
     </>
   );

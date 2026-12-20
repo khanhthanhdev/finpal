@@ -87,7 +87,7 @@ MVP bao bước 2–5 của Phụ lục C (phân tích, dự báo, đánh giá, 
 | 1. Kích hoạt | Khách tự thấy lỗ hổng, thường muộn | RM mở hồ sơ; engine đọc dự báo 26 tuần và báo tuần âm đầu tiên (C02). Cảnh báo chủ động từ tín hiệu tài khoản là giai đoạn sau |
 | 2. Ước lượng nhu cầu | Tay | C01–C04: số dư cuối tuần, thâm hụt thực theo Phụ lục A tách riêng khỏi mức an toàn, nhu cầu vốn, tuần phục hồi |
 | 3. Tìm phương án | Rải rác | E01a–E10 kiểm mọi sản phẩm trong phạm vi; P01–P10 tính số tiền, chi phí, kịp hạn, giấy tờ, rủi ro; N01–N03 nêu cách không vay |
-| 4. Đề xuất | Sản phẩm sẵn có, nghiêng về TSBĐ | D01–D07 chọn theo kịp hạn, phủ nhu cầu, rồi chi phí; có thể kết luận không nên vay; V01 nêu phương án VPBank; AI soạn lời, O01–O08 kiểm, RM duyệt |
+| 4. Đề xuất | Sản phẩm sẵn có, nghiêng về TSBĐ | D01–D07 chọn theo kịp hạn, phủ nhu cầu, rồi chi phí; có thể kết luận không nên vay; V01 nêu phương án VPBank; AI soạn lời chia mục, O01–O08 và O10 kiểm, RM duyệt |
 | 5. Hồ sơ | Đi lại nhiều lần | P09 lập danh sách giấy tờ theo nguồn tài trợ của từng phương án, đánh dấu có sẵn, thiếu, hoặc chưa kiểm được. Khách đánh dấu "đã có" hoặc "hẹn nộp" kèm ngày; RM yêu cầu bổ sung và ghi kết quả xác minh; mọi lần đều vào nhật ký |
 | 5→6. Chuyển thẩm định | RM tự canh hạn và tự quyết khi nào chuyển | H01 so ETA phản hồi RM nhập với hạn phản hồi muộn nhất để tiền vẫn về trước ngày chi; H02 kiểm ba điều kiện bàn giao và cho mức tiếp nhận; RM xuất gói bàn giao khi đủ |
 | 6–9 | Thủ công | Ngoài MVP; thẩm định đọc được sổ bằng chứng, nhật ký và gói bàn giao |
@@ -124,7 +124,7 @@ Bản 1.0 chỉ cho chủ SME đọc khuyến nghị đã duyệt. Từ bản 1.
 | SU-07 | Nhận tư vấn khi chưa nên vay hoặc tạm dừng vay | UC-04, UC-06 | Có |
 | SU-08 | Chuyển sang thẩm định của ngân hàng | UC-15 | Một phần: RM xuất gói bàn giao; thẩm định tín dụng ngoài phạm vi (BR-26) |
 
-Chủ SME chỉ thấy bản RM đã gửi, không thấy bản nháp, kết quả kiểm O01–O08, ý kiến thẩm định hay bảng số nội bộ. Mọi nội dung chủ SME thấy kèm lời nhắc cố định: đây là tư vấn, không phải phê duyệt vay. Kênh làm việc qua RM (gặp, điện thoại, giấy) vẫn dùng được: RM ghi đồng ý khách đưa ngoài hệ thống kèm kênh.
+Chủ SME chỉ thấy bản RM đã gửi, không thấy bản nháp, kết quả kiểm luật O, ý kiến thẩm định hay bảng số nội bộ. Mọi nội dung chủ SME thấy kèm lời nhắc cố định: đây là tư vấn, không phải phê duyệt vay. Kênh làm việc qua RM (gặp, điện thoại, giấy) vẫn dùng được: RM ghi đồng ý khách đưa ngoài hệ thống kèm kênh.
 
 ## 4. Yêu cầu nghiệp vụ, độ ưu tiên và trạng thái
 
@@ -246,7 +246,7 @@ Trong nhóm D, luật đầu tiên khớp thì thắng. V01, H01, H02 và H03 ch
 
 ### 5.4 Luật kiểm tra bản nháp O
 
-Mọi bản nháp chạy đủ tám luật; trượt một luật là bị chặn. Câu trả lời của trợ lý chạy O01, O02, O04, O06, O08, O09.
+Mọi bản nháp chạy đủ chín luật O01–O08 và O10; trượt một luật là bị chặn. Câu trả lời của trợ lý chạy O01, O02, O04, O06, O08, O09.
 
 | Luật | Bản nháp trượt khi |
 |---|---|
@@ -258,6 +258,7 @@ Mọi bản nháp chạy đủ tám luật; trượt một luật là bị chặ
 | O06 | Lộ tên doanh nghiệp, mã số thuế, số tài khoản, hoặc nhắc hồ sơ khác |
 | O07 | Bỏ sót một hành động không vay mà engine tìm được |
 | O08 | Gợi ý dùng tiền vay trả hoặc đảo nợ hiện có, kể cả khi gõ không dấu |
+| O10 | Không chia đúng các mục theo kết luận: mỗi tiêu đề `## <tiêu đề>` một dòng, đúng thứ tự, không thêm bớt (`SECTIONS` trong `output_check.py`). Cho vay: Vì sao doanh nghiệp thiếu tiền, Cách vay được khuyến nghị, Chi phí và nguồn trả nợ, Việc nên làm; không cần vốn: Dòng tiền của doanh nghiệp, Việc nên làm; chưa nên vay: Vì sao doanh nghiệp thiếu tiền, Vì sao chưa nên vay, Việc nên làm |
 
 ### 5.5 Tham số mô hình tài chính (Phụ lục B)
 
@@ -322,7 +323,7 @@ Use case chủ SME tự làm (SU-01 đến SU-11) liệt kê ở mục 3.5.
 
 **US-06 (UC-06).** Là RM, tôi muốn duyệt, sửa, trả lại hoặc đóng hồ sơ, để tôi chịu trách nhiệm cho lời khuyên trước khi khách thấy.
 
-- Chỉ vai `rm` duyệt được; bản RM sửa phải qua O01–O08, không qua thì bị từ chối.
+- Chỉ vai `rm` duyệt được; bản RM sửa phải qua mọi luật O của bản nháp, không qua thì bị từ chối.
 - Trả lại phải có nhận xét; đóng và mở lại phải có lý do.
 - Sau khi trả lại hoặc mở lại, lượt soạn lại nhận nhận xét hoặc lý do đó (đã che tên doanh nghiệp, mã số thuế, số tài khoản) để sửa bản nháp theo ý RM; kết luận của engine không đổi, bản soạn lại vẫn phải qua O01–O08, và nhật ký ghi bản nháp đó đã nhận nhận xét (`rm_comment: true`).
 - Mở lại một hồ sơ đã duyệt thì khách thôi thấy khuyến nghị cũ.
@@ -396,7 +397,7 @@ Use case chủ SME tự làm (SU-01 đến SU-11) liệt kê ở mục 3.5.
 
 **SU-03, SU-06, SU-07 — đọc khuyến nghị và theo dõi việc.** Là chủ SME, tôi muốn đọc bản tư vấn RM đã gửi và biết việc nào đang chờ tôi, để hiểu vì sao thiếu tiền và làm gì trước.
 
-- Chỉ bản RM đã gửi hiện ra, kèm số phiên bản. Bản nháp, kết quả kiểm O01–O08, ý kiến thẩm định và bảng số nội bộ không hiện.
+- Chỉ bản RM đã gửi hiện ra, kèm số phiên bản. Bản nháp, kết quả kiểm luật O, ý kiến thẩm định và bảng số nội bộ không hiện.
 - Chi phí ghi là minh họa; bản có lời nhắc cố định, không ngụ ý phê duyệt vay (O04).
 - Ca tạm dừng vay (D02) nêu lý do và việc vận hành nên làm trước, không ngụ ý từ chối.
 - Danh sách việc chia trạng thái: việc của khách, đã hẹn, chờ ngân hàng, xong; có thanh tiến độ và mốc cập nhật tiếp theo. ETA chưa rõ thì ghi "chưa xác định".

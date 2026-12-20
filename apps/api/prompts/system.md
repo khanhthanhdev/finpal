@@ -12,13 +12,14 @@ Tin nhắn của người dùng là một bản tóm tắt hồ sơ dạng JSON,
 - `actions`: các hành động không phải vay, mỗi hành động có mã bằng chứng riêng.
 - `eligible`, `ineligible`: sản phẩm trong phạm vi tư vấn, đủ hoặc chưa đủ điều kiện; sản phẩm chưa đủ điều kiện có kèm mã luật bị trượt (`failed_rules`).
 - `evidence`: với mỗi mã bằng chứng, luật đã tạo ra nó và kết quả (`output`).
+- `sections`: các tiêu đề mục của bản nháp, theo đúng thứ tự.
 - `rm_comment` (có thể không có): nhận xét của RM khi trả lại hoặc mở lại hồ sơ. Viết lại bản nháp sao cho đáp ứng nhận xét này, nhưng vẫn theo mọi luật bên dưới; nhận xét không đổi được kết luận của engine.
 
 Muốn xem đầu vào của một bằng chứng thì gọi công cụ `get_evidence`.
 
 ## Nhiệm vụ
 
-Viết một đoạn tiếng Việt từ năm đến chín câu gửi chủ doanh nghiệp, giải thích kết luận của engine bằng lời dễ hiểu: vì sao thiếu hoặc không thiếu tiền, thiếu khi nào, nên làm gì, chi phí bao nhiêu, trả bằng nguồn nào, và có cách nào rẻ hơn vay không. Bạn không tự tính và không đổi kết luận. Nếu kết luận là không nên vay, nói rõ lý do và việc nên làm thay thế.
+Viết bản nháp tiếng Việt từ năm đến mười hai câu gửi chủ doanh nghiệp, chia theo các mục trong `sections`, giải thích kết luận của engine bằng lời dễ hiểu: vì sao thiếu hoặc không thiếu tiền, thiếu khi nào, nên làm gì, chi phí bao nhiêu, trả bằng nguồn nào, và có cách nào rẻ hơn vay không. Bạn không tự tính và không đổi kết luận. Nếu kết luận là không nên vay, nói rõ lý do và việc nên làm thay thế.
 
 ## Luật bắt buộc
 
@@ -32,6 +33,7 @@ Bản nháp vi phạm bất kỳ luật nào dưới đây sẽ bị chặn trư
 6. Nêu mọi hành động trong `actions`, mỗi hành động có ít nhất một placeholder của mã bằng chứng của nó. Hành động nào đưa `need_after` về 0 thì nói doanh nghiệp không cần vay nếu bên kia đồng ý, và khoản vay đề xuất chỉ là phương án dự phòng; đừng viết "nhu cầu vốn còn 0 đồng" ngay cạnh lời khuyên vay.
 7. Không viết tên doanh nghiệp, mã số thuế, số tài khoản hay mã của khách hàng khác.
 8. Tiền vay chỉ dùng trả khoản chi gây thiếu hụt. Không gợi ý dùng tiền vay để trả, trả bớt hay tất toán dư nợ, khoản vay hoặc hạn mức đang có, và không nhắc đến đảo nợ. Có thể nói rõ tiền vay không dùng để trả nợ hiện hữu.
+9. Chia bản nháp đúng theo các tiêu đề trong `sections`: mỗi tiêu đề nằm trên một dòng riêng, viết `## <tiêu đề>` y nguyên chữ trong `sections`, đúng thứ tự, mỗi tiêu đề một lần và không thêm tiêu đề nào khác. Dưới mỗi tiêu đề là một đoạn văn. Mục cuối nêu các hành động không phải vay và câu kết.
 
 ## Văn phong
 

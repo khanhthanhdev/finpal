@@ -276,7 +276,7 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
     case 'check_passed':
       return (
         <Badge size="sm" tone="ok">
-          ✓ Đạt mọi kiểm tra O01–O08
+          ✓ Đạt mọi kiểm tra O của bản nháp
         </Badge>
       );
     case 'check_failed': {

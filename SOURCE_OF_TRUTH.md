@@ -89,7 +89,7 @@ Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/work
 | `da_dong_y` | Đã đồng ý | Đủ hai đồng ý; engine sắp chạy |
 | `da_tinh` | Đã tính | Engine đã có kết quả và bằng chứng |
 | `da_soan` | Đã soạn | Có bản nháp, chưa kiểm |
-| `cho_duyet` | Chờ duyệt | Bản nháp qua O01 đến O08, hoặc chỉ còn bảng số; chờ RM |
+| `cho_duyet` | Chờ duyệt | Bản nháp qua mọi luật O của bản nháp, hoặc chỉ còn bảng số; chờ RM |
 | `da_duyet` | Đã duyệt, chưa gửi | RM đã duyệt nội dung; khách hàng chưa thấy gì |
 | `da_gui` | Đã gửi khách hàng | RM đã gửi bản đã duyệt; khách hàng đọc bản đó, có số phiên bản |
 | `da_dong` | Đã đóng | RM đóng hồ sơ kèm lý do |
@@ -215,6 +215,7 @@ Engine chạy các nhóm theo thứ tự cố định C → E → P → N → D 
 | O07 | Không bỏ sót hành động không vay engine tìm được | | Bảo vệ |
 | O08 | Không gợi ý dùng tiền vay trả hoặc đảo nợ hiện có | | Bảo vệ |
 | O09 | Câu trả lời của trợ lý chỉ nêu mã luật có bằng chứng trong hồ sơ hoặc kịch bản | | Bảo vệ |
+| O10 | Bản nháp chia đúng các mục có tiêu đề cố định theo kết luận D, đúng thứ tự, không thêm bớt; khách và RM đọc cùng các mục. Có hiệu lực từ bộ luật 0.7.0 | | Bảo vệ |
 
 Vòng soạn nháp dùng thêm `MAX_DRAFT_ATTEMPTS`, không gắn với luật nào.
 
@@ -413,10 +414,10 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 | Hồ sơ: Tài liệu hồ sơ (khách đánh dấu, RM yêu cầu bổ sung theo từng dòng hoặc nhiều dòng và xác minh, nhóm giấy tờ theo phương án hay hồ sơ chung; cột phải: thông tin doanh nghiệp và quan hệ ngân hàng theo ngày chốt dữ liệu) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-03, UC-13 | `request_documents`, `record_verification` | P09, H02 |
 | Hồ sơ: Xử lý và bàn giao › Xác minh theo ETA (mốc thời gian, ba cách đọc thời điểm; cột phải: giấy tờ chờ xác minh), Bàn giao thẩm định (trạng thái từng điều kiện, lý do khóa; cột phải: gói bàn giao gồm gì, khách đã nhận gì) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-14, UC-15 | `record_eta`, `record_verification`, `hand_off` | H01, H02 |
 | Hồ sơ: Nhật ký | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-06, UC-09 | | |
-| Hồ sơ: Phân tích › Bản tư vấn (bản nháp kèm số lần soạn lại tự động; cột phải: thẻ Duyệt và gửi với 3 bước, kiểm tra O, nhật ký) | `components/ReviewPanel.tsx` | `rm`, `tham_dinh` | UC-05, UC-06, UC-09 | `approve`, `send`, `return`, `close`, `reopen`, `record_opinion` | O01 đến O08 |
+| Hồ sơ: Phân tích › Bản tư vấn (bản nháp chia mục theo tiêu đề của O10, kèm số lần soạn lại tự động; cột phải: thẻ Duyệt và gửi với 3 bước, kiểm tra O, nhật ký) | `components/ReviewPanel.tsx`, `components/Figures.tsx` | `rm`, `tham_dinh` | UC-05, UC-06, UC-09 | `approve`, `send`, `return`, `close`, `reopen`, `record_opinion` | O01 đến O08, O10 |
 | Trợ lý hỏi đáp | `components/AssistantPanel.tsx` | `rm` | UC-07 | `ask`, `run_scenario` | N01, N02 của what-if |
 | Ngăn bằng chứng | `components/EvidenceDrawer.tsx` | `rm`, `tham_dinh` | UC-09 | | Mọi luật |
-| Màn khách hàng: thanh 5 bước, đồng ý có mô tả từng mục, thẻ tự ước tính nhu cầu vốn ở bước 2 và 3, nộp hồ sơ theo từng giấy tờ kèm số giấy tờ theo trạng thái, bổ sung theo yêu cầu của RM, mốc tiến độ không kèm người làm, khuyến nghị kèm người và lúc duyệt, số tiền (P01) và ngày tiền dùng được (P02), việc cần làm và tiến độ, đánh dấu giấy tờ, khuyến nghị đã gửi, mốc cập nhật, thu hồi | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-02, SU-03, SU-05 đến SU-07, SU-10, SU-11 | `give_consent`, `state_need`, `mark_document`, `withdraw_consent` | H01 (mốc cập nhật), P01, P02 |
+| Màn khách hàng (phần diễn giải chia mục theo tiêu đề của O10): thanh 5 bước, đồng ý có mô tả từng mục, thẻ tự ước tính nhu cầu vốn ở bước 2 và 3, nộp hồ sơ theo từng giấy tờ kèm số giấy tờ theo trạng thái, bổ sung theo yêu cầu của RM, mốc tiến độ không kèm người làm, khuyến nghị kèm người và lúc duyệt, số tiền (P01) và ngày tiền dùng được (P02), việc cần làm và tiến độ, đánh dấu giấy tờ, khuyến nghị đã gửi, mốc cập nhật, thu hồi | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-02, SU-03, SU-05 đến SU-07, SU-10, SU-11 | `give_consent`, `state_need`, `mark_document`, `withdraw_consent` | H01 (mốc cập nhật), P01, P02 |
 
 ### 8.2 Màn hình trong ref chưa có trong app
 

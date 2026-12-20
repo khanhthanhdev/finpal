@@ -336,7 +336,43 @@ def _o09(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = ()) -> Check
     return CheckResult("O09", not unknown, f"rules without evidence in this case: {unknown}" if unknown else "")
 
 
-RULES = (_o01, _o02, _o03, _o04, _o05, _o06, _o07, _o08)
+# O10: the headings a draft is laid out under, by the D outcome, each on a line of its own as "## <heading>",
+# in this order and no others. The customer and the RM read the same sections; every draft ends with what to do.
+_WHY = "Vì sao doanh nghiệp thiếu tiền"
+_NEXT = "Việc nên làm"
+LENDING_SECTIONS = (_WHY, "Cách vay được khuyến nghị", "Chi phí và nguồn trả nợ", _NEXT)
+SECTIONS = {
+    "khong_can_von": ("Dòng tiền của doanh nghiệp", _NEXT),
+    "tai_tro_thieu_hut": LENDING_SECTIONS,
+    "tai_tro_mot_phan_va_von_chu": LENDING_SECTIONS,
+    **{
+        outcome: (_WHY, "Vì sao chưa nên vay", _NEXT)
+        for outcome in (
+            "khong_nen_vay_thieu_hut_co_cau",
+            "xu_ly_truoc_khi_vay",
+            "khong_nen_vay_khong_nguon_tra_no",
+            "chua_du_nguon_tin_dung",
+        )
+    },
+}
+HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.MULTILINE)
+
+
+def headings(text: str) -> list[str]:
+    """The draft's section headings, in order."""
+    return [unicodedata.normalize("NFC", m.group(1).strip()) for m in HEADING.finditer(text)]
+
+
+def _o10(draft: Draft, r: CaseResult) -> CheckResult:
+    """The draft is laid out under the fixed headings of its outcome, so the customer reads why money is short,
+    what is advised and what to do in the same places on every case."""
+    wanted = list(SECTIONS[r.decision.outcome])
+    found = headings(draft.text)
+    ok = found == wanted
+    return CheckResult("O10", ok, "" if ok else f"headings {found}, wanted {wanted}")
+
+
+RULES = (_o01, _o02, _o03, _o04, _o05, _o06, _o07, _o08, _o10)
 O_RULE_IDS = {f.__name__[1:].upper() for f in (*RULES, _o09)}
 
 

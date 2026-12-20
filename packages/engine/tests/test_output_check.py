@@ -1,20 +1,26 @@
 """O rules: a valid draft passes every rule, and each kind of bad draft fails the rule meant for it."""
 
+import re
 from dataclasses import replace
 
 import pytest
 from engine import DataStore, evaluate_case
-from engine.output_check import Draft, check_answer, check_draft, render
+from engine.output_check import SECTIONS, Draft, check_answer, check_draft, render
 from engine.scenarios import run_scenario
 
 FACT = "P-VPB-FACT"
 SME1091_TEXT = (
+    "## Vì sao doanh nghiệp thiếu tiền\n"
     "Số dư dự báo thấp nhất là {{EV-SME1091-C02.lowest}} vào tuần {{EV-SME1091-C02.lowest_week}}. "
-    "Cộng mức an toàn, nhu cầu vốn là {{EV-SME1091-C04.need}}. "
-    f"Đề xuất bao thanh toán {FACT} số tiền {{{{EV-SME1091-P01-{FACT}.amount}}}}, "
-    f"chi phí {{{{EV-SME1091-P04-{FACT}}}}}, trả bằng hóa đơn {{{{EV-SME1091-P02-{FACT}.repayment_source.id}}}} "
-    f"thu ngày {{{{EV-SME1091-P02-{FACT}.repayment_source.date}}}}. "
-    "P-VPB-REV không dùng được vì E10: chưa có tài sản bảo đảm. Ngân hàng không cam kết cho vay."
+    "Cộng mức an toàn, nhu cầu vốn là {{EV-SME1091-C04.need}}.\n\n"
+    "## Cách vay được khuyến nghị\n"
+    f"Đề xuất bao thanh toán {FACT} số tiền {{{{EV-SME1091-P01-{FACT}.amount}}}}. "
+    "P-VPB-REV không dùng được vì E10: chưa có tài sản bảo đảm.\n\n"
+    "## Chi phí và nguồn trả nợ\n"
+    f"Chi phí {{{{EV-SME1091-P04-{FACT}}}}}, trả bằng hóa đơn {{{{EV-SME1091-P02-{FACT}.repayment_source.id}}}} "
+    f"thu ngày {{{{EV-SME1091-P02-{FACT}.repayment_source.date}}}}.\n\n"
+    "## Việc nên làm\n"
+    "Ngân hàng không cam kết cho vay."
 )
 SME1091_ACTIONS = (
     " Rẻ hơn vay: nếu người mua trả sớm hóa đơn {{EV-SME1091-N02.document}} vào "
@@ -40,6 +46,11 @@ def sme1091(store):
 
 def failed(draft, result):
     return {c.rule_id for c in check_draft(draft, result) if not c.passed}
+
+
+def headed(result, text):
+    """A draft body under its outcome's headings (O10), for tests about the other rules."""
+    return "".join(f"## {h}\n" for h in SECTIONS[result.decision.outcome]) + text
 
 
 def test_valid_draft_passes_every_rule(sme1091):
@@ -129,7 +140,7 @@ def test_a_figure_recorded_only_as_an_input_is_cited_by_its_key_and_rates_read_a
         ({"product_id": "P-VPB-GROW"}, {"O02"}),  # eligible, but not what the D rule chose
         ({"text": SME1091_TEXT.replace("vì E10", "vì thiếu điều kiện")}, {"O02"}),
         ({"text": SME1091_TEXT + " P-BIDV-FACT rẻ hơn."}, {"O02"}),  # outside VPBank scope
-        ({"text": SME1091_TEXT.split(", trả bằng")[0] + "." + SME1091_ACTIONS}, {"O03"}),
+        ({"text": re.sub(r", trả bằng[^\n]*", ".", SME1091_TEXT)}, {"O03"}),
         ({"text": SME1091_TEXT.split(" Rẻ hơn vay")[0]}, {"O07"}),
         ({"text": SME1091_TEXT + " Khoản vay đã được duyệt."}, {"O04"}),
         ({"text": SME1091_TEXT + " Ngân hàng cam kết cho vay trong tuần này."}, {"O04"}),
@@ -217,8 +228,8 @@ def test_market_case_draft_must_show_the_vpbank_alternative(store):
         "Gia hạn hóa đơn nhà cung cấp chỉ giảm nhu cầu {{EV-SME0009-N01.need_reduction}}."
     )
     alternative = " Phương án VPBank gần nhất là P-VPB-REV, đắt hơn {{EV-SME0009-V01.cost_gap}}."
-    assert failed(Draft("tai_tro_thieu_hut", "P-MB-WC", base + alternative), r) == set()
-    assert failed(Draft("tai_tro_thieu_hut", "P-MB-WC", base), r) == {"O05"}
+    assert failed(Draft("tai_tro_thieu_hut", "P-MB-WC", headed(r, base + alternative)), r) == set()
+    assert failed(Draft("tai_tro_thieu_hut", "P-MB-WC", headed(r, base)), r) == {"O05"}
 
 
 def test_blocked_vpbank_alternative_must_cite_its_blocking_rule(store):
@@ -233,9 +244,9 @@ def test_blocked_vpbank_alternative_must_cite_its_blocking_rule(store):
         "nhà cung cấp gia hạn thì còn {{EV-SME0004-N01.need_after}}. "
         "Phương án VPBank gần nhất ({{EV-SME0004-V01.product}}) là P-VPB-REV"
     )
-    assert failed(Draft("tai_tro_thieu_hut", pick, base + ", bị chặn bởi E10."), r) == set()
+    assert failed(Draft("tai_tro_thieu_hut", pick, headed(r, base + ", bị chặn bởi E10.")), r) == set()
     # Without the rule, both O02 (ineligible product named) and O05 fail.
-    assert failed(Draft("tai_tro_thieu_hut", pick, base + "."), r) == {"O02", "O05"}
+    assert failed(Draft("tai_tro_thieu_hut", pick, headed(r, base + ".")), r) == {"O02", "O05"}
 
 
 def test_do_not_borrow_draft_names_no_product(store):
@@ -246,8 +257,8 @@ def test_do_not_borrow_draft_names_no_product(store):
         "chỉ kéo dài thiếu hụt. P-VCB-OD vẫn đủ điều kiện hồ sơ nhưng không nên dùng. Thay vào đó cần giảm chi phí "
         "hoặc tăng biên khoảng {{EV-SME0007-N03.monthly_gap}} mỗi tháng."
     )
-    assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, text), r) == set()
-    assert failed(Draft("tai_tro_thieu_hut", "P-VCB-OD", text), r) == {"O02"}
+    assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, headed(r, text)), r) == set()
+    assert failed(Draft("tai_tro_thieu_hut", "P-VCB-OD", headed(r, text)), r) == {"O02"}
 
 
 @pytest.mark.parametrize(
@@ -261,13 +272,31 @@ def test_do_not_borrow_draft_names_no_product(store):
 def test_wording_that_recommends_a_loan_fails_o02_when_the_decision_lends_nothing(store, sentence):
     r = evaluate_case(store, "SME0007")
     text = "Thay vào đó cần giảm chi phí khoảng {{EV-SME0007-N03.monthly_gap}} mỗi tháng. " + sentence
-    assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, text), r) == {"O02"}
+    assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, headed(r, text)), r) == {"O02"}
     # Ruling the product out is not recommending it.
     ruled_out = text.replace(sentence, "Không nên vay P-VCB-OD lúc này.")
-    assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, ruled_out), r) == set()
+    assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, headed(r, ruled_out)), r) == set()
 
 
 def test_recommending_another_product_than_the_decision_fails_o02(sme1091):
     wrong = replace(SME1091_DRAFT, text=SME1091_DRAFT.text + " Nên vay P-VPB-REV thay vì bao thanh toán.")
     [o02] = [c for c in check_draft(wrong, sme1091) if c.rule_id == "O02"]
     assert not o02.passed and "recommends P-VPB-REV" in o02.detail
+
+
+def test_a_draft_follows_the_headings_of_its_outcome(sme1091, store):
+    # Each heading once, on its own line, in order; a missing, extra, renamed or moved one fails.
+    assert failed(SME1091_DRAFT, sme1091) == set()
+    missing = SME1091_TEXT.replace("## Chi phí và nguồn trả nợ\n", "")
+    moved = SME1091_TEXT.replace("## Cách vay", "## TMP").replace(
+        "## Chi phí và nguồn trả nợ", "## Cách vay được khuyến nghị"
+    )
+    moved = moved.replace("## TMP được khuyến nghị", "## Chi phí và nguồn trả nợ")
+    extra = SME1091_TEXT + "\n\n## Ghi chú thêm\nKhông có."
+    inline = SME1091_TEXT.replace("\n## Việc nên làm\n", " Việc nên làm: ")
+    for text in (missing, moved, extra, inline):
+        assert failed(replace(SME1091_DRAFT, text=text), sme1091) == {"O10"}
+    # The headings follow the D outcome: a case that lends nothing has none about cost and repayment.
+    sme0007 = evaluate_case(store, "SME0007")
+    o10 = next(c for c in check_draft(replace(SME1091_DRAFT, text=SME1091_TEXT), sme0007) if c.rule_id == "O10")
+    assert not o10.passed and "Vì sao chưa nên vay" in o10.detail

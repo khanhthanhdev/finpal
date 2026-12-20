@@ -21,7 +21,7 @@ from typing import Any
 
 import httpx2  # the HTTP library of the openai client
 from engine import CaseResult
-from engine.output_check import ACCOUNT_NUMBER, TAX_CODE, Draft, check_draft
+from engine.output_check import ACCOUNT_NUMBER, SECTIONS, TAX_CODE, Draft, check_draft
 from engine.workflow import TEMPLATE_WRITER
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_ai import (
@@ -188,6 +188,8 @@ def brief(r: CaseResult) -> dict[str, Any]:
             "product": d.chosen.product_id if d.chosen else None,
             "evidence": d.evidence,
         },
+        # O10: the headings the draft is laid out under, in order.
+        "sections": list(SECTIONS[d.outcome]),
         "cash": cash,
         "chosen_offer": chosen,
         "vpbank_alternative": alt,
@@ -289,18 +291,23 @@ def template_draft(result: CaseResult) -> tuple[Draft, dict[str, Any]]:
 def template_text(b: dict[str, Any]) -> str:
     ev, cash, d = b["evidence"], b["cash"], b["decision"]
     c02, c03, c04 = cash["C02"], cash["C03"], cash["C04"]
-    s = [f"Theo dự báo, số dư thấp nhất là {_ph(c02, 'lowest')} đồng vào tuần {_ph(c02, 'lowest_week')}."]
+    # One list of sentences per heading of b["sections"] (O10): why, then the advice (one or two
+    # headings), then what to do.
+    why: list[str] = [f"Theo dự báo, số dư thấp nhất là {_ph(c02, 'lowest')} đồng vào tuần {_ph(c02, 'lowest_week')}."]
     if ev[c02]["output"]["factual_deficit"] > 0:
-        s.append(f"Như vậy doanh nghiệp thâm hụt thực tế {_ph(c02, 'factual_deficit')} đồng.")
+        why.append(f"Như vậy doanh nghiệp thâm hụt thực tế {_ph(c02, 'factual_deficit')} đồng.")
     if ev[c04]["output"]["need"] > 0:
-        s.append(f"Cộng thêm mức đệm an toàn {_ph(c03)} đồng, nhu cầu vốn là {_ph(c04, 'need')} đồng.")
+        why.append(f"Cộng thêm mức đệm an toàn {_ph(c03)} đồng, nhu cầu vốn là {_ph(c04, 'need')} đồng.")
     else:
-        s.append(f"Số dư luôn trên mức đệm an toàn {_ph(c03)} đồng, nên doanh nghiệp chưa cần thêm vốn.")
+        why.append(f"Số dư luôn trên mức đệm an toàn {_ph(c03)} đồng, nên doanh nghiệp chưa cần thêm vốn.")
+    advice: list[str] = []
+    cost: list[str] = []
+    todo: list[str] = []
 
     rule = d["rule"]
     if rule == "D02":
         dv = d["evidence"]
-        s.append(
+        advice.append(
             f"Tạm dừng khuyến nghị vay: dòng tiền ròng âm {_ph(dv, 'first_block_net')} đồng từ tuần "
             f"{_ph(dv, 'first_block_from_week')} đến tuần {_ph(dv, 'first_block_to_week')} và tiếp tục âm "
             f"{_ph(dv, 'second_block_net')} đồng từ tuần {_ph(dv, 'second_block_from_week')} đến tuần "
@@ -308,32 +315,35 @@ def template_text(b: dict[str, Any]) -> str:
             "có thể kéo dài tình trạng thiếu hụt; cần xử lý vận hành và rà lại."
         )
     elif rule == "D03":
-        s.append(
+        advice.append(
             "Hiện chưa có sản phẩm nào trong phạm vi tư vấn đủ điều kiện, nên cần xử lý các điều kiện trước khi lập hồ sơ vay."
         )
-        s += [f"{p['product']} chưa đủ điều kiện theo {', '.join(p['failed_rules'])}." for p in b["ineligible"][:3]]
+        advice += [
+            f"{p['product']} chưa đủ điều kiện theo {', '.join(p['failed_rules'])}." for p in b["ineligible"][:3]
+        ]
     elif rule == "D04":
-        s.append(
+        advice.append(
             "Không nên vay lúc này: không sản phẩm đủ điều kiện nào gắn được với khoản phải thu, đơn hàng hay vụ thu hoạch có ngày cụ thể để trả nợ, và dòng tiền không trở lại mức đệm."
         )
     elif rule == "D07":
-        s.append(
+        advice.append(
             "Các sản phẩm đủ điều kiện chưa phủ được phần lớn nhu cầu, nên chưa có phương án tín dụng phù hợp; nên ưu tiên vốn chủ sở hữu và các hành động dưới đây."
         )
     elif rule in ("D05", "D06"):
         offer = b["chosen_offer"]
         p01, p02, p04 = (offer["evidence"][k] for k in ("P01", "P02", "P04"))
-        s.append(
+        advice.append(
             f"Phương án đề xuất là {offer['product']} số tiền {_ph(p01, 'amount')} đồng, dùng trong "
-            f"{_ph(p02, 'days_of_use')} ngày, chi phí vốn ước tính {_ph(p04)} đồng."
-        )
-        source = ev[p02]["output"]["repayment_source"]
-        named = f" {_ph(p02, 'repayment_source.id')}" if "id" in source else ""
-        s.append(
-            f"Nguồn trả nợ là {SOURCE_WORDS.get(source['kind'], 'nguồn thu dự kiến')}{named}, dự kiến ngày {_ph(p02, 'repayment_source.date')}."
+            f"{_ph(p02, 'days_of_use')} ngày."
         )
         if rule == "D06":
-            s.append("Khoản này chỉ phủ một phần nhu cầu; phần còn lại cần vốn chủ sở hữu bổ sung.")
+            advice.append("Khoản này chỉ phủ một phần nhu cầu; phần còn lại cần vốn chủ sở hữu bổ sung.")
+        cost.append(f"Chi phí vốn ước tính {_ph(p04)} đồng.")
+        source = ev[p02]["output"]["repayment_source"]
+        named = f" {_ph(p02, 'repayment_source.id')}" if "id" in source else ""
+        cost.append(
+            f"Nguồn trả nợ là {SOURCE_WORDS.get(source['kind'], 'nguồn thu dự kiến')}{named}, dự kiến ngày {_ph(p02, 'repayment_source.date')}."
+        )
 
     alt = b["vpbank_alternative"]
     if alt:
@@ -345,12 +355,12 @@ def template_text(b: dict[str, Any]) -> str:
                 if out["tier"] == out["chosen_tier"] and out["cost_gap"] > 0
                 else "nhưng tiền về không kịp hạn chi hoặc không đủ nhu cầu như phương án đề xuất"
             )
-            s.append(
+            advice.append(
                 f"Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, {alt['product']} đáp ứng được với số tiền "
                 f"{_ph(v01, 'amount')} đồng và chi phí {_ph(v01, 'cost')} đồng, {compare}."
             )
         else:
-            s.append(
+            advice.append(
                 f"Sản phẩm VPBank gần nhất là {alt['product']}, hiện chưa dùng được (đủ điều kiện: {_ph(v01, 'eligible')}) "
                 f"vì chưa đạt {', '.join(alt['blocking_rules'])}; khi đáp ứng các điều kiện này, doanh nghiệp có thể cân nhắc lại."
             )
@@ -367,23 +377,24 @@ def template_text(b: dict[str, Any]) -> str:
     for a in b["actions"]:
         e = a["evidence"]
         if a["rule"] == "N01":
-            s.append(
+            todo.append(
                 f"Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {_ph(e, 'document')} đến {_ph(e, 'to_date')}, {after(e)}."
             )
         elif a["rule"] == "N02":
-            s.append(
+            todo.append(
                 f"Nếu người mua đồng ý trả sớm hóa đơn {_ph(e, 'document')} vào {_ph(e, 'to_date')} với chiết khấu {_ph(e, 'cost')} đồng, {after(e)}."
             )
         elif a["rule"] == "N03":
-            s.append(
+            todo.append(
                 f"Mỗi tháng chi vượt thu {_ph(e, 'monthly_gap')} đồng; khoản chi lớn nhất là {_ph(e, 'largest_recurring_cost')} với {_ph(e, 'largest_recurring_cost_amount')} đồng, nên rà soát khoản này trước."
             )
         else:
             field = next(k for k, v in ev[e]["output"].items() if not isinstance(v, (dict, list)))
-            s.append(f"Hành động khác cần xem: {_ph(e, field)}.")
+            todo.append(f"Hành động khác cần xem: {_ph(e, field)}.")
 
-    s.append("Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.")
-    return " ".join(s)
+    todo.append("Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.")
+    bodies = {4: [why, advice, cost, todo], 3: [why, advice, todo], 2: [why + advice, todo]}[len(b["sections"])]
+    return "\n\n".join(f"## {title}\n" + " ".join(body) for title, body in zip(b["sections"], bodies))
 
 
 # Changes whenever the template's wording does, as PROMPT_VERSION does for system.md.

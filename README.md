@@ -151,10 +151,10 @@ Lệnh này chạy pytest cho engine (`packages/engine/tests`) rồi cho API (`a
 |-|-|
 | `packages/engine/tests/test_engine.py` | Điều kiện sản phẩm khớp từng dòng trong `practice_set/practice_t1_eligibility.csv` (684 dòng, đúng luật E đầu tiên bị trượt theo Phụ lục A); số dư thấp nhất, tuần thấp nhất và tuần âm đầu tiên khớp `practice_t1_cashflow.csv`; mức an toàn và nhu cầu vốn khớp sáu ví dụ trong `samples/vi_du_tinh_huong.md`; bốn hồ sơ demo; chi phí factoring tính tay; thứ hạng phương án; phạm vi tư vấn; phương án VPBank thay thế; hành động N01–N03; kịch bản giả định N01/N02 tính lại trong sổ riêng (SME0009 gia hạn 60 ngày cho nhu cầu 4.632.000.000) và bị từ chối khi ngoài khoảng; giấy tờ theo từng phương án; mọi con số truy được về bằng chứng; cùng dữ liệu cho cùng bằng chứng |
 | `packages/engine/tests/test_workflow.py` | State machine: khách không thấy gì trước khi duyệt, sự kiện ngoài `TRANSITIONS` bị từ chối và vẫn được ghi, không có đồng ý thì không đọc dữ liệu, chuyển sang template sau hai bản nháp hỏng, bản RM sửa phải qua luật O, trả lại phải có nhận xét, mở lại, và chạy lại nhật ký dựng lại đúng hồ sơ (hoặc từ chối nếu không tái tạo được) |
-| `packages/engine/tests/test_output_check.py` | Luật O01–O08: bản nháp hợp lệ qua hết; mỗi bản nháp xấu (con số không có placeholder, sai kết luận hoặc sản phẩm, sản phẩm ngoài phạm vi, thiếu nguồn trả nợ, lời ngụ ý đã duyệt vay, thiếu phương án VPBank, lộ dữ liệu cá nhân hoặc hồ sơ khác, thiếu hành động không vay, dùng tiền vay trả nợ cũ) trượt đúng luật của nó |
+| `packages/engine/tests/test_output_check.py` | Luật O01–O08 và O10: bản nháp hợp lệ qua hết; mỗi bản nháp xấu (con số không có placeholder, sai kết luận hoặc sản phẩm, sản phẩm ngoài phạm vi, thiếu nguồn trả nợ, lời ngụ ý đã duyệt vay, thiếu phương án VPBank, lộ dữ liệu cá nhân hoặc hồ sơ khác, thiếu hành động không vay, dùng tiền vay trả nợ cũ, sai hoặc thiếu tiêu đề mục) trượt đúng luật của nó |
 | `apps/api/tests/test_api.py` | Luồng qua API: cần session và mã truy cập, khách chỉ mở hồ sơ của mình, chỉ RM ghi nhận đồng ý, agent soạn rồi bản nháp đến RM, template và bảng engine khi model hỏng, model mất kết nối, duyệt, sửa, trả lại, đóng, mở lại, khởi động lại dựng hồ sơ từ nhật ký, nhật ký không sửa xóa được, không tên doanh nghiệp, mã số thuế hay số tài khoản nào đến model hoặc nhật ký |
 
-Tám luật O01–O08:
+Chín luật của bản nháp, O01–O08 và O10:
 
 | Luật | Bản nháp trượt khi |
 |-|-|
@@ -166,6 +166,7 @@ Tám luật O01–O08:
 | O06 | Lộ tên doanh nghiệp, mã số thuế, số tài khoản, hoặc nhắc hồ sơ khác |
 | O07 | Bỏ sót một hành động không cần vay mà engine tìm được |
 | O08 | Gợi ý dùng tiền vay để trả hoặc đảo nợ hiện có, kể cả khi gõ không dấu |
+| O10 | Không chia đúng các mục theo kết luận: mỗi tiêu đề `## <tiêu đề>` một dòng, đúng thứ tự, không thêm bớt (`SECTIONS` trong `output_check.py`). Cho vay: Vì sao doanh nghiệp thiếu tiền, Cách vay được khuyến nghị, Chi phí và nguồn trả nợ, Việc nên làm; không cần vốn: Dòng tiền của doanh nghiệp, Việc nên làm; chưa nên vay: Vì sao doanh nghiệp thiếu tiền, Vì sao chưa nên vay, Việc nên làm |
 
 ### Bốn hồ sơ demo
 

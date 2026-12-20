@@ -20,7 +20,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { cx } from '../ui/cx';
 import { Textarea } from '../ui/Input';
-import { Figures, Segments } from './Figures';
+import { Figures, Sectioned, Segments } from './Figures';
 
 export const CHECK_LABELS: Record<string, string> = {
   O01: 'Mọi con số có bằng chứng',
@@ -31,6 +31,7 @@ export const CHECK_LABELS: Record<string, string> = {
   O06: 'Đã che dữ liệu cá nhân',
   O07: 'Nêu hành động không vay',
   O08: 'Không dùng tiền vay trả nợ cũ',
+  O10: 'Chia đúng các mục theo kết luận',
 };
 
 // The review events that need the RM to write something first.
@@ -149,9 +150,7 @@ export function ReviewPanel({
         )}
 
         {!folded && draft && editedText === null && (
-          <p className="whitespace-pre-line text-body text-ink-soft">
-            <Segments segments={draft.segments} />
-          </p>
+          <Sectioned segments={draft.segments} body={(s) => <Segments segments={s} />} />
         )}
 
         {editedText !== null && (
