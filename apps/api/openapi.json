@@ -2793,6 +2793,54 @@
             ],
             "title": "Deadline"
           },
+          "days_to_deadline": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Deadline"
+          },
+          "critical_bill": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critical Bill"
+          },
+          "critical_bill_supplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critical Bill Supplier"
+          },
+          "critical_bill_amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critical Bill Amount"
+          },
+          "bills_due_on_critical_date": {
+            "type": "integer",
+            "title": "Bills Due On Critical Date"
+          },
           "latest_response": {
             "anyOf": [
               {
@@ -2901,6 +2949,11 @@
         "required": [
           "evidence_id",
           "deadline",
+          "days_to_deadline",
+          "critical_bill",
+          "critical_bill_supplier",
+          "critical_bill_amount",
+          "bills_due_on_critical_date",
           "latest_response",
           "processing_deadline",
           "response_eta",

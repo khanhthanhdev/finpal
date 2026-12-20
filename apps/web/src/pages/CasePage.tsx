@@ -143,7 +143,10 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                 <Badge>{summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'}</Badge>
                 {computed && <Badge tone="ok">{LEVEL_LABELS[detail.data.level] ?? detail.data.level}</Badge>}
                 {detail.data.eta?.deadline && (
-                  <Badge tone="danger">Hạn chi {formatDate(detail.data.eta.deadline)}</Badge>
+                  <Badge tone="danger" title="Số ngày tính từ ngày chốt dữ liệu (H01)">
+                    Hạn chi {formatDate(detail.data.eta.deadline)}
+                    {detail.data.eta.days_to_deadline != null && ` · còn ${detail.data.eta.days_to_deadline} ngày`}
+                  </Badge>
                 )}
                 <Badge tone={stateTone} dot={STATE_DOTS[state] ?? 'bg-ink-faint'}>
                   {STATE_LABELS[state] ?? state}
@@ -276,6 +279,22 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
             {summary.ngay_chi_trong_yeu && (
               <Card>
                 <h3 className="text-title">Tại hạn chi {formatDate(summary.ngay_chi_trong_yeu)}: chờ xác minh</h3>
+                {d.eta.critical_bill && d.eta.critical_bill_amount != null && (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-paper-sunken px-3.5 py-2.5 text-label">
+                    <span className="text-ink-muted">Nghĩa vụ trọng yếu</span>
+                    <span className="font-mono text-ink">{d.eta.critical_bill}</span>
+                    <span className="text-ink-muted">{d.eta.critical_bill_supplier}</span>
+                    <span className="font-medium text-ink tabular-nums">{formatVnd(d.eta.critical_bill_amount)}</span>
+                    {d.eta.bills_due_on_critical_date > 1 && (
+                      <span className="text-caption text-ink-muted">
+                        lớn nhất trong {d.eta.bills_due_on_critical_date} hóa đơn đến hạn ngày này
+                      </span>
+                    )}
+                    <span className="ml-auto">
+                      <EvidenceChip id={d.eta.evidence_id} />
+                    </span>
+                  </div>
+                )}
                 <p className="mt-2 text-label text-ink-soft">
                   Số thiếu tại đúng ngày chi chưa tính được, vì còn thiếu tiền khả dụng đầu ngày và thứ tự thu chi trong
                   ngày. Kết quả theo tuần ở trên và kết quả tại hạn chi được báo riêng, không gộp.
@@ -289,7 +308,14 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
         );
       case 'offers':
         return (
-          <Columns aside={<NextCard detail={d} label="Mở bản tư vấn" onClick={() => open('draft')} />}>
+          <Columns
+            aside={
+              <>
+                <NextCard detail={d} label="Mở bản tư vấn" onClick={() => open('draft')} />
+                <PurposeCard detail={d} />
+              </>
+            }
+          >
             <VerdictBar evaluation={evaluation} />
             <Card>
               <h2 className="text-display-sm">Biện pháp không cần vay</h2>
@@ -610,6 +636,41 @@ function StructureCard({ structure: s }: { structure: StructureView }) {
       </p>
       <div className="mt-3">
         <EvidenceChip id={s.evidence_id} />
+      </div>
+    </SideCard>
+  );
+}
+
+/** DR-14: what the loan pays for, the critical bill H01 names, beside the debt the customer already owes. */
+function PurposeCard({ detail: { eta, profile } }: { detail: CaseDetail }) {
+  if (!eta?.critical_bill || eta.critical_bill_amount == null) return null;
+  return (
+    <SideCard title="Kiểm mục đích vay (DR-14)">
+      <dl className="divide-y divide-line text-label">
+        {[
+          ['Hóa đơn thụ hưởng', `${eta.critical_bill} · ${eta.critical_bill_supplier ?? ''}`],
+          ['Số tiền còn phải trả', formatVnd(eta.critical_bill_amount)],
+          ['Đến hạn', eta.deadline ? formatDate(eta.deadline) : '—'],
+          ...(profile?.existing_debt != null
+            ? [
+                [
+                  `Dư nợ hiện hữu${profile.main_bank ? ` (${profile.main_bank})` : ''}`,
+                  formatVnd(profile.existing_debt),
+                ],
+              ]
+            : []),
+        ].map(([k, v]) => (
+          <div key={k} className="py-2 first:pt-0 last:pb-0">
+            <dt className="text-caption text-ink-muted">{k}</dt>
+            <dd className="mt-0.5 text-ink tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-caption text-ink-muted">
+        Tiền vay chỉ trả khoản chi gây thiếu hụt, không trả dư nợ hiện hữu (O08 kiểm bản nháp).
+      </p>
+      <div className="mt-3">
+        <EvidenceChip id={eta.evidence_id} />
       </div>
     </SideCard>
   );

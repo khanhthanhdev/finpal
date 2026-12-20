@@ -2,8 +2,8 @@
 
 | Mục | Nội dung |
 |---|---|
-| Cập nhật | 19/12/2026 |
-| Bộ luật engine | `RULE_SET_VERSION = 0.5.0` |
+| Cập nhật | 20/12/2026 |
+| Bộ luật engine | `RULE_SET_VERSION = 0.6.0` |
 | Kiểm tự động | `packages/engine/tests/test_source_of_truth.py` so file này và BRD với engine; CI đỏ khi lệch |
 | Dữ liệu cá nhân | Chỉ gọi hồ sơ theo `sme_id`. Không tên doanh nghiệp, mã số thuế, số tài khoản |
 
@@ -194,7 +194,7 @@ Engine chạy các nhóm theo thứ tự cố định C → E → P → N → D 
 | D06 | `tai_tro_mot_phan_va_von_chu`: phủ một phần, còn lại là vốn chủ | `FULL_COVERAGE`, `PARTIAL_COVERAGE` | Phương pháp |
 | D07 | `chua_du_nguon_tin_dung`: không phương án nào phủ tới mức tối thiểu | `PARTIAL_COVERAGE` | Phương pháp |
 | V01 | Phương án VPBank thay thế cho hồ sơ thị trường, kèm chênh chi phí hoặc luật đang chặn | | Phương pháp |
-| H01 | Hạn xử lý và ETA: hạn phản hồi muộn nhất để tiền của phương án chọn vẫn về trước ngày chi trọng yếu (cùng phép tính kịp hạn của P05), ETA tiền dùng được từ P02, so ETA phản hồi RM nhập với hạn đó: `chua_xac_dinh`, `xac_minh_truoc`, `du_phong_song_song`, `tre_han` hoặc `khong_ap_dung` | | Phương pháp |
+| H01 | Hạn xử lý và ETA: hạn phản hồi muộn nhất để tiền của phương án chọn vẫn về trước ngày chi trọng yếu (cùng phép tính kịp hạn của P05), ETA tiền dùng được từ P02, so ETA phản hồi RM nhập với hạn đó: `chua_xac_dinh`, `xac_minh_truoc`, `du_phong_song_song`, `tre_han` hoặc `khong_ap_dung`. Từ 0.6.0 ghi thêm số ngày từ ngày chốt dữ liệu tới hạn chi, và nghĩa vụ trọng yếu: hóa đơn phải trả còn mở lớn nhất đến hạn đúng ngày chi trọng yếu (bằng nhau thì mã nhỏ hơn), kèm số hóa đơn đến hạn ngày đó | | Phương pháp |
 | H02 | Ba điều kiện bàn giao thẩm định: D đã chọn một phương án (nên phương án đó qua mọi luật E); nguồn trả nợ P02 có chứng từ (không phải dòng tiền phục hồi) và RM xác minh đạt; mọi giấy tờ P09 của phương án được RM xác minh đạt, hoặc có sẵn và không bị xác minh không đạt. Đủ ba thì mức tiếp nhận 3, thiếu thì mức 2 | | Phương pháp |
 | O01 | Mọi con số là placeholder trỏ tới sổ bằng chứng của đúng hồ sơ | | Bảo vệ |
 | O02 | Kết luận và sản phẩm khớp quyết định D; không khuyên sản phẩm khác | | Bảo vệ |
@@ -395,9 +395,9 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 | Đăng nhập demo | `pages/LoginPage.tsx` | Mọi vai | | | |
 | Dashboard chung của RM: ô đếm việc theo loại và ô Tạm dừng vay (số hồ sơ có kết luận D02), thẻ mở hồ sơ mới theo mã SME rồi ghi đồng ý, lọc mọi hồ sơ theo phạm vi và trạng thái, bảng hồ sơ cần xử lý (kết luận của bộ máy kèm mã bằng chứng D, trạng thái, việc tiếp theo, hạn xử lý), danh sách mọi hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | D, H01 |
 | Hồ sơ và Dashboard chung: ghi đồng ý kèm kênh | `pages/CasePage.tsx`, `pages/CaseListPage.tsx` | `rm` | UC-01 | `record_consent` | |
-| Hồ sơ: header có điều hướng 4 nhóm và việc tiếp theo; Dashboard hồ sơ (kết luận, KPI, vòng đời, việc cần làm, các lần rà lại; cột phải: tình trạng, tiến độ chứng từ và điều kiện bàn giao, nhật ký hồ sơ; header có ngày chốt dữ liệu) | `pages/CasePage.tsx`, `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-10, UC-12 | | D, H01, H02 |
-| Hồ sơ: Phân tích › Dòng tiền (đánh dấu tuần thấp nhất, thẻ kết quả tại hạn chi; cột phải: rà cơ cấu DR-10 đọc từ bằng chứng D, điểm chưa chắc ghép từ giấy tờ, H01 và H02) | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04, D |
-| Hồ sơ: Phân tích › Phương án vốn, phần so hai phương án đầu và bảng đủ mọi phương án | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03, UC-04 | | E, P, D, V01 |
+| Hồ sơ: header có điều hướng 4 nhóm và việc tiếp theo; Dashboard hồ sơ (kết luận, KPI, vòng đời, việc cần làm, các lần rà lại; cột phải: tình trạng, tiến độ chứng từ và điều kiện bàn giao, nhật ký hồ sơ; header có ngày chốt dữ liệu và số ngày còn lại tới hạn chi của H01) | `pages/CasePage.tsx`, `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-10, UC-12 | | D, H01, H02 |
+| Hồ sơ: Phân tích › Dòng tiền (đánh dấu tuần thấp nhất, thẻ kết quả tại hạn chi kèm nghĩa vụ trọng yếu của H01; cột phải: rà cơ cấu DR-10 đọc từ bằng chứng D, điểm chưa chắc ghép từ giấy tờ, H01 và H02) | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04, D |
+| Hồ sơ: Phân tích › Phương án vốn, phần so hai phương án đầu và bảng đủ mọi phương án; cột phải: kiểm mục đích vay DR-14 (hóa đơn thụ hưởng từ H01, dư nợ hiện hữu) | `components/Evaluation.tsx`, `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-03, UC-04 | | E, P, D, V01, H01 |
 | Hồ sơ: Phân tích › Phương án vốn, phần biện pháp không cần vay | `components/Evaluation.tsx` | `rm`, `tham_dinh` | UC-03 | | N01 đến N03 |
 | Hồ sơ: Tài liệu hồ sơ (khách đánh dấu, RM yêu cầu bổ sung theo từng dòng hoặc nhiều dòng và xác minh, nhóm giấy tờ theo phương án hay hồ sơ chung; cột phải: thông tin doanh nghiệp và quan hệ ngân hàng theo ngày chốt dữ liệu) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-03, UC-13 | `request_documents`, `record_verification` | P09, H02 |
 | Hồ sơ: Xử lý và bàn giao › Xác minh theo ETA (mốc thời gian, ba cách đọc thời điểm; cột phải: giấy tờ chờ xác minh), Bàn giao thẩm định (trạng thái từng điều kiện, lý do khóa; cột phải: gói bàn giao gồm gì, khách đã nhận gì) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-14, UC-15 | `record_eta`, `record_verification`, `hand_off` | H01, H02 |

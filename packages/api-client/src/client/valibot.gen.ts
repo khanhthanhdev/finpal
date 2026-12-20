@@ -237,6 +237,11 @@ export const vEtaRecord = v.object({
 export const vEtaView = v.object({
   evidence_id: v.string(),
   deadline: v.nullable(v.string()),
+  days_to_deadline: v.nullable(v.pipe(v.number(), v.integer())),
+  critical_bill: v.nullable(v.string()),
+  critical_bill_supplier: v.nullable(v.string()),
+  critical_bill_amount: v.nullable(v.pipe(v.number(), v.integer())),
+  bills_due_on_critical_date: v.pipe(v.number(), v.integer()),
   latest_response: v.nullable(v.string()),
   processing_deadline: v.nullable(v.string()),
   response_eta: v.nullable(v.string()),

@@ -816,6 +816,26 @@ export type EtaView = {
    */
   deadline: string | null;
   /**
+   * Days To Deadline
+   */
+  days_to_deadline: number | null;
+  /**
+   * Critical Bill
+   */
+  critical_bill: string | null;
+  /**
+   * Critical Bill Supplier
+   */
+  critical_bill_supplier: string | null;
+  /**
+   * Critical Bill Amount
+   */
+  critical_bill_amount: number | null;
+  /**
+   * Bills Due On Critical Date
+   */
+  bills_due_on_critical_date: number;
+  /**
    * Latest Response
    */
   latest_response: string | null;

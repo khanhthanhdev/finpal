@@ -351,6 +351,12 @@ class EtaView(BaseModel):
 
     evidence_id: str
     deadline: str | None  # the critical payment, as P05 counts it
+    days_to_deadline: int | None  # from the data date
+    # The critical obligation: the largest open supplier bill due on the critical payment date.
+    critical_bill: str | None
+    critical_bill_supplier: str | None
+    critical_bill_amount: int | None
+    bills_due_on_critical_date: int
     latest_response: str | None
     processing_deadline: str | None  # what the RM queue sorts on
     response_eta: str | None  # None: not known yet

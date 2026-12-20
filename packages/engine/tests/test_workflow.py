@@ -519,6 +519,28 @@ def test_documents_are_promised_marked_asked_for_and_verified_without_uploads(sm
     assert stored(rebuilt.log) == stored(case.log) and rebuilt.documents() == case.documents()
 
 
+@pytest.mark.parametrize(
+    ("sme_id", "days", "bill", "supplier", "amount", "due"),
+    [
+        # Data date 03/12, payment 19/12; one open bill falls due that day.
+        ("SME1091", 16, "AP-SME1091-0036", "NCC-SME1091-01", 4_797_033_000, 1),
+        # Two open bills due 21/12 (209,621,000 and 1,027,766,000): the larger, though it sorts second.
+        ("SME0014", 18, "AP-SME0014-0036", "NCC-SME0014-01", 1_027_766_000, 2),
+        # No critical payment date: no obligation to name.
+        ("SME0007", None, None, None, None, 0),
+    ],
+)
+def test_h01_counts_the_days_to_the_deadline_and_names_the_critical_bill(
+    store, sme_id, days, bill, supplier, amount, due
+):
+    r = evaluate_case(store, sme_id)
+    out = r.ledger[f"EV-{sme_id}-H01"].output
+    got = (out["critical_bill"], out["critical_bill_supplier"], out["critical_bill_amount"])
+    assert got == (bill, supplier, amount) and out["bills_due_on_critical_date"] == due
+    if days is not None:
+        assert out["days_to_deadline"] == days
+
+
 def test_h01_compares_the_response_eta_with_the_latest_response_that_still_pays_on_time(sme1091):
     case = computed_case(sme1091)
     # SME1091 pays on 19/12, can bridge 7 days alone and its offer disburses in 4: answer by 22/12.

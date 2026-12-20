@@ -50,12 +50,19 @@ def check_eta(
     credit contact answers. The processing deadline the RM queue shows is that date, or the critical
     payment date when no offer was chosen."""
     chosen = decision.chosen
-    deadline, basis = None, None
+    deadline, basis, days = None, None, None
     if cash.need > 0:
         days, basis = days_to_critical(data, cash)
         deadline = data.evaluation_date + timedelta(days=days)
+    # The critical obligation: of the open supplier bills due on the critical payment date, the largest,
+    # the first by bill id on a tie. Every case in the data package with that date has at least one.
+    critical = data.case["ngay_chi_trong_yeu"] or None
+    due = [b for b in data.payables if b["han_thanh_toan"] == critical]
+    bill = max(due, key=lambda b: b["con_lai_vnd"], default=None)
     inputs = {
         "working_capital_cases.ngay_danh_gia": data.evaluation_date.isoformat(),
+        "working_capital_cases.ngay_chi_trong_yeu": critical,
+        "accounts_payable.due_on_critical_date": {b["bill_id"]: b["con_lai_vnd"] for b in due},
         "deadline_basis": basis,
         f"{cash.evidence['C04']}.need": cash.need,
         f"{decision.evidence}.product": chosen.product_id if chosen else None,
@@ -88,6 +95,12 @@ def check_eta(
         inputs,
         {
             "deadline": _iso(deadline),
+            # Counted from the data date, not today, so the record replays the same.
+            "days_to_deadline": days,
+            "critical_bill": bill["bill_id"] if bill else None,
+            "critical_bill_supplier": bill["supplier_id"] if bill else None,
+            "critical_bill_amount": bill["con_lai_vnd"] if bill else None,
+            "bills_due_on_critical_date": len(due),
             "latest_response": _iso(latest),
             "processing_deadline": _iso(latest or deadline),
             "response_eta": _iso(response_eta),

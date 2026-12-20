@@ -169,7 +169,7 @@ Tám luật O01–O08:
 
 ### Bốn hồ sơ demo
 
-`test_demo_cases_match_expected_results` ghim luật D, số dư thấp nhất, tuần thấp nhất và nhu cầu vốn của cả bốn. Số dưới đây lấy từ engine với `RULE_SET_VERSION` 0.5.0 (bản 0.5.0 chỉ thêm nhóm H, không đổi số nào ở đây). "Nhu cầu" là số tiền cần bơm để số dư không xuống dưới mức an toàn trong 26 tuần, làm tròn lên triệu đồng; số dư âm theo định nghĩa Phụ lục A được báo riêng.
+`test_demo_cases_match_expected_results` ghim luật D, số dư thấp nhất, tuần thấp nhất và nhu cầu vốn của cả bốn. Số dưới đây lấy từ engine với `RULE_SET_VERSION` 0.6.0 (bản 0.5.0 thêm nhóm H, bản 0.6.0 thêm output cho H01; không bản nào đổi số ở đây). "Nhu cầu" là số tiền cần bơm để số dư không xuống dưới mức an toàn trong 26 tuần, làm tròn lên triệu đồng; số dư âm theo định nghĩa Phụ lục A được báo riêng.
 
 #### SME0009 — thiếu vốn, nhiều phương án (thị trường)
 

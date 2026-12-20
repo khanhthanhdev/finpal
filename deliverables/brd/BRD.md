@@ -4,7 +4,7 @@
 |---|---|
 | Dự án | H4B — AI Working Capital Financing Agent (Vòng 2, Chủ đề 1) |
 | Phiên bản tài liệu | 1.1, ngày 19/12/2026. Gộp mục 3.3, 3.4 và US-09 đến US-12 của bản gửi mentor ngày 17/12/2026, đổi sang mã chuẩn của `SOURCE_OF_TRUTH.md`; bản Google Docs thôi là nguồn |
-| Bộ luật engine | `RULE_SET_VERSION = 0.5.0` (`packages/engine/engine/params.py`) |
+| Bộ luật engine | `RULE_SET_VERSION = 0.6.0` (`packages/engine/engine/params.py`) |
 | Nguồn mã | Mọi mã BR, UC, SU và mã luật do `SOURCE_OF_TRUTH.md` cấp; tài liệu này chỉ dẫn mã |
 | Tài liệu đi kèm | `market-sources.md` (nguồn thị trường), `financial-model.xlsx` và `financial-model.md` (mô hình tài chính), `business-flow.md` (sơ đồ As-Is, To-Be) |
 | Quy ước số liệu | **[TT]** bằng chứng thị trường có nguồn và ngày (mã M1–M15 trong `market-sources.md`); **[DL]** quan sát trên bộ dữ liệu giả lập, không phải bằng chứng thị trường; **[GĐ]** giả định của đội |
@@ -175,7 +175,7 @@ Chủ SME chỉ thấy bản RM đã gửi, không thấy bản nháp, kết qu�
 
 Engine chạy các nhóm luật theo thứ tự cố định: C dòng tiền → E điều kiện → P định giá → N hành động không vay → D quyết định → V phương án VPBank → H theo dõi hạn và bàn giao. Nhóm H chạy lại mỗi khi RM ghi một dữ kiện nó đọc, trong sổ bằng chứng riêng, và không đổi con số hay kết luận nào của C đến V. Mỗi lần chạy một luật ghi đúng một bản ghi bằng chứng (đầu vào, kết quả, `RULE_SET_VERSION`). Model không tính con số nào. Đổi bất kỳ tham số nào phải tăng `RULE_SET_VERSION`; hồ sơ ghi bằng phiên bản khác sẽ từ chối chạy lại.
 
-### 5.1 Tham số phương pháp (`params.py`, phiên bản 0.5.0)
+### 5.1 Tham số phương pháp (`params.py`, phiên bản 0.6.0)
 
 Đây là phương pháp riêng của đội (đề bài mục 5.3), không phải điều kiện bắt buộc. Giá trị khởi đầu lấy từ `docs/recommendation-logic.md` (luật tham chiếu của ban tổ chức, chỉ là hướng dẫn) trừ khi ghi khác.
 
@@ -239,7 +239,7 @@ Trong nhóm D, luật đầu tiên khớp thì thắng. V01, H01 và H02 chạy 
 | D06 | `tai_tro_mot_phan_va_von_chu` | Phủ từ 45% đến dưới 70%; phần còn lại là vốn chủ hoặc giảm quy mô |
 | D07 | `chua_du_nguon_tin_dung` | Không phương án nào phủ từ 45% |
 | V01 | Phương án VPBank thay thế | Hồ sơ thị trường, phương án chọn không phải VPBank: phương án VPBank tốt nhất kèm chênh chi phí, hoặc sản phẩm VPBank gần nhất kèm luật đang chặn và cách gỡ |
-| H01 | Thời điểm xác minh: `khong_ap_dung`, `tre_han`, `chua_xac_dinh`, `xac_minh_truoc` hoặc `du_phong_song_song` | Hạn phản hồi muộn nhất = ngày chi trọng yếu + số ngày khách tự xoay được − số ngày giải ngân của phương án chọn (cùng phép tính kịp hạn của P05). Không có phương án chọn: `khong_ap_dung`. Phương án trễ hạn theo P05: `tre_han`. Chưa có ETA phản hồi: `chua_xac_dinh`. ETA không muộn hơn hạn đó: xác minh trước; muộn hơn: xác minh và chuẩn bị phương án dự phòng song song. Hạn xử lý trên hàng đợi là hạn phản hồi muộn nhất, hoặc ngày chi trọng yếu khi không có phương án chọn |
+| H01 | Thời điểm xác minh: `khong_ap_dung`, `tre_han`, `chua_xac_dinh`, `xac_minh_truoc` hoặc `du_phong_song_song` | Hạn phản hồi muộn nhất = ngày chi trọng yếu + số ngày khách tự xoay được − số ngày giải ngân của phương án chọn (cùng phép tính kịp hạn của P05). Không có phương án chọn: `khong_ap_dung`. Phương án trễ hạn theo P05: `tre_han`. Chưa có ETA phản hồi: `chua_xac_dinh`. ETA không muộn hơn hạn đó: xác minh trước; muộn hơn: xác minh và chuẩn bị phương án dự phòng song song. Hạn xử lý trên hàng đợi là hạn phản hồi muộn nhất, hoặc ngày chi trọng yếu khi không có phương án chọn. Từ 0.6.0, H01 ghi thêm số ngày từ ngày chốt dữ liệu tới hạn chi và nghĩa vụ trọng yếu: hóa đơn phải trả còn mở lớn nhất đến hạn đúng ngày chi trọng yếu (bằng nhau thì mã nhỏ hơn). Không có ngày chi trọng yếu thì không có nghĩa vụ trọng yếu. |
 | H02 | Mức tiếp nhận 2 hoặc 3 | Mức 3 khi đủ ba điều kiện: D đã chọn một phương án; nguồn trả nợ P02 có chứng từ (không phải dòng tiền phục hồi) và RM xác minh đạt; mọi giấy tờ P09 của phương án được xác minh đạt, hoặc có sẵn và không bị xác minh không đạt. Thiếu một điều kiện thì mức 2. Mức 1 là hồ sơ chưa có kết quả engine |
 
 ### 5.4 Luật kiểm tra bản nháp O
@@ -401,7 +401,7 @@ Use case chủ SME tự làm (SU-01 đến SU-11) liệt kê ở mục 3.5.
 
 ### 6.3 Bốn tình huống demo
 
-Số dưới đây lấy từ `evaluate_case`, chạy ngày 15/12/2026 với bộ luật 0.4.1. Bộ luật 0.5.0 chỉ thêm nhóm H, không đổi con số nào của C đến V; số vẫn khớp test `test_demo_cases_match_expected_results`. Tiền tính bằng VND. Đây là kết quả trên dữ liệu giả lập.
+Số dưới đây lấy từ `evaluate_case`, chạy ngày 15/12/2026 với bộ luật 0.4.1. Bộ luật 0.5.0 chỉ thêm nhóm H, 0.6.0 chỉ thêm output cho H01; cả hai không đổi con số nào của C đến V; số vẫn khớp test `test_demo_cases_match_expected_results`. Tiền tính bằng VND. Đây là kết quả trên dữ liệu giả lập.
 
 | | SME0009 | SME1091 | SME0007 | SME0071 |
 |---|---|---|---|---|
