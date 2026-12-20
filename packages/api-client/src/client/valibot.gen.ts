@@ -357,6 +357,15 @@ export const vMilestone = v.object({
 });
 
 /**
+ * NeedStatement
+ */
+export const vNeedStatement = v.object({
+  amount: v.pipe(v.number(), v.integer(), v.gtValue(0), v.maxValue(1000000000000)),
+  purpose: v.string(),
+  needed_by: v.nullish(v.string())
+});
+
+/**
  * NegativeStretchView
  *
  * One run of consecutive negative weeks, as rule C02 reports it.
@@ -750,6 +759,19 @@ export const vSkippedActionView = v.object({
 });
 
 /**
+ * StatedNeed
+ *
+ * The customer's own estimate of the capital they need (BR-39): for reference beside the engine's
+ * need (C04), which never reads it.
+ */
+export const vStatedNeed = v.object({
+  amount: v.pipe(v.number(), v.integer()),
+  purpose: v.string(),
+  needed_by: v.nullable(v.string()),
+  at: v.string()
+});
+
+/**
  * StructureView
  *
  * DR-10 as the D record logged it: the block test behind a D02 conclusion, read back, not recomputed.
@@ -908,6 +930,7 @@ export const vCaseDetail = v.object({
   eta: v.nullable(vEtaView),
   handoff: v.nullable(vHandoffView),
   plan: v.nullable(vPlanView),
+  stated_need: v.nullable(vStatedNeed),
   lifecycle: v.array(vLifecycleStep),
   rereviews: v.array(vRereviewView)
 });
@@ -1052,6 +1075,17 @@ export const vRecordVerificationPath = v.object({
  * Successful Response
  */
 export const vRecordVerificationResponse = vCaseDetail;
+
+export const vStateNeedBody = vNeedStatement;
+
+export const vStateNeedPath = v.object({
+  sme_id: v.string()
+});
+
+/**
+ * Successful Response
+ */
+export const vStateNeedResponse = vCaseDetail;
 
 export const vRecordPartnerResponseBody = vPartnerResponse;
 

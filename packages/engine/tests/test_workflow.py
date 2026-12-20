@@ -678,6 +678,29 @@ def test_an_agreed_action_that_covers_the_need_becomes_the_main_plan(store, sme1
     assert other.output("H03") | {"main_plan": "khoan_vay", "agreed": ["N01"]} == other.output("H03")
 
 
+def test_the_customer_states_their_own_need_for_reference_only(sme1091):
+    case = AdvisoryCase("SME1091", clock=lambda: datetime(2026, 12, 10, tzinfo=UTC))
+    # Before consent too: it is the customer's own figure, not data the bank reads.
+    case.fire(
+        "state_need", "kh", "khach_hang", amount=3_000_000_000, purpose="tra_nha_cung_cap", needed_by="2026-12-18"
+    )
+    with pytest.raises(Rejected, match="needs role khach_hang"):
+        case.fire("state_need", "rm-01", "rm", amount=1, purpose="khac")
+    with pytest.raises(Rejected, match="purpose must be one of"):
+        case.fire("state_need", "kh", "khach_hang", amount=1, purpose="mua nhà")
+    with pytest.raises(Rejected, match="above 0"):
+        case.fire("state_need", "kh", "khach_hang", amount=0, purpose="khac")
+    case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="giay")
+    case.fire("run_engine", "engine", "system", result=sme1091)
+    case.fire("state_need", "kh", "khach_hang", amount=4_500_000_000, purpose="nhap_hang")
+    assert case.stated_need.detail == {"amount": 4_500_000_000, "purpose": "nhap_hang", "needed_by": None}
+    # The engine's need is its own (C04): the customer's figure is never an input.
+    assert case.result.cash.need == 4_035_000_000
+    assert not any("4500000000" in json.dumps(asdict(e)) for e in case.result.ledger.records())
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert stored(rebuilt.log) == stored(case.log) and rebuilt.stated_need == case.stated_need
+
+
 def test_an_existing_line_found_short_takes_the_product_condition_away(store):
     r = evaluate_case(store, "SME0026")
     case = consented(r)

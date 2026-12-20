@@ -3,6 +3,7 @@ import {
   type DocumentStatus,
   markDocumentMutation,
   recordConsentMutation,
+  stateNeedMutation,
   type TaskView,
   withdrawConsentMutation,
 } from '@h4b/api-client';
@@ -15,6 +16,7 @@ import {
   formatDate,
   formatDateTime,
   formatVnd,
+  NEED_PURPOSE_LABELS,
   OUTCOME_LABELS,
   TASK_LABELS,
   TASK_STATUS_LABELS,
@@ -89,6 +91,7 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
             <li>Mỗi lần đồng ý hoặc thu hồi đều được ghi lại kèm thời điểm.</li>
           </ul>
         </SideCard>
+        <StatedNeed smeId={smeId} detail={detail} />
         <Notice text={NOTICE} />
       </>
     );
@@ -123,6 +126,7 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
             RM thấy ngay mục bạn đánh dấu. Mục chưa có, bạn hẹn ngày nộp và bổ sung sau.
           </p>
         </SideCard>
+        <StatedNeed smeId={smeId} detail={detail} />
         <Milestones detail={detail} />
         <History detail={detail} />
         <Notice text={NOTICE} />
@@ -172,6 +176,91 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
         <aside className="min-w-0 space-y-gutter">{aside}</aside>
       </div>
     </div>
+  );
+}
+
+/** BR-39: the customer's own estimate of the money they need. For reference only: the bank's figures come from the
+ * engine, which never reads it. */
+function StatedNeed({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
+  const stated = detail.stated_need;
+  const [editing, setEditing] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [purpose, setPurpose] = useState('tra_nha_cung_cap');
+  const [neededBy, setNeededBy] = useState('');
+  const refresh = useRefresh(smeId);
+  const save = useMutation({ ...stateNeedMutation(), onSettled: (d) => refresh(d) });
+  const canState = detail.allowed_events.includes('state_need');
+  if (!stated && !canState) return null;
+  const digits = amount.replace(/\D/g, '');
+  const submit = () =>
+    save.mutate(
+      {
+        path: { sme_id: smeId },
+        body: { amount: Number(digits), purpose, needed_by: neededBy || null },
+      },
+      { onSuccess: () => setEditing(false) },
+    );
+  return (
+    <SideCard title="Nhu cầu vốn bạn ước tính">
+      {stated && !editing ? (
+        <>
+          <dl className="divide-y divide-line text-label">
+            {(
+              [
+                ['Số tiền', formatVnd(stated.amount)],
+                ['Mục đích', NEED_PURPOSE_LABELS[stated.purpose] ?? stated.purpose],
+                ['Cần trước ngày', stated.needed_by ? formatDate(stated.needed_by) : 'Chưa nêu'],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="py-2 first:pt-0 last:pb-0">
+                <dt className="text-caption text-ink-muted">{k}</dt>
+                <dd className="mt-0.5 text-ink tabular-nums">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {canState && (
+            <Button size="sm" variant="ghost" onClick={() => setEditing(true)} className="mt-3">
+              Sửa
+            </Button>
+          )}
+        </>
+      ) : (
+        <div className="space-y-2.5">
+          <Input
+            inputMode="numeric"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="Số tiền (đồng)"
+            aria-label="Số tiền cần (đồng)"
+          />
+          <select
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+            aria-label="Mục đích"
+            className="w-full rounded-control bg-paper px-3.5 py-2 text-label text-ink shadow-tile"
+          >
+            {Object.entries(NEED_PURPOSE_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <Input
+            type="date"
+            value={neededBy}
+            onChange={(e) => setNeededBy(e.target.value)}
+            aria-label="Cần trước ngày"
+          />
+          <Button size="sm" variant="outline" disabled={!digits || save.isPending} onClick={submit}>
+            Gửi ước tính
+          </Button>
+          {save.isError && <p className="text-caption text-rose-ink">{errorText(save.error)}</p>}
+        </div>
+      )}
+      <p className="mt-3 text-caption text-ink-muted">
+        Không bắt buộc. RM xem để tham khảo; nhu cầu vốn trong khuyến nghị do bộ máy tính từ dữ liệu dòng tiền.
+      </p>
+    </SideCard>
   );
 }
 

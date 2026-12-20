@@ -170,6 +170,7 @@ Chủ SME chỉ thấy bản RM đã gửi, không thấy bản nháp, kết qu�
 | BR-36 | Bàn giao thẩm định: ba mức tiếp nhận, ba điều kiện chuyển | PB5, PB6 | Chưa xếp | Đã làm | H02 tính ba điều kiện và mức tiếp nhận; `hand_off` xuất gói thông tin khi đủ, không thêm vai hay trạng thái cho thẩm định |
 | BR-37 | Tách Duyệt và Gửi; bản tư vấn có số phiên bản | PB7 | M | Đã làm | `approve` rồi `send`; khách chỉ đọc hồ sơ `da_gui`; số phiên bản là số lần gửi |
 | BR-38 | Rà lại khi dữ liệu trọng yếu đổi: giữ kết luận trước, chạy lại luật bị ảnh hưởng | PB7 | M | Một phần | Mỗi dữ kiện RM ghi chạy lại đúng luật H đọc nó, trong sổ bằng chứng riêng; bằng chứng và kết luận trước giữ nguyên, tab Tổng quan liệt kê trước và sau. Bộ dữ liệu chỉ đọc nên C đến V không chạy lại; khi dữ liệu nguồn đổi được (BR-24), RM mở lại hồ sơ |
+| BR-39 | Khách tự nêu nhu cầu vốn ước tính (số tiền, mục đích, ngày cần) để RM tham khảo | PB5 | C | Đã làm | `state_need`; mục đích chọn từ danh sách cố định; không luật nào đọc, nên không đổi con số hay kết luận nào |
 
 ## 5. Luật nghiệp vụ và tham số
 

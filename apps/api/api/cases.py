@@ -524,6 +524,7 @@ class CaseDetail(BaseModel):
     eta: EtaView | None  # staff only
     handoff: HandoffView | None  # staff only
     plan: PlanView | None  # staff only
+    stated_need: StatedNeed | None  # the customer's latest estimate, as they logged it
     lifecycle: list[LifecycleStep]  # staff only
     rereviews: list[RereviewView]  # staff only
 
@@ -572,6 +573,22 @@ class Verification(BaseModel):
     item: str
     result: str  # dat or khong_dat
     note: str = Field("", max_length=1000)
+
+
+class NeedStatement(BaseModel):
+    amount: int = Field(gt=0, le=1_000_000_000_000)  # VND
+    purpose: str  # one of engine.workflow.NEED_PURPOSES
+    needed_by: str | None = None  # ISO date
+
+
+class StatedNeed(BaseModel):
+    """The customer's own estimate of the capital they need (BR-39): for reference beside the engine's
+    need (C04), which never reads it."""
+
+    amount: int
+    purpose: str
+    needed_by: str | None
+    at: str
 
 
 class PartnerResponse(BaseModel):
@@ -790,6 +807,9 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
         eta=_eta_view(case, *case.current("H01")) if staff and case.result else None,
         handoff=_handoff_view(case, *case.current("H02")) if staff and case.result else None,
         plan=_plan_view(case, *case.current("H03")) if staff and case.result else None,
+        stated_need=StatedNeed(**case.stated_need.detail, at=case.stated_need.recorded_at)
+        if case.stated_need
+        else None,
         lifecycle=[
             LifecycleStep(seq=e.seq, event=e.event, state=e.to_state, actor=e.actor, role=e.role, at=e.recorded_at)
             for e in case.log
@@ -1396,6 +1416,22 @@ def record_verification(sme_id: str, body: Verification, user: User) -> CaseDeta
     with _changing(sme_id, user) as case:
         note = _masked(case, body.note)
         case.fire("record_verification", actor=user.id, role=user.role, item=body.item, result=body.result, note=note)
+        return _detail(case, user)
+
+
+@router.post("/{sme_id}/stated-need")
+def state_need(sme_id: str, body: NeedStatement, user: User) -> CaseDetail:
+    """The customer states how much capital they think they need, for what and by when. It is shown beside
+    the engine's need for reference; no rule reads it."""
+    with _changing(sme_id, user) as case:
+        case.fire(
+            "state_need",
+            actor=user.id,
+            role=user.role,
+            amount=body.amount,
+            purpose=body.purpose,
+            needed_by=body.needed_by,
+        )
         return _detail(case, user)
 
 

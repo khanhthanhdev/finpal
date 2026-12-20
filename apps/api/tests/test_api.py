@@ -67,7 +67,11 @@ def test_customer_opens_only_their_own_case_and_sees_no_figures(client):
     client.post("/api/cases/SME0009/consent", json=CONSENT)
     sign_in(client, "kh-sme0009")
     own = client.get("/api/cases/SME0009").json()
-    assert own["state"] == "cho_duyet" and sorted(own["allowed_events"]) == ["mark_document", "withdraw_consent"]
+    assert own["state"] == "cho_duyet" and sorted(own["allowed_events"]) == [
+        "mark_document",
+        "state_need",
+        "withdraw_consent",
+    ]
     assert own["cash"] is None and own["draft"] is None and own["checks"] == []
     assert (own["eta"], own["handoff"], own["lifecycle"], own["rereviews"]) == (None, None, [], [])
     assert client.get("/api/cases/SME1091").status_code == 404
@@ -1027,16 +1031,21 @@ def test_a_customer_signs_up_with_a_code_consents_alone_and_withdrawing_stops_th
     assert client.get("/api/cases/SME0009").status_code == 404
 
     case = client.get("/api/cases/SME0042").json()
-    assert case["allowed_events"] == ["give_consent"] and case["tasks"][0]["kind"] == "dong_y"
+    assert case["allowed_events"] == ["give_consent", "state_need"] and case["tasks"][0]["kind"] == "dong_y"
+    # The customer's own estimate, before any data is read; the RM sees it beside the engine's need.
+    need = {"amount": 2_000_000_000, "purpose": "nhap_hang", "needed_by": "2026-12-20"}
+    stated = client.post("/api/cases/SME0042/stated-need", json=need).json()["stated_need"]
+    assert stated | need == stated
     case = client.post(
         "/api/cases/SME0042/consent", json={"cic": True, "customer_data": True, "tax_invoice": True}
     ).json()
     assert case["state"] == "cho_duyet" and case["documents"] and case["progress"]["done"] == 1
     sign_in(client, "rm-01")
+    assert client.get("/api/cases/SME0042").json()["stated_need"]["amount"] == 2_000_000_000
     client.post("/api/cases/SME0042/approve", json={})
     client.post("/api/cases/SME0042/send")
     log = client.get("/api/cases/SME0042/audit").json()
-    assert (log[0]["event"], log[0]["role"], log[0]["detail"]) == (
+    assert (log[1]["event"], log[1]["role"], log[1]["detail"]) == (
         "give_consent",
         "khach_hang",
         {"cic": True, "customer_data": True, "tax_invoice": True},

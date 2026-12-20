@@ -19,6 +19,7 @@ import {
   formatDateTime,
   formatVnd,
   LEVEL_LABELS,
+  NEED_PURPOSE_LABELS,
   OUTCOME_LABELS,
   PLAN_LABELS,
   STATE_LABELS,
@@ -232,6 +233,15 @@ export function CaseFacts({ detail }: { detail: CaseDetail }) {
         <span className="font-medium text-ink tabular-nums">{day(eta?.processing_deadline, 'Không có')}</span>
         {eta && <EvidenceChip id={eta.evidence_id} />}
       </Fact>
+      {detail.stated_need && (
+        <Fact label="Khách tự ước tính · tham khảo">
+          <span className="text-label text-ink tabular-nums">
+            {formatVnd(detail.stated_need.amount)} ·{' '}
+            {NEED_PURPOSE_LABELS[detail.stated_need.purpose] ?? detail.stated_need.purpose}
+            {detail.stated_need.needed_by && ` · trước ${formatDate(detail.stated_need.needed_by)}`}
+          </span>
+        </Fact>
+      )}
     </dl>
   );
 }

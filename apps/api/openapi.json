@@ -651,6 +651,59 @@
         }
       }
     },
+    "/api/cases/{sme_id}/stated-need": {
+      "post": {
+        "tags": [
+          "cases"
+        ],
+        "summary": "State Need",
+        "description": "The customer states how much capital they think they need, for what and by when. It is shown beside\nthe engine's need for reference; no rule reads it.",
+        "operationId": "state_need",
+        "parameters": [
+          {
+            "name": "sme_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sme Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NeedStatement"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/cases/{sme_id}/partner-responses": {
       "post": {
         "tags": [
@@ -2062,6 +2115,16 @@
               }
             ]
           },
+          "stated_need": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatedNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lifecycle": {
             "items": {
               "$ref": "#/components/schemas/LifecycleStep"
@@ -2102,6 +2165,7 @@
           "eta",
           "handoff",
           "plan",
+          "stated_need",
           "lifecycle",
           "rereviews"
         ],
@@ -3508,6 +3572,37 @@
         "title": "Milestone",
         "description": "A step of the case the customer can follow, without who took it: dong_y, da_duyet, da_gui or ban_giao."
       },
+      "NeedStatement": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "maximum": 1000000000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Amount"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "needed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "purpose"
+        ],
+        "title": "NeedStatement"
+      },
       "NegativeStretchView": {
         "properties": {
           "from_week": {
@@ -4591,6 +4686,42 @@
         ],
         "title": "SkippedActionView",
         "description": "An N rule that found no action, with the reason it recorded (actions.SKIP_REASONS)."
+      },
+      "StatedNeed": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "needed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needed By"
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "purpose",
+          "needed_by",
+          "at"
+        ],
+        "title": "StatedNeed",
+        "description": "The customer's own estimate of the capital they need (BR-39): for reference beside the engine's\nneed (C04), which never reads it."
       },
       "StructureView": {
         "properties": {

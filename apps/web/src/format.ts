@@ -140,6 +140,15 @@ export const DOCUMENT_STATUS_LABELS: Record<string, string> = {
   da_xac_minh: 'Đã xác minh',
 };
 
+// engine.workflow.NEED_PURPOSES: what the customer says the money is for (BR-39).
+export const NEED_PURPOSE_LABELS: Record<string, string> = {
+  tra_nha_cung_cap: 'Trả nhà cung cấp',
+  nhap_hang: 'Nhập hàng, nguyên liệu',
+  tra_luong: 'Trả lương',
+  thuc_hien_don_hang: 'Thực hiện đơn hàng',
+  khac: 'Mục đích khác',
+};
+
 // engine.actions.SKIP_REASONS: why an N rule found no action.
 export const SKIP_REASON_LABELS: Record<string, string> = {
   khong_thieu_von: 'Hồ sơ không thiếu vốn, nên không cần dời khoản nào',

@@ -55,7 +55,7 @@ Mã đã phát hành thì không đổi nghĩa và không dùng lại. Thứ gì
 | Tiền tố | Nghĩa | Bản gốc | Đang dùng đến |
 |---|---|---|---|
 | PB | Vấn đề cần giải | BRD mục 1.3 (ổn định, không thêm ở đây) | PB8 |
-| BR | Yêu cầu nghiệp vụ | Mục 6 | BR-38 |
+| BR | Yêu cầu nghiệp vụ | Mục 6 | BR-39 |
 | UC | Use case của RM, thẩm định và hệ thống | Mục 7.1 | UC-15 |
 | US | User story, cùng số với UC của nó; story của khách hàng mang mã SU | BRD mục 6.2 | US-15 |
 | SU | Use case khách hàng tự làm | Mục 7.2 | SU-11 |
@@ -77,7 +77,7 @@ Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/work
 |---|---|---|
 | `rm` | RM khối SME | Ghi đồng ý khách đưa ngoài hệ thống kèm kênh, duyệt, sửa, gửi khách hàng, trả lại, đóng, mở lại, hỏi trợ lý, chạy what-if, yêu cầu bổ sung giấy tờ, ghi kết quả xác minh, ghi ETA phản hồi, ghi câu trả lời của đối tác, bàn giao thẩm định |
 | `tham_dinh` | Chuyên viên thẩm định | Đọc hồ sơ, bằng chứng, nhật ký, gói bàn giao; ghi ý kiến khi hồ sơ chờ duyệt |
-| `khach_hang` | Chủ SME, kế toán, hộ kinh doanh | Tạo tài khoản bằng mã xác minh; tự đồng ý và thu hồi; đánh dấu giấy tờ đã có hoặc hẹn nộp; đọc hồ sơ của mình khi RM đã gửi |
+| `khach_hang` | Chủ SME, kế toán, hộ kinh doanh | Tạo tài khoản bằng mã xác minh; tự đồng ý và thu hồi; tự nêu nhu cầu vốn ước tính để tham khảo; đánh dấu giấy tờ đã có hoặc hẹn nộp; đọc hồ sơ của mình khi RM đã gửi |
 | `system` | Rule engine | Chạy luật, chạy kiểm tra O |
 | `agent` | Agent soạn nháp | Nộp bản nháp |
 
@@ -143,6 +143,11 @@ Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/work
 | `record_eta` | `rm` | `cho_duyet` | `cho_duyet` | |
 | `record_eta` | `rm` | `da_duyet` | `da_duyet` | |
 | `record_eta` | `rm` | `da_gui` | `da_gui` | |
+| `state_need` | `khach_hang` | `moi_tao` | `moi_tao` | Khách tự nêu nhu cầu vốn ước tính: số tiền, mục đích theo danh sách `NEED_PURPOSES`, ngày cần (tùy chọn). Chỉ để tham khảo, không luật nào đọc (BR-39) |
+| `state_need` | `khach_hang` | `da_tinh` | `da_tinh` | |
+| `state_need` | `khach_hang` | `cho_duyet` | `cho_duyet` | |
+| `state_need` | `khach_hang` | `da_duyet` | `da_duyet` | |
+| `state_need` | `khach_hang` | `da_gui` | `da_gui` | |
 | `record_partner_response` | `rm` | `da_tinh` | `da_tinh` | Nhà cung cấp (N01) hoặc người mua (N02) `dong_y` hay `tu_choi`, từ chối phải có ghi chú (DR-08); chạy lại H03 trong sổ `EV-<sme_id>-F<n>-H03` |
 | `record_partner_response` | `rm` | `cho_duyet` | `cho_duyet` | |
 | `record_partner_response` | `rm` | `da_duyet` | `da_duyet` | |
@@ -221,7 +226,7 @@ Cột Mã engine để trống nghĩa là engine chưa có luật nào: điều 
 
 | Mã DR | Nội dung | Mã engine | Engine còn thiếu | Yêu cầu |
 |---|---|---|---|---|
-| DR-01 | Tiếp nhận: ghi mục đích, nhu cầu ước tính, ngày cần vốn, tài liệu còn thiếu (mức 1) | C04, P09, H02 | Mục đích vay do khách ghi | BR-36 |
+| DR-01 | Tiếp nhận: ghi mục đích, nhu cầu ước tính, ngày cần vốn, tài liệu còn thiếu (mức 1) | C04, P09, H02 | Mục đích, số tiền và ngày khách tự nêu chỉ được ghi (`state_need`), không luật nào đọc | BR-36, BR-39 |
 | DR-02 | Rà sơ bộ cùng đầu mối tín dụng (mức 2) | H02 | | BR-36 |
 | DR-03 | ETA khi rà sơ bộ: ghi thời gian xử lý dự kiến; chưa ước tính được thì ghi "chưa xác định" | H01 | | BR-35 |
 | DR-04 | Nguồn trả nợ đối chiếu được: có bên trả, số tiền và ngày thu khớp với khoản thu | P02, cờ `khong_chung_tu_tra_no` của P10, O03, H02 | | BR-09, BR-36 |
@@ -246,7 +251,7 @@ Cột Mã engine để trống nghĩa là engine chưa có luật nào: điều 
 - **Đề xuất**: đến từ ref giao diện, chưa được nhận; chờ quyết định DQ ở cột cuối.
 - **Không làm**: ngoài phạm vi.
 
-BRD mục 4 diễn giải BR-01 đến BR-38. Tên, ưu tiên và trạng thái lấy theo bảng này.
+BRD mục 4 diễn giải BR-01 đến BR-39. Tên, ưu tiên và trạng thái lấy theo bảng này.
 
 | Mã | Yêu cầu | Ưu tiên | Trạng thái | Hiện thực bằng, hoặc đang chờ |
 |---|---|---|---|---|
@@ -288,6 +293,7 @@ BRD mục 4 diễn giải BR-01 đến BR-38. Tên, ưu tiên và trạng thái 
 | BR-36 | Bàn giao thẩm định: ba mức tiếp nhận, ba điều kiện chuyển | Chưa xếp | Đã làm | H02, `hand_off`, `GET /api/cases/{sme_id}/handoff` trả gói thông tin (DQ-03). Mức 1 là hồ sơ chưa có kết quả engine |
 | BR-37 | Tách Duyệt và Gửi; bản tư vấn có số phiên bản | M | Đã làm | `send`, trạng thái `da_gui`; `customer_view` chỉ đọc hồ sơ `da_gui` và trả `version` (DQ-02) |
 | BR-38 | Rà lại khi dữ liệu trọng yếu đổi: giữ kết luận trước, chạy lại luật bị ảnh hưởng | M | Một phần | Dữ kiện RM ghi (`record_eta`, `record_verification`) chạy lại đúng luật H đọc nó trong sổ `F<n>` riêng, giữ bằng chứng trước; màn Tổng quan liệt kê các lần rà lại. Bộ dữ liệu chỉ đọc nên C đến V không chạy lại; khi dữ liệu nguồn đổi được (BR-24) thì RM mở lại hồ sơ. Cách hiểu này chờ Minh Hoàng xác nhận |
+| BR-39 | Khách tự nêu nhu cầu vốn ước tính (số tiền, mục đích, ngày cần) khi bắt đầu hành trình; RM thấy bên cạnh nhu cầu engine tính, chỉ để tham khảo | C | Đã làm | `state_need`; mục đích chọn từ danh sách cố định nên không ghi chữ tự do về doanh nghiệp. Không luật nào đọc số này, nên nó không đổi con số hay kết luận nào |
 
 ### 6.1 Bí danh YC từ bản BRD gửi mentor
 
@@ -351,7 +357,7 @@ Nghĩa của từng mã lấy từ mục 3.4 của bản BRD gửi mentor ngày 
 | Mã | Use case | Yêu cầu | Trạng thái |
 |---|---|---|---|
 | SU-01 | Nhận ra nghĩa vụ sắp đến hạn và liên hệ RM | BR-23 | Ngoài hệ thống; cảnh báo tự động là lộ trình |
-| SU-02 | Cung cấp thông tin và đồng ý dùng dữ liệu | BR-29 | Đã làm: `give_consent`, `withdraw_consent` |
+| SU-02 | Cung cấp thông tin và đồng ý dùng dữ liệu | BR-29, BR-39 | Đã làm: `give_consent`, `withdraw_consent`; nhu cầu vốn tự ước tính qua `state_need` |
 | SU-03 | Đọc khuyến nghị đã được RM duyệt | BR-13, BR-14 | Đã làm |
 | SU-04 | Xin nhà cung cấp hoặc người mua xác nhận | BR-07, BR-31 | Việc xin là ngoài hệ thống; bản tư vấn nêu việc này qua N01 và N02, RM ghi câu trả lời (`record_partner_response`) |
 | SU-05 | Bổ sung chứng từ nguồn trả nợ | BR-30, BR-34 | Đã làm, không tải tệp (DQ-04): khách đánh dấu giấy tờ, RM xác minh nguồn trả nợ |
@@ -399,7 +405,7 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 | Trang mở đầu giới thiệu hành trình 5 bước, và bước 1 tạo tài khoản bằng mã số thuế và mã xác minh | `pages/WelcomePage.tsx` | Chưa đăng nhập | SU-09 | | |
 | Đăng nhập demo | `pages/LoginPage.tsx` | Mọi vai | | | |
 | Dashboard chung của RM: ô đếm việc theo loại và ô Tạm dừng vay (số hồ sơ có kết luận D02), thẻ mở hồ sơ mới theo mã SME rồi ghi đồng ý, lọc mọi hồ sơ theo phạm vi và trạng thái, bảng hồ sơ cần xử lý (kết luận của bộ máy kèm mã bằng chứng D, trạng thái, việc tiếp theo, hạn xử lý), danh sách mọi hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | D, H01 |
-| Hồ sơ và Dashboard chung: ghi đồng ý kèm kênh | `pages/CasePage.tsx`, `pages/CaseListPage.tsx` | `rm` | UC-01 | `record_consent` | |
+| Hồ sơ và Dashboard chung: ghi đồng ý kèm kênh; thẻ Tình trạng hồ sơ có nhu cầu khách tự ước tính, ghi là tham khảo | `pages/CasePage.tsx`, `pages/CaseListPage.tsx` | `rm` | UC-01 | `record_consent` | |
 | Hồ sơ: header có điều hướng 4 nhóm và việc tiếp theo; Dashboard hồ sơ (kết luận, KPI, vòng đời, việc cần làm, các lần rà lại; cột phải: tình trạng, tiến độ chứng từ và điều kiện bàn giao, nhật ký hồ sơ; header có ngày chốt dữ liệu và số ngày còn lại tới hạn chi của H01) | `pages/CasePage.tsx`, `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-10, UC-12 | | D, H01, H02 |
 | Hồ sơ: Phân tích › Dòng tiền (đánh dấu tuần thấp nhất, đường số dư nếu nhà cung cấp gia hạn của N01, thẻ kết quả tại hạn chi kèm nghĩa vụ trọng yếu của H01; cột phải: rà cơ cấu DR-10 đọc từ bằng chứng D, điểm chưa chắc ghép từ giấy tờ, H01 và H02) | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04, D, N01 |
 | Hồ sơ: Phân tích › Phương án vốn, phần so hai phương án đầu và bảng đủ mọi phương án; cột phải: kiểm mục đích vay DR-14 (hóa đơn thụ hưởng từ H01, dư nợ hiện hữu) | `components/Evaluation.tsx`, `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-03, UC-04 | | E, P, D, V01, H01 |
@@ -410,7 +416,7 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 | Hồ sơ: Phân tích › Bản tư vấn (bản nháp kèm số lần soạn lại tự động; cột phải: thẻ Duyệt và gửi với 3 bước, kiểm tra O, nhật ký) | `components/ReviewPanel.tsx` | `rm`, `tham_dinh` | UC-05, UC-06, UC-09 | `approve`, `send`, `return`, `close`, `reopen`, `record_opinion` | O01 đến O08 |
 | Trợ lý hỏi đáp | `components/AssistantPanel.tsx` | `rm` | UC-07 | `ask`, `run_scenario` | N01, N02 của what-if |
 | Ngăn bằng chứng | `components/EvidenceDrawer.tsx` | `rm`, `tham_dinh` | UC-09 | | Mọi luật |
-| Màn khách hàng: thanh 5 bước, đồng ý có mô tả từng mục, nộp hồ sơ theo từng giấy tờ kèm số giấy tờ theo trạng thái, bổ sung theo yêu cầu của RM, mốc tiến độ không kèm người làm, khuyến nghị kèm người và lúc duyệt, số tiền (P01) và ngày tiền dùng được (P02), việc cần làm và tiến độ, đánh dấu giấy tờ, khuyến nghị đã gửi, mốc cập nhật, thu hồi | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-02, SU-03, SU-05 đến SU-07, SU-10, SU-11 | `give_consent`, `mark_document`, `withdraw_consent` | H01 (mốc cập nhật), P01, P02 |
+| Màn khách hàng: thanh 5 bước, đồng ý có mô tả từng mục, thẻ tự ước tính nhu cầu vốn ở bước 2 và 3, nộp hồ sơ theo từng giấy tờ kèm số giấy tờ theo trạng thái, bổ sung theo yêu cầu của RM, mốc tiến độ không kèm người làm, khuyến nghị kèm người và lúc duyệt, số tiền (P01) và ngày tiền dùng được (P02), việc cần làm và tiến độ, đánh dấu giấy tờ, khuyến nghị đã gửi, mốc cập nhật, thu hồi | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-02, SU-03, SU-05 đến SU-07, SU-10, SU-11 | `give_consent`, `state_need`, `mark_document`, `withdraw_consent` | H01 (mốc cập nhật), P01, P02 |
 
 ### 8.2 Màn hình trong ref chưa có trong app
 

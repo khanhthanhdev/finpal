@@ -336,6 +336,7 @@ export type CaseDetail = {
   eta: EtaView | null;
   handoff: HandoffView | null;
   plan: PlanView | null;
+  stated_need: StatedNeed | null;
   /**
    * Lifecycle
    */
@@ -1169,6 +1170,24 @@ export type Milestone = {
 };
 
 /**
+ * NeedStatement
+ */
+export type NeedStatement = {
+  /**
+   * Amount
+   */
+  amount: number;
+  /**
+   * Purpose
+   */
+  purpose: string;
+  /**
+   * Needed By
+   */
+  needed_by?: string | null;
+};
+
+/**
  * NegativeStretchView
  *
  * One run of consecutive negative weeks, as rule C02 reports it.
@@ -1857,6 +1876,31 @@ export type SkippedActionView = {
 };
 
 /**
+ * StatedNeed
+ *
+ * The customer's own estimate of the capital they need (BR-39): for reference beside the engine's
+ * need (C04), which never reads it.
+ */
+export type StatedNeed = {
+  /**
+   * Amount
+   */
+  amount: number;
+  /**
+   * Purpose
+   */
+  purpose: string;
+  /**
+   * Needed By
+   */
+  needed_by: string | null;
+  /**
+   * At
+   */
+  at: string;
+};
+
+/**
  * StructureView
  *
  * DR-10 as the D record logged it: the block test behind a D02 conclusion, read back, not recomputed.
@@ -2484,6 +2528,36 @@ export type RecordVerificationResponses = {
 };
 
 export type RecordVerificationResponse = RecordVerificationResponses[keyof RecordVerificationResponses];
+
+export type StateNeedData = {
+  body: NeedStatement;
+  path: {
+    /**
+     * Sme Id
+     */
+    sme_id: string;
+  };
+  query?: never;
+  url: '/api/cases/{sme_id}/stated-need';
+};
+
+export type StateNeedErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type StateNeedError = StateNeedErrors[keyof StateNeedErrors];
+
+export type StateNeedResponses = {
+  /**
+   * Successful Response
+   */
+  200: CaseDetail;
+};
+
+export type StateNeedResponse = StateNeedResponses[keyof StateNeedResponses];
 
 export type RecordPartnerResponseData = {
   body: PartnerResponse;

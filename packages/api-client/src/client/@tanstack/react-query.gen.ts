@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { approveAdvice, askAssistant, closeCase, getAudit, getCase, getEvidence, getHandoff, getMe, getQueue, getSignInOptions, handOff, health, listCases, listDemoUsers, listRecentCases, markDocument, type Options, recordConsent, recordEta, recordOpinion, recordPartnerResponse, recordVerification, reopenCase, requestCode, requestDocuments, requestDraft, returnDraft, sendAdvice, signIn, signOut, verifyCode, withdrawConsent } from '../sdk.gen';
-import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, AskAssistantData, AskAssistantError, AskAssistantResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetHandoffData, GetHandoffError, GetHandoffResponse, GetMeData, GetMeResponse, GetQueueData, GetQueueResponse, GetSignInOptionsData, GetSignInOptionsResponse, HandOffData, HandOffError, HandOffResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, ListRecentCasesData, ListRecentCasesResponse, MarkDocumentData, MarkDocumentError, MarkDocumentResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RecordEtaData, RecordEtaError, RecordEtaResponse, RecordOpinionData, RecordOpinionError, RecordOpinionResponse, RecordPartnerResponseData, RecordPartnerResponseError, RecordPartnerResponseResponse, RecordVerificationData, RecordVerificationError, RecordVerificationResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestCodeData, RequestCodeError, RequestCodeResponse, RequestDocumentsData, RequestDocumentsError, RequestDocumentsResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SendAdviceData, SendAdviceError, SendAdviceResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, VerifyCodeData, VerifyCodeError, VerifyCodeResponse, WithdrawConsentData, WithdrawConsentError, WithdrawConsentResponse } from '../types.gen';
+import { approveAdvice, askAssistant, closeCase, getAudit, getCase, getEvidence, getHandoff, getMe, getQueue, getSignInOptions, handOff, health, listCases, listDemoUsers, listRecentCases, markDocument, type Options, recordConsent, recordEta, recordOpinion, recordPartnerResponse, recordVerification, reopenCase, requestCode, requestDocuments, requestDraft, returnDraft, sendAdvice, signIn, signOut, stateNeed, verifyCode, withdrawConsent } from '../sdk.gen';
+import type { ApproveAdviceData, ApproveAdviceError, ApproveAdviceResponse, AskAssistantData, AskAssistantError, AskAssistantResponse, CloseCaseData, CloseCaseError, CloseCaseResponse, GetAuditData, GetAuditError, GetAuditResponse, GetCaseData, GetCaseError, GetCaseResponse, GetEvidenceData, GetEvidenceError, GetEvidenceResponse, GetHandoffData, GetHandoffError, GetHandoffResponse, GetMeData, GetMeResponse, GetQueueData, GetQueueResponse, GetSignInOptionsData, GetSignInOptionsResponse, HandOffData, HandOffError, HandOffResponse, HealthData, HealthResponse, ListCasesData, ListCasesError, ListCasesResponse, ListDemoUsersData, ListDemoUsersResponse, ListRecentCasesData, ListRecentCasesResponse, MarkDocumentData, MarkDocumentError, MarkDocumentResponse, RecordConsentData, RecordConsentError, RecordConsentResponse, RecordEtaData, RecordEtaError, RecordEtaResponse, RecordOpinionData, RecordOpinionError, RecordOpinionResponse, RecordPartnerResponseData, RecordPartnerResponseError, RecordPartnerResponseResponse, RecordVerificationData, RecordVerificationError, RecordVerificationResponse, ReopenCaseData, ReopenCaseError, ReopenCaseResponse, RequestCodeData, RequestCodeError, RequestCodeResponse, RequestDocumentsData, RequestDocumentsError, RequestDocumentsResponse, RequestDraftData, RequestDraftError, RequestDraftResponse, ReturnDraftData, ReturnDraftError, ReturnDraftResponse, SendAdviceData, SendAdviceError, SendAdviceResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StateNeedData, StateNeedError, StateNeedResponse, VerifyCodeData, VerifyCodeError, VerifyCodeResponse, WithdrawConsentData, WithdrawConsentError, WithdrawConsentResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
   Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -336,6 +336,26 @@ export const recordVerificationMutation = (options?: Partial<Options<RecordVerif
   const mutationOptions: UseMutationOptions<RecordVerificationResponse, RecordVerificationError, Options<RecordVerificationData>> = {
     mutationFn: async (fnOptions) => {
       const { data } = await recordVerification({
+        ...options,
+        ...fnOptions,
+        throwOnError: true
+      });
+      return data;
+    }
+  };
+  return mutationOptions;
+};
+
+/**
+ * State Need
+ *
+ * The customer states how much capital they think they need, for what and by when. It is shown beside
+ * the engine's need for reference; no rule reads it.
+ */
+export const stateNeedMutation = (options?: Partial<Options<StateNeedData>>): UseMutationOptions<StateNeedResponse, StateNeedError, Options<StateNeedData>> => {
+  const mutationOptions: UseMutationOptions<StateNeedResponse, StateNeedError, Options<StateNeedData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await stateNeed({
         ...options,
         ...fnOptions,
         throwOnError: true

@@ -99,6 +99,8 @@ TRANSITIONS = {
     **{(s, "request_documents"): ("rm", s) for s in OPEN},
     **{(s, "record_verification"): ("rm", s) for s in OPEN},
     **{(s, "record_eta"): ("rm", s) for s in OPEN},
+    # The customer's own estimate of the capital they need, for reference: no rule reads it (BR-39).
+    **{(s, "state_need"): ("khach_hang", s) for s in (CREATED, *OPEN)},
     # A counterparty's answer to a non-credit action (DR-08), which reruns H03.
     **{(s, "record_partner_response"): ("rm", s) for s in OPEN},
     # The handoff to appraisal is a package the RM exports once H02 holds, after the customer has
@@ -107,6 +109,9 @@ TRANSITIONS = {
 }
 
 CONSENT_CHANNELS = ("giay", "dien_thoai")
+# What the customer says the money is for, when they state their own need (BR-39). A fixed list,
+# so no free text about the business is logged.
+NEED_PURPOSES = ("tra_nha_cung_cap", "nhap_hang", "tra_luong", "thuc_hien_don_hang", "khac")
 # The RM task each non-credit action raises until its counterparty answers.
 PARTNER_TASKS = {"N01": "xac_nhan_gia_han", "N02": "xac_nhan_thu_som"}
 # A customer's mark on a document: they have it, or they will send it by a date.
@@ -196,6 +201,11 @@ class AdvisoryCase:
     def verifications(self) -> dict[str, str]:
         """What the RM verified, item -> dat or khong_dat; an item's latest record counts."""
         return {e.detail["item"]: e.detail["result"] for e in self._accepted("record_verification")}
+
+    @property
+    def stated_need(self) -> LogEntry | None:
+        """The customer's latest estimate of their own need; the engine's need (C04) never reads it."""
+        return next(reversed(self._accepted("state_need")), None)
 
     @property
     def partner_responses(self) -> dict[str, str]:
@@ -415,6 +425,8 @@ class AdvisoryCase:
                     next_update=d["next_update"],
                     note=d["note"],
                 )
+            elif e.event == "state_need":
+                case.fire(e.event, e.actor, e.role, amount=d["amount"], needed_by=d["needed_by"], purpose=d["purpose"])
             elif e.event == "record_partner_response":
                 case.fire(e.event, e.actor, e.role, action=d["action"], response=d["response"], note=d["note"])
             elif e.event == "hand_off":
@@ -601,6 +613,22 @@ class AdvisoryCase:
         detail = {"response_eta": eta and eta.isoformat(), "next_update": update and update.isoformat(), "note": note}
         detail["rule"] = "H01"
         return "record_eta", target, {**detail, "evidence_id": evidence_id, "output": output}, (evidence_id,)
+
+    def _state_need(self, target, *, amount: int, purpose: str, needed_by: str | None = None):
+        """The customer's estimate: how much, for what and by when (DR-01). It stays theirs, shown beside
+        the engine's need for reference; no rule reads it, so it changes no figure or conclusion."""
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+            raise Rejected(f"the amount must be a whole number of dong above 0, not {amount!r}")
+        if purpose not in NEED_PURPOSES:
+            raise Rejected(f"purpose must be one of {list(NEED_PURPOSES)}, not {purpose!r}")
+        day = None
+        if needed_by is not None:
+            try:
+                day = date.fromisoformat(needed_by)
+            except ValueError as e:
+                raise Rejected(f"the date needed {needed_by!r} is not a date") from e
+        detail = {"amount": amount, "purpose": purpose, "needed_by": day.isoformat() if day else None}
+        return "state_need", target, detail, ()
 
     def _record_partner_response(self, target, *, action: str, response: str, note: str = ""):
         """What the supplier or buyer answered to a non-credit action (DR-08); H03 reruns on it."""
