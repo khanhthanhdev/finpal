@@ -53,6 +53,13 @@ def headed(result, text):
     return "".join(f"## {h}\n" for h in SECTIONS[result.decision.outcome]) + text
 
 
+def test_braces_that_are_not_a_placeholder_fail_o01(sme1091):
+    # A model wrapped the product id as a placeholder; the customer would read the braces as they are.
+    for stray in (f"Vay {{{{{FACT}}}}} là dự phòng.", "Xem {{ghi chú}}.", "Thiếu dấu đóng {{EV-SME1091-C03"):
+        text = SME1091_TEXT + " " + stray
+        assert failed(replace(SME1091_DRAFT, text=text), sme1091) == {"O01"}, stray
+
+
 def test_valid_draft_passes_every_rule(sme1091):
     assert failed(SME1091_DRAFT, sme1091) == set()
     negated = SME1091_TEXT + " Tiền vay trả thẳng nhà cung cấp và không dùng để trả dư nợ hiện hữu."

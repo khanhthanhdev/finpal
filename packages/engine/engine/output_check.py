@@ -29,6 +29,7 @@ DOCUMENT_ID = re.compile(r"\b[A-Z]{2,3}-SME\d{4}-\d+\b")
 TAX_CODE = re.compile(r"\bSYN\d+\b")
 ACCOUNT_NUMBER = re.compile(r"\b880\d{4,}\b")
 DIGITS = re.compile(r"\S*\d\S*")
+STRAY_BRACES = re.compile(r"\{\{[^{}]*\}\}|\{\{|\}\}")
 
 # Wording that states or implies a credit decision, disbursement or commitment. A claim
 # negated with "chưa" or "không" is allowed ("khoản vay chưa được duyệt").
@@ -202,7 +203,7 @@ def _documents(ledgers: Sequence[Ledger]) -> set[str]:
 
 
 def _o01(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = (), *, documents: bool = False) -> CheckResult:
-    """Every figure is a placeholder that resolves to a scalar in this case's ledger.
+    """Every figure is a placeholder that resolves to a scalar in this case's ledger, and every {{ }} is one.
 
     Only an assistant answer passes scenarios: the ledgers of the RM's what-if scenarios, which it
     may cite too. A draft never does. An answer may also name a document of the case as it is
@@ -220,6 +221,8 @@ def _o01(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = (), *, docum
         if isinstance(value, (dict, list, tuple)):
             bad.append(m.group(0))
     stripped = PLACEHOLDER.sub(" ", draft.text)
+    # Braces that are not a placeholder, such as a product id written "{{P-VCB-OD}}", reach the reader as they are.
+    bad += STRAY_BRACES.findall(stripped)
     if documents:
         known = _documents((r.ledger, *scenarios))
         # Before the case id goes, which would leave the document's digits behind ("AR- -0061").

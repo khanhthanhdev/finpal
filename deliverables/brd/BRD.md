@@ -250,7 +250,7 @@ Mọi bản nháp chạy đủ mười luật O01–O08, O10 và O11; trượt m
 
 | Luật | Bản nháp trượt khi |
 |---|---|
-| O01 | Có chữ số không phải placeholder, hoặc placeholder không trỏ tới một giá trị đơn trong sổ bằng chứng của hồ sơ này |
+| O01 | Có chữ số không phải placeholder, placeholder không trỏ tới một giá trị đơn trong sổ bằng chứng của hồ sơ này, hoặc `{{ }}` bọc thứ không phải mã bằng chứng |
 | O02 | Kết luận hoặc sản phẩm khác quyết định D; nêu sản phẩm ngoài phạm vi; nêu sản phẩm không đủ điều kiện mà không dẫn luật E chặn nó; câu chữ khuyến nghị ("nên vay", "khuyến nghị", "đề xuất"…) một sản phẩm khác sản phẩm D chọn, hoặc bất kỳ sản phẩm nào khi D không cho vay |
 | O03 | Khuyến nghị vay mà không dẫn nguồn trả nợ có ngày của phương án được chọn |
 | O04 | Nói hoặc ngụ ý khoản vay đã được duyệt, sẽ giải ngân hay được cam kết |
