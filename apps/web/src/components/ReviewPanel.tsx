@@ -105,7 +105,7 @@ export function ReviewPanel({
   const stale = detail.tasks.some((t) => t.kind === 'soan_lai');
 
   const draftCard = (
-    <Card padding="none" className={cx('overflow-hidden', waiting && 'ring-2 ring-state-review')}>
+    <Card padding="none" className={cx('overflow-hidden', waiting && 'ring-2 ring-butter-ink')}>
       <div className={cx('space-y-4 px-tile', folded ? 'py-3' : 'py-4')}>
         {/* One status line above the text: where the draft stands. The model and prompt behind it are in the
             audit log. */}
@@ -126,7 +126,7 @@ export function ReviewPanel({
             </Badge>
           ) : (
             state === 'cho_duyet' && (
-              <Badge size="sm" dot="bg-state-review">
+              <Badge size="sm" dot="bg-butter-ink">
                 Chờ RM duyệt
               </Badge>
             )
@@ -147,15 +147,16 @@ export function ReviewPanel({
 
         {draft?.from_template && (
           <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
-            Bản nháp của agent không qua kiểm tra sau số lần cho phép, nên nội dung dưới đây lấy từ văn bản mẫu cố định,
-            điền số liệu của engine. RM nên đọc kỹ và sửa câu chữ nếu cần.
+            Bản nháp của trợ lý AI không đạt kiểm tra sau số lần cho phép, nên nội dung dưới đây lấy từ văn bản mẫu cố
+            định, điền số liệu của hệ thống. RM nên đọc kỹ và sửa câu chữ nếu cần.
           </p>
         )}
 
         {stale && (
           <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
             Đối tác đã đồng ý sau khi bản này được soạn, nên bản không còn theo kế hoạch chính và không duyệt hay gửi
-            được. Trả lại hoặc mở lại hồ sơ để agent soạn lại: biện pháp đã đồng ý đứng đầu, khoản vay thành dự phòng.
+            được. Trả lại hoặc mở lại hồ sơ để trợ lý AI soạn lại: biện pháp đã đồng ý đứng đầu, khoản vay thành dự
+            phòng.
           </p>
         )}
 
@@ -176,13 +177,15 @@ export function ReviewPanel({
         )}
 
         {can_request_draft && !draft && (
-          <p className="text-label text-ink-soft">Hồ sơ chưa có bản nháp. Yêu cầu agent soạn lại để tiếp tục duyệt.</p>
+          <p className="text-label text-ink-soft">
+            Hồ sơ chưa có bản nháp. Yêu cầu trợ lý AI soạn lại để tiếp tục duyệt.
+          </p>
         )}
 
         {tables_only && (
           <p className={`rounded-control p-3.5 text-label ${BADGE_TONES.warn}`}>
-            Cả bản nháp của agent lẫn văn bản mẫu đều không qua kiểm tra. RM duyệt trên bảng số liệu của engine; khách
-            hàng sẽ nhận kết luận mà không có phần diễn giải.
+            Cả bản nháp của trợ lý AI lẫn văn bản mẫu đều không qua kiểm tra. RM duyệt trên bảng số liệu của hệ thống;
+            khách hàng sẽ nhận kết luận mà không có phần diễn giải.
           </p>
         )}
       </div>
@@ -281,7 +284,7 @@ export function ReviewPanel({
               onClick={() => redraft.mutate(path)}
               className="w-full"
             >
-              Yêu cầu agent soạn lại
+              Yêu cầu trợ lý AI soạn lại
             </Button>
           )}
           <div className="flex flex-wrap gap-2 empty:hidden">
@@ -294,12 +297,27 @@ export function ReviewPanel({
                 {editedText === null ? 'Sửa' : 'Bỏ phần sửa'}
               </Button>
             )}
-            {noteEvents.map((event) => (
-              <Button key={event} variant="outline" disabled={pending} onClick={() => setNote({ event, text: '' })}>
-                {NOTE_FORMS[event].button}
-              </Button>
-            ))}
+            {noteEvents
+              .filter((event) => event !== 'close')
+              .map((event) => (
+                <Button key={event} variant="outline" disabled={pending} onClick={() => setNote({ event, text: '' })}>
+                  {NOTE_FORMS[event].button}
+                </Button>
+              ))}
           </div>
+          {/* Closing is hard to undo, so it sits apart from the edit and return buttons, as a plain link. */}
+          {noteEvents.includes('close') && (
+            <div className="border-t border-line pt-3">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setNote({ event: 'close', text: '' })}
+                className="text-caption text-ink-muted underline-offset-2 hover:text-rose-ink hover:underline"
+              >
+                {NOTE_FORMS.close.button}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

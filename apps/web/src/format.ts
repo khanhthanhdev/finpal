@@ -36,7 +36,7 @@ export const OPINION_LABELS: Record<string, string> = {
 
 export const OUTCOME_LABELS: Record<string, string> = {
   khong_can_von: 'Chưa cần thêm vốn',
-  khong_nen_vay_thieu_hut_co_cau: 'Tạm dừng khuyến nghị vay: thiếu hụt có tính cơ cấu',
+  khong_nen_vay_thieu_hut_co_cau: 'Chưa đề xuất cho vay: thiếu hụt kéo dài, chưa có nguồn trả nợ',
   xu_ly_truoc_khi_vay: 'Xử lý điều kiện trước khi lập hồ sơ vay',
   khong_nen_vay_khong_nguon_tra_no: 'Không nên vay: chưa có nguồn trả nợ',
   tai_tro_thieu_hut: 'Nên tài trợ phần thiếu hụt',
@@ -67,8 +67,8 @@ export const RULE_LABELS: Record<string, string> = {
 };
 
 export const TIER_LABELS: Record<number, string> = {
-  1: 'kịp hạn và phủ đủ nhu cầu',
-  2: 'kịp hạn, phủ một phần',
+  1: 'kịp hạn, đủ vốn',
+  2: 'kịp hạn, đủ một phần',
   3: 'trễ hạn',
 };
 
@@ -106,16 +106,16 @@ export const CHANNEL_LABELS: Record<string, string> = { giay: 'Văn bản giấy
 
 // AdvisoryCase.tasks: what a case waits on, by kind.
 export const TASK_LABELS: Record<string, string> = {
-  soan: 'Yêu cầu bản nháp',
-  duyet: 'Duyệt bản nháp',
+  soan: 'Yêu cầu soạn bản tư vấn',
+  duyet: 'Duyệt bản tư vấn',
   gui: 'Gửi khách hàng',
-  soan_lai: 'Soạn lại theo kế hoạch chính',
+  soan_lai: 'Soạn lại theo phương án mới',
   xac_minh: 'Xác minh giấy tờ',
   xac_nhan_gia_han: 'Hỏi nhà cung cấp gia hạn',
   xac_nhan_thu_som: 'Hỏi người mua trả sớm',
-  nhap_eta: 'Nhập ETA phản hồi',
-  ban_giao: 'Bàn giao thẩm định',
-  ra_lai: 'Rà lại sau bàn giao',
+  nhap_eta: 'Ghi ngày phản hồi dự kiến',
+  ban_giao: 'Chuyển thẩm định',
+  ra_lai: 'Rà soát lại sau khi chuyển',
   thu_hoi: 'Khách thu hồi đồng ý',
   y_kien: 'Ghi ý kiến thẩm định',
   dong_y: 'Đồng ý cho ngân hàng dùng dữ liệu',
@@ -132,9 +132,9 @@ export const TASK_STATUS_LABELS: Record<string, string> = {
 
 // AdvisoryCase.documents: a checklist document's status.
 export const DOCUMENT_STATUS_LABELS: Record<string, string> = {
-  co_san: 'Có sẵn trong hồ sơ',
+  co_san: 'Đã có trong hồ sơ',
   thieu: 'Còn thiếu',
-  chua_kiem: 'Chưa kiểm được',
+  chua_kiem: 'Chưa xác minh',
   hen_nop: 'Hẹn nộp',
   cho_xac_minh: 'Chờ RM xác minh',
   can_bo_sung: 'Cần bổ sung',
@@ -159,35 +159,48 @@ export const SKIP_REASON_LABELS: Record<string, string> = {
   khong_co_hoa_don_da_xac_nhan:
     'Chưa có hóa đơn bán hàng nào người mua đã xác nhận công nợ và đến hạn sau khi thiếu hụt bắt đầu',
   nam_trong_thu_thuong_xuyen: 'Hóa đơn nằm trong mức thu thường xuyên: thu sớm không đổi dòng tiền tuần',
-  khong_lo_van_hanh: 'Biên lợi nhuận gộp đã bù được chi phí vận hành',
+  khong_lo_van_hanh: 'Lợi nhuận gộp đã đủ bù chi phí vận hành',
 };
 
 // H03 (DR-08): a counterparty's answer, and the main plan it leads to.
 export const PARTNER_RESPONSE_LABELS: Record<string, string> = {
-  chua_xac_nhan: 'Chưa xác nhận · kịch bản',
-  dong_y: 'Đối tác đồng ý',
-  tu_choi: 'Đối tác từ chối',
+  chua_xac_nhan: 'Chờ phản hồi',
+  dong_y: 'Đã đồng ý',
+  tu_choi: 'Đã từ chối',
 };
 export const PLAN_LABELS: Record<string, string> = {
   phi_tin_dung: 'Biện pháp không cần vay',
-  khoan_vay: 'Khoản vay theo kết luận',
-  khong_vay: 'Không vay, theo kết luận',
+  khoan_vay: 'Vay theo phương án đề xuất',
+  khong_vay: 'Không vay',
 };
 
 // H01 timings (Decision Rules DR-12, DR-13).
 export const TIMING_LABELS: Record<string, string> = {
   khong_ap_dung: 'Không áp dụng: không có phương án vay',
-  tre_han: 'Trễ hạn chi dù phản hồi ngay',
-  chua_xac_dinh: 'Chưa xác định có kịp hạn chi',
-  xac_minh_truoc: 'Kịp: xác minh trước',
-  du_phong_song_song: 'Có nguy cơ lỡ hạn: chuẩn bị dự phòng song song',
+  tre_han: 'Không kịp hạn thanh toán dù phản hồi ngay',
+  chua_xac_dinh: 'Chưa biết có kịp hạn thanh toán',
+  xac_minh_truoc: 'Kịp hạn: xác minh trước khi giải ngân',
+  du_phong_song_song: 'Có thể trễ hạn: chuẩn bị phương án dự phòng',
 };
 
 // H02 intake levels (DR-01, DR-02, DR-05).
 export const LEVEL_LABELS: Record<number, string> = {
-  1: 'Mức 1 · Tiếp nhận',
-  2: 'Mức 2 · Rà sơ bộ',
-  3: 'Mức 3 · Đủ điều kiện chuyển thẩm định',
+  1: 'Bước 1/3 · Tiếp nhận',
+  2: 'Bước 2/3 · Rà soát sơ bộ',
+  3: 'Bước 3/3 · Đủ điều kiện chuyển thẩm định',
+};
+
+// The case's advisory scope (Problem.md): a neutral market comparison, or VPBank's products only.
+export const SCOPE_LABELS: Record<string, string> = {
+  thi_truong: 'Tư vấn mọi ngân hàng',
+  chi_vpbank: 'Chỉ sản phẩm VPBank',
+};
+
+// Who wrote each automatic audit entry, by the actor id the log records.
+export const AUTO_ACTOR_LABELS: Record<string, string> = {
+  'rule-engine': 'Hệ thống tính toán',
+  'drafting-agent': 'Trợ lý AI soạn nháp',
+  'output-check': 'Hệ thống kiểm tra bản nháp',
 };
 
 export const ROLE_LABELS: Record<string, string> = {

@@ -158,7 +158,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
         >
           <span
             title={`${me.name} · ${ROLE_LABELS[me.role]}`}
-            className="grid size-control-sm shrink-0 place-items-center rounded-full bg-accent text-caption font-medium text-ink"
+            className="grid size-control-sm shrink-0 place-items-center rounded-full bg-ink text-caption font-medium text-paper"
           >
             {me.name.slice(0, 1)}
           </span>

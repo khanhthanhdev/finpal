@@ -14,6 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { errorText, refreshCase } from '../caseCache';
 import {
+  AUTO_ACTOR_LABELS,
   DOCUMENT_STATUS_LABELS,
   formatDate,
   formatDateTime,
@@ -28,7 +29,7 @@ import {
 } from '../format';
 import { useUi } from '../store';
 import { BADGE_TONES, OUTCOME_TONES, type SemanticTone, STATE_DOTS, STATE_TONES } from '../tokens';
-import { Badge, badgeClass } from '../ui/Badge';
+import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
@@ -36,13 +37,14 @@ import { Input } from '../ui/Input';
 // The case's work after the engine: what it waits on, how it got here, its documents, the response ETA (H01) and
 // the handoff to appraisal (H02). Every date, level and condition comes from the API; the page only lays them out.
 
+// Colour only where the RM must act: missing documents amber, rejected ones rose, verified ones green.
 export const DOCUMENT_TONES: Record<string, SemanticTone> = {
-  co_san: 'ok',
+  co_san: 'neutral',
   da_xac_minh: 'ok',
   thieu: 'warn',
   chua_kiem: 'neutral',
-  hen_nop: 'info',
-  cho_xac_minh: 'info',
+  hen_nop: 'neutral',
+  cho_xac_minh: 'warn',
   can_bo_sung: 'danger',
 };
 
@@ -50,19 +52,22 @@ const TIMING_TONES: Record<string, SemanticTone> = {
   khong_ap_dung: 'neutral',
   tre_han: 'danger',
   chua_xac_dinh: 'warn',
-  xac_minh_truoc: 'ok',
-  du_phong_song_song: 'danger',
+  xac_minh_truoc: 'neutral',
+  du_phong_song_song: 'warn',
 };
 
+/** The link to a figure's evidence: one quiet word on the working screens; the code is in its tooltip, the
+ * evidence drawer and the audit log. */
 export function EvidenceChip({ id }: { id: string }) {
   const open = useUi((s) => s.openEvidence);
   return (
     <button
       type="button"
+      title={id}
       onClick={() => open(id)}
-      className={`${badgeClass({ mono: true, size: 'sm' })} hover:bg-sand-strong`}
+      className="shrink-0 whitespace-nowrap text-caption text-ink-muted hover:text-brand"
     >
-      {id} ↗
+      Căn cứ ↗
     </button>
   );
 }
@@ -100,7 +105,7 @@ export const TASK_VIEWS: Record<string, CaseView> = {
   thu_hoi: 'audit',
 };
 
-// A step in a row of steps: done steps mint, the current one ink, the rest faint.
+// A step in a row of steps: done steps sand, the current one ink, the rest faint.
 const STEP = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-chip px-3 py-1 text-caption font-medium';
 
 // The path a case takes to the customer; closed and withdrawn cases leave it and show as their own state.
@@ -125,7 +130,7 @@ export function LifecycleBar({ detail }: { detail: CaseDetail }) {
               aria-current={current ? 'step' : undefined}
               className={cx(
                 STEP,
-                current ? 'bg-ink text-paper' : done(s) ? 'bg-mint text-mint-ink' : 'bg-paper-sunken text-ink-faint',
+                current ? 'bg-ink text-paper' : done(s) ? 'bg-sand text-ink-soft' : 'bg-paper-sunken text-ink-faint',
               )}
             >
               {done(s) && '✓'} {STATE_LABELS[s] ?? s}
@@ -149,7 +154,7 @@ export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view
   return (
     <Section title={`Việc cần làm của hồ sơ (${tasks.length})`}>
       {tasks.length === 0 ? (
-        <p className="text-label text-ink-muted">Hồ sơ không chờ việc nào của bạn.</p>
+        <p className="text-label text-ink-muted">Hồ sơ không còn việc cần xử lý.</p>
       ) : (
         <ul className="space-y-2">
           {tasks.map((t) => {
@@ -163,7 +168,7 @@ export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view
                   <span className="block text-sm font-medium text-ink">{t.text ?? TASK_LABELS[t.kind] ?? t.kind}</span>
                   {!t.text && t.item_name && <span className="block text-caption text-ink-muted">{t.item_name}</span>}
                 </span>
-                {t.kind === 'ra_lai' && <Badge tone="danger">Dữ kiện đổi sau bàn giao</Badge>}
+                {t.kind === 'ra_lai' && <Badge tone="danger">Thông tin đổi sau khi chuyển</Badge>}
                 {view && (
                   <Button size="sm" variant="outline" onClick={() => onOpen(view)}>
                     Mở {VIEW_LABELS[view].charAt(0).toLowerCase() + VIEW_LABELS[view].slice(1)}
@@ -179,13 +184,13 @@ export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view
 }
 
 export const VIEW_LABELS: Record<CaseView, string> = {
-  dashboard: 'Dashboard hồ sơ',
+  dashboard: 'Tổng quan',
   cash: 'Dòng tiền',
   offers: 'Phương án vốn',
   draft: 'Bản tư vấn',
   documents: 'Tài liệu hồ sơ',
-  eta: 'Xác minh theo ETA',
-  handoff: 'Bàn giao thẩm định',
+  eta: 'Hạn thanh toán',
+  handoff: 'Chuyển thẩm định',
   audit: 'Nhật ký',
 };
 
@@ -200,7 +205,7 @@ export function CaseLog({ detail }: { detail: CaseDetail }) {
             {STATE_LABELS[s.state] ?? s.state}
           </p>
           <p className="mt-0.5 pl-3.5 text-caption text-ink-muted">
-            {s.actor} · {formatDateTime(s.at)}
+            {AUTO_ACTOR_LABELS[s.actor] ?? s.actor} · {formatDateTime(s.at)}
           </p>
         </li>
       ))}
@@ -214,7 +219,7 @@ export function CaseFacts({ detail }: { detail: CaseDetail }) {
   const outcome = evaluation?.decision.outcome;
   return (
     <dl className="space-y-3">
-      <Fact label="Kết luận của bộ máy">
+      <Fact label="Kết luận">
         {outcome ? (
           <>
             <Badge tone={OUTCOME_TONES[outcome] ?? 'neutral'} dot>
@@ -226,7 +231,7 @@ export function CaseFacts({ detail }: { detail: CaseDetail }) {
           'Chưa có'
         )}
       </Fact>
-      <Fact label="Mức tiếp nhận">
+      <Fact label="Bước tiếp nhận">
         <span className="font-medium text-ink">{LEVEL_LABELS[level] ?? level}</span>
         {handoff && <EvidenceChip id={handoff.evidence_id} />}
       </Fact>
@@ -247,15 +252,22 @@ export function CaseFacts({ detail }: { detail: CaseDetail }) {
   );
 }
 
+// What each rerun rule decides, in the RM's words.
+const RERUN_LABELS: Record<string, string> = {
+  H01: 'Khả năng kịp hạn thanh toán',
+  H02: 'Bước tiếp nhận',
+  H03: 'Phương án đề xuất',
+};
+
 /** What changed since the advice: each rerun rule, before and after. */
 export function Rereviews({ detail }: { detail: CaseDetail }) {
   const { rereviews } = detail;
   return (
-    <Section title="Rà lại khi dữ kiện đổi">
+    <Section title="Tính lại khi thông tin thay đổi">
       {rereviews.length === 0 ? (
         <p className="text-label text-ink-muted">
-          Chưa có dữ kiện nào thay đổi. Khi RM ghi ETA hoặc kết quả xác minh, engine chạy lại đúng luật bị ảnh hưởng và
-          giữ kết quả trước để đối chiếu.
+          Chưa có thông tin mới. Khi cập nhật ngày phản hồi hoặc kết quả xác minh, hệ thống tính lại và giữ kết quả cũ
+          để so sánh.
         </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line text-sm">
@@ -270,19 +282,17 @@ export function Rereviews({ detail }: { detail: CaseDetail }) {
             return (
               <li key={r.seq} className="space-y-1.5 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge mono size="sm">
-                    {r.rule_id}
-                  </Badge>
+                  <span className="text-ink-muted">{RERUN_LABELS[r.rule_id] ?? r.rule_id}:</span>
                   <span className={changed ? 'font-medium text-ink' : 'text-ink-soft'}>
                     {label(r.before)} → {label(r.after)}
                   </span>
                   {!changed && <Badge size="sm">Kết luận không đổi</Badge>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
-                  <EvidenceChip id={r.previous_evidence_id} />→<EvidenceChip id={r.evidence_id} />
                   <span>
                     {r.by} · {formatDateTime(r.at)}
                   </span>
+                  <EvidenceChip id={r.evidence_id} />
                 </div>
               </li>
             );
@@ -321,8 +331,8 @@ export function DocumentChecklist({ smeId, detail }: { smeId: string; detail: Ca
   return (
     <div className="space-y-4">
       <p className="text-label text-ink-muted">
-        Danh sách theo phương án được chọn (P09), sau đó là giấy tờ chung của hồ sơ. Khách đánh dấu "đã có" hoặc "hẹn
-        nộp" kèm ngày; MVP không nhận tệp tải lên.
+        Giấy tờ của phương án đề xuất đứng trước, sau đó là giấy tờ chung của hồ sơ. Khách đánh dấu "đã có" hoặc "hẹn
+        nộp" kèm ngày; bản thử nghiệm chưa nhận tệp tải lên.
       </p>
       {detail.documents.length === 0 ? (
         <p className="rounded-control bg-paper-sunken px-3.5 py-3 text-label text-ink-muted">
@@ -396,12 +406,18 @@ function DocumentRow({
   requesting: boolean;
 }) {
   const [note, setNote] = useState('');
+  const [failing, setFailing] = useState(false);
   const refresh = useRefresh(smeId);
   const verify = useMutation({ ...recordVerificationMutation(), onSettled: (d) => refresh(d) });
   const record = (result: 'dat' | 'khong_dat') =>
     verify.mutate(
       { path: { sme_id: smeId }, body: { item: doc.code, result, note } },
-      { onSuccess: () => setNote('') },
+      {
+        onSuccess: () => {
+          setNote('');
+          setFailing(false);
+        },
+      },
     );
   return (
     <li className="space-y-2 py-3">
@@ -416,9 +432,9 @@ function DocumentRow({
           />
         )}
         <span className="min-w-0 flex-1 text-sm text-ink">
-          {doc.name} <span className="font-mono text-[11px] text-ink-faint">{doc.code}</span>
+          {doc.name}
           <span className="block text-caption text-ink-muted">
-            {doc.group === 'phuong_an' ? 'Theo phương án được chọn' : 'Hồ sơ chung'}
+            {doc.group === 'phuong_an' ? 'Theo phương án đề xuất' : 'Hồ sơ chung'}
           </span>
         </span>
         <Badge tone={DOCUMENT_TONES[doc.status] ?? 'neutral'} dot>
@@ -431,25 +447,36 @@ function DocumentRow({
           </Button>
         )}
       </div>
-      {canVerify && (
+      {canVerify && !failing && (
+        <div className="flex flex-wrap items-center gap-2 pl-7">
+          <Button size="sm" variant="outline" disabled={verify.isPending} onClick={() => record('dat')}>
+            Xác minh đạt
+          </Button>
+          <Button size="sm" variant="ghost" disabled={verify.isPending} onClick={() => setFailing(true)}>
+            Không đạt…
+          </Button>
+        </div>
+      )}
+      {canVerify && failing && (
         <div className="flex flex-wrap items-center gap-2 pl-7">
           <Input
             size="sm"
+            autoFocus
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Ghi chú xác minh (bắt buộc khi không đạt)"
+            placeholder="Lý do không đạt"
             className="min-w-0 flex-1"
           />
-          <Button size="sm" variant="outline" disabled={verify.isPending} onClick={() => record('dat')}>
-            Đạt
-          </Button>
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             disabled={verify.isPending || !note.trim()}
             onClick={() => record('khong_dat')}
           >
-            Không đạt
+            Ghi không đạt
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setFailing(false)}>
+            Hủy
           </Button>
         </div>
       )}
@@ -498,14 +525,14 @@ export function PartnerAnswer({ smeId, action }: { smeId: string; action: string
           size="sm"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Ghi chú (bắt buộc khi đối tác từ chối)"
+          placeholder="Ghi chú (bắt buộc khi ghi từ chối)"
           className="min-w-0 flex-1"
         />
         <Button size="sm" variant="outline" disabled={answer.isPending} onClick={() => record('dong_y')}>
-          Đối tác đồng ý
+          Ghi nhận đồng ý
         </Button>
         <Button size="sm" variant="ghost" disabled={answer.isPending || !note.trim()} onClick={() => record('tu_choi')}>
-          Đối tác từ chối
+          Ghi nhận từ chối
         </Button>
       </div>
       {answer.isError && <p className="text-caption text-rose-ink">{errorText(answer.error)}</p>}
@@ -587,7 +614,7 @@ export function LevelSteps({ level }: { level: number }) {
           aria-current={n === level ? 'step' : undefined}
           className={cx(
             STEP,
-            n === level ? 'bg-ink text-paper' : n < level ? 'bg-mint text-mint-ink' : 'bg-paper-sunken text-ink-faint',
+            n === level ? 'bg-ink text-paper' : n < level ? 'bg-sand text-ink-soft' : 'bg-paper-sunken text-ink-faint',
           )}
         >
           {n < level && '✓'} {LEVEL_LABELS[n]}
@@ -605,29 +632,29 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
   const refresh = useRefresh(smeId);
   const record = useMutation({ ...recordEtaMutation(), onSettled: (d) => refresh(d) });
   const rows: [string, ReactNode][] = [
-    ['Hạn chi trọng yếu', day(eta.deadline, 'Không có')],
-    ['Phản hồi muộn nhất để còn kịp', day(eta.latest_response, 'Không áp dụng')],
+    ['Hạn thanh toán', day(eta.deadline, 'Không có')],
+    ['Ngày phản hồi muộn nhất để còn kịp', day(eta.latest_response, 'Không áp dụng')],
     ['Số ngày khách tự xoay vốn', eta.bridge_days == null ? '—' : `${eta.bridge_days} ngày`],
     ['Số ngày giải ngân của sản phẩm', eta.disburse_days == null ? '—' : `${eta.disburse_days} ngày`],
-    ['ETA phản hồi của đầu mối tín dụng', day(eta.response_eta)],
-    ['ETA tiền dùng được nếu bắt đầu ngay (P02)', day(eta.funds_eta, 'Không áp dụng')],
-    ['ETA tiền dùng được sau phản hồi', day(eta.funds_after_response, '—')],
-    ['Mốc cập nhật tiếp theo', day(eta.next_update)],
+    ['Ngày bộ phận tín dụng dự kiến phản hồi', day(eta.response_eta)],
+    ['Ngày dự kiến có vốn nếu nộp hồ sơ hôm nay', day(eta.funds_eta, 'Không áp dụng')],
+    ['Ngày dự kiến có vốn sau phản hồi', day(eta.funds_after_response, '—')],
+    ['Lần cập nhật tiếp theo', day(eta.next_update)],
   ];
   return (
-    <Section title="Xác minh theo hạn chi (H01)" aside={<EvidenceChip id={eta.evidence_id} />}>
+    <Section title="Khả năng kịp hạn thanh toán" aside={<EvidenceChip id={eta.evidence_id} />}>
       <Badge tone={TIMING_TONES[eta.timing] ?? 'neutral'} dot>
         {TIMING_LABELS[eta.timing] ?? eta.timing}
       </Badge>
-      {eta.note && <p className="text-caption text-ink-muted">Lý do chưa có ETA: {eta.note}</p>}
+      {eta.note && <p className="text-caption text-ink-muted">Lý do chưa có ngày phản hồi: {eta.note}</p>}
       {/* The milestones in the order the RM reasons about them; an ETA past the latest response is the warning. */}
       <ol className="grid gap-2 sm:grid-cols-4">
         {(
           [
             ['Hôm nay', new Date().toISOString().slice(0, 10)],
-            ['ETA phản hồi', eta.response_eta],
+            ['Ngày phản hồi dự kiến', eta.response_eta],
             ['Phản hồi muộn nhất', eta.latest_response],
-            ['Hạn chi', eta.deadline],
+            ['Hạn thanh toán', eta.deadline],
           ] as const
         ).map(([label, date], i) => (
           <li key={label} className="rounded-control border border-line px-3 py-2.5">
@@ -658,8 +685,8 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
       </div>
       {eta.latest_response && eta.bridge_days != null && eta.disburse_days != null && (
         <p className="text-caption text-ink-muted">
-          Phản hồi muộn nhất = hạn chi trọng yếu + {eta.bridge_days} ngày khách tự xoay vốn − {eta.disburse_days} ngày
-          giải ngân. Tiền về sau hạn chi vẫn kịp nếu nằm trong số ngày khách tự xoay được.
+          Ngày phản hồi muộn nhất = hạn thanh toán + {eta.bridge_days} ngày khách tự xoay vốn − {eta.disburse_days} ngày
+          giải ngân. Tiền về sau hạn thanh toán vẫn kịp nếu nằm trong số ngày khách tự xoay được.
         </p>
       )}
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -672,22 +699,10 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
       </dl>
       {canRecord && (
         <div className="grid gap-2 rounded-control bg-paper-sunken p-4 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
+          <DateInput label="Ngày phản hồi" value={response} onChange={setResponse} />
+          <DateInput label="Cập nhật tiếp" value={update} onChange={setUpdate} />
           <label className="text-caption text-ink-muted">
-            ETA phản hồi
-            <Input
-              size="sm"
-              type="date"
-              value={response}
-              onChange={(e) => setResponse(e.target.value)}
-              className="mt-1"
-            />
-          </label>
-          <label className="text-caption text-ink-muted">
-            Mốc cập nhật
-            <Input size="sm" type="date" value={update} onChange={(e) => setUpdate(e.target.value)} className="mt-1" />
-          </label>
-          <label className="text-caption text-ink-muted">
-            Ghi chú (bắt buộc khi chưa có ETA)
+            Ghi chú (bắt buộc khi chưa có ngày)
             <Input size="sm" value={note} onChange={(e) => setNote(e.target.value)} className="mt-1" />
           </label>
           <Button
@@ -710,12 +725,44 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
               )
             }
           >
-            Ghi ETA
+            Ghi lại
           </Button>
         </div>
       )}
       {record.isError && <p className="text-label text-rose-ink">{errorText(record.error)}</p>}
     </Section>
+  );
+}
+
+/** A date typed as dd/mm/yyyy whatever the browser's language; onChange gets the ISO date, or '' until the
+ * text is a whole valid date. */
+function DateInput({ label, value, onChange }: { label: string; value: string; onChange: (iso: string) => void }) {
+  const [text, setText] = useState(value ? formatDate(value) : '');
+  const toIso = (s: string) => {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim());
+    if (!m) return '';
+    const [, dd = '', mm = '', yyyy] = m;
+    const iso = `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
+    // A day that does not exist, such as 31/02, comes back from Date as another day.
+    return new Date(`${iso}T00:00:00Z`).toISOString().startsWith(iso) ? iso : '';
+  };
+  const bad = text.trim() !== '' && toIso(text) === '';
+  return (
+    <label className="text-caption text-ink-muted">
+      {label}
+      <Input
+        size="sm"
+        inputMode="numeric"
+        placeholder="dd/mm/yyyy"
+        value={value || bad ? text : ''}
+        aria-invalid={bad || undefined}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(toIso(e.target.value));
+        }}
+        className="mt-1"
+      />
+    </label>
   );
 }
 
@@ -751,12 +798,12 @@ export function HandoffSection({
 
   // Each condition, whether H02 found it met, why not, and the view where the RM can fix it.
   const conditions: [string, boolean, ReactNode, CaseView][] = [
-    ['Điều kiện sản phẩm (luật E, quyết định D)', handoff.product, null, 'offers'],
+    ['Sản phẩm phù hợp với hồ sơ', handoff.product, null, 'offers'],
     [
-      'Nguồn trả nợ đối chiếu được (P02)',
+      'Nguồn trả nợ đối chiếu được',
       handoff.repayment_source,
       !handoff.repayment_source_documented
-        ? 'Nguồn trả nợ chỉ là dòng tiền hồi phục, không có chứng từ đứng tên: tín dụng rà như ngoại lệ.'
+        ? 'Nguồn trả nợ chỉ là dòng tiền hồi phục, không có chứng từ: bộ phận tín dụng sẽ xét như trường hợp ngoại lệ.'
         : handoff.repayment_source_verification === 'khong_dat'
           ? 'RM đối chiếu không đạt.'
           : handoff.repayment_source_verification !== 'dat'
@@ -765,7 +812,7 @@ export function HandoffSection({
       'handoff',
     ],
     [
-      'Đủ chứng từ tối thiểu theo sản phẩm (P09)',
+      'Đủ giấy tờ tối thiểu của sản phẩm',
       handoff.documents,
       handoff.missing_documents.length > 0
         ? `Còn: ${handoff.missing_documents.map((c) => names[c] ?? c).join(', ')}`
@@ -783,11 +830,11 @@ export function HandoffSection({
           .map(([label]) => label)
           .join('; ')}.`
       : !canHandOff
-        ? 'Bàn giao mở sau khi RM gửi khuyến nghị cho khách.'
+        ? 'Chuyển thẩm định được sau khi RM gửi bản tư vấn cho khách.'
         : null;
 
   return (
-    <Section title="Bàn giao thẩm định (H02)" aside={<EvidenceChip id={handoff.evidence_id} />}>
+    <Section title="Điều kiện chuyển thẩm định" aside={<EvidenceChip id={handoff.evidence_id} />}>
       <Badge tone={handoff.ready ? 'ok' : 'warn'} dot>
         {LEVEL_LABELS[handoff.level] ?? handoff.level}
       </Badge>
@@ -795,7 +842,7 @@ export function HandoffSection({
         {conditions.map(([label, met, hint, view]) => (
           <li key={label} className="flex items-start gap-3 text-sm">
             <span
-              className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] ${met ? 'bg-mint-ink text-white' : 'bg-rose text-rose-ink'}`}
+              className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] ${met ? 'bg-mint-ink text-white' : 'bg-sand text-ink-soft'}`}
             >
               {met ? '✓' : '✗'}
             </span>
@@ -854,25 +901,26 @@ export function HandoffSection({
             disabled={!handoff.ready || handoff.handed_off_current || handOff.isPending}
             onClick={() => handOff.mutate(path)}
           >
-            Bàn giao thẩm định
+            Chuyển thẩm định
           </Button>
         )}
         {locked && <span className="text-caption text-ink-muted">{locked}</span>}
         {handoff.handed_off_at && (
           <>
             <span className="text-caption text-ink-muted">
-              Đã bàn giao {formatDateTime(handoff.handed_off_at)} · {handoff.handed_off_by}
-              {!handoff.handed_off_current && ' · dữ kiện đã đổi sau đó'}
+              Đã chuyển {formatDateTime(handoff.handed_off_at)} · {handoff.handed_off_by}
+              {!handoff.handed_off_current && ' · thông tin đã đổi sau đó'}
             </span>
             <Button size="sm" onClick={download}>
-              Tải gói bàn giao
+              Tải hồ sơ đã chuyển
             </Button>
           </>
         )}
       </div>
       {handOff.isError && <p className="text-label text-rose-ink">{errorText(handOff.error)}</p>}
       <p className="text-caption text-ink-muted">
-        Bàn giao là gói thông tin xuất ra; thẩm định và quyết định tín dụng do bộ phận riêng của ngân hàng thực hiện.
+        Chuyển thẩm định là gửi gói thông tin; thẩm định và quyết định tín dụng do bộ phận riêng của ngân hàng thực
+        hiện.
       </p>
     </Section>
   );

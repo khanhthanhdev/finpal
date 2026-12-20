@@ -26,28 +26,30 @@ Mọi token nằm ở **một chỗ**: [theme.css](src/theme.css), khối `@them
 
 ### 2.1. Màu
 
-| Vai trò                                | Giá trị                       | Dùng cho                                                    |
-| :------------------------------------- | :---------------------------- | :---------------------------------------------------------- |
-| `paper`, `paper-raised`                | `#ffffff`                     | Tile, panel, drawer                                         |
-| `paper-sunken`                         | oat-200 `#f3f2ed`             | Nền trang (canvas), tile oat lồng trong tile trắng          |
-| `sand` / `sand-strong`                 | oat-300 / oat-400             | Nút phụ, chip trung tính, tab đang chọn, hover              |
-| `line` / `line-strong`                 | `#e8e4dc` / oat-400           | Đường kẻ trong tile                                         |
-| `ink`                                  | oat-900 `#1b1a18`             | Chữ chính, nút chính                                        |
-| `ink-soft` / `ink-muted` / `ink-faint` | oat-800 / `#6e6a63` / oat-600 | Chữ phụ / nhãn, eyebrow (đạt 4,5:1) / placeholder           |
-| `brand` (+`-hover`)                    | blueberry `#3859f9`           | Link, viền focus, con số có bằng chứng, đường số dư         |
-| `accent` (+`-strong`, `-soft`)         | lime `#cbd810`                | Logo, avatar, tối đa một nút `accent` mỗi màn, màu bôi chọn |
+| Vai trò                                | Giá trị                       | Dùng cho                                            |
+| :------------------------------------- | :---------------------------- | :-------------------------------------------------- |
+| `paper`, `paper-raised`                | `#ffffff`                     | Tile, panel, drawer                                 |
+| `paper-sunken`                         | oat-200 `#f3f2ed`             | Nền trang (canvas), tile oat lồng trong tile trắng  |
+| `sand` / `sand-strong`                 | oat-300 / oat-400             | Nút phụ, chip trung tính, tab đang chọn, hover      |
+| `line` / `line-strong`                 | `#e8e4dc` / oat-400           | Đường kẻ trong tile                                 |
+| `ink`                                  | oat-900 `#1b1a18`             | Chữ chính, nút chính                                |
+| `ink-soft` / `ink-muted` / `ink-faint` | oat-800 / `#6e6a63` / oat-600 | Chữ phụ / nhãn, eyebrow (đạt 4,5:1) / placeholder   |
+| `brand` (+`-hover`)                    | blueberry-700 `#0053b5`       | Link, viền focus, con số có bằng chứng, đường số dư |
+| `accent` (+`-strong`, `-soft`)         | lime `#cbd810`                | Chỉ logo                                            |
 
-Màu trạng thái là nền nhạt cộng chữ đậm cùng họ, dùng qua `Badge` hoặc `BADGE_TONES` (`tokens.ts`):
+Sản phẩm dùng trong ngân hàng nên màu được siết: mỗi màn chỉ một chỗ có màu nhấn, là thứ RM phải nhìn trước. Mọi thứ còn lại là trắng, xám ấm và đen; trạng thái bình thường không có màu. Màu trạng thái là nền nhạt cộng chữ đậm cùng họ, dùng qua `Badge` hoặc `BADGE_TONES` (`tokens.ts`):
 
-| Tone      | Vai trò                | Swatch      | Dùng cho                                                                  |
-| :-------- | :--------------------- | :---------- | :------------------------------------------------------------------------ |
-| `ok`      | `mint`, `mint-ink`     | matcha      | Đủ điều kiện, O-rules đạt, `Đã gửi khách hàng`                            |
-| `warn`    | `butter`, `butter-ink` | lemon       | `Chờ RM duyệt`, `Đã duyệt, chưa gửi`, chứng từ còn thiếu, lưu ý thẩm định |
-| `danger`  | `rose`, `rose-ink`     | pomegranate | Thâm hụt âm, sản phẩm bị chặn, `O-fail`, **Không nên vay**                |
-| `info`    | `sky`, `sky-ink`       | blueberry   | Phương án được đề xuất                                                    |
-| `neutral` | `sand`, `ink-soft`     | oat         | Phạm vi, ngành, mã                                                        |
+| Tone      | Vai trò                | Swatch      | Dùng cho                                                                   |
+| :-------- | :--------------------- | :---------- | :------------------------------------------------------------------------- |
+| `ok`      | `mint`, `mint-ink`     | matcha      | Hoàn tất: kiểm tra Đạt, giấy tờ đã xác minh, `Đã gửi khách hàng`           |
+| `warn`    | `butter`, `butter-ink` | lemon       | Chờ RM xử lý: `Chờ RM duyệt`, giấy tờ còn thiếu, hạn thanh toán có thể trễ |
+| `danger`  | `rose`, `rose-ink`     | pomegranate | Rủi ro hoặc chặn: thiếu hụt âm, không kịp hạn, **chưa đề xuất cho vay**    |
+| `info`    | `sky`, `sky-ink`       | blueberry   | Chỉ ô **Việc tiếp theo** (hành động)                                       |
+| `neutral` | `sand`, `ink-soft`     | oat         | Mọi thứ còn lại, kể cả kết luận nên tài trợ và các bước đã qua             |
 
-Mỗi trạng thái workflow có một chấm `state-*`: mới tạo oat-600, đã đồng ý slushie, đã tính blueberry, đã soạn ube, chờ duyệt tangerine, đã duyệt chưa gửi lemon-800, đã gửi matcha, đã đóng oat-800.
+Chấm trạng thái workflow chỉ nói có cần chú ý không: hổ phách khi chờ RM (`cho_duyet`, `da_duyet`), xanh lá khi đã gửi, hồng khi khách thu hồi, xám cho mọi trạng thái khác.
+
+Mã luật và mã bằng chứng (H01, DR-10, EV-…) không nằm trên màn làm việc: mỗi thẻ có liên kết "Căn cứ ↗" (mã ở chú thích khi rê chuột) mở Evidence Drawer; mã đầy đủ ở drawer và màn Nhật ký. Câu chữ theo bảng thuật ngữ trong tài liệu rà soát: hạn thanh toán, thiếu hụt vốn, mức dự phòng, hệ thống, trợ lý AI, chuyển thẩm định, bước tiếp nhận.
 
 ### 2.2. Chữ
 
@@ -67,7 +69,7 @@ Clay dùng Roobert, font trả phí và không có dấu tiếng Việt; app dù
 
 Mọi con số tiền dùng `formatVnd`/`shortVnd` và `tabular-nums` (hoặc `.amount`); cột số tiền căn phải.
 
-Con số làm hai kiểu nổi bật. Con số có bằng chứng là link .ev màu blueberry, bấm để mở drawer. Con số không có bằng chứng để mở, như khuyến nghị đã duyệt gửi khách hàng, ghi chú thẩm định hay giả định kịch bản, được tô nền lime bằng .fig; <Figures text> ([Figures.tsx](src/components/Figures.tsx)) tìm số tiền, %, ngày, N ngày/tuần/tháng và uần N có sẵn trong văn bản để tô, không tự tính số nào.
+Con số làm hai kiểu nổi bật. Con số có bằng chứng là link .ev màu blueberry, bấm để mở drawer. Con số không có bằng chứng để mở, như khuyến nghị đã duyệt gửi khách hàng, ghi chú thẩm định hay giả định kịch bản, được in đậm bằng .fig; <Figures text> ([Figures.tsx](src/components/Figures.tsx)) tìm số tiền, %, ngày, N ngày/tuần/tháng và uần N có sẵn trong văn bản để tô, không tự tính số nào.
 
 Trong một thẻ, các con số xếp thành hàng chỉ số ngăn bằng đường kẻ mảnh (`Stat` trong [Evaluation.tsx](src/components/Evaluation.tsx)), không đặt từng số vào ô bo tròn riêng lồng trong thẻ. Nhãn viết chữ thường, đơn vị đặt trong nhãn (`Số tiền (đ)`), dòng phụ ngắn ở dưới. Thứ tự theo cách RM đọc: số tiền, chi phí, tiền về, thời gian dùng vốn.
 
@@ -125,7 +127,7 @@ Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, 
 
 - **Canvas:** cả app nằm trên nền `paper-sunken`. Sidebar không có nền hay viền riêng; mục đang chọn là tile trắng `shadow-tile`, người dùng đăng nhập là tile trắng ở chân sidebar. Dưới `lg`, sidebar thu thành thanh logo kèm nút menu; mở ra thì phủ cả màn hình, đóng bằng Esc, nút menu hoặc khi chọn màn khác.
 - **Chữ không tràn hộp:** ở mọi bề rộng từ 360px, chữ xuống dòng trong hộp của nó và trang không cuộn ngang. Bảng rộng hơn màn hình đặt bề rộng tối thiểu và cuộn ngang trong khung của bảng; mã (SME, NCC, EV) không bị ngắt giữa chừng.
-- **Dashboard chung (RM):** eyebrow, tiêu đề `display-lg`, mô tả `body`, ô tìm kiếm cùng hàng; bảng mọi hồ sơ lọc theo phạm vi và trạng thái ở API; cột phải là thẻ mở hồ sơ mới (nhập mã SME, rồi ghi đồng ý ngay trong thẻ); dưới là ô đếm việc theo loại cùng ô Tạm dừng vay (API đếm theo kết luận), bảng hồ sơ cần xử lý (một dòng mỗi hồ sơ: kết luận của bộ máy kèm mã bằng chứng, trạng thái, việc tiếp theo, hạn xử lý) và bảng mọi hồ sơ, mỗi bảng trong một `Card padding="none"`.
+- **Hồ sơ cần xử lý (trang chính của RM):** eyebrow, tiêu đề `display-lg`, mô tả `body`, ô tìm kiếm cùng hàng. Hàng đầu: ô đếm việc theo loại cùng ô Chưa đề xuất cho vay (API đếm theo kết luận), cột phải là thẻ mở hồ sơ mới (nhập mã SME, rồi ghi đồng ý ngay trong thẻ). Dưới, rộng hết trang: bảng hồ sơ cần xử lý (một dòng mỗi hồ sơ: kết luận kèm vạch màu bên trái, trạng thái một dòng, việc tiếp theo, hạn xử lý) và bảng mọi hồ sơ lọc theo phạm vi và trạng thái ở API, mỗi bảng trong một `Card padding="none"`.
 - **Khoảng cách:** tile cách nhau `gutter`; đệm trong tile `tile`, tile văn bản dùng `padding="lg"`.
 
 ---
@@ -136,13 +138,13 @@ Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, 
 
 Bố cục theo ref giao diện RM: mỗi bước công việc là một màn riêng, gồm cột chính và một cột phải rộng 20rem (từ `xl`; hẹp hơn thì cột phải xuống dưới). Nội dung rộng tối đa `7xl`.
 
-1. **Thanh header nổi:** tile trắng dính ở đầu trang, cách mép trên 12px như thanh điều hướng của Clay. Header chỉ dính từ `lg`. Dòng trên chứa đường dẫn, tên doanh nghiệp (`display-sm`), mã SME, phạm vi và badge trạng thái; dưới `2xl` các badge xuống dòng dưới tên. Dòng dưới, ngăn bằng viền `line`, là điều hướng của hồ sơ và ô **Việc tiếp theo** (nền mint) hiện câu `text` API ghép cho việc đầu tiên trong `tasks` và mở màn của việc đó. Danh sách việc cần làm và bảng hàng đợi dùng cùng câu này.
-2. **Điều hướng 4 nhóm:** Dashboard hồ sơ · Phân tích ▾ (Dòng tiền, Phương án vốn, Bản tư vấn) · Tài liệu hồ sơ · Xử lý và bàn giao ▾ (Xác minh theo ETA, Bàn giao thẩm định) · Nhật ký. Mục đang mở dùng `.tab-item[aria-current="page"]`; nhóm có menu ghi kèm tên màn đang mở. Mỗi màn có nút ở cột phải dẫn sang bước kế tiếp.
+1. **Thanh header nổi:** tile trắng dính ở đầu trang, cách mép trên 12px như thanh điều hướng của Clay. Header chỉ dính từ `lg`. Dòng trên chứa đường dẫn, tên doanh nghiệp (`display-sm`), mã SME, dòng chữ xám (loại hình, ngành, phạm vi tư vấn, bước tiếp nhận, ngày chốt dữ liệu) và hai badge: hạn thanh toán (màu theo cách H01 đọc thời điểm, trung tính khi kịp) và trạng thái; dưới `2xl` các badge xuống dòng dưới tên. Dòng dưới, ngăn bằng viền `line`, là điều hướng của hồ sơ và ô **Việc tiếp theo** (nền `sky`) hiện câu `text` API ghép cho việc đầu tiên trong `tasks` và mở màn của việc đó. Danh sách việc cần làm và bảng hàng đợi dùng cùng câu này.
+2. **Điều hướng:** Tổng quan · Phân tích ▾ (Dòng tiền, Phương án vốn) · Bản tư vấn · Tài liệu hồ sơ · Xử lý và chuyển thẩm định ▾ (Hạn thanh toán, Chuyển thẩm định) · Nhật ký. Bản tư vấn là tab riêng vì duyệt nó là việc chính của RM. Mục đang mở dùng `.tab-item[aria-current="page"]`; nhóm có menu ghi kèm tên màn đang mở. Mỗi màn có nút ở cột phải dẫn sang bước kế tiếp.
 3. **Consent Gate (chỉ khi `moi_tao`):** tile `padding="lg"`; hai lựa chọn đồng ý là tile oat, chuyển trắng khi được tick; nút `primary` cỡ `lg`. Chưa tính xong thì chưa có điều hướng, chỉ có Consent Gate và nhật ký.
-4. **Dashboard hồ sơ:** cột chính gồm Verdict Bar, lưới 4 KPI tile (2 cột, 4 cột khi cột chính rộng từ 60rem), thanh vòng đời (các trạng thái đã qua nền mint, trạng thái hiện tại nền ink), việc cần làm (mỗi việc một nút mở màn của nó) và các lần rà lại. Cột phải: tình trạng hồ sơ (kết luận, mức tiếp nhận, hạn xử lý, mỗi mục kèm mã bằng chứng), tiến độ (chứng từ đã xác minh, điều kiện bàn giao đạt) và nhật ký hồ sơ.
-5. **Verdict Bar:** hai dòng. Dòng đầu là một dải nền theo màu của kết luận (`OUTCOME_TONES`: xanh lá nên tài trợ, xanh dương chưa cần vốn, vàng có điều kiện hoặc chỉ tài trợ một phần, hồng không nên vay), gồm chấm màu, kết luận của D-rules ở `display-sm`, phương án đề xuất (tên và mã) và mã luật mở Evidence Drawer ở mép phải. Dòng sau, trên nền trắng: dải số liệu "nhãn · số · ghi chú" (số tiền, chi phí ước tính, trả nợ dự kiến), mỗi số mở Evidence Drawer.
-6. **Bản tư vấn:** tile "Bản nháp gửi khách hàng" ở cột chính chứa ý kiến thẩm định và văn bản nháp đầy đủ, không cắt bớt. Khi RM hoặc thẩm định phải xử lý, tile có viền cam `state-review`; khi đã gửi, tile thu gọn còn một dòng. Cột phải mở đầu bằng thẻ "Duyệt và gửi": 3 bước Nháp, Duyệt, Gửi, người nhận và phiên bản, hành động chính full width rồi hành động phụ dạng outline, tất cả render **chỉ từ `allowed_events`**. Sau đó là từng kiểm tra O kèm badge Đạt hoặc Không đạt, rồi nhật ký.
-7. **Dòng tiền, Phương án vốn, Tài liệu, ETA, Bàn giao:** biểu đồ đánh dấu tuần thấp nhất, có đường nét đứt màu matcha cho số dư nếu nhà cung cấp gia hạn (N01), kèm thẻ kết quả tại hạn chi có dòng nghĩa vụ trọng yếu (H01); badge Hạn chi trên header ghi số ngày còn lại; cột phải màn Phương án vốn có thẻ Kế hoạch chính (H03), thẻ Hạn mức hiện hữu kèm nút ghi xác minh khi phương án rút hạn mức đó, và thẻ Kiểm mục đích vay (DR-14); mỗi biện pháp không cần vay có badge câu trả lời của đối tác và nút ghi đồng ý hay từ chối, dưới danh sách là các luật N không áp dụng kèm lý do; cột phải có thẻ Rà cơ cấu (DR-10): net từng khối, cặp khối âm liền nhau nền hồng, tuần chi đột biến và một câu nói cặp đó có dẫn tới D02 hay không, rồi thẻ Điểm chưa chắc. Tài liệu ghi nhóm của từng giấy tờ; cột phải có quan hệ ngân hàng và ngày chốt dữ liệu. Phương án vốn so hai phương án đầu theo từng dòng (phương án đề xuất với phương án VPBank gần nhất, hoặc phương án xếp thứ hai), bảng đủ mọi phương án nằm trong khối mở rộng. Mỗi giấy tờ còn thiếu hoặc chưa kiểm có nút "Yêu cầu" riêng. ETA có 4 mốc (hôm nay, ETA phản hồi, phản hồi muộn nhất, hạn chi) và 3 cách đọc thời điểm, cách engine chọn được tô màu; cột phải liệt kê giấy tờ chờ xác minh. Bàn giao ghi badge cho từng điều kiện, link sang màn sửa được, một dòng lý do khi nút bàn giao bị khóa; cột phải là gói bàn giao gồm gì và khách đã nhận gì.
+4. **Tổng quan:** cột chính gồm Verdict Bar, việc cần làm (mỗi việc một nút mở màn của nó), lưới 4 KPI tile (2 cột, 4 cột khi cột chính rộng từ 60rem; icon xám, chỉ con số xấu có màu), thanh vòng đời (các trạng thái đã qua nền `sand`, trạng thái hiện tại nền ink) và các lần tính lại. Cột phải: tình trạng hồ sơ (kết luận, bước tiếp nhận, hạn xử lý, mỗi mục kèm "Căn cứ"), tiến độ và diễn biến hồ sơ. Chỉ Tổng quan có thẻ tình trạng; các màn phân tích mở đầu cột phải bằng nút sang bước kế tiếp.
+5. **Verdict Bar:** thẻ trắng có vạch 4px bên trái theo màu của kết luận (`OUTCOME_TONES`: đen khi nên tài trợ hoặc chưa cần vốn, hổ phách khi có điều kiện hoặc chỉ tài trợ một phần, hồng khi chưa đề xuất cho vay). Dòng đầu gồm kết luận của D-rules ở `display-sm`, phương án đề xuất (tên và mã) và liên kết "Căn cứ" ở mép phải. Dòng sau, trên nền trắng: dải số liệu "nhãn · số · ghi chú" (số tiền, chi phí ước tính, trả nợ dự kiến), mỗi số mở Evidence Drawer.
+6. **Bản tư vấn:** tile "Bản nháp gửi khách hàng" ở cột chính chứa ý kiến thẩm định và văn bản nháp đầy đủ, không cắt bớt. Khi RM hoặc thẩm định phải xử lý, tile có viền `butter-ink`; khi đã gửi, tile thu gọn còn một dòng. Cột phải mở đầu bằng thẻ "Duyệt và gửi": 3 bước Nháp, Duyệt, Gửi, người nhận và phiên bản, hành động chính full width rồi hành động phụ dạng outline; "Đóng hồ sơ" là liên kết chữ nhỏ tách riêng bên dưới, vì khó quay lại. Tất cả render **chỉ từ `allowed_events`**. Sau đó là từng kiểm tra O kèm badge Đạt hoặc Không đạt, rồi nhật ký.
+7. **Dòng tiền, Phương án vốn, Tài liệu, ETA, Bàn giao:** biểu đồ đánh dấu tuần thấp nhất, có đường nét đứt màu matcha cho số dư nếu nhà cung cấp gia hạn (N01), kèm thẻ kết quả tại hạn thanh toán có dòng khoản phải trả lớn nhất (H01); badge Hạn thanh toán trên header ghi số ngày còn lại; cột phải màn Phương án vốn có thẻ Phương án đang đề xuất (H03), thẻ Hạn mức hiện hữu kèm nút ghi xác minh khi phương án rút hạn mức đó, và thẻ Mục đích sử dụng vốn vay (DR-14); mỗi biện pháp không cần vay có badge câu trả lời của đối tác và nút ghi đồng ý hay từ chối, dưới danh sách là các luật N không áp dụng kèm lý do; cột phải có thẻ Dòng tiền theo giai đoạn 4 tuần (DR-10): net từng giai đoạn, cặp giai đoạn thiếu tiền liền nhau nền hồng, tuần chi đột biến và một câu nói cặp đó có dẫn tới D02 hay không, rồi thẻ Điểm cần xác minh. Tài liệu ghi nhóm của từng giấy tờ; cột phải có quan hệ ngân hàng và ngày chốt dữ liệu. Phương án vốn so hai phương án đầu theo từng dòng (phương án đề xuất với phương án VPBank gần nhất, hoặc phương án xếp thứ hai), bảng đủ mọi phương án nằm trong khối mở rộng. Mỗi giấy tờ còn thiếu hoặc chưa xác minh có nút "Yêu cầu" riêng; ô lý do chỉ hiện khi RM bấm "Không đạt…". Hạn thanh toán có 4 mốc (hôm nay, ngày phản hồi dự kiến, phản hồi muộn nhất, hạn thanh toán) và 3 cách đọc thời điểm, cách engine chọn được tô màu; ô nhập ngày nhận dd/mm/yyyy bất kể ngôn ngữ trình duyệt; cột phải liệt kê mọi giấy tờ chưa xác minh, khớp màn Tài liệu. Chuyển thẩm định ghi badge cho từng điều kiện, link sang màn sửa được, một dòng lý do khi nút bị khóa; cột phải là hồ sơ chuyển thẩm định gồm gì và khách đã nhận gì.
 8. **Trợ lý AI nổi:** nút tròn ở góc dưới bên phải, chỉ mở hỏi đáp. Bấm vào mở một cửa sổ nổi trên trang (mặc định 352×560px ở góc dưới bên phải): kéo thanh tiêu đề để di chuyển, kéo cạnh hoặc góc để đổi kích thước (tối thiểu 300×320px), bấm đúp thanh tiêu đề để về chỗ cũ. Cửa sổ luôn nằm trong màn hình, giữ vị trí và kích thước khi chuyển hồ sơ, và nằm dưới drawer bằng chứng. Nội dung trang chừa một cột 96px bên phải cho nút tròn, nên nút không bao giờ che chữ hay nút bấm.
 
 ### 5.2. Customer Advisory View (`/cases/:smeId` — Role `khach_hang`)
@@ -159,7 +161,7 @@ Bố cục theo ref giao diện RM: mỗi bước công việc là một màn ri
 
 Sử dụng màu từ `CHART_COLORS` trong [tokens.ts](file:///C:/Users/Administrator/code/h4b/apps/web/src/tokens.ts):
 
-- **Đường số dư cuối tuần:** `CHART_COLORS.balance` (`#3859f9`, blueberry), `strokeWidth={2.25}`, `isAnimationActive={false}` (tránh lag khi chuyển hồ sơ).
+- **Đường số dư cuối tuần:** `CHART_COLORS.balance` (`#0053b5`, blueberry-700), `strokeWidth={2.25}`, `isAnimationActive={false}` (tránh lag khi chuyển hồ sơ).
 - **Đường mức 0:** `ReferenceLine y={0}` màu `CHART_COLORS.zero` (`#b21a3f`).
 - **Đường mức đệm an toàn:** `ReferenceLine y={cash.buffer}` màu `CHART_COLORS.buffer` (`#9f9b93`), `strokeDasharray="6 4"`.
 - **Vùng thâm hụt (< 0):** Tô mờ `CHART_COLORS.deficitFill` (`rgba(178, 26, 63, 0.06)`) để nổi bật độ sâu & thời lượng thiếu vốn.

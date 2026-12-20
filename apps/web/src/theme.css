@@ -57,10 +57,10 @@
   --color-ink-muted: #6e6a63;
   --color-ink-faint: var(--color-oat-600);
 
-  /* 4. Accents. Blueberry marks what opens or links: links, focus, figures with evidence, the cash line.
-     Lime is Clay's call to action: the logo and one accent button per screen at most. */
-  --color-brand: var(--color-blueberry-400);
-  --color-brand-hover: var(--color-blueberry-600);
+  /* 4. Accents. A deep bank blue marks what opens or links: links, focus, figures with evidence, the cash line.
+     Lime is the logo's colour and nothing else's. */
+  --color-brand: var(--color-blueberry-700);
+  --color-brand-hover: #00428f;
   --color-accent: var(--color-lime-300);
   --color-accent-strong: var(--color-lime-400);
   --color-accent-soft: var(--color-lime-200);
@@ -74,17 +74,6 @@
   --color-rose-ink: var(--color-pomegranate-700);
   --color-sky: var(--color-blueberry-100);
   --color-sky-ink: var(--color-blueberry-700);
-
-  /* 6. Workflow states: one fruit each, so a case's state reads from its dot alone. */
-  --color-state-new: var(--color-oat-600);
-  --color-state-consented: var(--color-slushie-800);
-  --color-state-computed: var(--color-blueberry-400);
-  --color-state-drafted: var(--color-ube-500);
-  --color-state-review: var(--color-tangerine-600);
-  --color-state-approved: var(--color-lemon-800);
-  --color-state-sent: var(--color-matcha-600);
-  --color-state-closed: var(--color-oat-800);
-  --color-state-withdrawn: var(--color-pomegranate-700);
 
   /* 7. Type. Clay sets Roobert, a licensed face without Vietnamese; Be Vietnam Pro is the closest open grotesk
      that has it, and JetBrains Mono stands in for Roobert Mono. Headings follow Clay: weight 500, tracking

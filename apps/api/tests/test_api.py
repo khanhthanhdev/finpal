@@ -1131,7 +1131,7 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
     assert queue["counts"] == {"duyet": 2, "nhap_eta": 2, "xac_nhan_gia_han": 2, "xac_nhan_thu_som": 1}
     assert queue["unreadable"] == []
     ask = next(i for i in queue["items"] if i["kind"] == "xac_nhan_thu_som")
-    assert ask["text"] == "Hỏi người mua có đồng ý trả sớm hóa đơn AR-SME1091-0061, rồi ghi kết quả trước 17/12/2026"
+    assert ask["text"] == "Hỏi người mua có đồng ý trả sớm hóa đơn AR-SME1091-0061 và ghi kết quả trước 17/12/2026"
     plan = client.post(
         "/api/cases/SME1091/partner-responses", json={"action": "N02", "response": "dong_y", "note": "Bên mua đồng ý"}
     ).json()["plan"]
@@ -1160,9 +1160,10 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
     assert sum(case["document_counts"].values()) == len(case["documents"])
     pending = "Giấy chứng nhận đăng ký doanh nghiệp: khách đã báo có, RM chưa xác minh"
     assert {"kind": "giay_to", "text": pending} in case["uncertainties"]
-    assert {"kind": "eta", "text": "Chưa có ETA phản hồi của đầu mối tín dụng, chưa biết có kịp hạn chi"} in case[
-        "uncertainties"
-    ]
+    assert {
+        "kind": "eta",
+        "text": "Bộ phận tín dụng chưa cho ngày phản hồi dự kiến, nên chưa biết có kịp hạn thanh toán",
+    } in case["uncertainties"]
     # As the data package records it on 03/12/2026.
     assert case["profile"] == {
         "data_date": "2026-12-03",

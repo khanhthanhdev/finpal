@@ -18,7 +18,7 @@
   }
 
   ::selection {
-    background-color: var(--color-accent-soft);
+    background-color: var(--color-sky);
   }
 
   :focus-visible {
@@ -168,16 +168,12 @@
     color: var(--color-ink-faint);
   }
 
-  /* A figure in plain text that has no evidence to open, such as the customer's approved advice: a lime
-     marker under the digits, so amounts, rates and dates stand out from the sentence without looking clickable. */
+  /* A figure in plain text that has no evidence to open, such as the customer's approved advice: set in the
+     sentence's ink at a heavier weight, so it stands out without a marker or looking clickable. */
   .fig {
-    border-radius: 0.25rem;
-    padding: 0 0.15em;
-    font-weight: 500;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--color-ink);
-    background-color: color-mix(in srgb, var(--color-accent-soft) 70%, transparent);
-    box-decoration-break: clone;
   }
 
   /* Colour alone marks a figure that opens its evidence: in prose full of figures, underlines and padding turn

@@ -5,7 +5,7 @@
 
 // The accent draws the balance; everything else is grey except the zero line, the one figure that is bad news.
 export const CHART_COLORS = {
-  balance: '#3859f9',
+  balance: '#0053b5',
   // The balance if the supplier agrees to the N01 deferral: --color-matcha-600.
   deferral: '#078a52',
   buffer: '#9f9b93',
@@ -35,14 +35,14 @@ export const DOT_TONES: Record<SemanticTone, string> = {
   info: 'bg-sky-ink',
 };
 
-// One colour per kind of conclusion: green to finance, blue when no capital is needed, yellow when it comes with
-// conditions or only part of the need, rose when the engine advises against borrowing.
+// A conclusion takes a colour only when it holds the case back: amber when it comes with conditions or only part
+// of the need, rose when the engine advises against borrowing; a plain recommendation stays neutral.
 export const OUTCOME_TONES: Record<string, SemanticTone> = {
-  khong_can_von: 'info',
+  khong_can_von: 'neutral',
   khong_nen_vay_thieu_hut_co_cau: 'danger',
   xu_ly_truoc_khi_vay: 'warn',
   khong_nen_vay_khong_nguon_tra_no: 'danger',
-  tai_tro_thieu_hut: 'ok',
+  tai_tro_thieu_hut: 'neutral',
   tai_tro_mot_phan_va_von_chu: 'warn',
   chua_du_nguon_tin_dung: 'warn',
 };
@@ -66,17 +66,18 @@ export const STATE_ORDER = [
   'da_thu_hoi',
 ] as const;
 
-// A distinct dot per workflow state (tokens.css --color-state-*), for places that show the state by colour alone.
+// A workflow state's dot says only whether it needs attention: amber while it waits on the RM, green once the
+// customer has the advice, rose when the customer withdrew, grey for every other state.
 export const STATE_DOTS: Record<string, string> = {
-  moi_tao: 'bg-state-new',
-  da_dong_y: 'bg-state-consented',
-  da_tinh: 'bg-state-computed',
-  da_soan: 'bg-state-drafted',
-  cho_duyet: 'bg-state-review',
-  da_duyet: 'bg-state-approved',
-  da_gui: 'bg-state-sent',
-  da_dong: 'bg-state-closed',
-  da_thu_hoi: 'bg-state-withdrawn',
+  moi_tao: 'bg-ink-faint',
+  da_dong_y: 'bg-ink-faint',
+  da_tinh: 'bg-ink-faint',
+  da_soan: 'bg-ink-faint',
+  cho_duyet: 'bg-butter-ink',
+  da_duyet: 'bg-butter-ink',
+  da_gui: 'bg-mint-ink',
+  da_dong: 'bg-ink-faint',
+  da_thu_hoi: 'bg-rose-ink',
 };
 
 export const STATE_TONES: Record<string, SemanticTone> = {

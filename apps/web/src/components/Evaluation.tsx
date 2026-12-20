@@ -23,8 +23,8 @@ import {
   TIER_LABELS,
 } from '../format';
 import { useUi } from '../store';
-import { BADGE_TONES, DOT_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
-import { Badge, badgeClass } from '../ui/Badge';
+import { BADGE_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
+import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
 import { cx } from '../ui/cx';
 
@@ -32,7 +32,9 @@ import { cx } from '../ui/cx';
 
 const EYEBROW = 'eyebrow';
 // An evidence id as a small mono chip; it is visibly clickable, so it takes no underline.
-const EV_CHIP = `no-underline hover:bg-sand-strong ${badgeClass({ mono: true, size: 'sm' })}`;
+// The link to a figure's evidence: one quiet word on the working screens. The code itself is in its tooltip,
+// the evidence drawer and the audit log.
+const EV_CHIP = 'no-underline shrink-0 whitespace-nowrap text-caption text-ink-muted hover:text-brand';
 
 /** A figure or rule id that opens the evidence record behind it. */
 function Ev({ id, children, className = '' }: { id: string | undefined; children: ReactNode; className?: string }) {
@@ -58,7 +60,10 @@ function Ev({ id, children, className = '' }: { id: string | undefined; children
 const sourceText = (s: RepaymentSource) =>
   `${SOURCE_LABELS[s.kind] ?? s.kind}${s.document_id ? ` ${s.document_id}` : ''}${s.week ? `, tuần ${s.week}` : ''} · ${formatDate(s.date)}`;
 
-const ruleText = (rule: string) => `${rule} ${RULE_LABELS[rule] ?? ''}`.trim();
+const ruleText = (rule: string) => RULE_LABELS[rule] ?? rule;
+
+// A label that also runs mid-sentence, set on its own with a capital first letter.
+const sentence = (s = '') => s.charAt(0).toUpperCase() + s.slice(1);
 
 // P10 flags as the engine names them.
 const RISK_FLAG_LABELS: Record<string, string> = {
@@ -115,7 +120,7 @@ function OfferRisksAndDocuments({ offer }: { offer: OfferView }) {
             </Badge>
           )}
           <Ev id={offer.evidence.P09} className={`ml-auto ${EV_CHIP}`}>
-            P09 ↗
+            Căn cứ ↗
           </Ev>
         </summary>
         <ul className="mt-2.5 grid gap-x-4 gap-y-1.5 rounded-control bg-paper-sunken px-3.5 py-3 @xl:grid-cols-2">
@@ -138,17 +143,15 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
   const { decision, offers } = evaluation;
   const chosen = offers.find((o) => o.chosen);
   const tone = OUTCOME_TONES[decision.outcome] ?? 'neutral';
+  // The verdict's colour is a bar on the card's left edge, not a filled band; ink for a neutral conclusion.
+  const bar = tone === 'danger' ? 'border-l-rose-ink' : tone === 'warn' ? 'border-l-butter-ink' : 'border-l-ink';
   const source = chosen?.repayment_source;
   return (
-    <Card padding="none" className="overflow-hidden">
-      {/* Two lines: the verdict and the product it picked, on a band in the verdict's colour so each kind of
-          conclusion reads at a glance, then the figures behind it as one strip that wraps on a narrow card. */}
-      <div className={cx('flex flex-wrap items-baseline gap-x-3 gap-y-1 px-tile py-3', BADGE_TONES[tone])}>
-        {/* The dot sits inside the heading, so a verdict that wraps keeps its dot on its first line. */}
-        <h2 className="text-display-sm">
-          <span className={`dot mr-3 -translate-y-0.5 ${DOT_TONES[tone]}`} />
-          {OUTCOME_LABELS[decision.outcome] ?? decision.outcome}
-        </h2>
+    <Card padding="none" className={cx('overflow-hidden border-l-4', bar)}>
+      {/* Two lines: the verdict and the product it picked, then the figures behind it as one strip that wraps on
+          a narrow card. */}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line px-tile py-3">
+        <h2 className="text-display-sm text-ink">{OUTCOME_LABELS[decision.outcome] ?? decision.outcome}</h2>
         {chosen && (
           <p className="min-w-0 text-title text-ink">
             {chosen.product_name}
@@ -159,7 +162,7 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
           </p>
         )}
         <Ev id={decision.evidence_id} className={`${EV_CHIP} ml-auto`}>
-          {decision.rule_id} ↗
+          Căn cứ ↗
         </Ev>
       </div>
       {chosen && (
@@ -227,25 +230,25 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
   return (
     <div className="space-y-5">
       {offers.length === 0 ? (
-        <p className="text-sm text-ink-muted">Engine không định giá phương án vay nào cho hồ sơ này.</p>
+        <p className="text-sm text-ink-muted">Hệ thống không định giá phương án vay nào cho hồ sơ này.</p>
       ) : (
         <>
           {!decision.product_id && (
             <p className={`rounded-control p-3.5 text-label ${BADGE_TONES.warn}`}>
-              Engine không đề xuất phương án vay nào ở hồ sơ này. Các phương án dưới chỉ để RM đối chiếu.
+              Hệ thống không đề xuất phương án vay nào cho hồ sơ này. Các phương án dưới đây chỉ để RM đối chiếu.
             </p>
           )}
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 className="text-display-sm">So sánh phương án</h2>
               <p className="mt-1 text-caption text-ink-muted">
-                Engine xếp theo lớp; trong cùng lớp, phủ nhiều hơn rồi rẻ hơn đứng trước.
+                Phương án kịp hạn đứng trước; cùng mức đó, phương án đủ vốn hơn rồi chi phí thấp hơn đứng trước.
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {[1, 2, 3].map((tier) => (
                 <Badge key={tier} size="sm" tone={TIER_TONES[tier]} dot>
-                  Lớp {tier} · {TIER_LABELS[tier]}
+                  {sentence(TIER_LABELS[tier])}
                 </Badge>
               ))}
             </div>
@@ -263,14 +266,14 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
   );
 }
 
-const TIER_TONES: Record<number, SemanticTone> = { 1: 'ok', 2: 'warn', 3: 'danger' };
+const TIER_TONES: Record<number, SemanticTone> = { 1: 'neutral', 2: 'warn', 3: 'danger' };
 
 /** The engine's first option beside the nearest VPBank one (V01), or the runner-up when the first is VPBank's,
  * row by row, with why the first ranks first. Every figure is the engine's; the page only lines them up. */
 export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
   const { offers, vpbank_alternative: alt } = evaluation;
   const first = offers.find((o) => o.chosen) ?? offers[0];
-  if (!first) return <p className="text-sm text-ink-muted">Engine không định giá phương án vay nào cho hồ sơ này.</p>;
+  if (!first) return <p className="text-sm text-ink-muted">Hệ thống không định giá phương án vay nào cho hồ sơ này.</p>;
   const vpbank = alt && !first.is_vpbank ? offers.find((o) => o.product_id === alt.product_id) : undefined;
   const second = vpbank ?? offers.find((o) => o !== first);
   const cols = second ? [first, second] : [first];
@@ -300,17 +303,19 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
       (o) => (
         <>
           {formatDate(o.disbursement_date)}
-          <Badge size="sm" tone={o.on_time ? 'ok' : 'danger'} className="ml-2">
-            {o.on_time ? 'Kịp hạn chi' : 'Trễ hạn chi'}
-          </Badge>
+          {!o.on_time && (
+            <Badge size="sm" tone="danger" className="ml-2">
+              Trễ hạn thanh toán
+            </Badge>
+          )}
         </>
       ),
     ],
     [
-      'Lớp',
+      'Thời điểm và mức vốn',
       (o) => (
-        <Badge size="sm" tone={TIER_TONES[o.tier]} dot>
-          Lớp {o.tier} · {TIER_LABELS[o.tier]}
+        <Badge size="sm" tone={TIER_TONES[o.tier]}>
+          {sentence(TIER_LABELS[o.tier])}
         </Badge>
       ),
     ],
@@ -324,13 +329,14 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
   const reason = !second
     ? 'Chỉ có một phương án được định giá.'
     : first.tier !== second.tier
-      ? `${first.product_name} ở lớp ${first.tier} (${TIER_LABELS[first.tier]}), ${second.product_name} ở lớp ${second.tier} (${TIER_LABELS[second.tier]}); lớp thấp hơn đứng trước.`
-      : `Cả hai cùng lớp ${first.tier} (${TIER_LABELS[first.tier]}); trong cùng lớp, phương án phủ nhiều hơn rồi rẻ hơn đứng trước.`;
+      ? `${first.product_name}: ${TIER_LABELS[first.tier]}; ${second.product_name}: ${TIER_LABELS[second.tier]}. Phương án kịp hạn và đủ vốn hơn đứng trước.`
+      : `Cả hai phương án đều ${TIER_LABELS[first.tier]}; phương án đủ vốn hơn, rồi chi phí thấp hơn, đứng trước.`;
   return (
     <div>
       <h2 className="text-display-sm">So hai phương án đầu</h2>
       <p className="mt-1 text-caption text-ink-muted">
-        Phương án engine xếp đầu{vpbank ? ' và phương án VPBank gần nhất' : ' và phương án kế tiếp'}, cùng một khung.
+        Phương án đề xuất{vpbank ? ' và phương án VPBank gần nhất' : ' và phương án xếp thứ hai'}, so theo cùng các tiêu
+        chí.
       </p>
       <div className="relative mt-4 overflow-x-auto">
         <table className="w-full min-w-[30rem] text-label tabular-nums">
@@ -344,9 +350,9 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
                       {o.rank ?? '–'} · {o.product_id}
                     </span>
                     {o.chosen && (
-                      <Badge size="sm" tone="info">
+                      <span className="rounded-chip bg-ink px-1.5 py-0.5 text-[11px] font-medium text-paper">
                         Đề xuất
-                      </Badge>
+                      </span>
                     )}
                     {o === vpbank && <Badge size="sm">VPBank gần nhất</Badge>}
                   </span>
@@ -370,8 +376,8 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
           </tbody>
         </table>
       </div>
-      <p className={`mt-4 rounded-control px-3.5 py-3 text-label ${BADGE_TONES.ok}`}>
-        <span className="font-medium">Lý do xếp hạng:</span> {reason}
+      <p className="mt-4 rounded-control bg-paper-sunken px-3.5 py-3 text-label text-ink-soft">
+        <span className="font-medium text-ink">Lý do xếp hạng:</span> {reason}
         {vpbank && alt?.cost_gap != null && alt.cost_gap > 0 && (
           <>
             {' '}
@@ -379,7 +385,7 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
             <Ev id={alt.evidence_id} className="font-medium">
               {formatVnd(alt.cost_gap)}
             </Ev>{' '}
-            so với phương án đề xuất (V01).
+            so với phương án đề xuất.
           </>
         )}
       </p>
@@ -443,7 +449,7 @@ function OfferCard({ offer: o }: { offer: OfferView }) {
       <header className="flex items-start gap-4 px-tile pt-5 pb-4">
         <span
           className={cx('w-6 shrink-0 text-display-sm', o.chosen ? 'text-brand' : 'text-ink-faint')}
-          title="Thứ hạng do engine xếp"
+          title="Thứ hạng do hệ thống xếp"
         >
           {o.rank ?? '–'}
         </span>
@@ -474,7 +480,7 @@ function OfferCard({ offer: o }: { offer: OfferView }) {
           id={o.evidence[o.excluded_by]}
           className={`no-underline mx-tile mb-4 block rounded-control px-3.5 py-2.5 text-left text-caption ${BADGE_TONES.danger}`}
         >
-          Loại khỏi xếp hạng: {ruleText(o.excluded_by)} ↗
+          Loại khỏi xếp hạng: {RULE_LABELS[o.excluded_by] ?? o.excluded_by} ↗
         </Ev>
       )}
 
@@ -557,8 +563,8 @@ function VpbankCard({ alt }: { alt: VpbankAlternative }) {
     <div className="@container rounded-tile bg-paper-sunken px-tile py-5 text-sm tabular-nums">
       <p className={EYEBROW}>
         Phương án VPBank gần nhất ·{' '}
-        <Ev id={alt.evidence_id} className="font-mono">
-          V01 ↗
+        <Ev id={alt.evidence_id} className={EV_CHIP}>
+          Căn cứ ↗
         </Ev>
       </p>
       {blocking.length > 0 ? (
@@ -667,7 +673,7 @@ const ACTION_TITLES: Record<string, string> = {
   N03: 'Thu hẹp khoản chi vượt thu hằng tháng',
 };
 
-const RESPONSE_TONES: Record<string, SemanticTone> = { chua_xac_nhan: 'warn', dong_y: 'ok', tu_choi: 'danger' };
+const RESPONSE_TONES: Record<string, SemanticTone> = { chua_xac_nhan: 'warn', dong_y: 'ok', tu_choi: 'neutral' };
 
 export function ActionList({
   actions,
@@ -685,7 +691,7 @@ export function ActionList({
   return (
     <>
       {actions.length === 0 ? (
-        <p className="text-sm text-ink-muted">Engine không nêu hành động phi tín dụng nào cho hồ sơ này.</p>
+        <p className="text-sm text-ink-muted">Hồ sơ này không có biện pháp nào thay cho khoản vay.</p>
       ) : (
         <ActionItems actions={actions} plan={plan} respond={respond} />
       )}
@@ -699,7 +705,7 @@ export function ActionList({
                 <span className="w-full font-medium text-ink sm:w-auto">{ACTION_TITLES[s.rule_id] ?? s.rule_id}:</span>
                 <span className="min-w-0 flex-1 text-ink-soft">{SKIP_REASON_LABELS[s.reason] ?? s.reason}</span>
                 <Ev id={s.evidence_id} className={EV_CHIP}>
-                  {s.rule_id} ↗
+                  Căn cứ ↗
                 </Ev>
               </li>
             ))}
@@ -734,7 +740,7 @@ function ActionItems({
                   </Badge>
                 )}
                 <Ev id={a.evidence_id} className={EV_CHIP}>
-                  {a.rule_id} ↗
+                  Căn cứ ↗
                 </Ev>
               </span>
             </div>
@@ -783,7 +789,7 @@ function ActionItems({
                   </div>
                 </dl>
                 <p className="mt-2.5 text-xs text-ink-muted">
-                  Chỉ có hiệu lực khi đối tác đồng ý. Kết luận của engine vẫn tính trên dự báo gốc.
+                  Biện pháp chỉ được tính khi đối tác đồng ý. Trước đó, kết luận vẫn dựa trên dòng tiền hiện tại.
                   {answer?.note && <span className="block text-ink-soft">Ghi chú: {answer.note}</span>}
                 </p>
                 {answer && respond?.(a.rule_id)}

@@ -861,11 +861,18 @@ def _uncertainties(case: AdvisoryCase, documents: list[DocumentStatus]) -> list[
             )
             out.append(Uncertainty(kind="doi_tac", text=f"{who} hóa đơn {a.document}"))
     if case.output("H01")["timing"] == "chua_xac_dinh":
-        out.append(Uncertainty(kind="eta", text="Chưa có ETA phản hồi của đầu mối tín dụng, chưa biết có kịp hạn chi"))
+        out.append(
+            Uncertainty(
+                kind="eta",
+                text="Bộ phận tín dụng chưa cho ngày phản hồi dự kiến, nên chưa biết có kịp hạn thanh toán",
+            )
+        )
     h02 = case.output("H02")
     unmet = {"san_pham": "điều kiện sản phẩm", "nguon_tra_no": "nguồn trả nợ", "chung_tu": "chứng từ tối thiểu"}
     out += [
-        Uncertainty(kind="ban_giao", text=f"Bàn giao chưa đạt: {label}") for k, label in unmet.items() if not h02[k]
+        Uncertainty(kind="ban_giao", text=f"Chưa đủ điều kiện chuyển thẩm định: {label}")
+        for k, label in unmet.items()
+        if not h02[k]
     ]
     return out
 
@@ -922,17 +929,17 @@ def _documents(case: AdvisoryCase) -> list[DocumentStatus]:
 
 # What each staff task asks, as one sentence; {item} is the document's name. Fixed text, no model.
 TASK_TEXTS = {
-    "soan": "Yêu cầu agent soạn lại bản nháp tư vấn",
-    "duyet": "Duyệt bản nháp tư vấn",
+    "soan": "Yêu cầu trợ lý AI soạn lại bản tư vấn",
+    "duyet": "Duyệt bản tư vấn",
     "gui": "Gửi bản tư vấn đã duyệt cho khách hàng",
-    "soan_lai": "Đối tác đã đồng ý sau khi soạn: trả lại hoặc mở lại hồ sơ để soạn theo kế hoạch chính mới",
-    "y_kien": "Ghi ý kiến thẩm định cho bản nháp đang chờ RM duyệt",
+    "soan_lai": "Đối tác đồng ý sau khi đã soạn: trả lại hoặc mở lại hồ sơ để soạn theo phương án mới",
+    "y_kien": "Ghi ý kiến thẩm định cho bản tư vấn đang chờ RM duyệt",
     "xac_minh": "Xác minh {item} khách đã báo có",
-    "xac_nhan_gia_han": "Hỏi nhà cung cấp có đồng ý gia hạn hóa đơn {item}, rồi ghi kết quả",
-    "xac_nhan_thu_som": "Hỏi người mua có đồng ý trả sớm hóa đơn {item}, rồi ghi kết quả",
-    "nhap_eta": "Hỏi đầu mối tín dụng và nhập ETA phản hồi",
-    "ban_giao": "Bàn giao hồ sơ cho thẩm định",
-    "ra_lai": "Rà lại hồ sơ: dữ kiện đổi sau bàn giao, điều kiện bàn giao không còn đủ",
+    "xac_nhan_gia_han": "Hỏi nhà cung cấp có đồng ý gia hạn hóa đơn {item} và ghi kết quả",
+    "xac_nhan_thu_som": "Hỏi người mua có đồng ý trả sớm hóa đơn {item} và ghi kết quả",
+    "nhap_eta": "Hỏi bộ phận tín dụng ngày phản hồi dự kiến và ghi lại",
+    "ban_giao": "Chuyển hồ sơ sang thẩm định",
+    "ra_lai": "Rà soát lại hồ sơ: thông tin đổi sau khi chuyển thẩm định, điều kiện chuyển không còn đủ",
     "thu_hoi": "Khách đã thu hồi đồng ý: hồ sơ dừng, không xử lý thêm",
 }
 

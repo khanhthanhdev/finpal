@@ -3,16 +3,16 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorText } from '../caseCache';
-import { formatDate, OUTCOME_LABELS, STATE_LABELS, TASK_LABELS } from '../format';
+import { formatDate, OUTCOME_LABELS, SCOPE_LABELS, STATE_LABELS, TASK_LABELS } from '../format';
 import { OUTCOME_TONES, STATE_DOTS, STATE_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
+import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
 import { SearchIcon } from './AppLayout';
 import { ConsentCard } from './CasePage';
 
-const SCOPE_LABELS: Record<string, string> = { thi_truong: 'Thị trường', chi_vpbank: 'Chỉ VPBank' };
 const SCOPE_DOTS: Record<string, string> = { thi_truong: 'bg-ink-faint', chi_vpbank: 'bg-brand' };
 
 export function CaseListPage({ q }: { q: string }) {
@@ -34,9 +34,11 @@ export function CaseListPage({ q }: { q: string }) {
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-page lg:py-14">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="eyebrow">Sandbox · Doanh nghiệp SME</p>
-          <h1 className="mt-3 text-display-md sm:text-display-lg">Dashboard chung</h1>
-          <p className="mt-3 text-body text-ink-soft">Việc đang chờ bạn, rồi mọi hồ sơ trong bộ dữ liệu sandbox</p>
+          <p className="eyebrow">Khách hàng doanh nghiệp SME</p>
+          <h1 className="mt-3 text-display-md sm:text-display-lg">Hồ sơ cần xử lý</h1>
+          <p className="mt-3 text-body text-ink-soft">
+            Hồ sơ đang chờ xử lý, sau đó là toàn bộ hồ sơ trong dữ liệu thử nghiệm
+          </p>
         </div>
         <label className="relative w-full sm:w-80">
           <span className="sr-only">Tìm hồ sơ</span>
@@ -185,16 +187,16 @@ export function CaseListPage({ q }: { q: string }) {
 
 // The queue's counts as the RM reads them: what waits on the RM, and where to go for it.
 const COUNT_LABELS: Record<string, readonly [string, string]> = {
-  duyet: ['Chờ tôi duyệt', 'Mở bản nháp cần duyệt'],
+  duyet: ['Chờ duyệt', 'Bản tư vấn cần RM duyệt'],
   gui: ['Chờ gửi khách', 'Bản đã duyệt, chưa gửi'],
-  xac_minh: ['Chứng từ chờ xác minh', 'Khách đã báo có, RM chưa ghi kết quả'],
-  nhap_eta: ['Cần xác nhận ngày chi', 'Chưa có ETA phản hồi (H01)'],
-  xac_nhan_gia_han: ['Chờ nhà cung cấp', 'Chưa ghi nhà cung cấp có gia hạn (N01)'],
-  xac_nhan_thu_som: ['Chờ người mua', 'Chưa ghi người mua có trả sớm (N02)'],
-  ban_giao: ['Sẵn sàng bàn giao', 'Đủ ba điều kiện H02'],
-  ra_lai: ['Cần rà lại', 'Dữ kiện đổi sau bàn giao'],
-  soan: ['Cần soạn lại', 'Yêu cầu agent soạn bản nháp'],
-  soan_lai: ['Soạn lại theo kế hoạch', 'Đối tác đồng ý sau khi soạn (H03)'],
+  xac_minh: ['Giấy tờ chờ xác minh', 'Khách đã báo có, RM chưa ghi kết quả'],
+  nhap_eta: ['Cần ngày phản hồi', 'Chưa có ngày bộ phận tín dụng dự kiến phản hồi'],
+  xac_nhan_gia_han: ['Chờ nhà cung cấp', 'Chưa ghi phản hồi của nhà cung cấp về gia hạn'],
+  xac_nhan_thu_som: ['Chờ người mua', 'Chưa ghi phản hồi của người mua về trả sớm'],
+  ban_giao: ['Sẵn sàng chuyển thẩm định', 'Đủ ba điều kiện chuyển'],
+  ra_lai: ['Cần rà soát lại', 'Thông tin đổi sau khi chuyển thẩm định'],
+  soan: ['Cần soạn lại', 'Yêu cầu trợ lý AI soạn bản tư vấn'],
+  soan_lai: ['Soạn lại theo phương án mới', 'Đối tác đồng ý sau khi đã soạn'],
 };
 
 /** UC-01: the RM opens a case for a customer who consented on paper or by phone, by its SME id. */
@@ -205,7 +207,7 @@ function OpenCase() {
   const valid = /^SME\d{4}$/.test(id);
   return (
     <Card>
-      <p className="eyebrow">UC-01 · Mở hồ sơ mới</p>
+      <p className="eyebrow">Mở hồ sơ mới</p>
       <h2 className="mt-2 text-title">Ghi đồng ý và chạy phân tích</h2>
       <label className="mt-4 block">
         <span className="text-caption text-ink-muted">Mã SME</span>
@@ -223,7 +225,7 @@ function OpenCase() {
           Nhập mã SME để ghi đồng ý khách đã ký ngoài hệ thống. Khách có tài khoản thì tự đồng ý trên cổng khách hàng.
         </p>
       )}
-      <p className="mt-4 text-caption text-ink-muted">Sau khi ghi đồng ý, bộ máy tự tính dự báo 26 tuần.</p>
+      <p className="mt-4 text-caption text-ink-muted">Sau khi ghi đồng ý, hệ thống tự lập dự báo dòng tiền 26 tuần.</p>
     </Card>
   );
 }
@@ -243,9 +245,9 @@ function RmQueue() {
   const th = 'eyebrow px-5 py-3.5 text-left';
   const td = 'px-5 py-4 align-top';
   return (
-    <div className="mt-8 grid grid-cols-1 items-start gap-gutter xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="min-w-0 space-y-gutter">
-        <div className="grid grid-cols-2 gap-gutter 2xl:grid-cols-4">
+    <div className="mt-8 space-y-gutter">
+      <div className="grid grid-cols-1 items-start gap-gutter xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid grid-cols-2 gap-gutter 2xl:grid-cols-3">
           {Object.entries(counts).map(([kind, n]) => (
             <Card key={kind}>
               <p className="eyebrow">{COUNT_LABELS[kind]?.[0] ?? TASK_LABELS[kind] ?? kind}</p>
@@ -255,102 +257,112 @@ function RmQueue() {
           ))}
           {/* Counted by the API over every computed case, by the D02 conclusion; not a task. */}
           <Card>
-            <p className="eyebrow">Tạm dừng vay</p>
+            <p className="eyebrow">Chưa đề xuất cho vay</p>
             <p className="mt-3 text-display-md tabular-nums">{outcomes.khong_nen_vay_thieu_hut_co_cau ?? 0}</p>
-            <p className="mt-1 text-caption text-ink-muted">Thiếu hụt có tính cơ cấu (D02)</p>
+            <p className="mt-1 text-caption text-ink-muted">Thiếu hụt kéo dài, chưa có nguồn trả nợ</p>
           </Card>
           {items.length === 0 && (
             <Card className="col-span-full">
-              <p className="text-label text-ink-muted">Hàng đợi trống: không còn việc nào chờ bạn.</p>
+              <p className="text-label text-ink-muted">Không còn hồ sơ nào chờ xử lý.</p>
             </Card>
           )}
         </div>
-        {cases.size > 0 && (
-          <Card padding="none" className="overflow-hidden">
-            <h2 className="section-title px-5 pt-5">Hồ sơ cần xử lý · {cases.size}</h2>
-            <div className="relative overflow-x-auto">
-              <table className="mt-2 w-full min-w-[44rem] text-label">
-                <thead className="border-b border-line">
-                  <tr>
-                    <th className={th}>Hồ sơ</th>
-                    <th className={th}>Kết luận của bộ máy</th>
-                    <th className={th}>Trạng thái</th>
-                    <th className={th}>Việc tiếp theo</th>
-                    <th className={th}>Hạn xử lý</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...cases.values()].map(({ next, rest }) => (
-                    <tr key={next.sme_id} className="group border-t border-line first:border-t-0 hover:bg-paper-sunken">
-                      <td className={td}>
-                        <Link to="/cases/$smeId" params={{ smeId: next.sme_id }} className="block">
-                          <span className="block font-medium text-ink group-hover:text-brand">
-                            {next.ten_doanh_nghiep}
-                          </span>
-                          <span className="mt-0.5 block font-mono text-caption text-ink-muted">{next.sme_id}</span>
-                        </Link>
-                      </td>
-                      <td className={td}>
-                        {next.outcome ? (
-                          <>
-                            <Badge tone={OUTCOME_TONES[next.outcome] ?? 'neutral'} dot>
-                              {OUTCOME_LABELS[next.outcome] ?? next.outcome}
-                            </Badge>
-                            <span className="mt-1 block font-mono text-[11px] text-ink-faint">
-                              {next.outcome_evidence_id}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-ink-muted">Chưa tính</span>
-                        )}
-                      </td>
-                      <td className={td}>
-                        <Badge
-                          tone={STATE_TONES[next.state] ?? 'neutral'}
-                          dot={STATE_DOTS[next.state] ?? 'bg-ink-faint'}
-                        >
-                          {STATE_LABELS[next.state] ?? next.state}
-                        </Badge>
-                      </td>
-                      <td className={td}>
-                        <span className="block font-medium text-ink">
-                          {next.text ?? (
-                            <>
-                              {TASK_LABELS[next.kind] ?? next.kind}
-                              {next.item && <span className="font-mono text-xs text-ink-muted"> · {next.item}</span>}
-                            </>
-                          )}
-                        </span>
-                        {rest.length > 0 && (
-                          <span className="mt-0.5 block text-caption text-ink-muted">
-                            Sau đó: {rest.map((r) => TASK_LABELS[r.kind] ?? r.kind).join(', ')}
-                          </span>
-                        )}
-                      </td>
-                      <td className={`${td} whitespace-nowrap tabular-nums`}>
-                        {next.processing_deadline ? (
-                          <Badge tone="danger">{formatDate(next.processing_deadline)}</Badge>
-                        ) : (
-                          <span className="text-ink-muted">Chưa đặt</span>
-                        )}
-                        {next.evidence_id && (
-                          <span className="mt-1 block font-mono text-[11px] text-ink-faint">{next.evidence_id}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        )}
-        {unreadable.length > 0 && (
-          <p className="text-caption text-ink-muted">
-            {unreadable.length} hồ sơ ghi bằng bộ luật cũ không mở lại được: {unreadable.join(', ')}.
-          </p>
-        )}
+        <OpenCase />
       </div>
-      <OpenCase />
+      {cases.size > 0 && (
+        <Card padding="none" className="overflow-hidden">
+          <h2 className="section-title px-5 pt-5">Hồ sơ cần xử lý · {cases.size}</h2>
+          <div className="relative overflow-x-auto">
+            <table className="mt-2 w-full min-w-[52rem] table-fixed text-label">
+              <thead className="border-b border-line">
+                <tr>
+                  <th className={`${th} w-[22%]`}>Hồ sơ</th>
+                  <th className={`${th} w-[26%]`}>Kết luận</th>
+                  <th className={`${th} w-[15%]`}>Trạng thái</th>
+                  <th className={th}>Việc tiếp theo</th>
+                  <th className={`${th} w-[9rem]`}>Hạn xử lý</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...cases.values()].map(({ next, rest }) => (
+                  <tr key={next.sme_id} className="group border-t border-line first:border-t-0 hover:bg-paper-sunken">
+                    <td className={td}>
+                      <Link to="/cases/$smeId" params={{ smeId: next.sme_id }} className="block">
+                        <span className="block font-medium text-ink group-hover:text-brand">
+                          {next.ten_doanh_nghiep}
+                        </span>
+                        <span className="mt-0.5 block font-mono text-caption text-ink-muted">{next.sme_id}</span>
+                      </Link>
+                    </td>
+                    <td className={td}>
+                      {next.outcome ? (
+                        <span
+                          title={next.outcome_evidence_id ?? undefined}
+                          className={cx(
+                            'block border-l-2 pl-2.5 text-ink',
+                            OUTCOME_BARS[OUTCOME_TONES[next.outcome] ?? 'neutral'],
+                          )}
+                        >
+                          {OUTCOME_LABELS[next.outcome] ?? next.outcome}
+                        </span>
+                      ) : (
+                        <span className="text-ink-muted">Chưa tính</span>
+                      )}
+                    </td>
+                    <td className={td}>
+                      <Badge
+                        tone={STATE_TONES[next.state] ?? 'neutral'}
+                        dot={STATE_DOTS[next.state] ?? 'bg-ink-faint'}
+                        className="whitespace-nowrap"
+                      >
+                        {STATE_LABELS[next.state] ?? next.state}
+                      </Badge>
+                    </td>
+                    <td className={td}>
+                      <span className="block font-medium text-ink">
+                        {next.text ?? (
+                          <>
+                            {TASK_LABELS[next.kind] ?? next.kind}
+                            {next.item && <span className="font-mono text-xs text-ink-muted"> · {next.item}</span>}
+                          </>
+                        )}
+                      </span>
+                      {rest.length > 0 && (
+                        <span className="mt-0.5 block text-caption text-ink-muted">
+                          Sau đó: {rest.map((r) => TASK_LABELS[r.kind] ?? r.kind).join(', ')}
+                        </span>
+                      )}
+                    </td>
+                    <td className={`${td} whitespace-nowrap tabular-nums`}>
+                      {next.processing_deadline ? (
+                        <span className="font-medium text-ink" title={next.evidence_id ?? undefined}>
+                          {formatDate(next.processing_deadline)}
+                        </span>
+                      ) : (
+                        <span className="text-ink-muted">Chưa đặt</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {unreadable.length > 0 && (
+        <p className="text-caption text-ink-muted">
+          {unreadable.length} hồ sơ lập theo phiên bản quy tắc cũ, không mở lại được: {unreadable.join(', ')}.
+        </p>
+      )}
     </div>
   );
 }
+
+// The conclusion's colour as a thin bar beside its text, the same bar the case page's verdict card carries.
+const OUTCOME_BARS: Record<string, string> = {
+  danger: 'border-rose-ink',
+  warn: 'border-butter-ink',
+  neutral: 'border-ink',
+  ok: 'border-ink',
+  info: 'border-ink',
+};

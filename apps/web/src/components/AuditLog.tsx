@@ -2,6 +2,7 @@ import { type AuditEntry, getAuditOptions } from '@h4b/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import {
+  AUTO_ACTOR_LABELS,
   CHANNEL_LABELS,
   formatDate,
   formatDateTime,
@@ -25,11 +26,11 @@ import { RawJson, Value } from './Values';
 
 const EVENT_LABELS: Record<string, string> = {
   record_consent: 'Ghi nhận đồng ý của khách hàng',
-  run_engine: 'Engine tính toán hồ sơ',
-  submit_draft: 'Agent nộp bản nháp',
+  run_engine: 'Hệ thống tính toán hồ sơ',
+  submit_draft: 'Trợ lý AI nộp bản nháp',
   run_checks: 'Kiểm tra bản nháp',
-  check_passed: 'Bản nháp qua kiểm tra đầu ra',
-  check_failed: 'Bản nháp không qua kiểm tra đầu ra',
+  check_passed: 'Bản nháp đạt mọi kiểm tra',
+  check_failed: 'Bản nháp không đạt kiểm tra',
   approve: 'RM duyệt nội dung',
   send: 'RM gửi khách hàng',
   return: 'RM trả lại để soạn lại',
@@ -43,11 +44,11 @@ const EVENT_LABELS: Record<string, string> = {
   mark_document: 'Khách hàng đánh dấu giấy tờ',
   request_documents: 'RM yêu cầu bổ sung giấy tờ',
   record_verification: 'RM ghi kết quả xác minh',
-  record_eta: 'RM ghi ETA phản hồi',
-  hand_off: 'Bàn giao thẩm định',
+  record_eta: 'RM ghi ngày phản hồi dự kiến',
+  hand_off: 'Chuyển thẩm định',
 };
 
-const ACTOR_LABELS: Record<string, string> = { ...ROLE_LABELS, system: 'Hệ thống', agent: 'Agent AI' };
+const ACTOR_LABELS: Record<string, string> = { ...ROLE_LABELS, system: 'Hệ thống', agent: 'Trợ lý AI' };
 const PEOPLE = new Set(['rm', 'tham_dinh', 'khach_hang']);
 
 type Filter = 'all' | 'people' | 'system' | 'rejected';
@@ -124,8 +125,8 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
             : person
               ? 'bg-ink text-paper'
               : e.role === 'agent'
-                ? 'bg-accent text-ink'
-                : 'bg-sky text-sky-ink',
+                ? 'bg-sand text-ink'
+                : 'bg-sand text-ink-soft',
         )}
       >
         {!e.accepted ? '✗' : person ? e.actor.slice(0, 2).toUpperCase() : e.role === 'agent' ? 'AI' : '⚙'}
@@ -144,7 +145,13 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
 
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-caption text-ink-muted">
           <span>
-            {ACTOR_LABELS[e.role] ?? e.role} <span className="font-mono text-[11px]">{e.actor}</span>
+            {person ? (
+              <>
+                {ACTOR_LABELS[e.role] ?? e.role} <span className="font-mono text-[11px]">{e.actor}</span>
+              </>
+            ) : (
+              (AUTO_ACTOR_LABELS[e.actor] ?? ACTOR_LABELS[e.role] ?? e.role)
+            )}
           </span>
           <span aria-hidden="true">·</span>
           <StateBadge state={e.from_state} />
