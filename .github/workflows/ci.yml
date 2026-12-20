@@ -86,3 +86,8 @@ jobs:
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | ssh -i ~/.ssh/deploy -p "$PORT" "$TARGET" "docker login ghcr.io -u ${{ github.actor }} --password-stdin"
           ssh -i ~/.ssh/deploy -p "$PORT" "$TARGET" "cd $DIR && export H4B_TAG=${{ github.sha }} && docker compose pull app && docker compose up -d --wait --remove-orphans && docker image prune -f"
+      - name: Sample cases
+        # Each sample case not yet logged gets consent and a draft, so a reset log starts with ten to review.
+        run: |
+          ssh -i ~/.ssh/deploy -p "$PORT" "$TARGET" "cd $DIR && docker compose exec -T app python -m api.seed samples" \
+            || echo "::warning::some sample cases have no draft yet; the RM can ask the agent again"

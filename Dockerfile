@@ -57,7 +57,8 @@ VOLUME /data
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# Cases computed under another rule set refuse to replay, so the log is moved aside before the API opens it.
+CMD ["sh", "-c", "python -m api.seed reset --if-stale && exec uvicorn api.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*'"]
 
 # Last, so a new commit changes only this layer.
 ARG GIT_COMMIT=unknown

@@ -1,13 +1,14 @@
 import json
 import sqlite3
 import threading
+from contextlib import closing
 from xml.etree import ElementTree
 
 import pytest
-from api import agent, assistant, cases
+from api import agent, assistant, cases, seed
 from api.main import app
 from api.settings import settings
-from api.store import CaseStore
+from api.store import SCHEMA, CaseStore
 from engine import DataStore, evaluate_case
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
@@ -1207,3 +1208,31 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
     own = client.get("/api/cases/SME1091").json()
     assert own["customer_advice"]["next_update"] == "2026-12-23" and own["handoff"] is None
     assert client.get("/api/cases/SME1091/handoff").status_code == 403
+
+
+def test_seed_logs_each_sample_once_and_resets_only_a_stale_log(client, tmp_path):
+    assert seed.samples() == 0
+    states = {sme_id: state for sme_id, state, _ in cases.case_store().latest()}
+    assert states == dict.fromkeys(seed.SAMPLE_CASES, "cho_duyet")
+    logged = {sme_id: len(cases.case_store().entries(sme_id)) for sme_id in seed.SAMPLE_CASES}
+    assert seed.samples() == 0  # a second run leaves every sample as it is
+    assert logged == {sme_id: len(cases.case_store().entries(sme_id)) for sme_id in seed.SAMPLE_CASES}
+
+    # Every case is on this rule set: --if-stale keeps the log.
+    path = tmp_path / "app.sqlite"
+    seed.reset(path, if_stale=True)
+    assert path.exists() and not list(tmp_path.glob("app.*.sqlite"))
+
+    # A case computed under an earlier rule set would refuse to replay: the log is moved aside, not deleted.
+    old = tmp_path / "old" / "app.sqlite"
+    old.parent.mkdir()
+    with closing(sqlite3.connect(old)) as con, con:
+        con.executescript(SCHEMA)
+        con.execute(
+            "INSERT INTO audit_log VALUES (2, 'SME0030', 'run_engine', 'rule-engine', 'system', 'da_dong_y',"
+            " 'da_tinh', 1, ?, '[]', '2026-12-18T00:00:00+00:00')",
+            (json.dumps({"rule_set_version": "0.6.0"}),),
+        )
+    seed.reset(old, if_stale=True)
+    [backup] = old.parent.glob("app.*.sqlite")
+    assert not old.exists() and seed.stale_versions(backup) == {"0.6.0"}

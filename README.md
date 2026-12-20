@@ -88,7 +88,7 @@ Turborepo chạy các lệnh trên theo đúng thứ tự phụ thuộc và bỏ
 
 Cấu hình nằm trong biến môi trường hoặc file `.env` ở gốc repo; `.env.example` liệt kê mọi biến, và `apps/api/api/settings.py` kiểm tra kiểu của chúng khi khởi động. Với `H4B_ENV=prod`, API từ chối chạy nếu chưa đặt `H4B_SESSION_SECRET`, và chỉ gửi cookie qua HTTPS.
 
-Nhật ký kiểm toán là trạng thái duy nhất được lưu, trong SQLite tại `H4B_APP_DB` (mặc định `var/app.sqlite`). Trigger chặn mọi lệnh UPDATE và DELETE. Khi API khởi động lại, mỗi hồ sơ được dựng lại bằng cách chạy lại các sự kiện trong nhật ký. Nếu nhật ký được ghi với một `RULE_SET_VERSION` khác phiên bản hiện tại, API từ chối mở hồ sơ thay vì âm thầm tính lại bằng luật mới.
+Nhật ký kiểm toán là trạng thái duy nhất được lưu, trong SQLite tại `H4B_APP_DB` (mặc định `var/app.sqlite`). Trigger chặn mọi lệnh UPDATE và DELETE. Khi API khởi động lại, mỗi hồ sơ được dựng lại bằng cách chạy lại các sự kiện trong nhật ký. Nếu nhật ký được ghi với một `RULE_SET_VERSION` khác phiên bản hiện tại, API từ chối mở hồ sơ thay vì âm thầm tính lại bằng luật mới. `uv run --package h4b-api python -m api.seed reset` cất nhật ký sang `app.<giờ UTC>.sqlite` và tạo file mới (`--if-stale`: chỉ khi có hồ sơ ghi theo bộ luật khác); `python -m api.seed samples` ghi đồng ý cho 10 hồ sơ mẫu chưa có nhật ký để agent soạn nháp. Tắt API trước khi reset. Bản production tự chạy cả hai khi deploy (`deploy/README.md`).
 
 ### Chạy như production
 
@@ -208,7 +208,7 @@ Mười luật của bản nháp, O01–O08, O10 và O11:
 
 ## Giả định và giới hạn
 
-- **Tham số phương pháp là của đội**, không phải điều kiện bắt buộc: mức an toàn, ngưỡng phủ 70%/45%, khối 4 tuần, hệ số chi đột biến, vị trí lãi suất theo nhóm CIC, mức vay tối thiểu, số ngày nhà cung cấp lùi hạn. Tất cả nằm trong `packages/engine/engine/params.py` kèm lý do. Phiên bản hiện tại là `RULE_SET_VERSION = "0.5.0"`. Đổi tham số thì phải tăng phiên bản, và hồ sơ ghi bằng phiên bản cũ sẽ từ chối chạy lại; khi đó xóa `var/app.sqlite` (hoặc file tại `H4B_APP_DB`).
+- **Tham số phương pháp là của đội**, không phải điều kiện bắt buộc: mức an toàn, ngưỡng phủ 70%/45%, khối 4 tuần, hệ số chi đột biến, vị trí lãi suất theo nhóm CIC, mức vay tối thiểu, số ngày nhà cung cấp lùi hạn. Tất cả nằm trong `packages/engine/engine/params.py` kèm lý do. Phiên bản hiện tại là `RULE_SET_VERSION = "0.7.0"`. Đổi tham số thì phải tăng phiên bản, và hồ sơ ghi bằng phiên bản cũ sẽ từ chối chạy lại; khi đó chạy `python -m api.seed reset --if-stale`.
 - **Bảng giấy tờ theo sản phẩm (P09) là giả định của đội**, đang chờ xác nhận. Gói dữ liệu chỉ có giấy tờ chung của hồ sơ; giấy tờ riêng theo nguồn tài trợ được suy từ hồ sơ tín dụng theo Thông tư 39/2016/TT-NHNN.
 - **Lãi suất là minh họa**, trừ số được ghi là công khai trong `financing_products.co_so_lai_suat`. Đây không phải biểu phí.
 - **Dự báo**: engine dùng bảng dự báo 26 tuần có sẵn trong bộ dữ liệu, không tự dự báo.
