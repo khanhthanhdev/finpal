@@ -92,6 +92,11 @@ class DataStore:
         ).fetchone()
         return row[0] if row else None
 
+    def bank_names(self, sme_id: str) -> list[str]:
+        """The banks holding the customer's accounts, as the data package lists them."""
+        sql = "SELECT DISTINCT ngan_hang FROM bank_accounts WHERE sme_id = ? ORDER BY ngan_hang"
+        return [r[0] for r in self._con.execute(sql, (sme_id,))]
+
     def products(self) -> list[dict]:
         return [dict(r) for r in self._con.execute("SELECT * FROM financing_products ORDER BY rowid")]
 

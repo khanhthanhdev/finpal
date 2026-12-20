@@ -127,6 +127,11 @@ export function ReviewPanel({
               </Badge>
             )
           )}
+          {draft && !customer_advice && (
+            <span className="text-caption text-ink-muted tabular-nums">
+              Soạn lại tự động {draft.failed_attempts}/{draft.max_attempts} lần
+            </span>
+          )}
           {customer_advice && (
             <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
               {folded ? 'Xem bản đã gửi' : 'Thu gọn'}

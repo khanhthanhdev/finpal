@@ -314,6 +314,21 @@ export type CaseDetail = {
    * Documents
    */
   documents: Array<DocumentStatus>;
+  /**
+   * Document Counts
+   */
+  document_counts: {
+    [key: string]: number;
+  };
+  /**
+   * Milestones
+   */
+  milestones: Array<Milestone>;
+  /**
+   * Uncertainties
+   */
+  uncertainties: Array<Uncertainty>;
+  profile: ProfileView | null;
   eta: EtaView | null;
   handoff: HandoffView | null;
   /**
@@ -542,6 +557,16 @@ export type CustomerAdvice = {
    * Next Update
    */
   next_update: string | null;
+  /**
+   * Approved At
+   */
+  approved_at: string;
+  /**
+   * Approved By
+   */
+  approved_by: string;
+  amount: Figure | null;
+  funds_date: Figure | null;
 };
 
 /**
@@ -687,6 +712,10 @@ export type DocumentStatus = {
    */
   due: string | null;
   /**
+   * Group
+   */
+  group: string;
+  /**
    * History
    */
   history: Array<DocumentEvent>;
@@ -744,6 +773,14 @@ export type DraftView = {
    * Edited By Rm
    */
   edited_by_rm: boolean;
+  /**
+   * Failed Attempts
+   */
+  failed_attempts: number;
+  /**
+   * Max Attempts
+   */
+  max_attempts: number;
 };
 
 /**
@@ -892,6 +929,22 @@ export type EvidenceView = {
 };
 
 /**
+ * Figure
+ *
+ * A value as an engine rule recorded it, with the record to open.
+ */
+export type Figure = {
+  /**
+   * Value
+   */
+  value: number | string;
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -979,6 +1032,10 @@ export type HandoffView = {
    */
   documents: boolean;
   /**
+   * Conditions Met
+   */
+  conditions_met: number;
+  /**
    * Repayment Source Documented
    */
   repayment_source_documented: boolean;
@@ -1052,6 +1109,22 @@ export type LifecycleStep = {
    * Role
    */
   role: string;
+  /**
+   * At
+   */
+  at: string;
+};
+
+/**
+ * Milestone
+ *
+ * A step of the case the customer can follow, without who took it: dong_y, da_duyet, da_gui or ban_giao.
+ */
+export type Milestone = {
+  /**
+   * Kind
+   */
+  kind: string;
   /**
    * At
    */
@@ -1303,6 +1376,38 @@ export type ProductView = {
   evidence: {
     [key: string]: string;
   };
+};
+
+/**
+ * ProfileView
+ *
+ * The customer's bank relationship as the data package records it on its data date; no name or tax code.
+ */
+export type ProfileView = {
+  /**
+   * Data Date
+   */
+  data_date: string;
+  /**
+   * Main Bank
+   */
+  main_bank: string | null;
+  /**
+   * Existing Debt
+   */
+  existing_debt: number | null;
+  /**
+   * Total Limit
+   */
+  total_limit: number | null;
+  /**
+   * Unused Limit
+   */
+  unused_limit: number | null;
+  /**
+   * Banks
+   */
+  banks: Array<string>;
 };
 
 /**
@@ -1693,6 +1798,22 @@ export type TaskView = {
 };
 
 /**
+ * Uncertainty
+ *
+ * What the RM has yet to settle before the advice or the handoff stands: giay_to, eta or ban_giao.
+ */
+export type Uncertainty = {
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Text
+   */
+  text: string;
+};
+
+/**
  * ValidationError
  */
 export type ValidationError = {
@@ -1975,6 +2096,14 @@ export type ListCasesData = {
      * Q
      */
     q?: string;
+    /**
+     * Scope
+     */
+    scope?: string;
+    /**
+     * State
+     */
+    state?: string;
     /**
      * Limit
      */

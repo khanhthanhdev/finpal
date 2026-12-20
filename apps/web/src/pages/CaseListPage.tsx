@@ -17,11 +17,14 @@ const SCOPE_DOTS: Record<string, string> = { thi_truong: 'bg-ink-faint', chi_vpb
 
 export function CaseListPage({ q }: { q: string }) {
   const navigate = useNavigate();
-  // The API returns at most 50 matches, so any filter beyond the search text has to happen in the API, not here.
+  const [scope, setScope] = useState('');
+  const [state, setState] = useState('');
+  // The API returns at most 50 matches, so every filter goes to the API, not here.
   const cases = useQuery({
-    ...listCasesOptions({ query: { q, limit: 50 } }),
+    ...listCasesOptions({ query: { q, scope, state, limit: 50 } }),
     placeholderData: keepPreviousData,
-    staleTime: Infinity, // the case list comes from the read-only data package
+    // The data package is read-only, but the state filter reads the case log, which changes.
+    staleTime: state ? 0 : Infinity,
   });
   const rows = cases.data ?? [];
   const th = 'eyebrow px-5 py-3.5 text-left';
@@ -61,7 +64,35 @@ export function CaseListPage({ q }: { q: string }) {
       <RmQueue />
 
       <Card padding="none" className="mt-gutter overflow-hidden">
-        <h2 className="section-title px-5 pt-5">Tất cả hồ sơ</h2>
+        <div className="flex flex-wrap items-center gap-3 px-5 pt-5">
+          <h2 className="section-title flex-1">Tất cả hồ sơ</h2>
+          <select
+            value={scope}
+            onChange={(e) => setScope(e.target.value)}
+            aria-label="Lọc theo phạm vi"
+            className="rounded-chip border border-line bg-paper px-3 py-1.5 text-label text-ink"
+          >
+            <option value="">Mọi phạm vi</option>
+            {Object.entries(SCOPE_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={state}
+            onChange={(e) => setState(e.target.value)}
+            aria-label="Lọc theo trạng thái"
+            className="rounded-chip border border-line bg-paper px-3 py-1.5 text-label text-ink"
+          >
+            <option value="">Mọi trạng thái</option>
+            {Object.entries(STATE_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
         {cases.isError ? (
           <p className="px-5 py-6 text-label text-rose-ink">{errorText(cases.error)}</p>
         ) : (

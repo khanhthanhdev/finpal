@@ -215,6 +215,7 @@
           "cases"
         ],
         "summary": "List Cases",
+        "description": "Cases matching the search text, and the advisory scope and workflow state when given. A case with\nnothing logged is moi_tao.",
         "operationId": "list_cases",
         "parameters": [
           {
@@ -225,6 +226,26 @@
               "type": "string",
               "default": "",
               "title": "Q"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "State"
             }
           },
           {
@@ -1912,6 +1933,37 @@
             "type": "array",
             "title": "Documents"
           },
+          "document_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Document Counts"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "type": "array",
+            "title": "Milestones"
+          },
+          "uncertainties": {
+            "items": {
+              "$ref": "#/components/schemas/Uncertainty"
+            },
+            "type": "array",
+            "title": "Uncertainties"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "eta": {
             "anyOf": [
               {
@@ -1965,6 +2017,10 @@
           "tasks",
           "progress",
           "documents",
+          "document_counts",
+          "milestones",
+          "uncertainties",
+          "profile",
           "eta",
           "handoff",
           "lifecycle",
@@ -2293,6 +2349,34 @@
               }
             ],
             "title": "Next Update"
+          },
+          "approved_at": {
+            "type": "string",
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "type": "string",
+            "title": "Approved By"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Figure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "funds_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Figure"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2303,7 +2387,11 @@
           "advice",
           "missing_documents",
           "notice",
-          "next_update"
+          "next_update",
+          "approved_at",
+          "approved_by",
+          "amount",
+          "funds_date"
         ],
         "title": "CustomerAdvice",
         "description": "What the customer reads once the RM has sent the approved advice: rendered text, no placeholders."
@@ -2542,6 +2630,10 @@
             ],
             "title": "Due"
           },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/DocumentEvent"
@@ -2557,6 +2649,7 @@
           "available",
           "status",
           "due",
+          "group",
           "history"
         ],
         "title": "DocumentStatus",
@@ -2625,6 +2718,14 @@
           "edited_by_rm": {
             "type": "boolean",
             "title": "Edited By Rm"
+          },
+          "failed_attempts": {
+            "type": "integer",
+            "title": "Failed Attempts"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts"
           }
         },
         "type": "object",
@@ -2635,7 +2736,9 @@
           "segments",
           "model",
           "from_template",
-          "edited_by_rm"
+          "edited_by_rm",
+          "failed_attempts",
+          "max_attempts"
         ],
         "title": "DraftView"
       },
@@ -2946,6 +3049,32 @@
         ],
         "title": "EvidenceView"
       },
+      "Figure": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          },
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "evidence_id"
+        ],
+        "title": "Figure",
+        "description": "A value as an engine rule recorded it, with the record to open."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3064,6 +3193,10 @@
             "type": "boolean",
             "title": "Documents"
           },
+          "conditions_met": {
+            "type": "integer",
+            "title": "Conditions Met"
+          },
           "repayment_source_documented": {
             "type": "boolean",
             "title": "Repayment Source Documented"
@@ -3121,6 +3254,7 @@
           "product",
           "repayment_source",
           "documents",
+          "conditions_met",
           "repayment_source_documented",
           "repayment_source_verification",
           "missing_documents",
@@ -3197,6 +3331,25 @@
         ],
         "title": "LifecycleStep",
         "description": "An accepted event that moved the case to another state."
+      },
+      "Milestone": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "at"
+        ],
+        "title": "Milestone",
+        "description": "A step of the case the customer can follow, without who took it: dong_y, da_duyet, da_gui or ban_giao."
       },
       "NegativeStretchView": {
         "properties": {
@@ -3550,6 +3703,76 @@
         ],
         "title": "ProductView",
         "description": "An in-scope product and the Appendix A conditions it fails, if any."
+      },
+      "ProfileView": {
+        "properties": {
+          "data_date": {
+            "type": "string",
+            "title": "Data Date"
+          },
+          "main_bank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Bank"
+          },
+          "existing_debt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Debt"
+          },
+          "total_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Limit"
+          },
+          "unused_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unused Limit"
+          },
+          "banks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Banks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_date",
+          "main_bank",
+          "existing_debt",
+          "total_limit",
+          "unused_limit",
+          "banks"
+        ],
+        "title": "ProfileView",
+        "description": "The customer's bank relationship as the data package records it on its data date; no name or tax code."
       },
       "Progress": {
         "properties": {
@@ -4189,6 +4412,25 @@
         ],
         "title": "TaskView",
         "description": "What the case waits on from the signed-in user's role (engine.workflow.AdvisoryCase.tasks)."
+      },
+      "Uncertainty": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "Uncertainty",
+        "description": "What the RM has yet to settle before the advice or the handoff stands: giay_to, eta or ban_giao."
       },
       "ValidationError": {
         "properties": {

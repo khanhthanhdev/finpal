@@ -16,7 +16,7 @@ from decimal import Decimal
 from functools import cache
 from typing import Annotated, Any, Literal
 
-from engine import CaseResult, DataStore, evaluate_case
+from engine import CaseResult, DataStore, evaluate_case, params
 from engine.data import num
 from engine.evidence import Ledger
 from engine.handoff import REPAYMENT_SOURCE
@@ -118,6 +118,8 @@ class DraftView(BaseModel):
     model: dict[str, Any]  # name, parameters, prompt_version and usage, as logged at submit_draft
     from_template: bool  # the agent's drafts kept failing, so the deterministic template wrote this
     edited_by_rm: bool  # the approved text is the RM's edit, not the agent's draft
+    failed_attempts: int  # drafts the O rules rejected since the case was last computed or returned
+    max_attempts: int  # after this many, the template drafts instead of the model
 
 
 class DecisionView(BaseModel):
@@ -264,6 +266,43 @@ class CustomerAdvice(BaseModel):
     notice: str
     # When the bank next updates the customer (H01): the RM's date, else the response ETA. None: not known yet.
     next_update: str | None
+    approved_at: str  # when the RM approved the advice sent
+    approved_by: str  # the RM's display name
+    # The chosen offer's amount (P01) and the date its money is usable (P02); None when no offer was chosen.
+    amount: Figure | None
+    funds_date: Figure | None
+
+
+class Figure(BaseModel):
+    """A value as an engine rule recorded it, with the record to open."""
+
+    value: int | str
+    evidence_id: str
+
+
+class Milestone(BaseModel):
+    """A step of the case the customer can follow, without who took it: dong_y, da_duyet, da_gui or ban_giao."""
+
+    kind: str
+    at: str
+
+
+class Uncertainty(BaseModel):
+    """What the RM has yet to settle before the advice or the handoff stands: giay_to, eta or ban_giao."""
+
+    kind: str
+    text: str
+
+
+class ProfileView(BaseModel):
+    """The customer's bank relationship as the data package records it on its data date; no name or tax code."""
+
+    data_date: str
+    main_bank: str | None
+    existing_debt: int | None
+    total_limit: int | None
+    unused_limit: int | None
+    banks: list[str]  # the banks holding the customer's accounts
 
 
 class DocumentEvent(BaseModel):
@@ -287,6 +326,7 @@ class DocumentStatus(BaseModel):
     available: bool | None  # in the credit file of the data package; None: the data cannot tell
     status: str  # co_san, thieu, chua_kiem, hen_nop, cho_xac_minh, can_bo_sung or da_xac_minh
     due: str | None
+    group: str  # phuong_an: the chosen offer needs it (P09); chung: the rest of the credit file
     history: list[DocumentEvent]  # every submission and check, oldest first; nothing is overwritten
 
 
@@ -334,6 +374,7 @@ class HandoffView(BaseModel):
     product: bool
     repayment_source: bool
     documents: bool
+    conditions_met: int  # of the three above
     repayment_source_documented: bool  # a dated receivable, order or harvest, not cash flow coming back
     repayment_source_verification: str | None  # the RM's check: dat or khong_dat
     missing_documents: list[str]
@@ -435,6 +476,10 @@ class CaseDetail(BaseModel):
     tasks: list[TaskView]  # what the case waits on from this user's role
     progress: Progress  # of the customer's tasks
     documents: list[DocumentStatus]  # empty until the engine has a result
+    document_counts: dict[str, int]  # the documents by status
+    milestones: list[Milestone]  # oldest first
+    uncertainties: list[Uncertainty]  # staff only
+    profile: ProfileView | None  # staff only
     eta: EtaView | None  # staff only
     handoff: HandoffView | None  # staff only
     lifecycle: list[LifecycleStep]  # staff only
@@ -665,7 +710,13 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
             model=_plain(model),
             from_template=model["name"] == TEMPLATE_WRITER,
             edited_by_rm=any(e.event == "approve" and e.accepted and e.detail["edited_by_rm"] for e in case.log),
+            failed_attempts=case.failed_attempts,
+            max_attempts=params.MAX_DRAFT_ATTEMPTS,
         )
+    documents = _documents(case) if case.result else []
+    counts: dict[str, int] = {}
+    for doc in documents:
+        counts[doc.status] = counts.get(doc.status, 0) + 1
     return CaseDetail(
         summary=_summaries()[case.case_id],
         state=case.state,
@@ -682,7 +733,11 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
         level=case.level,
         tasks=_tasks(case, user.role),
         progress=Progress(**case.progress()),
-        documents=_documents(case) if case.result else [],
+        documents=documents,
+        document_counts=counts,
+        milestones=_milestones(case),
+        uncertainties=_uncertainties(case, documents) if staff and case.result else [],
+        profile=_profile(case) if staff and case.result else None,
         eta=_eta_view(case, *case.current("H01")) if staff and case.result else None,
         handoff=_handoff_view(case, *case.current("H02")) if staff and case.result else None,
         lifecycle=[
@@ -696,7 +751,71 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
     )
 
 
+# The steps a customer follows, by the event that takes each; the latest accepted one counts.
+MILESTONE_EVENTS = {"dong_y": ("give_consent", "record_consent"), "da_duyet": ("approve",), "da_gui": ("send",)}
+
+
+def _milestones(case: AdvisoryCase) -> list[Milestone]:
+    """When the case last consented, was approved and was sent, then handed off; a step undone by a
+    withdrawal or a reopening after it is left out, so the customer never sees a step that no longer holds."""
+    restart = max((e.seq for e in case.log if e.accepted and e.event in ("withdraw_consent", "reopen")), default=0)
+    out = []
+    for kind, events in MILESTONE_EVENTS.items():
+        seen = [e for e in case.log if e.accepted and e.event in events]
+        # Consent survives a reopening; the approval and the sending do not.
+        if seen and (kind == "dong_y" or seen[-1].seq > restart):
+            out.append(Milestone(kind=kind, at=seen[-1].recorded_at))
+    if case.handed_off and case.handed_off.seq > restart:
+        out.append(Milestone(kind="ban_giao", at=case.handed_off.recorded_at))
+    return sorted(out, key=lambda m: m.at)
+
+
+def _uncertainties(case: AdvisoryCase, documents: list[DocumentStatus]) -> list[Uncertainty]:
+    """What still rests on a check the RM has not made, read from the documents, H01 and H02."""
+    out = [
+        Uncertainty(kind="giay_to", text=f"{d.name}: khách đã báo có, RM chưa xác minh")
+        for d in documents
+        if d.status == "cho_xac_minh"
+    ]
+    out += [
+        Uncertainty(kind="giay_to", text=f"{d.name}: khách hẹn nộp {date.fromisoformat(d.due):%d/%m/%Y}")
+        for d in documents
+        if d.status == "hen_nop" and d.due
+    ]
+    if case.output("H01")["timing"] == "chua_xac_dinh":
+        out.append(Uncertainty(kind="eta", text="Chưa có ETA phản hồi của đầu mối tín dụng, chưa biết có kịp hạn chi"))
+    h02 = case.output("H02")
+    unmet = {"san_pham": "điều kiện sản phẩm", "nguon_tra_no": "nguồn trả nợ", "chung_tu": "chứng từ tối thiểu"}
+    out += [
+        Uncertainty(kind="ban_giao", text=f"Bàn giao chưa đạt: {label}") for k, label in unmet.items() if not h02[k]
+    ]
+    return out
+
+
+def _profile(case: AdvisoryCase) -> ProfileView:
+    c = case.result.data.case
+
+    def amount(column: str) -> int | None:
+        return num(c, column) if c.get(column) not in (None, "") else None
+
+    store = DataStore()
+    try:
+        banks = store.bank_names(case.case_id)
+    finally:
+        store.close()
+    return ProfileView(
+        data_date=c["ngay_danh_gia"],
+        main_bank=c.get("ngan_hang_chinh") or None,
+        existing_debt=amount("du_no_hien_huu_vnd"),
+        total_limit=amount("han_muc_tong_vnd"),
+        unused_limit=amount("han_muc_chua_dung_vnd"),
+        banks=banks,
+    )
+
+
 def _documents(case: AdvisoryCase) -> list[DocumentStatus]:
+    chosen = case.result.decision.chosen if case.result else None
+    for_offer = {d["code"] for d in chosen.documents} if chosen else set()
     return [
         DocumentStatus(
             code=d["code"],
@@ -704,6 +823,7 @@ def _documents(case: AdvisoryCase) -> list[DocumentStatus]:
             available=d["available"],
             status=d["status"],
             due=d["due"],
+            group="phuong_an" if d["code"] in for_offer else "chung",
             history=[
                 DocumentEvent(
                     seq=e.seq,
@@ -777,6 +897,7 @@ def _handoff_view(case: AdvisoryCase, ledger: Ledger, evidence_id: str) -> Hando
         product=o["san_pham"],
         repayment_source=o["nguon_tra_no"],
         documents=o["chung_tu"],
+        conditions_met=sum(bool(o[k]) for k in ("san_pham", "nguon_tra_no", "chung_tu")),
         repayment_source_documented=o["repayment_source_documented"],
         repayment_source_verification=ledger[evidence_id].inputs["verifications"].get(REPAYMENT_SOURCE),
         missing_documents=o["missing_documents"],
@@ -873,7 +994,16 @@ def _scenario(case: AdvisoryCase, s: Scenario) -> ScenarioView:
 
 def _customer_advice(case: AdvisoryCase) -> CustomerAdvice:
     view = case.customer_view()
+    approved = next(e for e in reversed(case.log) if e.event == "approve" and e.accepted)
+    rm = DEMO_USERS.get(approved.actor)
+    chosen = case.result.decision.chosen
     return CustomerAdvice(
+        approved_at=approved.recorded_at,
+        approved_by=rm.name if rm else approved.actor,
+        amount=Figure(value=chosen.amount, evidence_id=chosen.evidence["P01"]) if chosen else None,
+        funds_date=Figure(value=chosen.disbursement_date.isoformat(), evidence_id=chosen.evidence["P02"])
+        if chosen
+        else None,
         version=view["version"],
         outcome=view["outcome"],
         product_id=view["product"],
@@ -1043,12 +1173,20 @@ def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
 
 
 @router.get("")
-def list_cases(user: User, q: str = "", limit: int = 50) -> list[CaseSummary]:
+def list_cases(user: User, q: str = "", scope: str = "", state: str = "", limit: int = 50) -> list[CaseSummary]:
+    """Cases matching the search text, and the advisory scope and workflow state when given. A case with
+    nothing logged is moi_tao."""
     rows = _summaries().values()
     if user.role == "khach_hang":
         rows = [r for r in rows if r.sme_id == user.sme_id]
     needle = q.strip().lower()
-    return [r for r in rows if needle in r.sme_id.lower() or needle in r.ten_doanh_nghiep.lower()][:limit]
+    rows = [r for r in rows if needle in r.sme_id.lower() or needle in r.ten_doanh_nghiep.lower()]
+    if scope:
+        rows = [r for r in rows if r.pham_vi_tu_van == scope]
+    if state:
+        states = {sme_id: s for sme_id, s, _ in case_store().latest()}
+        rows = [r for r in rows if states.get(r.sme_id, "moi_tao") == state]
+    return rows[:limit]
 
 
 @router.get("/recent")

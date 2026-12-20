@@ -170,6 +170,9 @@ export const listCasesQueryKey = (options?: Options<ListCasesData>) => createQue
 
 /**
  * List Cases
+ *
+ * Cases matching the search text, and the advisory scope and workflow state when given. A case with
+ * nothing logged is moi_tao.
  */
 export const listCasesOptions = (options?: Options<ListCasesData>) => queryOptions<ListCasesResponse, ListCasesError, ListCasesResponse, ReturnType<typeof listCasesQueryKey>>({
   queryFn: async ({ queryKey, signal }) => {

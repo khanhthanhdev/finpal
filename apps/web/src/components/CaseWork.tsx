@@ -397,6 +397,9 @@ function DocumentRow({
         )}
         <span className="min-w-0 flex-1 text-sm text-ink">
           {doc.name} <span className="font-mono text-[11px] text-ink-faint">{doc.code}</span>
+          <span className="block text-caption text-ink-muted">
+            {doc.group === 'phuong_an' ? 'Theo phương án được chọn' : 'Hồ sơ chung'}
+          </span>
         </span>
         <Badge tone={DOCUMENT_TONES[doc.status] ?? 'neutral'} dot>
           {DOCUMENT_STATUS_LABELS[doc.status] ?? doc.status}

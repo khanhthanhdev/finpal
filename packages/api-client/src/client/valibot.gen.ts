@@ -140,21 +140,6 @@ export const vConsent = v.object({
 });
 
 /**
- * CustomerAdvice
- *
- * What the customer reads once the RM has sent the approved advice: rendered text, no placeholders.
- */
-export const vCustomerAdvice = v.object({
-  version: v.pipe(v.number(), v.integer()),
-  outcome: v.string(),
-  product_id: v.nullable(v.string()),
-  advice: v.nullable(v.string()),
-  missing_documents: v.array(v.string()),
-  notice: v.string(),
-  next_update: v.nullable(v.string())
-});
-
-/**
  * DecisionView
  */
 export const vDecisionView = v.object({
@@ -222,6 +207,7 @@ export const vDocumentStatus = v.object({
   available: v.nullable(v.boolean()),
   status: v.string(),
   due: v.nullable(v.string()),
+  group: v.string(),
   history: v.array(vDocumentEvent)
 });
 
@@ -279,6 +265,35 @@ export const vEvidenceView = v.object({
 });
 
 /**
+ * Figure
+ *
+ * A value as an engine rule recorded it, with the record to open.
+ */
+export const vFigure = v.object({
+  value: v.union([v.pipe(v.number(), v.integer()), v.string()]),
+  evidence_id: v.string()
+});
+
+/**
+ * CustomerAdvice
+ *
+ * What the customer reads once the RM has sent the approved advice: rendered text, no placeholders.
+ */
+export const vCustomerAdvice = v.object({
+  version: v.pipe(v.number(), v.integer()),
+  outcome: v.string(),
+  product_id: v.nullable(v.string()),
+  advice: v.nullable(v.string()),
+  missing_documents: v.array(v.string()),
+  notice: v.string(),
+  next_update: v.nullable(v.string()),
+  approved_at: v.string(),
+  approved_by: v.string(),
+  amount: v.nullable(vFigure),
+  funds_date: v.nullable(vFigure)
+});
+
+/**
  * HandoffView
  *
  * H02, its latest run: the three conditions for handing the case to appraisal, and the handoff.
@@ -290,6 +305,7 @@ export const vHandoffView = v.object({
   product: v.boolean(),
   repayment_source: v.boolean(),
   documents: v.boolean(),
+  conditions_met: v.pipe(v.number(), v.integer()),
   repayment_source_documented: v.boolean(),
   repayment_source_verification: v.nullable(v.string()),
   missing_documents: v.array(v.string()),
@@ -319,6 +335,16 @@ export const vLifecycleStep = v.object({
   state: v.string(),
   actor: v.string(),
   role: v.string(),
+  at: v.string()
+});
+
+/**
+ * Milestone
+ *
+ * A step of the case the customer can follow, without who took it: dong_y, da_duyet, da_gui or ban_giao.
+ */
+export const vMilestone = v.object({
+  kind: v.string(),
   at: v.string()
 });
 
@@ -391,6 +417,20 @@ export const vProductView = v.object({
   failed_rules: v.array(v.string()),
   fix_hints: v.array(v.string()),
   evidence: v.record(v.string(), v.string())
+});
+
+/**
+ * ProfileView
+ *
+ * The customer's bank relationship as the data package records it on its data date; no name or tax code.
+ */
+export const vProfileView = v.object({
+  data_date: v.string(),
+  main_bank: v.nullable(v.string()),
+  existing_debt: v.nullable(v.pipe(v.number(), v.integer())),
+  total_limit: v.nullable(v.pipe(v.number(), v.integer())),
+  unused_limit: v.nullable(v.pipe(v.number(), v.integer())),
+  banks: v.array(v.string())
 });
 
 /**
@@ -551,7 +591,9 @@ export const vDraftView = v.object({
   segments: v.array(vSegment),
   model: v.record(v.string(), v.unknown()),
   from_template: v.boolean(),
-  edited_by_rm: v.boolean()
+  edited_by_rm: v.boolean(),
+  failed_attempts: v.pipe(v.number(), v.integer()),
+  max_attempts: v.pipe(v.number(), v.integer())
 });
 
 /**
@@ -684,6 +726,16 @@ export const vTaskView = v.object({
 });
 
 /**
+ * Uncertainty
+ *
+ * What the RM has yet to settle before the advice or the handoff stands: giay_to, eta or ban_giao.
+ */
+export const vUncertainty = v.object({
+  kind: v.string(),
+  text: v.string()
+});
+
+/**
  * ValidationError
  */
 export const vValidationError = v.object({
@@ -793,6 +845,10 @@ export const vCaseDetail = v.object({
   tasks: v.array(vTaskView),
   progress: vProgress,
   documents: v.array(vDocumentStatus),
+  document_counts: v.record(v.string(), v.pipe(v.number(), v.integer())),
+  milestones: v.array(vMilestone),
+  uncertainties: v.array(vUncertainty),
+  profile: v.nullable(vProfileView),
   eta: v.nullable(vEtaView),
   handoff: v.nullable(vHandoffView),
   lifecycle: v.array(vLifecycleStep),
@@ -851,6 +907,8 @@ export const vVerifyCodeResponse = vSignedUp;
 
 export const vListCasesQuery = v.object({
   q: v.optional(v.string(), ''),
+  scope: v.optional(v.string(), ''),
+  state: v.optional(v.string(), ''),
   limit: v.optional(v.pipe(v.number(), v.integer()), 50)
 });
 

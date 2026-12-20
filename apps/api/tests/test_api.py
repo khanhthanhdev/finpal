@@ -406,8 +406,19 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves_and_sends_it(c
     assert "{{" not in advice["advice"] and f"{result.cash.need:,}".replace(",", ".") in advice["advice"]
     assert "không phải quyết định cấp tín dụng" in advice["notice"]
     assert advice["missing_documents"] == [d["ten_ho_so"] for d in result.missing_documents]
+    # Who approved it and when, and the chosen offer's amount and funds date, each with its record.
+    chosen = result.decision.chosen
+    assert advice["amount"] == {"value": chosen.amount, "evidence_id": chosen.evidence["P01"]}
+    assert advice["funds_date"] == {
+        "value": chosen.disbursement_date.isoformat(),
+        "evidence_id": chosen.evidence["P02"],
+    }
+    steps = {m["kind"]: m["at"] for m in own["milestones"]}
+    assert list(steps) == ["dong_y", "da_duyet", "da_gui"]
+    assert (advice["approved_by"], advice["approved_at"]) == ("RM Chi nhánh 01", steps["da_duyet"])
     # The working figures, the checks and the audit log stay with the staff.
     assert own["cash"] is None and own["evaluation"] is None and own["draft"] is None and own["checks"] == []
+    assert own["uncertainties"] == [] and own["profile"] is None
 
     sign_in(client, "rm-01")
     assert [(e["event"], e["role"], e["accepted"]) for e in client.get("/api/cases/SME0009/audit").json()][-6:] == [
@@ -418,6 +429,10 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves_and_sends_it(c
         ("send", "khach_hang", False),
         ("send", "rm", True),
     ]
+    # Reopening takes the approval and the sending back from the customer's steps; the consent stands.
+    client.post("/api/cases/SME0009/reopen", json={"reason": "Khách đổi đơn hàng"})
+    sign_in(client, "kh-sme0009")
+    assert [m["kind"] for m in client.get("/api/cases/SME0009").json()["milestones"]] == ["dong_y"]
 
 
 def test_an_rm_edit_must_pass_the_output_checks_before_it_is_approved(client):
@@ -1087,6 +1102,32 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
         "item": "dk_kd",
         "text": "Xác minh Giấy chứng nhận đăng ký doanh nghiệp khách đã báo có trước 22/12/2026",
     } in [{k: i[k] for k in ("kind", "item", "text")} for i in client.get("/api/cases/queue").json()["items"]]
+    case = client.get("/api/cases/SME1091").json()
+    assert case["document_counts"]["cho_xac_minh"] == 1
+    assert sum(case["document_counts"].values()) == len(case["documents"])
+    pending = "Giấy chứng nhận đăng ký doanh nghiệp: khách đã báo có, RM chưa xác minh"
+    assert {"kind": "giay_to", "text": pending} in case["uncertainties"]
+    assert {"kind": "eta", "text": "Chưa có ETA phản hồi của đầu mối tín dụng, chưa biết có kịp hạn chi"} in case[
+        "uncertainties"
+    ]
+    # As the data package records it on 03/12/2026.
+    assert case["profile"] == {
+        "data_date": "2026-12-03",
+        "main_bank": "VPBank",
+        "existing_debt": 9_368_001_000,
+        "total_limit": 9_502_260_000,
+        "unused_limit": 134_259_000,
+        "banks": ["VPBank"],
+    }
+    assert case["handoff"]["conditions_met"] == sum(
+        case["handoff"][k] for k in ("product", "repayment_source", "documents")
+    )
+    # The list filters by scope and by the state the case's log ends in.
+    assert len(client.get("/api/cases", params={"scope": "chi_vpbank", "limit": 1000}).json()) == 350
+    assert {c["sme_id"] for c in client.get("/api/cases", params={"state": "cho_duyet", "limit": 1000}).json()} == {
+        "SME0071",
+        "SME1091",
+    }
     eta = client.post("/api/cases/SME1091/eta", json={"response_eta": "2026-12-23"}).json()["eta"]
     assert (eta["evidence_id"], eta["timing"]) == ("EV-SME1091-F1-H01", "du_phong_song_song")
     # Why 22/12 is the latest response for a 19/12 payment: 7 days the customer bridges, less 4 to disburse.

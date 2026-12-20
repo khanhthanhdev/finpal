@@ -94,6 +94,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
     summary.loai_hinh,
     summary.nganh,
     `Chi trọng yếu ${summary.ngay_chi_trong_yeu ? formatDate(summary.ngay_chi_trong_yeu) : 'không có'}`,
+    ...(detail.data.profile ? [`Dữ liệu chốt ${formatDate(detail.data.profile.data_date)}`] : []),
   ].join(' · ');
 
   // A white bar floating on the canvas, as Clay's navigation does, pinned while the page scrolls. From xl it is
@@ -210,6 +211,19 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                     </Button>
                   </div>
                 </SideCard>
+                <SideCard title="Tiến độ hồ sơ">
+                  <dl className="divide-y divide-line text-label">
+                    {[
+                      ['Chứng từ đã xác minh', `${d.document_counts.da_xac_minh ?? 0}/${d.documents.length}`],
+                      ['Điều kiện bàn giao đạt', `${d.handoff.conditions_met}/3`],
+                    ].map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                        <dt className="text-ink-soft">{k}</dt>
+                        <dd className="font-medium text-ink tabular-nums">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </SideCard>
                 <SideCard title="Nhật ký hồ sơ">
                   <CaseLog detail={d} />
                 </SideCard>
@@ -241,6 +255,17 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                   <NextCard detail={d} label="Xem phương án vốn" onClick={() => open('offers')} />
                 )}
                 <StructureCard structure={evaluation.structure} />
+                <SideCard title="Điểm chưa chắc">
+                  {d.uncertainties.length > 0 ? (
+                    <ul className="list-disc space-y-1.5 pl-4 text-label text-ink-soft">
+                      {d.uncertainties.map((u) => (
+                        <li key={u.text}>{u.text}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-label text-ink-muted">Không còn điểm nào chờ RM xác minh.</p>
+                  )}
+                </SideCard>
               </>
             }
           >
@@ -324,6 +349,22 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                     ['Ngành', summary.nganh],
                     ['Phạm vi', summary.pham_vi_tu_van === 'chi_vpbank' ? 'Chỉ VPBank' : 'Thị trường'],
                     ['Ngày chi trọng yếu', summary.ngay_chi_trong_yeu ? formatDate(summary.ngay_chi_trong_yeu) : '—'],
+                    ...(d.profile
+                      ? [
+                          ['Ngân hàng chính', d.profile.main_bank ?? '—'],
+                          [
+                            'Dư nợ hiện hữu',
+                            d.profile.existing_debt == null ? '—' : formatVnd(d.profile.existing_debt),
+                          ],
+                          ['Hạn mức tổng', d.profile.total_limit == null ? '—' : formatVnd(d.profile.total_limit)],
+                          [
+                            'Hạn mức chưa dùng',
+                            d.profile.unused_limit == null ? '—' : formatVnd(d.profile.unused_limit),
+                          ],
+                          ['Tài khoản tại', d.profile.banks.join(', ') || '—'],
+                          ['Dữ liệu chốt', formatDate(d.profile.data_date)],
+                        ]
+                      : []),
                   ].map(([k, v]) => (
                     <div key={k} className="py-2.5 first:pt-0 last:pb-0">
                       <dt className="text-caption text-ink-muted">{k}</dt>
@@ -614,8 +655,8 @@ function CaseNav({ view, onOpen, detail }: { view: CaseView; onOpen: (v: CaseVie
   const nextView = next ? TASK_VIEWS[next.kind] : undefined;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-2.5 py-2">
-      <nav ref={nav} aria-label="Hồ sơ" className="tabs-bar min-w-0 flex-1">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-2.5 py-2 xl:flex-nowrap">
+      <nav ref={nav} aria-label="Hồ sơ" className="tabs-bar min-w-0 flex-1 xl:flex-none xl:flex-nowrap">
         {NAV.map((entry) => {
           if (typeof entry === 'string') {
             return (
@@ -681,7 +722,7 @@ function CaseNav({ view, onOpen, detail }: { view: CaseView; onOpen: (v: CaseVie
           type="button"
           disabled={!nextView}
           onClick={() => nextView && onOpen(nextView)}
-          className="flex min-w-0 max-w-md items-center gap-3 rounded-control bg-mint px-3.5 py-2 text-left text-mint-ink transition-colors hover:bg-mint/70"
+          className="flex min-w-0 max-w-md items-center gap-3 rounded-control bg-mint px-3.5 py-2 xl:ml-auto text-left text-mint-ink transition-colors hover:bg-mint/70"
         >
           <span className="eyebrow shrink-0 text-current">Việc tiếp theo</span>
           <span className="min-w-0 truncate text-label font-medium text-ink" title={next.text ?? undefined}>

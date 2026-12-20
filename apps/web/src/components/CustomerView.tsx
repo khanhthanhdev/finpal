@@ -10,7 +10,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { errorText, refreshCase } from '../caseCache';
-import { formatDate, formatDateTime, OUTCOME_LABELS, TASK_LABELS, TASK_STATUS_LABELS } from '../format';
+import {
+  DOCUMENT_STATUS_LABELS,
+  formatDate,
+  formatDateTime,
+  formatVnd,
+  OUTCOME_LABELS,
+  TASK_LABELS,
+  TASK_STATUS_LABELS,
+} from '../format';
 import { BADGE_TONES, DOT_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
@@ -110,24 +118,26 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
       <>
         <SideCard title="Tình trạng hồ sơ">
           <Progress detail={detail} />
+          <DocumentCounts detail={detail} />
           <p className="mt-3 text-caption text-ink-muted">
             RM thấy ngay mục bạn đánh dấu. Mục chưa có, bạn hẹn ngày nộp và bổ sung sau.
           </p>
         </SideCard>
+        <Milestones detail={detail} />
         <History detail={detail} />
         <Notice text={NOTICE} />
         {withdraw}
       </>
     );
   } else {
-    const requested = detail.documents.some((d) => d.status === 'can_bo_sung');
+    const requested = detail.document_counts.can_bo_sung ?? 0;
     main = (
       <>
         {!advice && <Pending />}
-        {requested && (
+        {requested > 0 && (
           <p className={`rounded-tile px-5 py-4 text-label ${BADGE_TONES.warn}`}>
-            <span className="font-medium">RM cần thêm giấy tờ</span> để chuyển hồ sơ sang bước tiếp theo. Các mục có
-            nhãn "RM yêu cầu" ở dưới.
+            <span className="font-medium">RM cần thêm {requested} giấy tờ</span> để chuyển hồ sơ sang bước tiếp theo.
+            Các mục có nhãn "RM yêu cầu" ở dưới.
           </p>
         )}
         <Todo smeId={smeId} detail={detail} />
@@ -135,6 +145,7 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
     );
     aside = (
       <>
+        <Milestones detail={detail} />
         <History detail={detail} />
         {advice && (
           <Button variant="outline" size="lg" onClick={() => setView('advice')} className="w-full">
@@ -220,18 +231,37 @@ function Advice({ detail }: { detail: CaseDetail }) {
           </h2>
           {guide && <p className="mt-4 max-w-2xl text-body text-ink-soft">{guide.meaning}</p>}
         </div>
+        <p className="border-b border-line px-tile py-3 text-label text-ink-soft sm:px-tile-lg">
+          <span className="font-medium text-ink">{advice.approved_by}</span> đã duyệt bản này lúc{' '}
+          {formatDateTime(advice.approved_at)}.
+        </p>
         {advice.product_id && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-tile py-4 text-label sm:px-tile-lg">
-            <span className="text-ink-muted">Sản phẩm được đề xuất</span>
-            <Badge mono>{advice.product_id}</Badge>
-            <span className="text-ink-muted sm:ml-auto">
-              Mốc cập nhật tiếp theo:{' '}
-              <span className="font-medium text-ink">
-                {advice.next_update ? formatDate(advice.next_update) : 'chưa xác định'}
-              </span>
-            </span>
-          </div>
+          <dl className="grid divide-line sm:grid-cols-3 sm:divide-x">
+            {(
+              [
+                [
+                  'Sản phẩm được đề xuất',
+                  <Badge key="product" mono>
+                    {advice.product_id}
+                  </Badge>,
+                ],
+                ['Số tiền gợi ý', advice.amount ? formatVnd(Number(advice.amount.value)) : '—'],
+                ['Tiền dùng được từ', advice.funds_date ? formatDate(String(advice.funds_date.value)) : '—'],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="px-tile py-4 sm:px-tile-lg">
+                <dt className="text-caption text-ink-muted">{label}</dt>
+                <dd className="mt-1 text-title tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
         )}
+        <p className="border-t border-line px-tile py-3 text-label text-ink-muted sm:px-tile-lg">
+          Mốc cập nhật tiếp theo:{' '}
+          <span className="font-medium text-ink">
+            {advice.next_update ? formatDate(advice.next_update) : 'chưa xác định'}
+          </span>
+        </p>
       </Card>
 
       <Card padding="lg">
@@ -555,6 +585,51 @@ function Progress({ detail }: { detail: CaseDetail }) {
         <div className="h-full rounded-full bg-mint-ink" style={{ width: total ? `${(done / total) * 100}%` : 0 }} />
       </div>
     </div>
+  );
+}
+
+/** The documents by status, as the API counts them. */
+function DocumentCounts({ detail }: { detail: CaseDetail }) {
+  const counts = Object.entries(detail.document_counts);
+  if (counts.length === 0) return null;
+  return (
+    <dl className="mt-4 space-y-1.5 text-label">
+      {counts.map(([status, n]) => (
+        <div key={status} className="flex justify-between gap-3">
+          <dt className="text-ink-soft">{DOCUMENT_STATUS_LABELS[status] ?? status}</dt>
+          <dd className="font-medium text-ink tabular-nums">{n}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const MILESTONE_LABELS: Record<string, string> = {
+  dong_y: 'Đã đồng ý cho ngân hàng dùng dữ liệu',
+  da_duyet: 'RM đã duyệt khuyến nghị',
+  da_gui: 'RM đã gửi khuyến nghị',
+  ban_giao: 'Đã chuyển sang thẩm định',
+};
+
+/** SU-06: the steps the case has taken, with dates, and none of who took them. */
+function Milestones({ detail }: { detail: CaseDetail }) {
+  if (detail.milestones.length === 0) return null;
+  return (
+    <SideCard title="Tiến độ">
+      <ol className="space-y-2.5">
+        {detail.milestones.map((m) => (
+          <li key={m.kind} className="flex items-start gap-2.5 text-label">
+            <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-mint-ink text-[10px] text-white">
+              ✓
+            </span>
+            <span>
+              <span className="block text-ink">{MILESTONE_LABELS[m.kind] ?? m.kind}</span>
+              <span className="text-caption text-ink-muted">{formatDateTime(m.at)}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </SideCard>
   );
 }
 
