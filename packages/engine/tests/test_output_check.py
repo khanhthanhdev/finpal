@@ -300,3 +300,23 @@ def test_a_draft_follows_the_headings_of_its_outcome(sme1091, store):
     sme0007 = evaluate_case(store, "SME0007")
     o10 = next(c for c in check_draft(replace(SME1091_DRAFT, text=SME1091_TEXT), sme0007) if c.rule_id == "O10")
     assert not o10.passed and "Vì sao chưa nên vay" in o10.detail
+
+
+def test_once_a_partner_agreed_the_draft_leads_with_that_action_and_keeps_the_loan_as_fallback(sme1091):
+    # H03 (DR-08) after SME1091's buyer agreed to pay early: N02 is the main plan, the loan the fallback.
+    plan = {"main_plan": "phi_tin_dung", "action": "N02", "action_evidence": "EV-SME1091-N02"}
+
+    def failing(text):
+        return {c.rule_id for c in check_draft(replace(SME1091_DRAFT, text=text), sme1091, plan) if not c.passed}
+
+    # The draft written for the loan plan no longer passes: it has no main plan section.
+    assert failing(SME1091_TEXT) == {"O10", "O11"}
+    main = "## Kế hoạch chính\nNgười mua đã đồng ý trả sớm hóa đơn {{EV-SME1091-N02.document}}.\n\n"
+    led = SME1091_TEXT.replace("## Cách vay được khuyến nghị", main + "## Khoản vay dự phòng")
+    assert failing(led) == set()
+    # The main plan names the agreed action, not the other one, and states none of the loan's figures.
+    assert failing(led.replace("{{EV-SME1091-N02.document}}.\n", "{{EV-SME1091-N01.document}}.\n")) == {"O11"}
+    loan = led.replace(".\n\n## Khoản vay", f", không cần {{{{EV-SME1091-P01-{FACT}.amount}}}}.\n\n## Khoản vay")
+    assert failing(loan) == {"O11"}
+    # Under the loan plan the same layout is wrong.
+    assert failed(replace(SME1091_DRAFT, text=led), sme1091) == {"O10"}

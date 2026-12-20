@@ -89,6 +89,7 @@ export const TASK_VIEWS: Record<string, CaseView> = {
   soan: 'draft',
   duyet: 'draft',
   gui: 'draft',
+  soan_lai: 'draft',
   y_kien: 'draft',
   xac_minh: 'documents',
   xac_nhan_gia_han: 'offers',

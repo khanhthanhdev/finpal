@@ -32,6 +32,7 @@ export const CHECK_LABELS: Record<string, string> = {
   O07: 'Nêu hành động không vay',
   O08: 'Không dùng tiền vay trả nợ cũ',
   O10: 'Chia đúng các mục theo kết luận',
+  O11: 'Kế hoạch chính nêu biện pháp đã đồng ý',
 };
 
 // The review events that need the RM to write something first.
@@ -100,6 +101,8 @@ export function ReviewPanel({
   const waiting = can('approve') || can('send') || canOpine;
   // Once sent, the card folds to one line; the text the customer sees is one click away.
   const folded = Boolean(customer_advice) && !expanded && editedText === null;
+  // A partner agreed after this text was written (DQ-12): the API asks the RM to redraft it.
+  const stale = detail.tasks.some((t) => t.kind === 'soan_lai');
 
   const draftCard = (
     <Card padding="none" className={cx('overflow-hidden', waiting && 'ring-2 ring-state-review')}>
@@ -146,6 +149,13 @@ export function ReviewPanel({
           <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
             Bản nháp của agent không qua kiểm tra sau số lần cho phép, nên nội dung dưới đây lấy từ văn bản mẫu cố định,
             điền số liệu của engine. RM nên đọc kỹ và sửa câu chữ nếu cần.
+          </p>
+        )}
+
+        {stale && (
+          <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
+            Đối tác đã đồng ý sau khi bản này được soạn, nên bản không còn theo kế hoạch chính và không duyệt hay gửi
+            được. Trả lại hoặc mở lại hồ sơ để agent soạn lại: biện pháp đã đồng ý đứng đầu, khoản vay thành dự phòng.
           </p>
         )}
 

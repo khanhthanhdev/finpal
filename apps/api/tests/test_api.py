@@ -225,7 +225,7 @@ def test_after_two_failed_drafts_the_template_writes_the_advice(client, stubborn
 
 
 def test_when_the_template_fails_too_the_rm_has_the_engine_tables(client, stubborn_model, monkeypatch):
-    monkeypatch.setattr(cases, "template_draft", lambda r: (agent._draft(r, BAD_TEXT), agent.template_draft(r)[1]))
+    monkeypatch.setattr(cases, "template_draft", lambda r, _: (agent._draft(r, BAD_TEXT), agent.template_draft(r)[1]))
     sign_in(client, "rm-01")
     case = client.post("/api/cases/SME0009/consent", json=CONSENT).json()
     assert case["state"] == "cho_duyet" and case["tables_only"] and case["draft"] is None
@@ -371,6 +371,39 @@ def test_a_vpbank_case_compares_vpbank_products_only(client):
     assert ev["offers"] and all(o["is_vpbank"] for o in ev["offers"])
     assert ev["vpbank_alternative"] is None
     assert ev["offers"][0]["repayment_source"]["document_id"] == "AR-SME1091-0061"
+
+
+def test_advice_written_before_a_partner_agreed_is_redrafted_to_lead_with_the_agreed_action(client):
+    # SME0026: deferring bill AP-SME0026-0037 closes the whole need, so the supplier's yes makes it the
+    # main plan (H03, DR-08) and the loan the fallback.
+    sign_in(client, "rm-01")
+    drafted = client.post("/api/cases/SME0026/consent", json=CONSENT).json()
+    assert drafted["state"] == "cho_duyet" and "## Kế hoạch chính" not in drafted["draft"]["text"]
+    agreed = client.post("/api/cases/SME0026/partner-responses", json={"action": "N01", "response": "dong_y"}).json()
+    kinds = [t["kind"] for t in agreed["tasks"]]
+    assert "soan_lai" in kinds and "duyet" not in kinds
+    # The checks show the draft as it stands under the new plan, not as it passed before the answer.
+    assert {c["rule_id"] for c in agreed["checks"] if not c["passed"]} == {"O10", "O11"}
+    r = client.post("/api/cases/SME0026/approve", json={})
+    assert r.status_code == 409 and "O10" in r.json()["detail"] and "O11" in r.json()["detail"]
+
+    returned = client.post("/api/cases/SME0026/return", json={"comment": "Nhà cung cấp đã đồng ý gia hạn"}).json()
+    assert returned["state"] == "da_tinh" and returned["tasks"][0]["kind"] == "soan"
+    returned = client.post("/api/cases/SME0026/draft").json()
+    text = returned["draft"]["text"]
+    assert returned["state"] == "cho_duyet" and "soan_lai" not in [t["kind"] for t in returned["tasks"]]
+    assert text.index("## Kế hoạch chính") < text.index("## Khoản vay dự phòng")
+    assert "{{EV-SME0026-N01." in text.split("## Kế hoạch chính")[1].split("##")[0]
+    client.post("/api/cases/SME0026/approve", json={})
+    assert client.post("/api/cases/SME0026/send").json()["state"] == "da_gui"
+
+    # The supplier goes back on it after the advice went out: what the customer reads no longer
+    # follows the plan, so the RM reopens the case to redraft it.
+    note = {"action": "N01", "response": "tu_choi", "note": "Nhà cung cấp rút lại"}
+    declined = client.post("/api/cases/SME0026/partner-responses", json=note).json()
+    assert "soan_lai" in [t["kind"] for t in declined["tasks"]]
+    restart()
+    assert client.get("/api/cases/SME0026").json()["tasks"] == declined["tasks"]
 
 
 def test_the_customer_reads_the_advice_only_after_the_rm_approves_and_sends_it(client):
@@ -1158,6 +1191,9 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
         case = client.post("/api/cases/SME1091/verifications", json={"item": code, "result": "dat"}).json()
     assert case["level"] == 3 and case["handoff"]["ready"] and case["rereviews"][-1]["after"] == 3
     assert client.post("/api/cases/SME1091/handoff").status_code == 409  # the customer has no advice yet
+    # The buyer agreed after the draft was written, so it is redrafted to lead with that before approval.
+    client.post("/api/cases/SME1091/return", json={"comment": "Bên mua đã đồng ý trả sớm"})
+    client.post("/api/cases/SME1091/draft")
     client.post("/api/cases/SME1091/approve", json={})
     client.post("/api/cases/SME1091/send")
     package = client.post("/api/cases/SME1091/handoff").json()

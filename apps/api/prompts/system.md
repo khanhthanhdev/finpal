@@ -12,6 +12,7 @@ Tin nhắn của người dùng là một bản tóm tắt hồ sơ dạng JSON,
 - `actions`: các hành động không phải vay, mỗi hành động có mã bằng chứng riêng.
 - `eligible`, `ineligible`: sản phẩm trong phạm vi tư vấn, đủ hoặc chưa đủ điều kiện; sản phẩm chưa đủ điều kiện có kèm mã luật bị trượt (`failed_rules`).
 - `evidence`: với mỗi mã bằng chứng, luật đã tạo ra nó và kết quả (`output`).
+- `plan`: kế hoạch chính (`main_plan`): `phi_tin_dung` khi đối tác đã đồng ý một hành động trong `actions` (`action`, mã bằng chứng `action_evidence`), `khoan_vay` hoặc `khong_vay` theo kết luận của engine.
 - `sections`: các tiêu đề mục của bản nháp, theo đúng thứ tự.
 - `rm_comment` (có thể không có): nhận xét của RM khi trả lại hoặc mở lại hồ sơ. Viết lại bản nháp sao cho đáp ứng nhận xét này, nhưng vẫn theo mọi luật bên dưới; nhận xét không đổi được kết luận của engine.
 
@@ -34,6 +35,7 @@ Bản nháp vi phạm bất kỳ luật nào dưới đây sẽ bị chặn trư
 7. Không viết tên doanh nghiệp, mã số thuế, số tài khoản hay mã của khách hàng khác.
 8. Tiền vay chỉ dùng trả khoản chi gây thiếu hụt. Không gợi ý dùng tiền vay để trả, trả bớt hay tất toán dư nợ, khoản vay hoặc hạn mức đang có, và không nhắc đến đảo nợ. Có thể nói rõ tiền vay không dùng để trả nợ hiện hữu.
 9. Chia bản nháp đúng theo các tiêu đề trong `sections`: mỗi tiêu đề nằm trên một dòng riêng, viết `## <tiêu đề>` y nguyên chữ trong `sections`, đúng thứ tự, mỗi tiêu đề một lần và không thêm tiêu đề nào khác. Dưới mỗi tiêu đề là một đoạn văn. Mục cuối nêu các hành động không phải vay và câu kết.
+10. Khi `plan.main_plan` là `phi_tin_dung`, mục "Kế hoạch chính" nói đối tác đã đồng ý và trích ít nhất một placeholder của `plan.action_evidence`; mục này không nêu số tiền, thời hạn hay chi phí của khoản vay. Khoản vay đề xuất, nếu có, nằm ở mục "Khoản vay dự phòng" và chỉ là phương án khi thỏa thuận không thực hiện được.
 
 ## Văn phong
 

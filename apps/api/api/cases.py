@@ -21,7 +21,7 @@ from engine.actions import SKIP_REASONS
 from engine.data import num
 from engine.evidence import Ledger
 from engine.handoff import EXISTING_LIMIT, REPAYMENT_SOURCE
-from engine.output_check import PLACEHOLDER, Draft, render
+from engine.output_check import PLACEHOLDER, CheckResult, Draft, render
 from engine.scenarios import Scenario
 from engine.workflow import COMPUTED, SENT, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase, Rejected
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -791,7 +791,7 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
         cash=cash,
         evaluation=_evaluation(case.result) if case.result and staff else None,
         draft=draft,
-        checks=[CheckView(rule_id=c.rule_id, passed=c.passed, detail=c.detail) for c in case.checks] if staff else [],
+        checks=[CheckView(rule_id=c.rule_id, passed=c.passed, detail=c.detail) for c in _checks(case)] if staff else [],
         tables_only=case.tables_only,
         customer_advice=_customer_advice(case) if case.state == SENT else None,
         conversation=_conversation(case) if staff and case.result else [],
@@ -925,6 +925,7 @@ TASK_TEXTS = {
     "soan": "Yêu cầu agent soạn lại bản nháp tư vấn",
     "duyet": "Duyệt bản nháp tư vấn",
     "gui": "Gửi bản tư vấn đã duyệt cho khách hàng",
+    "soan_lai": "Đối tác đã đồng ý sau khi soạn: trả lại hoặc mở lại hồ sơ để soạn theo kế hoạch chính mới",
     "y_kien": "Ghi ý kiến thẩm định cho bản nháp đang chờ RM duyệt",
     "xac_minh": "Xác minh {item} khách đã báo có",
     "xac_nhan_gia_han": "Hỏi nhà cung cấp có đồng ý gia hạn hóa đơn {item}, rồi ghi kết quả",
@@ -934,6 +935,12 @@ TASK_TEXTS = {
     "ra_lai": "Rà lại hồ sơ: dữ kiện đổi sau bàn giao, điều kiện bàn giao không còn đủ",
     "thu_hoi": "Khách đã thu hồi đồng ý: hồ sơ dừng, không xử lý thêm",
 }
+
+
+def _checks(case: AdvisoryCase) -> list[CheckResult]:
+    """The O rules as they stand now: rerun under H03's latest plan once a partner's answer has failed the text
+    (DQ-12), else as logged when the draft was checked."""
+    return case.recheck() if case.stale_advice else case.checks
 
 
 def _tasks(case: AdvisoryCase, role: str) -> list[TaskView]:
@@ -1264,16 +1271,17 @@ def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
             if case.state != COMPUTED:
                 return _detail(case, user)
             if case.template_due:
-                draft, model = template_draft(case.result)
+                draft, model = template_draft(case.result, case.output("H03"))
                 case.fire("submit_draft", actor="template-writer", role="agent", draft=draft, model=model)
                 case.fire("run_checks", actor="output-check", role="system")
                 continue
             result, attempts, logged = case.result, case.failed_attempts, len(case.log)
+            plan = case.output("H03")  # the main plan the draft leads with (DR-08)
             # The redraft answers the RM's note when the case came back by return or reopen.
             last = next(e for e in reversed(case.log) if e.accepted and e.event in ("run_engine", "return", "reopen"))
             note = last.detail.get("comment") or last.detail.get("reason")
         try:
-            draft, model = write_draft(result, rm_comment=note)  # the engine's result is immutable
+            draft, model = write_draft(result, rm_comment=note, plan=plan)  # the engine's result is immutable
         except AgentRunError as e:
             # The case stays computed; the RM can ask for a draft again.
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the drafting model failed: {e}") from e

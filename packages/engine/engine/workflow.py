@@ -224,6 +224,19 @@ class AdvisoryCase:
         ledger, evidence_id = self.current(rule)
         return ledger[evidence_id].output
 
+    def recheck(self) -> list[CheckResult] | None:
+        """The O rules on the draft waiting for the RM, or the advice approved or sent, under H03's latest main
+        plan; None when there is no such text."""
+        advice = {IN_REVIEW: self.draft, APPROVED: self.approved_draft, SENT: self.approved_draft}.get(self.state)
+        return None if advice is None else check_draft(advice, self.result, self.output("H03"))
+
+    @property
+    def stale_advice(self) -> bool:
+        """That text no longer passes the O rules: a counterparty agreed after it was written (DR-08), so the
+        main plan moved and the text needs redrafting."""
+        checks = self.recheck()
+        return checks is not None and not all(c.passed for c in checks)
+
     @property
     def level(self) -> int:
         """The intake level (DR-01, DR-02, DR-05): 1 until the engine has a result, then H02's."""
@@ -308,11 +321,15 @@ class AdvisoryCase:
             return []
         if self.state == WITHDRAWN:
             return [task("thu_hoi")]
+        # Advice written before a counterparty agreed is redrafted (return or reopen), not approved or sent.
+        stale = self.stale_advice
         out = [
             task(kind)
             for state, kind in ((COMPUTED, "soan"), (IN_REVIEW, "duyet"), (APPROVED, "gui"))
-            if self.state == state
+            if self.state == state and not stale
         ]
+        if stale:
+            out.append(task("soan_lai"))
         if self.state not in OPEN:
             return out
         out += [task("xac_minh", d["code"]) for d in self.documents() if d["status"] == "cho_xac_minh"]
@@ -688,7 +705,7 @@ class AdvisoryCase:
         return "submit_draft", target, detail, ()
 
     def _run_checks(self, target):
-        self.checks = check_draft(self.draft, self.result)
+        self.checks = check_draft(self.draft, self.result, self.output("H03"))
         failed = [c.rule_id for c in self.checks if not c.passed]
         detail = {"failed": failed, "details": {c.rule_id: c.detail for c in self.checks if not c.passed}}
         if not failed:
@@ -706,7 +723,7 @@ class AdvisoryCase:
             if not self.tables_only:
                 raise Rejected("nothing to approve")
         else:
-            failed = [c for c in check_draft(final, self.result) if not c.passed]
+            failed = [c for c in check_draft(final, self.result, self.output("H03")) if not c.passed]
             if failed:
                 raise Rejected("approved text fails " + ", ".join(f"{c.rule_id} ({c.detail})" for c in failed))
         self.approved_draft = final
@@ -714,6 +731,8 @@ class AdvisoryCase:
         return "approve", target, detail, (self.result.decision.evidence,)
 
     def _send(self, target):
+        if self.stale_advice:
+            raise Rejected("the approved advice no longer follows the main plan (H03); reopen the case to redraft it")
         # What goes out is the approved advice as it stands; the log numbers each sending.
         return "send", target, {"version": self.version + 1}, (self.result.decision.evidence,)
 

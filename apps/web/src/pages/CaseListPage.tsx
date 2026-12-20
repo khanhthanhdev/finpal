@@ -192,6 +192,7 @@ const COUNT_LABELS: Record<string, readonly [string, string]> = {
   ban_giao: ['Sẵn sàng bàn giao', 'Đủ ba điều kiện H02'],
   ra_lai: ['Cần rà lại', 'Dữ kiện đổi sau bàn giao'],
   soan: ['Cần soạn lại', 'Yêu cầu agent soạn bản nháp'],
+  soan_lai: ['Soạn lại theo kế hoạch', 'Đối tác đồng ý sau khi soạn (H03)'],
 };
 
 /** UC-01: the RM opens a case for a customer who consented on paper or by phone, by its SME id. */

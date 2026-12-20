@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any
 
 from .evidence import Ledger
+from .handoff import NON_CREDIT
 
 if TYPE_CHECKING:
     from . import CaseResult
@@ -336,11 +337,17 @@ def _o09(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = ()) -> Check
     return CheckResult("O09", not unknown, f"rules without evidence in this case: {unknown}" if unknown else "")
 
 
-# O10: the headings a draft is laid out under, by the D outcome, each on a line of its own as "## <heading>",
-# in this order and no others. The customer and the RM read the same sections; every draft ends with what to do.
+# O10: the headings a draft is laid out under, by the D outcome and H03's main plan, each on a line of its own
+# as "## <heading>", in this order and no others. The customer and the RM read the same sections; every draft
+# ends with what to do.
 _WHY = "Vì sao doanh nghiệp thiếu tiền"
 _NEXT = "Việc nên làm"
-LENDING_SECTIONS = (_WHY, "Cách vay được khuyến nghị", "Chi phí và nguồn trả nợ", _NEXT)
+_LOAN = "Cách vay được khuyến nghị"
+# DR-08: once a counterparty agreed to an action that covers the need in time, the draft leads with it under
+# MAIN_PLAN, and a loan the D rules recommend follows under FALLBACK_LOAN.
+MAIN_PLAN = "Kế hoạch chính"
+FALLBACK_LOAN = "Khoản vay dự phòng"
+LENDING_SECTIONS = (_WHY, _LOAN, "Chi phí và nguồn trả nợ", _NEXT)
 SECTIONS = {
     "khong_can_von": ("Dòng tiền của doanh nghiệp", _NEXT),
     "tai_tro_thieu_hut": LENDING_SECTIONS,
@@ -358,26 +365,63 @@ SECTIONS = {
 HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.MULTILINE)
 
 
+def sections(outcome: str, plan: Mapping[str, Any]) -> tuple[str, ...]:
+    """The headings for a D outcome under H03's main plan (plan is H03's output): the outcome's own, or, once
+    an agreed action is the plan, that action first and the loan as the fallback."""
+    own = SECTIONS[outcome]
+    if plan["main_plan"] != NON_CREDIT:
+        return own
+    return (own[0], MAIN_PLAN, *(FALLBACK_LOAN if h == _LOAN else h for h in own[1:]))
+
+
 def headings(text: str) -> list[str]:
     """The draft's section headings, in order."""
     return [unicodedata.normalize("NFC", m.group(1).strip()) for m in HEADING.finditer(text)]
 
 
-def _o10(draft: Draft, r: CaseResult) -> CheckResult:
-    """The draft is laid out under the fixed headings of its outcome, so the customer reads why money is short,
-    what is advised and what to do in the same places on every case."""
-    wanted = list(SECTIONS[r.decision.outcome])
+def _section(text: str, title: str) -> str:
+    """The body under one heading, up to the next; empty when the heading is missing."""
+    found = list(HEADING.finditer(text))
+    for i, m in enumerate(found):
+        if unicodedata.normalize("NFC", m.group(1).strip()) == title:
+            return text[m.end() : found[i + 1].start() if i + 1 < len(found) else len(text)]
+    return ""
+
+
+def _o10(draft: Draft, r: CaseResult, plan: Mapping[str, Any]) -> CheckResult:
+    """The draft is laid out under the fixed headings of its outcome and main plan, so the customer reads why
+    money is short, what is advised and what to do in the same places on every case."""
+    wanted = list(sections(r.decision.outcome, plan))
     found = headings(draft.text)
     ok = found == wanted
     return CheckResult("O10", ok, "" if ok else f"headings {found}, wanted {wanted}")
 
 
-RULES = (_o01, _o02, _o03, _o04, _o05, _o06, _o07, _o08, _o10)
+def _o11(draft: Draft, r: CaseResult, plan: Mapping[str, Any]) -> CheckResult:
+    """DR-08: once H03 names an agreed action the main plan, the main plan section cites that action and none
+    of the loan's evidence, so the customer reads the action as what to do and the loan only as the fallback."""
+    if plan["main_plan"] != NON_CREDIT:
+        return CheckResult("O11", True, "")
+    cited = {m.group(1) for m in PLACEHOLDER.finditer(_section(draft.text, MAIN_PLAN))}
+    problems = []
+    if plan["action_evidence"] not in cited:
+        problems.append(f"the main plan does not cite {plan['action_evidence']}")
+    loan = sorted(cited & set(r.decision.chosen.evidence.values())) if r.decision.chosen else []
+    if loan:
+        problems.append(f"the main plan cites the loan's {loan}")
+    return CheckResult("O11", not problems, "; ".join(problems))
+
+
+RULES = (_o01, _o02, _o03, _o04, _o05, _o06, _o07, _o08, _o10, _o11)
+# The rules that read H03's main plan as well as the result.
+_PLAN_RULES = (_o10, _o11)
 O_RULE_IDS = {f.__name__[1:].upper() for f in (*RULES, _o09)}
 
 
-def check_draft(draft: Draft, result: CaseResult) -> list[CheckResult]:
-    return [rule(draft, result) for rule in RULES]
+def check_draft(draft: Draft, result: CaseResult, plan: Mapping[str, Any] | None = None) -> list[CheckResult]:
+    """Every O rule a draft must pass. plan is H03's latest output; None reads the engine's own run of H03."""
+    plan = plan or result.ledger[result.plan].output
+    return [rule(draft, result, plan) if rule in _PLAN_RULES else rule(draft, result) for rule in RULES]
 
 
 # An RM assistant answer explains one point; it is not the advice, so the rules about what the

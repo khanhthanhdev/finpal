@@ -16,12 +16,21 @@ import json
 import os
 import re
 from contextlib import nullcontext
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import httpx2  # the HTTP library of the openai client
 from engine import CaseResult
-from engine.output_check import ACCOUNT_NUMBER, SECTIONS, TAX_CODE, Draft, check_draft
+from engine.output_check import (
+    ACCOUNT_NUMBER,
+    LENDING_SECTIONS,
+    MAIN_PLAN,
+    TAX_CODE,
+    Draft,
+    check_draft,
+    sections,
+)
 from engine.workflow import TEMPLATE_WRITER
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_ai import (
@@ -52,10 +61,23 @@ class DraftText(BaseModel):
     text: str = Field(description="Bản nháp tiếng Việt; mọi con số chỉ qua placeholder {{mã_bằng_chứng.trường}}.")
 
 
+@dataclass(frozen=True)
+class DraftDeps:
+    """What one draft reads: the engine's result and H03's latest output, the main plan (DR-08)."""
+
+    result: CaseResult
+    plan: dict[str, Any]
+
+
+def _plan(result: CaseResult, plan: dict[str, Any] | None) -> dict[str, Any]:
+    """H03's latest output, or the engine's own run of H03 when no rerun is given."""
+    return plan or result.ledger[result.plan].output
+
+
 # tool (default) suits most endpoints; native and prompted serve those without tool calling.
 OUTPUT_MODE = settings().llm_output_mode
 agent = Agent(
-    deps_type=CaseResult,
+    deps_type=DraftDeps,
     output_type={"tool": ToolOutput, "native": NativeOutput, "prompted": PromptedOutput}[OUTPUT_MODE](DraftText),
     instructions=SYSTEM_PROMPT,
     retries={"tools": 1, "output": 1},
@@ -63,18 +85,20 @@ agent = Agent(
 
 
 @agent.tool
-def get_evidence(ctx: RunContext[CaseResult], evidence_id: str) -> dict[str, Any]:
+def get_evidence(ctx: RunContext[DraftDeps], evidence_id: str) -> dict[str, Any]:
     """Inputs and output of one evidence record of this case."""
     # deps holds this case only, so no evidence id reaches another customer's data.
-    if evidence_id not in ctx.deps.ledger:
+    r = ctx.deps.result
+    if evidence_id not in r.ledger:
         raise ModelRetry(f"no evidence {evidence_id} in this case")
-    e = ctx.deps.ledger[evidence_id]
-    return _mask({"rule": e.rule_id, "inputs": e.inputs, "output": e.output}, ctx.deps)
+    e = r.ledger[evidence_id]
+    return _mask({"rule": e.rule_id, "inputs": e.inputs, "output": e.output}, r)
 
 
 @agent.output_validator
-def _passes_output_checks(ctx: RunContext[CaseResult], out: DraftText) -> DraftText:
-    failed = [c for c in check_draft(_draft(ctx.deps, out.text), ctx.deps) if not c.passed]
+def _passes_output_checks(ctx: RunContext[DraftDeps], out: DraftText) -> DraftText:
+    r = ctx.deps.result
+    failed = [c for c in check_draft(_draft(r, out.text), r, ctx.deps.plan) if not c.passed]
     # The last attempt goes through as it is: run_checks rejects it and logs why.
     if failed and ctx.retry < ctx.max_retries:
         raise ModelRetry("Bản nháp vi phạm: " + "; ".join(f"{c.rule_id} {c.detail}" for c in failed))
@@ -104,11 +128,13 @@ def enable_tracing(endpoint: str, api_key: SecretStr | None = None) -> None:
 
 
 def write_draft(
-    result: CaseResult, model: Model | None = None, rm_comment: str | None = None
+    result: CaseResult, model: Model | None = None, rm_comment: str | None = None, plan: dict[str, Any] | None = None
 ) -> tuple[Draft, dict[str, Any]]:
     """Runs the agent once and returns the draft with the model record the audit log needs.
 
-    rm_comment is the RM's note from returning or reopening the case, which the redraft must address."""
+    rm_comment is the RM's note from returning or reopening the case, which the redraft must address.
+    plan is H03's latest output; None reads the engine's own run."""
+    deps = DraftDeps(result, _plan(result, plan))
     model = model or _configured_model()
     params = {"temperature": settings().llm_temperature}
     span = (
@@ -117,7 +143,8 @@ def write_draft(
         else nullcontext()
     )
     with span as s:
-        run = agent.run_sync(case_prompt(result, rm_comment), model=model, deps=result, model_settings=params)
+        prompt = case_prompt(result, rm_comment, deps.plan)
+        run = agent.run_sync(prompt, model=model, deps=deps, model_settings=params)
     usage = run.usage
     record = {
         "name": model.model_name,
@@ -131,9 +158,9 @@ def write_draft(
     return _draft(result, run.output.text), record
 
 
-def case_prompt(result: CaseResult, rm_comment: str | None = None) -> str:
+def case_prompt(result: CaseResult, rm_comment: str | None = None, plan: dict[str, Any] | None = None) -> str:
     """The case brief the model reads, with personal data masked, and the RM's note when there is one."""
-    b = brief(result) if rm_comment is None else {**brief(result), "rm_comment": rm_comment}
+    b = brief(result, plan) if rm_comment is None else {**brief(result, plan), "rm_comment": rm_comment}
     text = json.dumps(_mask(b, result), ensure_ascii=False, indent=1)
     return "Bản tóm tắt hồ sơ:\n```json\n" + text + "\n```"
 
@@ -155,8 +182,10 @@ def _mask(value: Any, result: CaseResult) -> Any:
     return mask(_plain(value))
 
 
-def brief(r: CaseResult) -> dict[str, Any]:
-    """Only the fields a draft needs; nothing names the business, its owner or its accounts."""
+def brief(r: CaseResult, plan: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Only the fields a draft needs; nothing names the business, its owner or its accounts. plan is H03's
+    latest output; None reads the engine's own run."""
+    h03 = _plan(r, plan)
     d, cash = r.decision, {k: v for k, v in r.cash.evidence.items() if k != "C01"}
     ids = [*cash.values(), d.evidence]
     chosen = None
@@ -188,8 +217,10 @@ def brief(r: CaseResult) -> dict[str, Any]:
             "product": d.chosen.product_id if d.chosen else None,
             "evidence": d.evidence,
         },
+        # H03 (DR-08): the main plan; once it is an agreed action, the draft leads with it (O11).
+        "plan": {k: h03[k] for k in ("main_plan", "action", "action_evidence")},
         # O10: the headings the draft is laid out under, in order.
-        "sections": list(SECTIONS[d.outcome]),
+        "sections": list(sections(d.outcome, h03)),
         "cash": cash,
         "chosen_offer": chosen,
         "vpbank_alternative": alt,
@@ -282,17 +313,17 @@ def _ph(evidence_id: str, field: str | None = None) -> str:
     return "{{" + evidence_id + (f".{field}" if field else "") + "}}"
 
 
-def template_draft(result: CaseResult) -> tuple[Draft, dict[str, Any]]:
+def template_draft(result: CaseResult, plan: dict[str, Any] | None = None) -> tuple[Draft, dict[str, Any]]:
     """The template's draft, with a model record like write_draft's so the audit log reads the same."""
     record = {"name": TEMPLATE_WRITER, "parameters": {}, "prompt_version": TEMPLATE_VERSION}
-    return _draft(result, template_text(_plain(brief(result)))), record
+    return _draft(result, template_text(_plain(brief(result, plan)))), record
 
 
 def template_text(b: dict[str, Any]) -> str:
     ev, cash, d = b["evidence"], b["cash"], b["decision"]
     c02, c03, c04 = cash["C02"], cash["C03"], cash["C04"]
-    # One list of sentences per heading of b["sections"] (O10): why, then the advice (one or two
-    # headings), then what to do.
+    # One list of sentences per heading of b["sections"] (O10): why, the main plan once a counterparty
+    # agreed (O11), the advice (one or two headings), then what to do.
     why: list[str] = [f"Theo dự báo, số dư thấp nhất là {_ph(c02, 'lowest')} đồng vào tuần {_ph(c02, 'lowest_week')}."]
     if ev[c02]["output"]["factual_deficit"] > 0:
         why.append(f"Như vậy doanh nghiệp thâm hụt thực tế {_ph(c02, 'factual_deficit')} đồng.")
@@ -300,9 +331,11 @@ def template_text(b: dict[str, Any]) -> str:
         why.append(f"Cộng thêm mức đệm an toàn {_ph(c03)} đồng, nhu cầu vốn là {_ph(c04, 'need')} đồng.")
     else:
         why.append(f"Số dư luôn trên mức đệm an toàn {_ph(c03)} đồng, nên doanh nghiệp chưa cần thêm vốn.")
+    main: list[str] = []
     advice: list[str] = []
     cost: list[str] = []
     todo: list[str] = []
+    lead = b["plan"]["action_evidence"]
 
     rule = d["rule"]
     if rule == "D02":
@@ -345,6 +378,9 @@ def template_text(b: dict[str, Any]) -> str:
             f"Nguồn trả nợ là {SOURCE_WORDS.get(source['kind'], 'nguồn thu dự kiến')}{named}, dự kiến ngày {_ph(p02, 'repayment_source.date')}."
         )
 
+    if lead and advice and d["product"]:
+        advice.insert(0, "Chỉ cần đến khoản vay dưới đây khi thỏa thuận ở kế hoạch chính không thực hiện được.")
+
     alt = b["vpbank_alternative"]
     if alt:
         v01 = alt["evidence"]
@@ -376,7 +412,16 @@ def template_text(b: dict[str, Any]) -> str:
 
     for a in b["actions"]:
         e = a["evidence"]
-        if a["rule"] == "N01":
+        if e == lead:
+            agreed = (
+                f"Nhà cung cấp đã đồng ý gia hạn hóa đơn {_ph(e, 'document')} đến {_ph(e, 'to_date')}"
+                if a["rule"] == "N01"
+                else f"Người mua đã đồng ý trả sớm hóa đơn {_ph(e, 'document')} vào {_ph(e, 'to_date')} "
+                f"với chiết khấu {_ph(e, 'cost')} đồng"
+            )
+            main.append(f"{agreed}, nên doanh nghiệp đủ tiền chi trả đúng hạn mà không cần vay.")
+            todo.insert(0, "Ghi nhận thỏa thuận này bằng văn bản với đối tác trước ngày chi.")
+        elif a["rule"] == "N01":
             todo.append(
                 f"Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {_ph(e, 'document')} đến {_ph(e, 'to_date')}, {after(e)}."
             )
@@ -393,8 +438,12 @@ def template_text(b: dict[str, Any]) -> str:
             todo.append(f"Hành động khác cần xem: {_ph(e, field)}.")
 
     todo.append("Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.")
-    bodies = {4: [why, advice, cost, todo], 3: [why, advice, todo], 2: [why + advice, todo]}[len(b["sections"])]
-    return "\n\n".join(f"## {title}\n" + " ".join(body) for title, body in zip(b["sections"], bodies))
+    heads = b["sections"]
+    if len(heads) == 2:  # no heading of its own for the advice
+        why += advice
+    # Every other heading holds the advice: the loan, its fallback, or why not to borrow.
+    bodies = {heads[0]: why, heads[-1]: todo, MAIN_PLAN: main, LENDING_SECTIONS[2]: cost}
+    return "\n\n".join(f"## {title}\n" + " ".join(bodies.get(title, advice)) for title in heads)
 
 
 # Changes whenever the template's wording does, as PROMPT_VERSION does for system.md.

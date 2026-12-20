@@ -109,6 +109,7 @@ export const TASK_LABELS: Record<string, string> = {
   soan: 'Yêu cầu bản nháp',
   duyet: 'Duyệt bản nháp',
   gui: 'Gửi khách hàng',
+  soan_lai: 'Soạn lại theo kế hoạch chính',
   xac_minh: 'Xác minh giấy tờ',
   xac_nhan_gia_han: 'Hỏi nhà cung cấp gia hạn',
   xac_nhan_thu_som: 'Hỏi người mua trả sớm',

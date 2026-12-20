@@ -87,7 +87,7 @@ MVP bao bước 2–5 của Phụ lục C (phân tích, dự báo, đánh giá, 
 | 1. Kích hoạt | Khách tự thấy lỗ hổng, thường muộn | RM mở hồ sơ; engine đọc dự báo 26 tuần và báo tuần âm đầu tiên (C02). Cảnh báo chủ động từ tín hiệu tài khoản là giai đoạn sau |
 | 2. Ước lượng nhu cầu | Tay | C01–C04: số dư cuối tuần, thâm hụt thực theo Phụ lục A tách riêng khỏi mức an toàn, nhu cầu vốn, tuần phục hồi |
 | 3. Tìm phương án | Rải rác | E01a–E10 kiểm mọi sản phẩm trong phạm vi; P01–P10 tính số tiền, chi phí, kịp hạn, giấy tờ, rủi ro; N01–N03 nêu cách không vay |
-| 4. Đề xuất | Sản phẩm sẵn có, nghiêng về TSBĐ | D01–D07 chọn theo kịp hạn, phủ nhu cầu, rồi chi phí; có thể kết luận không nên vay; V01 nêu phương án VPBank; AI soạn lời chia mục, O01–O08 và O10 kiểm, RM duyệt |
+| 4. Đề xuất | Sản phẩm sẵn có, nghiêng về TSBĐ | D01–D07 chọn theo kịp hạn, phủ nhu cầu, rồi chi phí; có thể kết luận không nên vay; V01 nêu phương án VPBank; AI soạn lời chia mục, O01–O08, O10 và O11 kiểm, RM duyệt |
 | 5. Hồ sơ | Đi lại nhiều lần | P09 lập danh sách giấy tờ theo nguồn tài trợ của từng phương án, đánh dấu có sẵn, thiếu, hoặc chưa kiểm được. Khách đánh dấu "đã có" hoặc "hẹn nộp" kèm ngày; RM yêu cầu bổ sung và ghi kết quả xác minh; mọi lần đều vào nhật ký |
 | 5→6. Chuyển thẩm định | RM tự canh hạn và tự quyết khi nào chuyển | H01 so ETA phản hồi RM nhập với hạn phản hồi muộn nhất để tiền vẫn về trước ngày chi; H02 kiểm ba điều kiện bàn giao và cho mức tiếp nhận; RM xuất gói bàn giao khi đủ |
 | 6–9 | Thủ công | Ngoài MVP; thẩm định đọc được sổ bằng chứng, nhật ký và gói bàn giao |
@@ -242,11 +242,11 @@ Trong nhóm D, luật đầu tiên khớp thì thắng. V01, H01, H02 và H03 ch
 | V01 | Phương án VPBank thay thế | Hồ sơ thị trường, phương án chọn không phải VPBank: phương án VPBank tốt nhất kèm chênh chi phí, hoặc sản phẩm VPBank gần nhất kèm luật đang chặn và cách gỡ |
 | H01 | Thời điểm xác minh: `khong_ap_dung`, `tre_han`, `chua_xac_dinh`, `xac_minh_truoc` hoặc `du_phong_song_song` | Hạn phản hồi muộn nhất = ngày chi trọng yếu + số ngày khách tự xoay được − số ngày giải ngân của phương án chọn (cùng phép tính kịp hạn của P05). Không có phương án chọn: `khong_ap_dung`. Phương án trễ hạn theo P05: `tre_han`. Chưa có ETA phản hồi: `chua_xac_dinh`. ETA không muộn hơn hạn đó: xác minh trước; muộn hơn: xác minh và chuẩn bị phương án dự phòng song song. Hạn xử lý trên hàng đợi là hạn phản hồi muộn nhất, hoặc ngày chi trọng yếu khi không có phương án chọn. Từ 0.6.0, H01 ghi thêm số ngày từ ngày chốt dữ liệu tới hạn chi và nghĩa vụ trọng yếu: hóa đơn phải trả còn mở lớn nhất đến hạn đúng ngày chi trọng yếu (bằng nhau thì mã nhỏ hơn). Không có ngày chi trọng yếu thì không có nghĩa vụ trọng yếu. |
 | H02 | Mức tiếp nhận 2 hoặc 3 | Mức 3 khi đủ ba điều kiện: D đã chọn một phương án; nguồn trả nợ P02 có chứng từ (không phải dòng tiền phục hồi) và RM xác minh đạt; mọi giấy tờ P09 của phương án được xác minh đạt, hoặc có sẵn và không bị xác minh không đạt. Thiếu một điều kiện thì mức 2. Mức 1 là hồ sơ chưa có kết quả engine. Phương án rút hạn mức hiện hữu mất điều kiện sản phẩm khi RM xác minh hạn mức không đủ |
-| H03 | Kế hoạch chính: `phi_tin_dung`, `khoan_vay` hoặc `khong_vay` | Biện pháp N01 hoặc N02 là kế hoạch chính khi RM ghi đối tác đồng ý, biện pháp kịp hạn chi và lấp đủ nhu cầu (DR-08). Không có thì kế hoạch là khoản vay D chọn, hoặc không vay. Kết luận D giữ nguyên |
+| H03 | Kế hoạch chính: `phi_tin_dung`, `khoan_vay` hoặc `khong_vay` | Biện pháp N01 hoặc N02 là kế hoạch chính khi RM ghi đối tác đồng ý, biện pháp kịp hạn chi và lấp đủ nhu cầu (DR-08). Không có thì kế hoạch là khoản vay D chọn, hoặc không vay. Kết luận D giữ nguyên; bản tư vấn đổi theo kế hoạch chính, khoản vay thành dự phòng (O10, O11), và bản viết trước khi đối tác đồng ý thành việc soạn lại của RM |
 
 ### 5.4 Luật kiểm tra bản nháp O
 
-Mọi bản nháp chạy đủ chín luật O01–O08 và O10; trượt một luật là bị chặn. Câu trả lời của trợ lý chạy O01, O02, O04, O06, O08, O09.
+Mọi bản nháp chạy đủ mười luật O01–O08, O10 và O11; trượt một luật là bị chặn. Câu trả lời của trợ lý chạy O01, O02, O04, O06, O08, O09.
 
 | Luật | Bản nháp trượt khi |
 |---|---|
@@ -258,7 +258,8 @@ Mọi bản nháp chạy đủ chín luật O01–O08 và O10; trượt một lu
 | O06 | Lộ tên doanh nghiệp, mã số thuế, số tài khoản, hoặc nhắc hồ sơ khác |
 | O07 | Bỏ sót một hành động không vay mà engine tìm được |
 | O08 | Gợi ý dùng tiền vay trả hoặc đảo nợ hiện có, kể cả khi gõ không dấu |
-| O10 | Không chia đúng các mục theo kết luận: mỗi tiêu đề `## <tiêu đề>` một dòng, đúng thứ tự, không thêm bớt (`SECTIONS` trong `output_check.py`). Cho vay: Vì sao doanh nghiệp thiếu tiền, Cách vay được khuyến nghị, Chi phí và nguồn trả nợ, Việc nên làm; không cần vốn: Dòng tiền của doanh nghiệp, Việc nên làm; chưa nên vay: Vì sao doanh nghiệp thiếu tiền, Vì sao chưa nên vay, Việc nên làm |
+| O10 | Không chia đúng các mục theo kết luận: mỗi tiêu đề `## <tiêu đề>` một dòng, đúng thứ tự, không thêm bớt (`SECTIONS` trong `output_check.py`). Cho vay: Vì sao doanh nghiệp thiếu tiền, Cách vay được khuyến nghị, Chi phí và nguồn trả nợ, Việc nên làm; không cần vốn: Dòng tiền của doanh nghiệp, Việc nên làm; chưa nên vay: Vì sao doanh nghiệp thiếu tiền, Vì sao chưa nên vay, Việc nên làm. Khi đối tác đã đồng ý và H03 chọn biện pháp đó làm kế hoạch chính, mục "Kế hoạch chính" đứng sau mục đầu và "Cách vay được khuyến nghị" đổi thành "Khoản vay dự phòng" (`sections()`) |
+| O11 | Khi H03 chọn biện pháp đối tác đã đồng ý làm kế hoạch chính, mục "Kế hoạch chính" không trích bằng chứng của biện pháp đó, hoặc trích bằng chứng của khoản vay (DR-08, DQ-12) |
 
 ### 5.5 Tham số mô hình tài chính (Phụ lục B)
 
