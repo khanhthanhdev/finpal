@@ -634,9 +634,13 @@ function CaseNav({ view, onOpen, detail }: { view: CaseView; onOpen: (v: CaseVie
           className="flex min-w-0 max-w-md items-center gap-3 rounded-control bg-mint px-3.5 py-2 text-left text-mint-ink transition-colors hover:bg-mint/70"
         >
           <span className="eyebrow shrink-0 text-current">Việc tiếp theo</span>
-          <span className="min-w-0 truncate text-label font-medium text-ink">
-            {TASK_LABELS[next.kind] ?? next.kind}
-            {next.item_name && ` · ${next.item_name}`}
+          <span className="min-w-0 truncate text-label font-medium text-ink" title={next.text ?? undefined}>
+            {next.text ?? (
+              <>
+                {TASK_LABELS[next.kind] ?? next.kind}
+                {next.item_name && ` · ${next.item_name}`}
+              </>
+            )}
           </span>
           <span aria-hidden="true">→</span>
         </button>

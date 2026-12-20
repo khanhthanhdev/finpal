@@ -1371,6 +1371,10 @@ export type QueueItem = {
    */
   item: string | null;
   /**
+   * Text
+   */
+  text: string | null;
+  /**
    * Processing Deadline
    */
   processing_deadline: string | null;
@@ -1619,6 +1623,10 @@ export type TaskView = {
    * Due
    */
   due: string | null;
+  /**
+   * Text
+   */
+  text: string | null;
 };
 
 /**

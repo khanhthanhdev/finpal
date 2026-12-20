@@ -410,6 +410,7 @@ export const vQueueItem = v.object({
   state: v.string(),
   kind: v.string(),
   item: v.nullable(v.string()),
+  text: v.nullable(v.string()),
   processing_deadline: v.nullable(v.string()),
   evidence_id: v.nullable(v.string()),
   outcome: v.nullable(v.string()),
@@ -652,7 +653,8 @@ export const vTaskView = v.object({
   item: v.nullable(v.string()),
   item_name: v.nullable(v.string()),
   status: v.string(),
-  due: v.nullable(v.string())
+  due: v.nullable(v.string()),
+  text: v.nullable(v.string())
 });
 
 /**

@@ -11,6 +11,7 @@ import threading
 from collections.abc import AsyncIterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
+from datetime import date
 from decimal import Decimal
 from functools import cache
 from typing import Annotated, Any, Literal
@@ -276,6 +277,7 @@ class TaskView(BaseModel):
     item_name: str | None
     status: str  # can_lam, da_hen, cho or xong
     due: str | None
+    text: str | None  # staff tasks: one sentence from a fixed template, the H01 processing deadline in it
 
 
 class Progress(BaseModel):
@@ -475,6 +477,7 @@ class QueueItem(BaseModel):
     state: str
     kind: str
     item: str | None
+    text: str | None  # the task as one sentence, as TaskView.text
     processing_deadline: str | None  # H01; None when the case needs no money
     evidence_id: str | None  # the H01 run the deadline comes from
     outcome: str | None  # the D rules' conclusion; None before the engine has run
@@ -698,9 +701,35 @@ def _documents(case: AdvisoryCase) -> list[DocumentStatus]:
     ]
 
 
+# What each staff task asks, as one sentence; {item} is the document's name. Fixed text, no model.
+TASK_TEXTS = {
+    "soan": "Yêu cầu agent soạn lại bản nháp tư vấn",
+    "duyet": "Duyệt bản nháp tư vấn",
+    "gui": "Gửi bản tư vấn đã duyệt cho khách hàng",
+    "y_kien": "Ghi ý kiến thẩm định cho bản nháp đang chờ RM duyệt",
+    "xac_minh": "Xác minh {item} khách đã báo có",
+    "nhap_eta": "Hỏi đầu mối tín dụng và nhập ETA phản hồi",
+    "ban_giao": "Bàn giao hồ sơ cho thẩm định",
+    "ra_lai": "Rà lại hồ sơ: dữ kiện đổi sau bàn giao, điều kiện bàn giao không còn đủ",
+    "thu_hoi": "Khách đã thu hồi đồng ý: hồ sơ dừng, không xử lý thêm",
+}
+
+
 def _tasks(case: AdvisoryCase, role: str) -> list[TaskView]:
     names = {d["code"]: d["name"] for d in case.checklist()} if case.result else {}
-    return [TaskView(**t, item_name=names.get(t["item"])) for t in case.tasks(role)]
+    deadline = case.output("H01")["processing_deadline"] if case.result else None
+
+    def text(t: dict) -> str | None:
+        template = TASK_TEXTS.get(t["kind"]) if role != "khach_hang" else None
+        if template is None:
+            return None
+        sentence = template.format(item=names.get(t["item"], t["item"]))
+        # A withdrawn case has nothing left to do by the deadline.
+        if deadline and t["kind"] != "thu_hoi":
+            sentence += f" trước {date.fromisoformat(deadline):%d/%m/%Y}"
+        return sentence
+
+    return [TaskView(**t, item_name=names.get(t["item"]), text=text(t)) for t in case.tasks(role)]
 
 
 def _eta_view(case: AdvisoryCase, ledger: Ledger, evidence_id: str) -> EtaView:
@@ -1023,14 +1052,15 @@ def get_queue(user: User) -> Queue:
                 sme_id=sme_id,
                 ten_doanh_nghiep=names[sme_id].ten_doanh_nghiep,
                 state=case.state,
-                kind=t["kind"],
-                item=t["item"],
+                kind=t.kind,
+                item=t.item,
+                text=t.text,
                 processing_deadline=deadline,
                 evidence_id=h01 if deadline else None,
                 outcome=decision.outcome if decision else None,
                 outcome_evidence_id=decision.evidence if decision else None,
             )
-            for t in case.tasks(user.role)
+            for t in _tasks(case, user.role)
         ]
     items.sort(key=lambda i: (i.processing_deadline is None, i.processing_deadline or "", i.sme_id))
     counts: dict[str, int] = {}

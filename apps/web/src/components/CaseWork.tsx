@@ -153,8 +153,8 @@ export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view
                 className="flex flex-wrap items-center gap-3 rounded-control bg-paper-sunken px-4 py-3"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-ink">{TASK_LABELS[t.kind] ?? t.kind}</span>
-                  {t.item_name && <span className="block text-caption text-ink-muted">{t.item_name}</span>}
+                  <span className="block text-sm font-medium text-ink">{t.text ?? TASK_LABELS[t.kind] ?? t.kind}</span>
+                  {!t.text && t.item_name && <span className="block text-caption text-ink-muted">{t.item_name}</span>}
                 </span>
                 {t.kind === 'ra_lai' && <Badge tone="danger">Dữ kiện đổi sau bàn giao</Badge>}
                 {view && (

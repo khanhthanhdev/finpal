@@ -278,8 +278,12 @@ function RmQueue() {
                       </td>
                       <td className={td}>
                         <span className="block font-medium text-ink">
-                          {TASK_LABELS[next.kind] ?? next.kind}
-                          {next.item && <span className="font-mono text-xs text-ink-muted"> · {next.item}</span>}
+                          {next.text ?? (
+                            <>
+                              {TASK_LABELS[next.kind] ?? next.kind}
+                              {next.item && <span className="font-mono text-xs text-ink-muted"> · {next.item}</span>}
+                            </>
+                          )}
                         </span>
                         {rest.length > 0 && (
                           <span className="mt-0.5 block text-caption text-ink-muted">

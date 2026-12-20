@@ -276,7 +276,7 @@ BRD mục 4 diễn giải BR-01 đến BR-38. Tên, ưu tiên và trạng thái 
 | BR-29 | Khách hàng tự đồng ý theo từng loại dữ liệu và thu hồi được | Chưa xếp | Đã làm | `give_consent`, `withdraw_consent`, trạng thái `da_thu_hoi`; `record_consent` của RM ghi kênh (DQ-10) |
 | BR-30 | Khách hàng đánh dấu giấy tờ "đã có" hoặc "hẹn nộp" kèm ngày, bổ sung sau; mọi lần gửi được giữ lại. Tải tệp: đã bỏ khỏi MVP | Chưa xếp | Đã làm | `mark_document`; lịch sử từng giấy tờ đọc từ nhật ký |
 | BR-31 | Việc cần làm của khách có trạng thái từng việc và tiến độ | Chưa xếp | Đã làm | Việc cần làm và tiến độ dựng từ nhật ký và P09 (`AdvisoryCase.tasks`, `progress`); màn khách hàng |
-| BR-32 | Hàng đợi của RM: đếm việc theo loại, việc tiếp theo, hạn xử lý | M | Đã làm | `GET /api/cases/queue`; hạn xử lý là `processing_deadline` của H01 |
+| BR-32 | Hàng đợi của RM: đếm việc theo loại, việc tiếp theo, hạn xử lý | M | Đã làm | `GET /api/cases/queue`; hạn xử lý là `processing_deadline` của H01. Mỗi việc của nhân viên kèm một câu ghép theo mẫu cố định trong `TASK_TEXTS` (`apps/api/api/cases.py`): tên giấy tờ và hạn xử lý, không dùng model |
 | BR-33 | Dashboard của một hồ sơ: vòng đời, việc cần làm, kết luận | M | Đã làm | Dashboard hồ sơ, màn đầu của trang hồ sơ; mức tiếp nhận từ H02 |
 | BR-34 | RM yêu cầu khách bổ sung và ghi kết quả xác minh giấy tờ | Chưa xếp | Đã làm | `request_documents`, `record_verification` |
 | BR-35 | Xác minh theo hạn chi: ETA phản hồi, ETA tiền dùng được, mốc cập nhật | Chưa xếp | Đã làm | `record_eta`, H01; mốc cập nhật hiện trên màn khách hàng |

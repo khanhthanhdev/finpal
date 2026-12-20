@@ -3648,6 +3648,17 @@
             ],
             "title": "Item"
           },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
           "processing_deadline": {
             "anyOf": [
               {
@@ -3700,6 +3711,7 @@
           "state",
           "kind",
           "item",
+          "text",
           "processing_deadline",
           "evidence_id",
           "outcome",
@@ -4063,6 +4075,17 @@
               }
             ],
             "title": "Due"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           }
         },
         "type": "object",
@@ -4071,7 +4094,8 @@
           "item",
           "item_name",
           "status",
-          "due"
+          "due",
+          "text"
         ],
         "title": "TaskView",
         "description": "What the case waits on from the signed-in user's role (engine.workflow.AdvisoryCase.tasks)."

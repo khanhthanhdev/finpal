@@ -1065,9 +1065,11 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
     r = client.post("/api/cases/SME1091/verifications", json={"item": "dk_kd", "result": "dat"})
     assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
     sign_in(client, "rm-01")
-    assert {"kind": "xac_minh", "item": "dk_kd"} in [
-        {k: i[k] for k in ("kind", "item")} for i in client.get("/api/cases/queue").json()["items"]
-    ]
+    assert {
+        "kind": "xac_minh",
+        "item": "dk_kd",
+        "text": "Xác minh Giấy chứng nhận đăng ký doanh nghiệp khách đã báo có trước 22/12/2026",
+    } in [{k: i[k] for k in ("kind", "item", "text")} for i in client.get("/api/cases/queue").json()["items"]]
     eta = client.post("/api/cases/SME1091/eta", json={"response_eta": "2026-12-23"}).json()["eta"]
     assert (eta["evidence_id"], eta["timing"]) == ("EV-SME1091-F1-H01", "du_phong_song_song")
     # Why 22/12 is the latest response for a 19/12 payment: 7 days the customer bridges, less 4 to disburse.
