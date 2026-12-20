@@ -1,4 +1,11 @@
-import { type CaseDetail, type CashView, type DemoUser, getCaseOptions, recordConsentMutation } from '@h4b/api-client';
+import {
+  type CaseDetail,
+  type CashView,
+  type DemoUser,
+  getCaseOptions,
+  recordConsentMutation,
+  type StructureView,
+} from '@h4b/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -23,6 +30,7 @@ import {
   type CaseView,
   DocumentChecklist,
   EtaSection,
+  EvidenceChip,
   HandoffSection,
   LevelSteps,
   LifecycleBar,
@@ -225,12 +233,15 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
         return (
           <Columns
             aside={
-              // D02 pauses lending: the next step is operating advice in the draft, not the financing options.
-              evaluation.decision.rule_id === 'D02' ? (
-                <NextCard detail={d} label="Soạn tư vấn vận hành" onClick={() => open('draft')} />
-              ) : (
-                <NextCard detail={d} label="Xem phương án vốn" onClick={() => open('offers')} />
-              )
+              <>
+                {/* D02 pauses lending: the next step is operating advice in the draft, not the financing options. */}
+                {evaluation.decision.rule_id === 'D02' ? (
+                  <NextCard detail={d} label="Soạn tư vấn vận hành" onClick={() => open('draft')} />
+                ) : (
+                  <NextCard detail={d} label="Xem phương án vốn" onClick={() => open('offers')} />
+                )}
+                <StructureCard structure={evaluation.structure} />
+              </>
             }
           >
             <KpiCards cash={cash} />
@@ -521,6 +532,45 @@ function NextCard({ detail, label, onClick }: { detail: CaseDetail; label: strin
         {label}
       </Button>
     </>
+  );
+}
+
+/** DR-10 as the D record logged it: each full block's net, spike weeks cut to the median, and what the pair means. */
+function StructureCard({ structure: s }: { structure: StructureView }) {
+  const inPair = (b: { from_week: number }) => s.pair.some((p) => p.from_week === b.from_week);
+  return (
+    <SideCard title="Rà cơ cấu (DR-10)">
+      <p className="text-caption text-ink-muted">
+        Khối {s.block_weeks} tuần. Khoản chi trên {s.spike_multiple} lần trung vị ({formatVnd(s.median_outflow)}) được
+        cắt về trung vị khi rà
+        {s.spike_weeks.length > 0 ? `: tuần ${s.spike_weeks.join(', ')}` : '; không có tuần nào'}.
+      </p>
+      <ul className="mt-3 divide-y divide-line text-label">
+        {s.blocks.map((b) => (
+          <li
+            key={b.from_week}
+            className={cx('flex justify-between gap-3 py-1.5', inPair(b) && '-mx-2 rounded-control bg-rose px-2')}
+          >
+            <span className="text-ink-soft">
+              Tuần {b.from_week}–{b.to_week}
+            </span>
+            <span className={cx('font-medium tabular-nums', b.net < 0 ? 'text-rose-ink' : 'text-ink')}>
+              {formatVnd(b.net)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-label text-ink-soft">
+        {!s.triggered
+          ? 'Không có hai khối âm liền nhau.'
+          : s.repayment_source_proven
+            ? 'Có hai khối âm liền nhau, nhưng nguồn trả nợ đã chứng minh nên không tạm dừng vay.'
+            : 'Hai khối âm liền nhau và chưa có nguồn trả nợ: tạm dừng khuyến nghị vay (D02).'}
+      </p>
+      <div className="mt-3">
+        <EvidenceChip id={s.evidence_id} />
+      </div>
+    </SideCard>
   );
 }
 

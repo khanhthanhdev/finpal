@@ -221,10 +221,31 @@ class DocumentView(BaseModel):
     available: bool
 
 
+class BlockView(BaseModel):
+    from_week: int
+    to_week: int
+    net: int  # inflow less outflow, spike outflows cut to the median
+
+
+class StructureView(BaseModel):
+    """DR-10 as the D record logged it: the block test behind a D02 conclusion, read back, not recomputed."""
+
+    evidence_id: str  # the D record
+    block_weeks: int
+    spike_multiple: str  # an outflow above this many times the median is a spike, cut to the median
+    median_outflow: int
+    spike_weeks: list[int]
+    blocks: list[BlockView]  # full blocks only; weeks after the last one are not tested
+    pair: list[BlockView]  # the first two adjacent negative blocks; empty when there are none
+    triggered: bool  # a negative pair exists
+    repayment_source_proven: bool  # D02 needs a pair and no proven source
+
+
 class EvaluationView(BaseModel):
     """The engine's tables behind the advice: what the RM compares before approving."""
 
     decision: DecisionView
+    structure: StructureView
     offers: list[OfferView]
     products: list[ProductView]
     actions: list[ActionView]
@@ -885,12 +906,29 @@ def _evaluation(r: CaseResult) -> EvaluationView:
         )
 
     alt = d.vpbank_alternative
+    dr10 = r.ledger[d.evidence]
+    blocks = [
+        BlockView(from_week=b["from_week"], to_week=b["to_week"], net=int(Decimal(b["net"]).to_integral_value()))
+        for b in dr10.inputs["blocks"]
+    ]
+    pair_from = (dr10.output["first_block_from_week"], dr10.output["second_block_from_week"])
     return EvaluationView(
         decision=DecisionView(
             rule_id=d.rule_id,
             outcome=d.outcome,
             product_id=d.chosen.product_id if d.chosen else None,
             evidence_id=d.evidence,
+        ),
+        structure=StructureView(
+            evidence_id=d.evidence,
+            block_weeks=dr10.inputs["params.STRUCTURAL_BLOCK_WEEKS"],
+            spike_multiple=str(dr10.inputs["params.SPIKE_MEDIAN_MULTIPLE"]),
+            median_outflow=int(Decimal(dr10.inputs["weekly_cashflow_forecast.median_outflow"]).to_integral_value()),
+            spike_weeks=dr10.inputs["spike_weeks"],
+            blocks=blocks,
+            pair=[b for b in blocks if b.from_week in pair_from] if dr10.output["structural_trigger"] else [],
+            triggered=dr10.output["structural_trigger"],
+            repayment_source_proven=dr10.output["repayment_source_proven"],
         ),
         offers=[
             OfferView(

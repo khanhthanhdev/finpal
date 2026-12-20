@@ -247,6 +247,24 @@ export type AuditEntry = {
 };
 
 /**
+ * BlockView
+ */
+export type BlockView = {
+  /**
+   * From Week
+   */
+  from_week: number;
+  /**
+   * To Week
+   */
+  to_week: number;
+  /**
+   * Net
+   */
+  net: number;
+};
+
+/**
  * CaseDetail
  */
 export type CaseDetail = {
@@ -809,6 +827,7 @@ export type EtaView = {
  */
 export type EvaluationView = {
   decision: DecisionView;
+  structure: StructureView;
   /**
    * Offers
    */
@@ -1595,6 +1614,50 @@ export type SignedUp = {
    * Created
    */
   created: boolean;
+};
+
+/**
+ * StructureView
+ *
+ * DR-10 as the D record logged it: the block test behind a D02 conclusion, read back, not recomputed.
+ */
+export type StructureView = {
+  /**
+   * Evidence Id
+   */
+  evidence_id: string;
+  /**
+   * Block Weeks
+   */
+  block_weeks: number;
+  /**
+   * Spike Multiple
+   */
+  spike_multiple: string;
+  /**
+   * Median Outflow
+   */
+  median_outflow: number;
+  /**
+   * Spike Weeks
+   */
+  spike_weeks: Array<number>;
+  /**
+   * Blocks
+   */
+  blocks: Array<BlockView>;
+  /**
+   * Pair
+   */
+  pair: Array<BlockView>;
+  /**
+   * Triggered
+   */
+  triggered: boolean;
+  /**
+   * Repayment Source Proven
+   */
+  repayment_source_proven: boolean;
 };
 
 /**

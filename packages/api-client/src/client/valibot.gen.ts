@@ -68,6 +68,15 @@ export const vAuditEntry = v.object({
 });
 
 /**
+ * BlockView
+ */
+export const vBlockView = v.object({
+  from_week: v.pipe(v.number(), v.integer()),
+  to_week: v.pipe(v.number(), v.integer()),
+  net: v.pipe(v.number(), v.integer())
+});
+
+/**
  * CaseSummary
  */
 export const vCaseSummary = v.object({
@@ -644,6 +653,23 @@ export const vSignedUp = v.object({
 });
 
 /**
+ * StructureView
+ *
+ * DR-10 as the D record logged it: the block test behind a D02 conclusion, read back, not recomputed.
+ */
+export const vStructureView = v.object({
+  evidence_id: v.string(),
+  block_weeks: v.pipe(v.number(), v.integer()),
+  spike_multiple: v.string(),
+  median_outflow: v.pipe(v.number(), v.integer()),
+  spike_weeks: v.array(v.pipe(v.number(), v.integer())),
+  blocks: v.array(vBlockView),
+  pair: v.array(vBlockView),
+  triggered: v.boolean(),
+  repayment_source_proven: v.boolean()
+});
+
+/**
  * TaskView
  *
  * What the case waits on from the signed-in user's role (engine.workflow.AdvisoryCase.tasks).
@@ -709,6 +735,7 @@ export const vVpbankAlternative = v.object({
  */
 export const vEvaluationView = v.object({
   decision: vDecisionView,
+  structure: vStructureView,
   offers: v.array(vOfferView),
   products: v.array(vProductView),
   actions: v.array(vActionView),

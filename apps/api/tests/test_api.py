@@ -139,6 +139,23 @@ def test_the_rm_sees_each_negative_stretch_as_c02_reports_it(client, sme_id):
     assert expected[-1]["open_at_end"] == (sme_id == "SME1328")
 
 
+def test_the_case_shows_the_block_test_behind_a_paused_loan(client):
+    # SME0007 (D02): week 4's outflow is cut to the median; blocks 1-4 and 5-8 net negative, nothing repays.
+    sign_in(client, "rm-01")
+    s = client.post("/api/cases/SME0007/consent", json=CONSENT).json()["evaluation"]["structure"]
+    assert (s["evidence_id"], s["spike_weeks"], s["triggered"], s["repayment_source_proven"]) == (
+        "EV-SME0007-D02",
+        [4],
+        True,
+        False,
+    )
+    assert s["pair"] == [
+        {"from_week": 1, "to_week": 4, "net": -108_768_000},
+        {"from_week": 5, "to_week": 8, "net": -40_567_000},
+    ]
+    assert s["blocks"][:2] == s["pair"] and s["median_outflow"] == 556_591_000
+
+
 @pytest.mark.parametrize("sme_id", ["SME0009", "SME1091", "SME0007", "SME1320"])
 def test_the_agent_drafts_and_the_draft_reaches_rm_review(client, sme_id):
     sign_in(client, "rm-01")

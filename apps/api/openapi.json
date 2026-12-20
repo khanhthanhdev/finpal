@@ -1783,6 +1783,29 @@
         ],
         "title": "AuditEntry"
       },
+      "BlockView": {
+        "properties": {
+          "from_week": {
+            "type": "integer",
+            "title": "From Week"
+          },
+          "to_week": {
+            "type": "integer",
+            "title": "To Week"
+          },
+          "net": {
+            "type": "integer",
+            "title": "Net"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_week",
+          "to_week",
+          "net"
+        ],
+        "title": "BlockView"
+      },
       "CaseDetail": {
         "properties": {
           "summary": {
@@ -2794,6 +2817,9 @@
           "decision": {
             "$ref": "#/components/schemas/DecisionView"
           },
+          "structure": {
+            "$ref": "#/components/schemas/StructureView"
+          },
           "offers": {
             "items": {
               "$ref": "#/components/schemas/OfferView"
@@ -2836,6 +2862,7 @@
         "type": "object",
         "required": [
           "decision",
+          "structure",
           "offers",
           "products",
           "actions",
@@ -4032,6 +4059,69 @@
           "created"
         ],
         "title": "SignedUp"
+      },
+      "StructureView": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "block_weeks": {
+            "type": "integer",
+            "title": "Block Weeks"
+          },
+          "spike_multiple": {
+            "type": "string",
+            "title": "Spike Multiple"
+          },
+          "median_outflow": {
+            "type": "integer",
+            "title": "Median Outflow"
+          },
+          "spike_weeks": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Spike Weeks"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockView"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "pair": {
+            "items": {
+              "$ref": "#/components/schemas/BlockView"
+            },
+            "type": "array",
+            "title": "Pair"
+          },
+          "triggered": {
+            "type": "boolean",
+            "title": "Triggered"
+          },
+          "repayment_source_proven": {
+            "type": "boolean",
+            "title": "Repayment Source Proven"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "block_weeks",
+          "spike_multiple",
+          "median_outflow",
+          "spike_weeks",
+          "blocks",
+          "pair",
+          "triggered",
+          "repayment_source_proven"
+        ],
+        "title": "StructureView",
+        "description": "DR-10 as the D record logged it: the block test behind a D02 conclusion, read back, not recomputed."
       },
       "TaskView": {
         "properties": {
