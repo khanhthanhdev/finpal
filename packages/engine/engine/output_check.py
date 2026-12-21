@@ -2,7 +2,8 @@
 
 A draft states figures only through placeholders, {{evidence_id}} or {{evidence_id.field}},
 which render() fills from the case's ledger, so every figure the customer reads traces to
-an evidence record. Every O rule runs on every draft; any failure blocks it.
+an evidence record. A draft must pass every rule in RULES, and an assistant answer those in
+ANSWER_RULES; any failure blocks it.
 """
 
 from __future__ import annotations

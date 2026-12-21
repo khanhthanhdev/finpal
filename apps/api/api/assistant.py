@@ -405,8 +405,8 @@ async def stream_answer(deps: AskDeps, question: str, model: Model | None = None
     """Runs the assistant on a masked question and yields, as they happen:
 
     {"type": "step", "text"}: a tool call, or the model starting to write;
-    {"type": "sentence", "text"}: a finished sentence, with placeholders, that passed O01, O04, O06
-      and O08 on its own; once a sentence fails, the rest of that attempt is held back;
+    {"type": "sentence", "text"}: a finished sentence, with placeholders, that passed the answer
+      rules on its own; once a sentence fails, the rest of that attempt is held back;
     {"type": "restart", "rules"}: the whole answer failed those rules, so the sentences sent so far
       are void and the model writes again;
     {"type": "done", "text", "model"}: the final answer and its model record, as answer_question

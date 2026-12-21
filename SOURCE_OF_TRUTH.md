@@ -22,7 +22,7 @@ Thứ gì máy chạy thì code là bản gốc và file này chỉ lập danh m
 | Tham số và giá trị | `packages/engine/engine/params.py`, kèm lý do | Tên tham số theo luật, không chép giá trị | Đọc `params.py` |
 | Phiên bản bộ luật | `params.RULE_SET_VERSION` | Một dòng ở đầu file | Test: file này và BRD ghi đúng phiên bản |
 | Vai trò, quyền, trạng thái, sự kiện | `workflow.py`: `TRANSITIONS` | Bảng ở mục 4 | Test: bảng khớp `TRANSITIONS` |
-| Prompt | `apps/api/api/prompts/system.md`, `assistant.md` | Không chép | Hash prompt ghi theo từng bản nháp |
+| Prompt | `apps/api/prompts/system.md`, `assistant.md` | Không chép | Hash prompt ghi theo từng bản nháp |
 | Giao diện API | `apps/api/openapi.json` (sinh từ code) | Không chép | CI chặn khi bản sinh cũ |
 | Số liệu bốn ca demo | Test `test_demo_cases_match_expected_results` | Không chép | Test đó |
 | Màu, cỡ chữ, khoảng cách, bo góc, bóng | `apps/web/src/theme.css`; component dùng chúng qua primitive `apps/web/src/ui` | Không chép | Đọc file |
