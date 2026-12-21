@@ -118,7 +118,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   const subHeader = (
     <header className="z-30 bg-paper-sunken px-4 pt-3 sm:px-6 lg:sticky lg:top-0 lg:px-page">
       <div className="rounded-tile bg-paper shadow-tile">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 2xl:min-h-header 2xl:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 2xl:h-header 2xl:flex-nowrap 2xl:py-0">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 2xl:flex-nowrap">
             {/* Breadcrumb, name and id stay on one line. From 2xl the name keeps its width up to 32rem and the
               details beside it give way first; narrower, the name truncates, the details take a line of their own
@@ -148,43 +148,38 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
               {meta}
             </p>
           </div>
-          {/* The state and the payment deadline as one line of text, the case's next task as a button under it. */}
-          <div className="flex min-w-0 flex-col gap-2 max-2xl:basis-full 2xl:shrink-0 2xl:items-end">
-            {/* The dot says whether the case waits on someone; only a deadline H01 says may be missed turns rose. */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-soft 2xl:flex-nowrap">
-              {staff ? (
-                <>
-                  <StatusText dot={STATE_DOTS[state] ?? 'bg-ink-faint'}>{STATE_LABELS[state] ?? state}</StatusText>
-                  {detail.data.eta?.deadline && (
-                    <>
-                      <span aria-hidden="true" className="text-ink-faint max-sm:hidden">
-                        ·
-                      </span>
-                      <span
-                        title="Số ngày tính từ ngày chốt dữ liệu"
-                        className={cx('tabular-nums', deadlineTone === 'danger' && 'font-medium text-rose-ink')}
-                      >
-                        Hạn thanh toán {formatDate(detail.data.eta.deadline)}
-                        {detail.data.eta.days_to_deadline != null && ` (còn ${detail.data.eta.days_to_deadline} ngày)`}
-                      </span>
-                    </>
-                  )}
-                </>
-              ) : (
-                // Customers see two plain states, not the internal workflow.
-                <StatusText tone={state === 'da_gui' ? 'ok' : state === 'da_thu_hoi' ? 'danger' : 'warn'}>
-                  {state === 'da_gui'
-                    ? 'Đã có khuyến nghị'
-                    : state === 'da_thu_hoi'
-                      ? 'Đã thu hồi đồng ý'
-                      : 'Đang xử lý'}
-                </StatusText>
-              )}
-            </div>
-            {staff && computed && <NextTask detail={d} onOpen={open} />}
+          {/* The state and the payment deadline as one line of text: the dot says whether the case waits on
+              someone, and only a deadline H01 says may be missed turns rose. */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-soft 2xl:shrink-0 2xl:flex-nowrap">
+            {staff ? (
+              <>
+                <StatusText dot={STATE_DOTS[state] ?? 'bg-ink-faint'}>{STATE_LABELS[state] ?? state}</StatusText>
+                {detail.data.eta?.deadline && (
+                  <>
+                    <span aria-hidden="true" className="text-ink-faint max-sm:hidden">
+                      ·
+                    </span>
+                    <span
+                      title="Số ngày tính từ ngày chốt dữ liệu"
+                      className={cx('tabular-nums', deadlineTone === 'danger' && 'font-medium text-rose-ink')}
+                    >
+                      Hạn thanh toán {formatDate(detail.data.eta.deadline)}
+                      {detail.data.eta.days_to_deadline != null && ` (còn ${detail.data.eta.days_to_deadline} ngày)`}
+                    </span>
+                  </>
+                )}
+              </>
+            ) : (
+              // Customers see two plain states, not the internal workflow.
+              <StatusText tone={state === 'da_gui' ? 'ok' : state === 'da_thu_hoi' ? 'danger' : 'warn'}>
+                {state === 'da_gui' ? 'Đã có khuyến nghị' : state === 'da_thu_hoi' ? 'Đã thu hồi đồng ý' : 'Đang xử lý'}
+              </StatusText>
+            )}
           </div>
         </div>
-        {staff && computed && <CaseNav view={view} onOpen={open} onAsk={canAsk ? () => setAiOpen(true) : undefined} />}
+        {staff && computed && (
+          <CaseNav view={view} onOpen={open} detail={d} onAsk={canAsk ? () => setAiOpen(true) : undefined} />
+        )}
       </div>
     </header>
   );
@@ -737,10 +732,12 @@ const VIEW_HINTS: Partial<Record<CaseView, string>> = {
 function CaseNav({
   view,
   onOpen,
+  detail,
   onAsk,
 }: {
   view: CaseView;
   onOpen: (v: CaseView) => void;
+  detail: CaseDetail;
   /** Opens the assistant; absent when the API does not let this user ask. */
   onAsk?: () => void;
 }) {
@@ -826,6 +823,7 @@ function CaseNav({
         })}
       </nav>
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 pb-2 xl:flex-1 xl:flex-nowrap xl:justify-end xl:pb-0">
+        <NextTask detail={detail} onOpen={onOpen} />
         {onAsk && (
           <button
             type="button"
@@ -842,9 +840,9 @@ function CaseNav({
   );
 }
 
-/** The case's next task as the header's one coloured button. It takes the bank blue, not the black of the
- * buttons that change the case, because it only takes the RM to where the task is done. The API lists the tasks
- * in the order they should be done; the first is the next one. */
+/** The case's next task as the header's one coloured button, at the end of the tab row. It takes the bank blue,
+ * not the black of the buttons that change the case, because it only takes the RM to where the task is done; the
+ * tabs keep their width and this truncates. The API lists the tasks in the order they should be done. */
 function NextTask({ detail, onOpen }: { detail: CaseDetail; onOpen: (v: CaseView) => void }) {
   const next = detail.tasks[0];
   if (!next) return null;
@@ -856,7 +854,7 @@ function NextTask({ detail, onOpen }: { detail: CaseDetail; onOpen: (v: CaseView
       disabled={!view}
       onClick={() => view && onOpen(view)}
       title={text}
-      className="inline-flex min-h-control-sm min-w-0 max-w-full items-center gap-2 self-start rounded-control bg-brand px-3.5 py-1.5 text-left text-caption text-paper transition-colors hover:bg-brand-hover disabled:opacity-40 2xl:max-w-md 2xl:self-end"
+      className="inline-flex h-control-sm min-w-0 max-w-md items-center gap-2 whitespace-nowrap rounded-control bg-brand px-3.5 text-caption text-paper transition-colors hover:bg-brand-hover disabled:opacity-40"
     >
       <span className="shrink-0 text-paper/75">Việc tiếp theo</span>
       <span className="min-w-0 truncate font-medium">{text}</span>
