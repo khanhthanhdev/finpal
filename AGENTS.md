@@ -2,13 +2,14 @@
 
 An AI working-capital advisory MVP for the hackathon case in `Problem.md`. A rule engine computes every figure and conclusion; a drafting agent only explains them; an RM approves before a customer sees anything.
 
-## Layout
+## Working here
 
-- `packages/engine`: the rule engine (Python, no dependencies). Rule groups run in a fixed order: C cash, E eligibility, P pricing, N non-credit actions, D decision, V for the VPBank alternative, then H (`handoff.py`) for the payment-deadline ETA and the handoff to appraisal. H reruns in a ledger of its own each time the RM records a fact it reads. `output_check.py` holds the O rules every draft must pass; `workflow.py` is the case state machine.
-- `apps/api`: FastAPI over the engine. `cases.py` holds the routes, `agent.py` the PydanticAI drafting agent, `prompts/system.md` its system prompt, `store.py` the append-only audit log, `settings.py` every setting.
-- `packages/api-client`: generated from `apps/api/openapi.json`. Never edit `src/client` by hand.
-- `apps/web`: React, TanStack Router and Query, Zustand for UI-only state, Tailwind, Recharts.
-- `data/`, `docs/`, `samples/`, `practice_set/`: the organisers' data package. Read-only.
+- Run the tests for what you changed, once, then `bun run lint`, `bun run typecheck` and `bun run test` once at the end. Check further only for a risky change: an engine rule, `AdvisoryCase.replay`, masking, or the deploy.
+- Do what was asked. List other work you notice at the end and leave it alone.
+- Weigh what other agents and reviewers say against the code and tests; an objection without evidence is no reason to stop.
+- `data/`, `docs/`, `samples/` and `practice_set/` are the organisers' data package, and the tests compare the engine with it. Leave them unchanged; the project's own documents are `README.md`, `SOURCE_OF_TRUTH.md` and `deliverables/`.
+- `packages/api-client/src/client` is generated, so change the API and run `bun run gen` instead of editing it.
+- Read `apps/web/DESIGN.md` before changing how the web app looks. Style with the tokens in `src/theme.css` and the primitives in `src/ui`, not another component library.
 
 ## Commands
 
@@ -34,7 +35,7 @@ Run from the repository root. Turbo orders the tasks and caches them, including 
 
 ## The drafting agent
 
-- Draft text states figures only as `{{evidence_id.field}}` placeholders. Every O rule in `output_check.py` runs on every draft; a new requirement for drafts is a new O rule, plus a line in `prompts/system.md` telling the model about it.
+- Draft text states figures only as `{{evidence_id.field}}` placeholders. Every draft must pass `check_draft` in `output_check.py`, which runs every O rule but O09; a new requirement for drafts is a new O rule, plus a line in `prompts/system.md` telling the model about it.
 - `prompts/system.md` is the prompt the code uses and the source for the Prompt Engineering Document. Its hash is logged with every draft, so edit it there and nowhere else.
 - The RM assistant (`assistant.py`) is a second agent with its own prompt, `prompts/assistant.md`, whose hash is logged with every `ask` answer. Its answers pass O01, O02, O04, O06, O08 and O09 (`check_answer`); a new tool for it follows the rules above. An ask is replayed under the answer rules it was logged with, so changing them never breaks a stored case.
 - Everything sent to the model, prompt or tool result, passes through `agent._mask`. A new tool must return masked data and read the case only through `ctx.deps`.
@@ -47,4 +48,6 @@ No business name, tax code or account number in prompts, logs, traces or test fi
 
 ## Deploy
 
-`Dockerfile` builds the one production image; `deploy/` holds the Compose stack and its setup guide. CI pushes the image for `main` and deploys it over SSH once `DEPLOY_HOST` is set. Anything the image needs at run time must be copied in the Dockerfile, and `.dockerignore` keeps the data package down to `data/working_capital.sqlite`.
+`main` accepts only commits that passed CI's `check` job, so push a branch and open a pull request. Every merge goes live: CI builds the image and restarts the production server over SSH. Merge only when the user asks for it. A merge that bumps `RULE_SET_VERSION` also makes the server move its case log aside and start with sample cases, so say so before merging one. `deploy/README.md` covers the server.
+
+Anything the image needs at run time must be copied in the Dockerfile, and `.dockerignore` keeps the data package down to `data/working_capital.sqlite`.

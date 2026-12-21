@@ -162,7 +162,7 @@ Bố cục theo ref giao diện RM: mỗi bước công việc là một màn ri
 
 ## 6. Chuẩn trực quan hóa dữ liệu (Recharts)
 
-Sử dụng màu từ `CHART_COLORS` trong [tokens.ts](file:///C:/Users/Administrator/code/h4b/apps/web/src/tokens.ts):
+Sử dụng màu từ `CHART_COLORS` trong [tokens.ts](src/tokens.ts):
 
 - **Đường số dư cuối tuần:** `CHART_COLORS.balance` (`#0053b5`, blueberry-700), `strokeWidth={2.25}`, `isAnimationActive={false}` (tránh lag khi chuyển hồ sơ).
 - **Đường mức 0:** `ReferenceLine y={0}` màu `CHART_COLORS.zero` (`#b21a3f`).
