@@ -72,7 +72,7 @@ async def add_link_headers(request: Request, call_next: Callable[[Request], Awai
 def markdown_pages(base: str) -> dict[str, str]:
     """Markdown for the public pages. The web app is a client-rendered shell, so converting its HTML would give an empty page."""
     return {
-        "/": f"""# Tư vấn vốn lưu động
+        "/": f"""# Finpal: Your Finance Partner
 
 Trợ lý tư vấn vốn lưu động cho doanh nghiệp nhỏ và vừa. Một bộ quy tắc tính mọi con số và kết luận;
 mô hình chỉ soạn lời giải thích; chuyên viên quan hệ khách hàng (RM) duyệt trước khi khách hàng thấy bất cứ điều gì.
@@ -83,7 +83,7 @@ mô hình chỉ soạn lời giải thích; chuyên viên quan hệ khách hàng
 - [API catalog]({base}/.well-known/api-catalog)
 - [Sitemap]({base}/sitemap.xml)
 """,
-        "/login": f"""# Đăng nhập | Tư vấn vốn lưu động
+        "/login": f"""# Đăng nhập | Finpal
 
 Đăng nhập giả lập: chọn một người dùng demo (khách hàng, RM hoặc vai trò khác). Môi trường sandbox không có danh tính thật.
 

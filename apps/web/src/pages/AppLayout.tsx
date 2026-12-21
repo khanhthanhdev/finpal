@@ -73,7 +73,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
         <div className="flex h-header shrink-0 items-center gap-1 lg:justify-center">
           <Link to="/" className={`flex min-w-0 flex-1 items-center gap-2.5 px-1 ${wide}`}>
             <Logo />
-            <span className="truncate text-label font-semibold tracking-tight">Tư vấn vốn lưu động</span>
+            <Wordmark />
           </Link>
           <Button
             variant="ghost"
@@ -393,22 +393,31 @@ export function SearchIcon({ className }: { className: string }) {
   );
 }
 
+// Finpal's mark: an ink tile holding a lowercase f whose crossbar ends in a lime dot, the partner beside the
+// figures. public/favicon.svg draws the same mark; change both together.
 export function Logo({ large = false }: { large?: boolean }) {
   return (
-    <span
-      className={`grid shrink-0 place-items-center bg-accent text-ink ${large ? 'size-12 rounded-tile' : 'size-8 rounded-control'}`}
-      aria-hidden="true"
-    >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        className={large ? 'h-6 w-6' : 'h-4 w-4'}
+    <svg aria-hidden="true" viewBox="0 0 32 32" className={`shrink-0 ${large ? 'size-12' : 'size-8'}`}>
+      <rect width="32" height="32" rx="9" className="fill-ink" />
+      <path
+        d="M12 24.5V13a5 5 0 0 1 5-5h4.5M12 16.5h4.5"
         fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      >
-        <path d="M2 11.5c2-4 4-4 6-1.5s4 2.5 6-2" strokeLinecap="round" />
-      </svg>
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-paper"
+      />
+      <circle cx="21.5" cy="16.5" r="2.25" className="fill-accent" />
+    </svg>
+  );
+}
+
+// The name with its tagline, for the sidebar and the public header.
+export function Wordmark() {
+  return (
+    <span className="flex min-w-0 flex-col leading-tight">
+      <span className="truncate text-label font-semibold tracking-tight">Finpal</span>
+      <span className="truncate text-caption text-ink-muted">Your Finance Partner</span>
     </span>
   );
 }

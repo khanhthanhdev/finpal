@@ -14,7 +14,7 @@ import { BADGE_TONES } from '../tokens';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Input } from '../ui/Input';
-import { Logo } from './AppLayout';
+import { Logo, Wordmark } from './AppLayout';
 
 // SU-09: the public pages a business sees before it has a session: what the journey is, then the sign-up.
 
@@ -92,7 +92,7 @@ function PublicShell({ children }: { children: ReactNode }) {
       <header className="flex flex-wrap items-center gap-3 border-b border-line bg-paper px-4 py-3 sm:px-6 lg:px-page">
         <Link to="/welcome" className="flex items-center gap-3">
           <Logo />
-          <span className="text-title">Tư vấn vốn lưu động</span>
+          <Wordmark />
         </Link>
         {/* Below lg: logo and Đăng nhập on one row, the two staff entries sharing the row below. From lg: one row. */}
         <span className="ml-auto flex items-center gap-3 lg:order-last lg:ml-0">

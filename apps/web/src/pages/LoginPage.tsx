@@ -30,7 +30,8 @@ export function LoginPage({ only }: { only?: string }) {
       <div className="flex max-w-xl flex-col items-center text-center">
         <Logo large />
         <p className="eyebrow mt-8">Sandbox · Doanh nghiệp SME</p>
-        <h1 className="mt-3 text-display-lg sm:text-display-xl">Tư vấn vốn lưu động</h1>
+        <h1 className="mt-3 text-display-lg sm:text-display-xl">Finpal</h1>
+        <p className="mt-2 text-title text-ink-soft">Your Finance Partner</p>
         <p className="mt-4 text-body text-ink-soft">Hệ thống hỗ trợ tư vấn vốn lưu động cho doanh nghiệp SME</p>
       </div>
 

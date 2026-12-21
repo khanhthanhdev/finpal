@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Finpal</title>
+  <rect width="32" height="32" rx="9" fill="#1b1a18"/>
+  <path d="M12 24.5V13a5 5 0 0 1 5-5h4.5M12 16.5h4.5" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="21.5" cy="16.5" r="2.25" fill="#cbd810"/>
+</svg>

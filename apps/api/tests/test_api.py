@@ -671,7 +671,7 @@ def test_homepage_links_agents_to_the_api_catalog_and_docs(client):
 def test_public_pages_return_markdown_only_to_clients_that_ask_for_it(client):
     md = client.get("/", headers={"Accept": "text/markdown"})
     assert md.status_code == 200 and md.headers["content-type"].startswith("text/markdown")
-    assert md.text.startswith("# Tư vấn vốn lưu động") and "(http://testserver/login)" in md.text
+    assert md.text.startswith("# Finpal: Your Finance Partner") and "(http://testserver/login)" in md.text
     assert md.headers["x-markdown-tokens"] == str(-(-len(md.text) // 4))
     assert md.headers["vary"] == "Accept" and '</docs>; rel="service-doc"; type="text/html"' in md.headers.get_list(
         "link"
