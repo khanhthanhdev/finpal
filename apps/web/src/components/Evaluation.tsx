@@ -144,15 +144,15 @@ export function VerdictBar({ evaluation }: { evaluation: EvaluationView }) {
   const { decision, offers } = evaluation;
   const chosen = offers.find((o) => o.chosen);
   const tone = OUTCOME_TONES[decision.outcome] ?? 'neutral';
-  // The verdict's colour is a bar on the card's left edge, not a filled band; ink for a neutral conclusion.
-  const bar = tone === 'danger' ? 'border-l-rose-ink' : tone === 'warn' ? 'border-l-butter-ink' : 'border-l-ink';
   const source = chosen?.repayment_source;
   return (
-    <Card padding="none" className={cx('overflow-hidden border-l-4', bar)}>
+    <Card padding="none" className="overflow-hidden">
       {/* Two lines: the verdict and the product it picked, then the figures behind it as one strip that wraps on
-          a narrow card. */}
+          a narrow card. The card has no coloured edge; only a conclusion against lending turns the verdict rose. */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line px-tile py-3">
-        <h2 className="text-display-sm text-ink">{OUTCOME_LABELS[decision.outcome] ?? decision.outcome}</h2>
+        <h2 className={cx('text-display-sm', tone === 'danger' ? 'text-rose-ink' : 'text-ink')}>
+          {OUTCOME_LABELS[decision.outcome] ?? decision.outcome}
+        </h2>
         {chosen && (
           <p className="min-w-0 text-title text-ink">
             {chosen.product_name}

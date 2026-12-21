@@ -7,7 +7,6 @@ import { formatDate, OUTCOME_LABELS, SCOPE_LABELS, STATE_LABELS, TASK_LABELS } f
 import { OUTCOME_TONES } from '../tokens';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
 import { SearchIcon } from './AppLayout';
 import { ConsentCard } from './CasePage';
@@ -299,10 +298,9 @@ function RmQueue() {
                       {next.outcome ? (
                         <span
                           title={next.outcome_evidence_id ?? undefined}
-                          className={cx(
-                            'block border-l-2 pl-2.5 text-ink',
-                            OUTCOME_BARS[OUTCOME_TONES[next.outcome] ?? 'neutral'],
-                          )}
+                          className={
+                            OUTCOME_TONES[next.outcome] === 'danger' ? 'font-medium text-rose-ink' : 'text-ink'
+                          }
                         >
                           {OUTCOME_LABELS[next.outcome] ?? next.outcome}
                         </span>
@@ -353,12 +351,3 @@ function RmQueue() {
 }
 
 const CELL = 'p-tile shadow-[1px_1px_0_0_var(--color-line)]';
-
-// The conclusion's colour as a thin bar beside its text, the same bar the case page's verdict card carries.
-const OUTCOME_BARS: Record<string, string> = {
-  danger: 'border-rose-ink',
-  warn: 'border-butter-ink',
-  neutral: 'border-ink',
-  ok: 'border-ink',
-  info: 'border-ink',
-};

@@ -302,14 +302,6 @@ export function SideCard({ title, children }: { title: string; children: ReactNo
     </Card>
   );
 }
-const OUTCOME_BARS: Record<string, string> = {
-  danger: 'border-l-rose-ink',
-  warn: 'border-l-butter-ink',
-  neutral: 'border-l-ink',
-  ok: 'border-l-ink',
-  info: 'border-l-ink',
-};
-
 function Advice({ detail }: { detail: CaseDetail }) {
   const advice = detail.customer_advice;
   if (!advice) return null;
@@ -318,12 +310,11 @@ function Advice({ detail }: { detail: CaseDetail }) {
 
   return (
     <>
-      {/* A white card with the conclusion's colour as a bar on its left edge, as the RM's verdict card has it,
-          rather than a filled band. */}
-      <Card padding="none" className={`overflow-hidden border-l-4 ${OUTCOME_BARS[tone]}`}>
+      {/* A plain white card, as the RM's verdict card is; only a conclusion against lending turns the title rose. */}
+      <Card padding="none" className="overflow-hidden">
         <div className="px-tile py-6 sm:px-tile-lg sm:py-8">
           <p className="eyebrow">Kết luận cho doanh nghiệp</p>
-          <h2 className="mt-4 text-display-md text-ink sm:text-display-lg">
+          <h2 className={`mt-4 text-display-md sm:text-display-lg ${tone === 'danger' ? 'text-rose-ink' : 'text-ink'}`}>
             {OUTCOME_LABELS[advice.outcome] ?? advice.outcome}
           </h2>
           {guide && <p className="mt-4 max-w-2xl text-body text-ink-soft">{guide.meaning}</p>}
