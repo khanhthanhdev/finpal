@@ -26,7 +26,6 @@ import { errorText, refreshCase } from '../caseCache';
 import { AssistantPanel } from '../components/AssistantPanel';
 import { AuditLog } from '../components/AuditLog';
 import {
-  CaseFacts,
   CaseLog,
   type CaseView,
   DocumentChecklist,
@@ -35,7 +34,6 @@ import {
   ExistingLimitCheck,
   HandoffSection,
   LevelSteps,
-  LifecycleBar,
   PartnerAnswer,
   Rereviews,
   TASK_VIEWS,
@@ -55,6 +53,7 @@ import {
   formatDate,
   formatVnd,
   LEVEL_LABELS,
+  NEED_PURPOSE_LABELS,
   OUTCOME_LABELS,
   PLAN_LABELS,
   SCOPE_LABELS,
@@ -63,8 +62,8 @@ import {
   TASK_LABELS,
 } from '../format';
 import { useUi } from '../store';
-import { CHART_COLORS, STATE_DOTS, STATE_TONES } from '../tokens';
-import { Badge } from '../ui/Badge';
+import { CHART_COLORS, STATE_DOTS } from '../tokens';
+import { Badge, StatusText } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
 import { cx } from '../ui/cx';
@@ -92,7 +91,6 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   // The assistant exists only while the API allows this user to ask.
   const canAsk = allowed_events.includes('ask');
   const computed = Boolean(cash && evaluation);
-  const stateTone = STATE_TONES[state] ?? 'neutral';
 
   const staff = me.role !== 'khach_hang';
   const d_timing = (t?: string) => (t === 'tre_han' ? 'danger' : t === 'du_phong_song_song' ? 'warn' : 'neutral');
@@ -150,28 +148,38 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
               {meta}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 2xl:shrink-0 2xl:flex-nowrap">
+          {/* The state and the payment deadline as one line of text: the dot says whether the case waits on
+              someone, and only a deadline H01 says may be missed turns rose. */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-soft 2xl:shrink-0 2xl:flex-nowrap">
             {staff ? (
               <>
+                <StatusText dot={STATE_DOTS[state] ?? 'bg-ink-faint'}>{STATE_LABELS[state] ?? state}</StatusText>
                 {detail.data.eta?.deadline && (
-                  <Badge tone={deadlineTone} title="Số ngày tính từ ngày chốt dữ liệu">
-                    Hạn thanh toán {formatDate(detail.data.eta.deadline)}
-                    {detail.data.eta.days_to_deadline != null && ` (còn ${detail.data.eta.days_to_deadline} ngày)`}
-                  </Badge>
+                  <>
+                    <span aria-hidden="true" className="text-ink-faint max-sm:hidden">
+                      ·
+                    </span>
+                    <span
+                      title="Số ngày tính từ ngày chốt dữ liệu"
+                      className={cx('tabular-nums', deadlineTone === 'danger' && 'font-medium text-rose-ink')}
+                    >
+                      Hạn thanh toán {formatDate(detail.data.eta.deadline)}
+                      {detail.data.eta.days_to_deadline != null && ` (còn ${detail.data.eta.days_to_deadline} ngày)`}
+                    </span>
+                  </>
                 )}
-                <Badge tone={stateTone} dot={STATE_DOTS[state] ?? 'bg-ink-faint'}>
-                  {STATE_LABELS[state] ?? state}
-                </Badge>
               </>
             ) : (
               // Customers see two plain states, not the internal workflow.
-              <Badge tone={state === 'da_gui' ? 'ok' : state === 'da_thu_hoi' ? 'danger' : 'warn'} dot>
+              <StatusText tone={state === 'da_gui' ? 'ok' : state === 'da_thu_hoi' ? 'danger' : 'warn'}>
                 {state === 'da_gui' ? 'Đã có khuyến nghị' : state === 'da_thu_hoi' ? 'Đã thu hồi đồng ý' : 'Đang xử lý'}
-              </Badge>
+              </StatusText>
             )}
           </div>
         </div>
-        {staff && computed && <CaseNav view={view} onOpen={open} detail={d} />}
+        {staff && computed && (
+          <CaseNav view={view} onOpen={open} detail={d} onAsk={canAsk ? () => setAiOpen(true) : undefined} />
+        )}
       </div>
     </header>
   );
@@ -214,22 +222,14 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           <Columns
             aside={
               <>
-                <SideCard title="Tình trạng hồ sơ">
-                  <CaseFacts detail={d} />
-                  <div className="mt-4 grid gap-2">
-                    <Button variant="outline" onClick={() => open('offers')}>
-                      Xem phương án vốn
-                    </Button>
-                    <Button variant="outline" onClick={() => open('handoff')}>
-                      Xem điều kiện chuyển thẩm định
-                    </Button>
-                  </div>
-                </SideCard>
+                {/* The conclusion, level and deadline are already in the verdict card and the header; this card
+                    keeps only what is said nowhere else. */}
                 <SideCard title="Tiến độ hồ sơ">
                   <dl className="divide-y divide-line text-label">
                     {[
                       ['Chứng từ đã xác minh', `${d.document_counts.da_xac_minh ?? 0}/${d.documents.length}`],
                       ['Điều kiện chuyển thẩm định đạt', `${d.handoff.conditions_met}/3`],
+                      ...(d.eta.processing_deadline ? [['Hạn xử lý', formatDate(d.eta.processing_deadline)]] : []),
                     ].map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-3 py-2 first:pt-0 last:pb-0">
                         <dt className="text-ink-soft">{k}</dt>
@@ -237,10 +237,22 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                       </div>
                     ))}
                   </dl>
+                  {d.stated_need && (
+                    <p className="mt-3 border-t border-line pt-3 text-caption text-ink-muted">
+                      Khách tự ước tính, để tham khảo: {formatVnd(d.stated_need.amount)} ·{' '}
+                      {NEED_PURPOSE_LABELS[d.stated_need.purpose] ?? d.stated_need.purpose}
+                      {d.stated_need.needed_by && ` · trước ${formatDate(d.stated_need.needed_by)}`}
+                    </p>
+                  )}
                 </SideCard>
                 <SideCard title="Diễn biến hồ sơ">
                   <CaseLog detail={d} />
                 </SideCard>
+                {d.rereviews.length === 0 && (
+                  <p className="px-2 text-caption text-ink-muted">
+                    Khi có ngày phản hồi hoặc kết quả xác minh mới, hệ thống tính lại và giữ kết quả cũ để so sánh.
+                  </p>
+                )}
               </>
             }
           >
@@ -249,12 +261,11 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
               <TaskList detail={d} onOpen={open} />
             </Card>
             <KpiCards cash={cash} />
-            <Card>
-              <LifecycleBar detail={d} />
-            </Card>
-            <Card>
-              <Rereviews detail={d} />
-            </Card>
+            {d.rereviews.length > 0 && (
+              <Card>
+                <Rereviews detail={d} />
+              </Card>
+            )}
           </Columns>
         );
       case 'cash':
@@ -262,12 +273,6 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           <Columns
             aside={
               <>
-                {/* D02 pauses lending: the next step is operating advice in the draft, not the financing options. */}
-                {evaluation.decision.rule_id === 'D02' ? (
-                  <NextCard label="Mở bản tư vấn" onClick={() => open('draft')} />
-                ) : (
-                  <NextCard label="Xem phương án vốn" onClick={() => open('offers')} />
-                )}
                 <StructureCard structure={evaluation.structure} />
                 <SideCard title="Điểm cần xác minh">
                   {d.uncertainties.length > 0 ? (
@@ -280,6 +285,12 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                     <p className="text-label text-ink-muted">Không còn điểm nào chờ RM xác minh.</p>
                   )}
                 </SideCard>
+                {/* D02 pauses lending: the next step is operating advice in the draft, not the financing options. */}
+                {evaluation.decision.rule_id === 'D02' ? (
+                  <NextLink label="Mở bản tư vấn" onClick={() => open('draft')} />
+                ) : (
+                  <NextLink label="Xem phương án vốn" onClick={() => open('offers')} />
+                )}
               </>
             }
           >
@@ -293,28 +304,28 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                   Tại hạn thanh toán {formatDate(summary.ngay_chi_trong_yeu)}: chờ xác minh
                 </h3>
                 {d.eta.critical_bill && d.eta.critical_bill_amount != null && (
-                  <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control bg-paper-sunken px-3.5 py-2.5 text-label">
+                  <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-y border-line py-2.5 text-label">
                     <span className="text-ink-muted">Khoản phải trả lớn nhất</span>
-                    <span className="font-mono text-ink">{d.eta.critical_bill}</span>
-                    <span className="text-ink-muted">{d.eta.critical_bill_supplier}</span>
-                    <span className="font-medium text-ink tabular-nums">{formatVnd(d.eta.critical_bill_amount)}</span>
+                    <span className="whitespace-nowrap text-ink">{d.eta.critical_bill}</span>
+                    <span className="whitespace-nowrap text-ink-muted">{d.eta.critical_bill_supplier}</span>
+                    <span className="ml-auto font-medium text-ink tabular-nums">
+                      {formatVnd(d.eta.critical_bill_amount)}
+                    </span>
                     {d.eta.bills_due_on_critical_date > 1 && (
-                      <span className="text-caption text-ink-muted">
-                        lớn nhất trong {d.eta.bills_due_on_critical_date} hóa đơn đến hạn ngày này
+                      <span className="basis-full text-caption text-ink-muted">
+                        Lớn nhất trong {d.eta.bills_due_on_critical_date} hóa đơn đến hạn ngày này
                       </span>
                     )}
-                    <span className="ml-auto">
-                      <EvidenceChip id={d.eta.evidence_id} />
-                    </span>
                   </div>
                 )}
                 <p className="mt-2 text-label text-ink-soft">
                   Chưa tính được số thiếu tại đúng ngày thanh toán, vì dữ liệu chưa có số dư đầu ngày và thứ tự thu chi
                   trong ngày. Kết quả theo tuần ở trên và kết quả tại ngày thanh toán được báo riêng.
                 </p>
-                <Button variant="outline" onClick={() => open('eta')} className="mt-4">
-                  Xem khả năng kịp hạn
-                </Button>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <NextLink label="Xem khả năng kịp hạn" onClick={() => open('eta')} />
+                  <EvidenceChip id={d.eta.evidence_id} />
+                </div>
               </Card>
             )}
           </Columns>
@@ -324,7 +335,6 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           <Columns
             aside={
               <>
-                <NextCard label="Mở bản tư vấn" onClick={() => open('draft')} />
                 <PlanCard detail={d} />
                 {d.handoff?.draws_on_existing_limit && (
                   <SideCard title="Hạn mức hiện hữu">
@@ -332,6 +342,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                   </SideCard>
                 )}
                 <PurposeCard detail={d} />
+                <NextLink label="Mở bản tư vấn" onClick={() => open('draft')} />
               </>
             }
           >
@@ -458,13 +469,11 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                   ) : (
                     <p className="text-label text-ink-muted">Mọi giấy tờ đã được xác minh.</p>
                   )}
-                  <Button variant="outline" onClick={() => open('documents')} className="mt-4 w-full">
-                    Mở tài liệu hồ sơ
-                  </Button>
+                  <div className="mt-3">
+                    <NextLink label="Mở tài liệu hồ sơ" onClick={() => open('documents')} />
+                  </div>
                 </SideCard>
-                <Button variant="primary" size="lg" onClick={() => open('handoff')} className="w-full">
-                  Xem điều kiện chuyển thẩm định
-                </Button>
+                <NextLink label="Xem điều kiện chuyển thẩm định" onClick={() => open('handoff')} />
               </>
             }
           >
@@ -503,11 +512,6 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                 <SideCard title="Diễn biến hồ sơ">
                   <CaseLog detail={d} />
                 </SideCard>
-                <Card tone="oat">
-                  <p className="text-caption text-ink-muted">
-                    Thẩm định và quyết định tín dụng do bộ phận riêng của ngân hàng làm, độc lập với RM.
-                  </p>
-                </Card>
               </>
             }
           >
@@ -536,48 +540,27 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
   return (
     <div>
       {subHeader}
-      <div
-        ref={page}
-        // The round assistant button floats in the bottom-right corner; the content stops short of its column so
-        // it never covers a button or a figure scrolling past it.
-        className={cx(
-          'mx-auto max-w-7xl px-4 pt-gutter pb-24 sm:px-6 lg:px-page',
-          canAsk && computed && 'sm:pr-24 lg:pr-24',
-        )}
-      >
+      <div ref={page} className="mx-auto max-w-7xl px-4 pt-gutter pb-24 sm:px-6 lg:px-page">
         {body}
       </div>
 
-      {/* The assistant, for the RM's own questions: closed, one round button in the bottom-right corner; open, a
-          window over the page that the RM moves and resizes. The draft is not here: it is on the page, by the verdict. It sits under the evidence drawer's backdrop (z-40), so a figure opened from it covers it. */}
-      {canAsk &&
-        computed &&
-        (aiOpen ? (
-          <ChatWindow
-            label="Trợ lý AI"
-            title={
-              <>
-                <SparkIcon />
-                Trợ lý AI
-              </>
-            }
-            onClose={() => setAiOpen(false)}
-          >
-            <AssistantPanel key={smeId} smeId={smeId} conversation={conversation} />
-          </ChatWindow>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setAiOpen(true)}
-            title="Hỏi Trợ lý AI về số liệu hồ sơ"
-            aria-label="Mở Trợ lý AI"
-            className="fixed right-4 bottom-4 z-[35] grid size-14 place-items-center rounded-full bg-ink text-paper shadow-float transition-transform hover:scale-105 active:scale-95 sm:right-6 sm:bottom-6"
-          >
-            <svg aria-hidden="true" viewBox="0 0 16 16" className="h-6 w-6 text-paper" fill="currentColor">
-              <path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4L8 1.5zM12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4z" />
-            </svg>
-          </button>
-        ))}
+      {/* The assistant, for the RM's own questions: opened from the end of the case's tab row, a window over the
+          page that the RM moves and resizes. The draft is not here: it is on the page, by the verdict. It sits under
+          the evidence drawer's backdrop (z-40), so a figure opened from it covers it. */}
+      {canAsk && computed && aiOpen && (
+        <ChatWindow
+          label="Trợ lý AI"
+          title={
+            <>
+              <SparkIcon />
+              Trợ lý AI
+            </>
+          }
+          onClose={() => setAiOpen(false)}
+        >
+          <AssistantPanel key={smeId} smeId={smeId} conversation={conversation} />
+        </ChatWindow>
+      )}
 
       {/* Selected figures, text or an earlier answer go with the next question to the assistant. */}
       {canAsk && computed && (
@@ -613,18 +596,22 @@ function SideCard({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The button to the next step of the work, at the head of an analysis view's side column. */
-function NextCard({ label, onClick }: { label: string; onClick: () => void }) {
+/** A move to another view, as a link at the foot of a column or card. Filled buttons are kept for actions that
+ * change the case, such as approving or recording, so the one black button on a screen is the one that acts. */
+function NextLink({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <Button variant="primary" size="lg" onClick={onClick} className="w-full">
-      {label}
-    </Button>
+    <button
+      type="button"
+      onClick={onClick}
+      className="px-1 text-label font-medium text-brand underline-offset-4 hover:underline"
+    >
+      {label} →
+    </button>
   );
 }
 
 /** DR-10 as the D record logged it: each full block's net, spike weeks cut to the median, and what the pair means. */
 function StructureCard({ structure: s }: { structure: StructureView }) {
-  const inPair = (b: { from_week: number }) => s.pair.some((p) => p.from_week === b.from_week);
   return (
     <SideCard title="Dòng tiền theo giai đoạn 4 tuần">
       <p className="text-caption text-ink-muted">
@@ -634,10 +621,8 @@ function StructureCard({ structure: s }: { structure: StructureView }) {
       </p>
       <ul className="mt-3 divide-y divide-line text-label">
         {s.blocks.map((b) => (
-          <li
-            key={b.from_week}
-            className={cx('flex justify-between gap-3 py-1.5', inPair(b) && '-mx-2 rounded-control bg-rose px-2')}
-          >
+          // A short block shows in rose text alone: the chart and the KPI already shade the shortfall.
+          <li key={b.from_week} className="flex justify-between gap-3 py-1.5">
             <span className="text-ink-soft">
               Tuần {b.from_week}–{b.to_week}
             </span>
@@ -744,7 +729,18 @@ const VIEW_HINTS: Partial<Record<CaseView, string>> = {
   handoff: 'Ba điều kiện để chuyển thẩm định',
 };
 
-function CaseNav({ view, onOpen, detail }: { view: CaseView; onOpen: (v: CaseView) => void; detail: CaseDetail }) {
+function CaseNav({
+  view,
+  onOpen,
+  detail,
+  onAsk,
+}: {
+  view: CaseView;
+  onOpen: (v: CaseView) => void;
+  detail: CaseDetail;
+  /** Opens the assistant; absent when the API does not let this user ask. */
+  onAsk?: () => void;
+}) {
   const [menu, setMenu] = useState<string | null>(null);
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -767,8 +763,8 @@ function CaseNav({ view, onOpen, detail }: { view: CaseView; onOpen: (v: CaseVie
   const nextView = next ? TASK_VIEWS[next.kind] : undefined;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-2.5 py-2 xl:flex-nowrap">
-      <nav ref={nav} aria-label="Hồ sơ" className="tabs-bar min-w-0 flex-1 xl:flex-none xl:flex-nowrap">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-5 xl:flex-nowrap">
+      <nav ref={nav} aria-label="Hồ sơ" className="tabs-bar min-w-0 flex-1 xl:flex-none xl:shrink-0 xl:flex-nowrap">
         {NAV.map((entry) => {
           if (typeof entry === 'string') {
             return (
@@ -795,7 +791,7 @@ function CaseNav({ view, onOpen, detail }: { view: CaseView; onOpen: (v: CaseVie
                 onClick={() => setMenu(menu === label ? null : label)}
                 className="tab-item"
               >
-                {inside ? `${label} · ${VIEW_LABELS[view]}` : label}
+                {label}
                 <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor">
                   <path d="M3 4.5l3 3 3-3" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -829,25 +825,40 @@ function CaseNav({ view, onOpen, detail }: { view: CaseView; onOpen: (v: CaseVie
           );
         })}
       </nav>
-      {next && (
-        <button
-          type="button"
-          disabled={!nextView}
-          onClick={() => nextView && onOpen(nextView)}
-          className="flex min-w-0 max-w-md items-center gap-3 rounded-control bg-sky px-3.5 py-2 xl:ml-auto text-left text-sky-ink transition-colors hover:bg-sky/70"
-        >
-          <span className="eyebrow shrink-0 text-current">Việc tiếp theo</span>
-          <span className="min-w-0 truncate text-label font-medium text-ink" title={next.text ?? undefined}>
-            {next.text ?? (
-              <>
-                {TASK_LABELS[next.kind] ?? next.kind}
-                {next.item_name && ` · ${next.item_name}`}
-              </>
-            )}
-          </span>
-          <span aria-hidden="true">→</span>
-        </button>
-      )}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 pb-2 xl:flex-1 xl:flex-nowrap xl:justify-end xl:pb-0">
+        {/* The case's next task as an outlined button: it names the step without outshouting the content. */}
+        {next && (
+          <button
+            type="button"
+            disabled={!nextView}
+            onClick={() => nextView && onOpen(nextView)}
+            // The outline button's look, but free to shrink: the tabs keep their width and this truncates.
+            className="inline-flex h-control-sm min-w-0 max-w-md items-center gap-1.5 whitespace-nowrap rounded-control bg-paper px-3 text-caption text-ink-soft shadow-tile transition-shadow hover:shadow-raised disabled:opacity-40"
+          >
+            <span className="shrink-0">Việc tiếp theo:</span>
+            <span className="min-w-0 truncate font-medium text-ink" title={next.text ?? undefined}>
+              {next.text ?? (
+                <>
+                  {TASK_LABELS[next.kind] ?? next.kind}
+                  {next.item_name && ` · ${next.item_name}`}
+                </>
+              )}
+            </span>
+            <span aria-hidden="true">→</span>
+          </button>
+        )}
+        {onAsk && (
+          <button
+            type="button"
+            onClick={onAsk}
+            title="Hỏi Trợ lý AI về số liệu hồ sơ"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-label text-ink-soft hover:text-ink"
+          >
+            <SparkIcon />
+            Hỏi trợ lý AI
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -960,14 +971,6 @@ export function ConsentCard({
   );
 }
 
-// A grey icon per figure; the label is a mono eyebrow and the figure a display number, as Clay sets its stats.
-const KPI_ICONS = {
-  deficit: 'M3 5l5 6 3-3 6 7M17 15v-4M17 15h-4',
-  buffer: 'M10 2.5l6 2.5v4.5c0 4-2.6 6.7-6 8-3.4-1.3-6-4-6-8V5l6-2.5z',
-  need: 'M3 10h14M10 3v14',
-  week: 'M4 4h12v13H4zM4 8h12M8 2v4M12 2v4',
-} as const;
-
 function Vnd({ value }: { value: number }) {
   return (
     <span className="amount">
@@ -977,25 +980,23 @@ function Vnd({ value }: { value: number }) {
   );
 }
 
+/** The four figures of C02 to C04 as one card of four cells, each opening its evidence. Only a shortfall turns
+ * rose; the label is plain text and the evidence code is in each cell's tooltip, so the strip reads as figures. */
 function KpiCards({ cash }: { cash: CashView }) {
   const open = useUi((s) => s.openEvidence);
-  // Colour marks meaning, not the card: the icon takes the figure's tone, and a figure that is bad news turns rose.
-  const short = cash.factual_deficit > 0;
   const kpis = [
     {
       label: 'Thiếu hụt vốn lớn nhất',
       figure: <Vnd value={cash.factual_deficit} />,
       note: 'Số dư thấp nhất trong 26 tuần tới, nếu dưới 0',
       ev: cash.evidence.C02,
-      icon: 'deficit',
-      alert: short,
+      alert: cash.factual_deficit > 0,
     },
     {
       label: 'Mức dự phòng',
       figure: <Vnd value={cash.buffer} />,
       note: 'Khoản giữ lại cho chi phí phát sinh',
       ev: cash.evidence.C03,
-      icon: 'buffer',
       alert: false,
     },
     {
@@ -1003,7 +1004,6 @@ function KpiCards({ cash }: { cash: CashView }) {
       figure: <Vnd value={cash.need} />,
       note: 'Để số dư thấp nhất không dưới mức dự phòng',
       ev: cash.evidence.C04,
-      icon: 'need',
       alert: false,
     },
     {
@@ -1011,57 +1011,39 @@ function KpiCards({ cash }: { cash: CashView }) {
       figure: cash.first_negative_week ? `Tuần ${cash.first_negative_week}` : 'Không thiếu',
       note: `${cash.negative_weeks} tuần thiếu tiền, thấp nhất ở tuần ${cash.lowest_week}`,
       ev: cash.evidence.C02,
-      icon: 'week',
       alert: false,
     },
   ] as const;
 
-  // Four across only when the column holds four cards wide enough for a ten-digit amount; else two by two.
+  // Four across only when the card is wide enough for a ten-digit amount in each cell; else two by two. The
+  // hairlines between cells are the card's own colour showing through a 1px gap.
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-gutter @lg:grid-cols-2 @[60rem]:grid-cols-4">
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-tile bg-line shadow-tile @lg:grid-cols-2 @[60rem]:grid-cols-4">
         {kpis.map((k) => (
           <button
             key={k.label}
             type="button"
+            title={k.ev ? `Căn cứ: ${k.ev}` : undefined}
             onClick={() => k.ev && open(k.ev)}
-            className={`group @container flex flex-col text-left ${cardClass({ interactive: true })}`}
+            className="@container flex flex-col bg-paper p-tile text-left transition-colors hover:bg-paper-sunken"
           >
-            {/* The label gets the whole header row; the evidence id sits at the foot so it never truncates the label. */}
-            <span className="flex w-full items-center gap-2.5">
-              <span className="grid size-7 shrink-0 place-items-center rounded-chip bg-sand text-ink-soft">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 20 20"
-                  className="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                >
-                  <path d={KPI_ICONS[k.icon]} strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span>
-              <span className="eyebrow min-w-0">{k.label}</span>
-            </span>
+            <span className="text-caption text-ink-muted">{k.label}</span>
             <span
-              className={`mt-3 block text-display-sm @[14rem]:text-display-md ${k.alert ? 'text-rose-ink' : 'text-ink'}`}
+              className={cx(
+                'mt-1.5 block whitespace-nowrap text-display-sm @[14rem]:text-display-md',
+                k.alert ? 'text-rose-ink' : 'text-ink',
+              )}
             >
               {k.figure}
             </span>
-            <span className="mt-1 block flex-1 text-caption text-ink-muted">{k.note}</span>
-            <span
-              title={k.ev}
-              className="mt-3 border-t border-line pt-2.5 text-caption text-ink-muted group-hover:text-brand"
-            >
-              Căn cứ ↗
-            </span>
+            <span className="mt-1 block text-caption text-ink-muted">{k.note}</span>
           </button>
         ))}
       </div>
     </div>
   );
 }
-
 function CashChart({ cash, deferral }: { cash: CashView; deferral?: ActionView }) {
   // N01's own balance line (C01 with the bill moved), drawn beside the forecast; nothing is computed here.
   const after = deferral?.balances_after;

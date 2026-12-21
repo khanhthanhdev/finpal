@@ -18,6 +18,23 @@ export const badgeClass = ({ tone = 'neutral', size = 'md', mono = false }: Badg
     mono && 'whitespace-nowrap font-mono', // an id never breaks at its hyphens
   );
 
+/** A status as plain text with a dot, for places where a filled chip would be one more coloured shape on the
+ * screen. The dot carries the tone; a neutral status has a grey dot. */
+export function StatusText({
+  tone = 'neutral',
+  dot,
+  className,
+  children,
+  ...props
+}: ComponentProps<'span'> & { tone?: SemanticTone; dot?: string }) {
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 text-caption text-ink-soft', className)} {...props}>
+      <span className={cx('dot shrink-0', dot ?? DOT_TONES[tone])} />
+      {children}
+    </span>
+  );
+}
+
 /** A status or label chip. `dot` adds the tone's dot, or the dot class given, such as a workflow state's. */
 export function Badge({
   tone = 'neutral',

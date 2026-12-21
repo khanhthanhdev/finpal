@@ -196,8 +196,8 @@ export function AppLayout({ me }: { me: DemoUser }) {
 }
 
 /** "Hồ sơ khách hàng" opens the full list; the chevron folds the cases worked on so far, which the RM can
- * search, narrow to one state and sort. Each case shows its state as a coloured dot; the state's name is in
- * its tooltip and read out to screen readers. */
+ * search, narrow to one state and sort. A case's state is in its tooltip and read out to screen readers; the
+ * filter chips count the states with a dot each. */
 function CasesNav() {
   const [open, setOpen] = useState(true);
   const [query, setQuery] = useState('');
@@ -221,8 +221,9 @@ function CasesNav() {
   };
   if (byState) shown.sort((a, b) => rank(a.state) - rank(b.state));
 
+  // Outlined chips; the chosen one takes an ink outline instead of a black fill, so the filter row stays quiet.
   const filterButton =
-    'inline-flex items-center gap-1.5 rounded-chip px-2 py-0.5 text-[11px] tabular-nums transition-colors';
+    'inline-flex items-center gap-1.5 rounded-chip border px-2 py-0.5 text-[11px] tabular-nums transition-colors';
 
   return (
     <div>
@@ -300,7 +301,7 @@ function CasesNav() {
                 type="button"
                 onClick={() => setState(null)}
                 aria-pressed={state === null}
-                className={`${filterButton} ${state === null ? 'bg-ink text-paper' : 'bg-sand text-ink-soft hover:bg-sand-strong'}`}
+                className={`${filterButton} ${state === null ? FILTER_ON : FILTER_OFF}`}
               >
                 Tất cả
               </button>
@@ -312,7 +313,7 @@ function CasesNav() {
                   aria-pressed={state === s}
                   aria-label={`${STATE_LABELS[s] ?? s}: ${counts.get(s)}`}
                   title={STATE_LABELS[s] ?? s}
-                  className={`${filterButton} ${state === s ? 'bg-paper text-ink shadow-tile' : 'bg-sand text-ink-soft hover:bg-sand-strong'}`}
+                  className={`${filterButton} ${state === s ? FILTER_ON : FILTER_OFF}`}
                 >
                   <span className={`dot ${STATE_DOTS[s]}`} />
                   {counts.get(s)}
@@ -338,7 +339,8 @@ function CasesNav() {
                   className="flex items-center gap-2.5 rounded-control px-3 py-2 transition-[background-color,box-shadow] hover:bg-sand"
                   activeProps={{ className: 'bg-paper shadow-tile hover:bg-paper' }}
                 >
-                  <span className={`dot ${STATE_DOTS[c.state] ?? 'bg-ink-faint'}`} />
+                  {/* No dot per row: with most cases waiting on the RM, a dot on each said nothing. The state is
+                      in the row's tooltip, read out to screen readers, and the filter chips above count it. */}
                   <span className="sr-only">{STATE_LABELS[c.state] ?? c.state}:</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-caption text-ink">{c.ten_doanh_nghiep}</span>
@@ -353,6 +355,9 @@ function CasesNav() {
     </div>
   );
 }
+
+const FILTER_ON = 'border-ink text-ink';
+const FILTER_OFF = 'border-line-strong text-ink-soft hover:border-ink-faint hover:text-ink';
 
 function FolderIcon() {
   return (

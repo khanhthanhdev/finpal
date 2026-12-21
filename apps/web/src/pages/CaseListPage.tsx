@@ -4,8 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { errorText } from '../caseCache';
 import { formatDate, OUTCOME_LABELS, SCOPE_LABELS, STATE_LABELS, TASK_LABELS } from '../format';
-import { OUTCOME_TONES, STATE_DOTS, STATE_TONES } from '../tokens';
-import { Badge } from '../ui/Badge';
+import { OUTCOME_TONES } from '../tokens';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { cx } from '../ui/cx';
@@ -131,7 +130,7 @@ export function CaseListPage({ q }: { q: string }) {
                       <Link
                         to="/cases/$smeId"
                         params={{ smeId: c.sme_id }}
-                        className="font-mono text-xs font-medium text-ink underline decoration-ink-faint decoration-dotted underline-offset-4 group-hover:text-brand group-hover:decoration-brand"
+                        className="text-caption text-ink-muted group-hover:text-brand"
                       >
                         {c.sme_id}
                       </Link>
@@ -142,9 +141,7 @@ export function CaseListPage({ q }: { q: string }) {
                         <span className="mt-0.5 block text-caption text-ink-muted">{c.loai_hinh}</span>
                       </Link>
                     </td>
-                    <td className={td}>
-                      <Badge>{c.nganh}</Badge>
-                    </td>
+                    <td className={`${td} text-caption text-ink-soft`}>{c.nganh}</td>
                     <td className={td}>
                       <span className="inline-flex items-center gap-2 whitespace-nowrap text-ink-soft">
                         <span className={`dot ${SCOPE_DOTS[c.pham_vi_tu_van] ?? 'bg-ink-faint'}`} />
@@ -247,22 +244,26 @@ function RmQueue() {
   return (
     <div className="mt-8 space-y-gutter">
       <div className="grid grid-cols-1 items-start gap-gutter xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="grid grid-cols-2 gap-gutter 2xl:grid-cols-3">
-          {Object.entries(counts).map(([kind, n]) => (
-            <Card key={kind}>
-              <p className="eyebrow">{COUNT_LABELS[kind]?.[0] ?? TASK_LABELS[kind] ?? kind}</p>
-              <p className="mt-3 text-display-md tabular-nums">{n}</p>
-              {COUNT_LABELS[kind] && <p className="mt-1 text-caption text-ink-muted">{COUNT_LABELS[kind][1]}</p>}
-            </Card>
-          ))}
-          {/* Counted by the API over every computed case, by the D02 conclusion; not a task. */}
-          <Card>
-            <p className="eyebrow">Chưa đề xuất cho vay</p>
-            <p className="mt-3 text-display-md tabular-nums">{outcomes.khong_nen_vay_thieu_hut_co_cau ?? 0}</p>
-            <p className="mt-1 text-caption text-ink-muted">Thiếu hụt kéo dài, chưa có nguồn trả nợ</p>
-          </Card>
+        {/* The counts as cells of one card. Each cell draws a hairline on its right and bottom edge; the card clips the
+            ones on its outer edges, so only the lines between cells show, whatever the count. */}
+        <div>
+          <div className="grid grid-cols-2 overflow-hidden rounded-tile bg-paper shadow-tile 2xl:grid-cols-3">
+            {Object.entries(counts).map(([kind, n]) => (
+              <div key={kind} className={CELL}>
+                <p className="eyebrow">{COUNT_LABELS[kind]?.[0] ?? TASK_LABELS[kind] ?? kind}</p>
+                <p className="mt-1 text-display-sm tabular-nums">{n}</p>
+                {COUNT_LABELS[kind] && <p className="mt-1 text-caption text-ink-muted">{COUNT_LABELS[kind][1]}</p>}
+              </div>
+            ))}
+            {/* Counted by the API over every computed case, by the D02 conclusion; not a task. */}
+            <div className={CELL}>
+              <p className="eyebrow">Chưa đề xuất cho vay</p>
+              <p className="mt-1 text-display-sm tabular-nums">{outcomes.khong_nen_vay_thieu_hut_co_cau ?? 0}</p>
+              <p className="mt-1 text-caption text-ink-muted">Thiếu hụt kéo dài, chưa có nguồn trả nợ</p>
+            </div>
+          </div>
           {items.length === 0 && (
-            <Card className="col-span-full">
+            <Card className="mt-gutter">
               <p className="text-label text-ink-muted">Không còn hồ sơ nào chờ xử lý.</p>
             </Card>
           )}
@@ -291,7 +292,7 @@ function RmQueue() {
                         <span className="block font-medium text-ink group-hover:text-brand">
                           {next.ten_doanh_nghiep}
                         </span>
-                        <span className="mt-0.5 block font-mono text-caption text-ink-muted">{next.sme_id}</span>
+                        <span className="mt-0.5 block text-caption text-ink-muted">{next.sme_id}</span>
                       </Link>
                     </td>
                     <td className={td}>
@@ -309,15 +310,8 @@ function RmQueue() {
                         <span className="text-ink-muted">Chưa tính</span>
                       )}
                     </td>
-                    <td className={td}>
-                      <Badge
-                        tone={STATE_TONES[next.state] ?? 'neutral'}
-                        dot={STATE_DOTS[next.state] ?? 'bg-ink-faint'}
-                        className="whitespace-nowrap"
-                      >
-                        {STATE_LABELS[next.state] ?? next.state}
-                      </Badge>
-                    </td>
+                    {/* Plain text: when nearly every row waits on the RM, a coloured chip on each says nothing. */}
+                    <td className={`${td} text-caption text-ink-soft`}>{STATE_LABELS[next.state] ?? next.state}</td>
                     <td className={td}>
                       <span className="block font-medium text-ink">
                         {next.text ?? (
@@ -357,6 +351,8 @@ function RmQueue() {
     </div>
   );
 }
+
+const CELL = 'p-tile shadow-[1px_1px_0_0_var(--color-line)]';
 
 // The conclusion's colour as a thin bar beside its text, the same bar the case page's verdict card carries.
 const OUTCOME_BARS: Record<string, string> = {

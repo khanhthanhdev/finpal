@@ -24,7 +24,7 @@ import {
 } from '../format';
 import { useUi } from '../store';
 import { BADGE_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
-import { Badge } from '../ui/Badge';
+import { Badge, StatusText } from '../ui/Badge';
 import { Card } from '../ui/Card';
 import { cx } from '../ui/cx';
 
@@ -45,11 +45,12 @@ function Ev({ id, children, className = '' }: { id: string | undefined; children
       type="button"
       title={id}
       onClick={() => open(id)}
-      // A chip passes no-underline: it is already visibly clickable, and a second line under it is noise.
+      // The dotted line shows on hover only: a table where every figure is underlined reads as a page of links.
+      // A chip passes no-underline, as it is already visibly clickable.
       className={
         className.includes('no-underline')
           ? className
-          : `underline decoration-ink-faint decoration-dotted underline-offset-4 hover:decoration-ink ${className}`
+          : `decoration-ink-faint decoration-dotted underline-offset-4 hover:underline ${className}`
       }
     >
       {children}
@@ -313,11 +314,15 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
     ],
     [
       'Thời điểm và mức vốn',
-      (o) => (
-        <Badge size="sm" tone={TIER_TONES[o.tier]}>
-          {sentence(TIER_LABELS[o.tier])}
-        </Badge>
-      ),
+      // A chip only when the two columns differ; the same label twice in colour says nothing.
+      (o) =>
+        cols.every((c) => c.tier === o.tier) ? (
+          sentence(TIER_LABELS[o.tier])
+        ) : (
+          <Badge size="sm" tone={TIER_TONES[o.tier]}>
+            {sentence(TIER_LABELS[o.tier])}
+          </Badge>
+        ),
     ],
     ['Bảo đảm', (o) => COLLATERAL_LABELS[o.collateral] ?? o.collateral],
     ['Trả nợ từ', (o) => (o.repayment_source ? sourceText(o.repayment_source) : 'Chưa có nguồn trả nợ')],
@@ -336,25 +341,22 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
       <h2 className="text-display-sm">So hai phương án đầu</h2>
       <p className="mt-1 text-caption text-ink-muted">
         Phương án đề xuất{vpbank ? ' và phương án VPBank gần nhất' : ' và phương án xếp thứ hai'}, so theo cùng các tiêu
-        chí.
+        chí. Cột nền nhạt là phương án đề xuất.
       </p>
       <div className="relative mt-4 overflow-x-auto">
         <table className="w-full min-w-[30rem] text-label tabular-nums">
           <thead>
             <tr className="border-b border-line">
               <th className="w-40 py-3 pr-4" />
+              {/* The chosen offer is the column on a pale fill, so no chip has to say so. */}
               {cols.map((o) => (
-                <th key={o.product_id} className="py-3 pr-4 text-left align-bottom font-normal">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-caption text-ink-muted">
-                      {o.rank ?? '–'} · {o.product_id}
-                    </span>
-                    {o.chosen && (
-                      <span className="rounded-chip bg-ink px-1.5 py-0.5 text-[11px] font-medium text-paper">
-                        Đề xuất
-                      </span>
-                    )}
-                    {o === vpbank && <Badge size="sm">VPBank gần nhất</Badge>}
+                <th
+                  key={o.product_id}
+                  className={cx('px-3 py-3 text-left align-bottom font-normal', o.chosen && 'bg-paper-sunken')}
+                >
+                  <span className="block text-caption text-ink-muted">
+                    {o.chosen ? 'Đề xuất' : o === vpbank ? 'VPBank gần nhất' : `Xếp thứ ${o.rank ?? '–'}`} ·{' '}
+                    <span className="whitespace-nowrap">{o.product_id}</span>
                   </span>
                   <span className="mt-1 block font-medium text-ink">{o.product_name}</span>
                   <span className="block text-caption text-ink-muted">{o.provider}</span>
@@ -367,7 +369,7 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
               <tr key={label} className="border-b border-line last:border-b-0">
                 <th className="py-3 pr-4 text-left align-top font-normal text-ink-muted">{label}</th>
                 {cols.map((o) => (
-                  <td key={o.product_id} className="py-3 pr-4 align-top text-ink">
+                  <td key={o.product_id} className={cx('px-3 py-3 align-top text-ink', o.chosen && 'bg-paper-sunken')}>
                     {cell(o)}
                   </td>
                 ))}
@@ -376,7 +378,7 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-4 rounded-control bg-paper-sunken px-3.5 py-3 text-label text-ink-soft">
+      <p className="mt-4 text-label text-ink-soft">
         <span className="font-medium text-ink">Lý do xếp hạng:</span> {reason}
         {vpbank && alt?.cost_gap != null && alt.cost_gap > 0 && (
           <>
@@ -735,9 +737,9 @@ function ActionItems({
               <p className="font-medium text-ink">{ACTION_TITLES[a.rule_id] ?? a.rule_id}</p>
               <span className="flex items-center gap-2">
                 {answer && (
-                  <Badge tone={RESPONSE_TONES[answer.response] ?? 'neutral'} dot>
+                  <StatusText tone={RESPONSE_TONES[answer.response] ?? 'neutral'}>
                     {PARTNER_RESPONSE_LABELS[answer.response] ?? answer.response}
-                  </Badge>
+                  </StatusText>
                 )}
                 <Ev id={a.evidence_id} className={EV_CHIP}>
                   Căn cứ ↗

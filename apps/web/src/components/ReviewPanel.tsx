@@ -15,7 +15,7 @@ import { type ReactNode, useState } from 'react';
 import { errorText, refreshCase } from '../caseCache';
 import { formatDateTime, OPINION_LABELS } from '../format';
 import { BADGE_TONES, DOT_TONES, OPINION_TONES } from '../tokens';
-import { Badge } from '../ui/Badge';
+import { StatusText } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { cx } from '../ui/cx';
@@ -97,15 +97,15 @@ export function ReviewPanel({
   const noteEvents = (Object.keys(NOTE_FORMS) as NoteEvent[]).filter(can);
   const hasActions = can('approve') || can('send') || noteEvents.length > 0 || can_request_draft;
   const canOpine = can('record_opinion');
-  // Someone has to act on the draft: the card carries the review state's colour so it is not missed.
-  const waiting = can('approve') || can('send') || canOpine;
   // Once sent, the card folds to one line; the text the customer sees is one click away.
   const folded = Boolean(customer_advice) && !expanded && editedText === null;
   // A partner agreed after this text was written (DQ-12): the API asks the RM to redraft it.
   const stale = detail.tasks.some((t) => t.kind === 'soan_lai');
 
   const draftCard = (
-    <Card padding="none" className={cx('overflow-hidden', waiting && 'ring-2 ring-butter-ink')}>
+    // A plain tile: the header and the review card beside it already say the draft waits on someone, and the
+    // figures inside keep their evidence colour, so a coloured frame would be one signal too many.
+    <Card padding="none" className="overflow-hidden">
       <div className={cx('space-y-4 px-tile', folded ? 'py-3' : 'py-4')}>
         {/* One status line above the text: where the draft stands. The model and prompt behind it are in the
             audit log. */}
@@ -116,19 +116,14 @@ export function ReviewPanel({
           >
             Bản nháp gửi khách hàng
           </h3>
+          {/* "Chờ RM duyệt" is the header's state and the review card's step, so it is not said a third time. */}
           {customer_advice ? (
-            <Badge size="sm" tone="ok" dot>
-              Đã gửi · bản {customer_advice.version}
-            </Badge>
-          ) : state === 'da_duyet' ? (
-            <Badge size="sm" tone="warn" dot>
-              {draft?.edited_by_rm ? 'Đã sửa và duyệt, chưa gửi' : 'Đã duyệt, chưa gửi'}
-            </Badge>
+            <StatusText tone="ok">Đã gửi · bản {customer_advice.version}</StatusText>
           ) : (
-            state === 'cho_duyet' && (
-              <Badge size="sm" dot="bg-butter-ink">
-                Chờ RM duyệt
-              </Badge>
+            state === 'da_duyet' && (
+              <StatusText tone="warn">
+                {draft?.edited_by_rm ? 'Đã sửa và duyệt, chưa gửi' : 'Đã duyệt, chưa gửi'}
+              </StatusText>
             )
           )}
           {draft && !customer_advice && (
@@ -199,18 +194,27 @@ export function ReviewPanel({
   const actionsCard = (hasActions || error) && (
     <Card>
       <h3 className="section-title">Duyệt và gửi</h3>
-      <ol className="mt-3 flex flex-wrap gap-1.5">
+      {/* Numbered circles on a hairline: ink for the current step, a tick for those behind it, grey ahead. */}
+      <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {['Nháp', 'Duyệt', 'Gửi'].map((label, i) => (
           <li
             key={label}
             aria-current={i === at ? 'step' : undefined}
             className={cx(
-              'rounded-chip px-2.5 py-0.5 text-caption font-medium',
-              i === at ? 'bg-ink text-paper' : i < at ? 'bg-mint text-mint-ink' : 'bg-paper-sunken text-ink-faint',
+              'flex items-center gap-1.5 text-caption',
+              i === at ? 'font-medium text-ink' : i < at ? 'text-ink-soft' : 'text-ink-muted',
             )}
           >
-            {i < at && '✓ '}
-            {i + 1} {label}
+            {i > 0 && <span aria-hidden="true" className="mr-0.5 h-px w-4 bg-line-strong" />}
+            <span
+              className={cx(
+                'grid size-5 place-items-center rounded-full text-[11px]',
+                i === at ? 'bg-ink text-paper' : i < at ? 'bg-sand text-ink-soft' : 'border border-line-strong',
+              )}
+            >
+              {i < at ? '✓' : i + 1}
+            </span>
+            {label}
           </li>
         ))}
       </ol>
@@ -424,27 +428,41 @@ function OpinionForm({ smeId }: { smeId: string }) {
   );
 }
 
-/** The O checks of the current draft, one per line, for the column beside it. */
+/** The O checks of the current draft for the column beside it: one line when they all pass, with the list folded
+ * under it; open, with the failures in rose, when any fails. */
 export function CheckList({ checks }: { checks: CheckView[] }) {
   const failed = checks.filter((c) => !c.passed).length;
+  const list = (
+    <ul className="mt-3 divide-y divide-line">
+      {checks.map((c) => (
+        <li key={c.rule_id} title={c.detail} className="flex items-baseline gap-2 py-2 text-label">
+          <span className="font-mono text-caption text-ink-muted">{c.rule_id}</span>
+          <span className={cx('min-w-0 flex-1', c.passed ? 'text-ink-soft' : 'font-medium text-rose-ink')}>
+            {CHECK_LABELS[c.rule_id] ?? ''}
+          </span>
+          <span className={cx('shrink-0 text-caption', c.passed ? 'text-ink-muted' : 'font-medium text-rose-ink')}>
+            {c.passed ? 'Đạt' : 'Không đạt'}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  if (failed) {
+    return (
+      <div>
+        <p className="text-caption font-medium text-rose-ink">
+          {failed}/{checks.length} kiểm tra không đạt
+        </p>
+        {list}
+      </div>
+    );
+  }
   return (
-    <div>
-      <p className={`text-caption ${failed ? 'text-rose-ink' : 'text-ink-muted'}`}>
-        {failed ? `${failed}/${checks.length} kiểm tra không đạt` : `Đạt ${checks.length}/${checks.length} kiểm tra`}
-      </p>
-      <ul className="mt-3 divide-y divide-line">
-        {checks.map((c) => (
-          <li key={c.rule_id} title={c.detail} className="flex items-center gap-2 py-2 text-label">
-            <span className="font-mono text-caption font-medium text-ink">{c.rule_id}</span>
-            <span className={cx('min-w-0 flex-1', c.passed ? 'text-ink-soft' : 'font-medium text-rose-ink')}>
-              {CHECK_LABELS[c.rule_id] ?? ''}
-            </span>
-            <Badge size="sm" tone={c.passed ? 'ok' : 'danger'}>
-              {c.passed ? 'Đạt' : 'Không đạt'}
-            </Badge>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <details>
+      <summary className="cursor-pointer text-label text-ink-soft hover:text-ink">
+        Đạt {checks.length}/{checks.length} kiểm tra
+      </summary>
+      {list}
+    </details>
   );
 }

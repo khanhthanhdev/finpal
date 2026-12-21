@@ -14,8 +14,8 @@ import {
   TIMING_LABELS,
 } from '../format';
 import { useUi } from '../store';
-import { BADGE_TONES, OPINION_TONES, STATE_DOTS } from '../tokens';
-import { Badge, badgeClass } from '../ui/Badge';
+import { BADGE_TONES, OPINION_TONES } from '../tokens';
+import { Badge } from '../ui/Badge';
 import { cx } from '../ui/cx';
 import { Figures } from './Figures';
 import { CHECK_LABELS } from './ReviewPanel';
@@ -175,19 +175,19 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 empty:hidden">
-          {e.evidence_ids.map((id) => (
+        {/* The record's evidence as quiet links, and the logged detail (model, prompt, tokens, rule set) folded. */}
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          {e.evidence_ids.map((id, i) => (
             <button
               key={id}
               type="button"
+              title={id}
               onClick={() => open(id)}
-              className={`${badgeClass({ mono: true, size: 'sm' })} hover:bg-sand-strong`}
+              className="text-caption text-ink-muted hover:text-brand"
             >
-              {id} ↗
+              Căn cứ{e.evidence_ids.length > 1 ? ` ${i + 1}` : ''} ↗
             </button>
           ))}
-        </div>
-        <div className="mt-2">
           <RawJson value={e.detail} folded />
         </div>
       </div>
@@ -195,12 +195,10 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
   );
 }
 
+// A state as plain words in the actor line, "Mới tạo → Đã ghi nhận đồng ý"; two chips per event made every entry
+// a row of coloured shapes.
 function StateBadge({ state }: { state: string }) {
-  return (
-    <Badge size="sm" dot={STATE_DOTS[state] ?? 'bg-ink-faint'}>
-      {STATE_LABELS[state] ?? state}
-    </Badge>
-  );
+  return <span>{STATE_LABELS[state] ?? state}</span>;
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -230,62 +228,43 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
     case 'record_consent':
     case 'give_consent':
       return (
-        <Facts>
-          {text(d.channel) && <Badge size="sm">Kênh: {CHANNEL_LABELS[text(d.channel)] ?? text(d.channel)}</Badge>}
-          <Badge size="sm" tone={d.tax_invoice ? 'ok' : 'neutral'} dot>
-            Tờ khai thuế, hóa đơn điện tử (tùy chọn)
-          </Badge>
-          <Badge size="sm" tone={d.cic ? 'ok' : 'danger'} dot>
-            Tra cứu CIC
-          </Badge>
-          <Badge size="sm" tone={d.customer_data ? 'ok' : 'danger'} dot>
-            Dữ liệu tài khoản, công nợ, hoá đơn
-          </Badge>
-        </Facts>
+        // What the customer agreed to, as one sentence rather than a chip per consent.
+        <p className="text-caption text-ink-soft">
+          {text(d.channel) && <>Kênh {(CHANNEL_LABELS[text(d.channel)] ?? text(d.channel)).toLowerCase()} · </>}
+          {(
+            [
+              [d.cic, 'tra cứu CIC'],
+              [d.customer_data, 'dữ liệu tài khoản, công nợ, hoá đơn'],
+              [d.tax_invoice, 'tờ khai thuế và hóa đơn điện tử'],
+            ] as const
+          )
+            .map(([given, label]) => (given ? `Đồng ý ${label}` : `Không đồng ý ${label}`))
+            .join(' · ')}
+        </p>
       );
     case 'run_engine':
       return (
         <Facts>
-          <span>Kết luận</span>
-          <span className="font-medium text-ink">{OUTCOME_LABELS[text(d.outcome)] ?? text(d.outcome)}</span>
-          <Badge size="sm" mono>
-            bộ luật {text(d.rule_set_version)}
-          </Badge>
+          <span>Kết luận:</span>
+          <span className="text-ink">{OUTCOME_LABELS[text(d.outcome)] ?? text(d.outcome)}</span>
         </Facts>
       );
     case 'submit_draft': {
+      // The model, prompt version and token counts are in the folded record below; only a fallback to the
+      // template is worth a line here.
       const model = record(d.model);
-      const usage = record(model.usage);
       return (
         <>
           <Facts>
-            <Badge size="sm" mono tone={model.name === 'template' ? 'warn' : 'neutral'}>
-              {model.name === 'template' ? 'văn bản mẫu' : text(model.name)}
-            </Badge>
-            <Badge size="sm" mono>
-              {text(model.prompt_version)}
-            </Badge>
-            {typeof usage.input_tokens === 'number' && (
-              <span>
-                <Value value={usage.input_tokens} /> token vào · <Value value={usage.output_tokens} /> token ra
-              </span>
-            )}
-            {text(d.product) && (
-              <span>
-                đề xuất <span className="font-mono font-medium text-ink">{text(d.product)}</span>
-              </span>
-            )}
+            {model.name === 'template' && <Badge tone="warn">Dùng văn bản mẫu</Badge>}
+            {text(d.product) && <span>Đề xuất {text(d.product)}</span>}
           </Facts>
           <Folded label="Xem nội dung bản nháp" body={text(d.text)} />
         </>
       );
     }
     case 'check_passed':
-      return (
-        <Badge size="sm" tone="ok">
-          ✓ Đạt mọi kiểm tra O của bản nháp
-        </Badge>
-      );
+      return <p className="text-caption text-ink-soft">Đạt mọi kiểm tra của bản nháp</p>;
     case 'check_failed': {
       const details = record(d.details);
       return (
