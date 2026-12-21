@@ -9,11 +9,14 @@ const FIGURE =
   /((?<![\p{L}\d.-])(?:-?\d{1,3}(?:\.\d{3})+(?:,\d+)?(?:\s?(?:₫|đồng))?|\d+(?:,\d+)?\s?%|\d{2}\/\d{2}\/\d{4}|\d+\s(?:ngày|tuần|tháng)|tuần\s\d+)(?![\p{L}\d]))/u;
 
 /** Text whose figures have no evidence to open, such as the customer's approved advice, with each figure
- * marked so it stands out. It only finds the figures already in the text; it never computes one. */
-export function Figures({ text }: { text: string }) {
+ * marked so it stands out. Given `emphasis`, only the figures that start with one of those strings are marked,
+ * such as the advice's own amount and date, and the rest read as plain text. It only finds the figures already
+ * in the text; it never computes one. */
+export function Figures({ text, emphasis }: { text: string; emphasis?: string[] }) {
+  const marked = (part: string) => !emphasis || emphasis.some((e) => e && part.startsWith(e));
   return text.split(FIGURE).map((part, i) =>
     // split with one capturing group puts every match at an odd index.
-    i % 2 ? (
+    i % 2 && marked(part) ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a fixed text never reorder
       <span key={i} className="fig">
         {part}

@@ -13,6 +13,7 @@ import { type ReactNode, useState } from 'react';
 import { errorText, refreshCase } from '../caseCache';
 import {
   DOCUMENT_STATUS_LABELS,
+  formatAmount,
   formatDate,
   formatDateTime,
   formatVnd,
@@ -21,7 +22,7 @@ import {
   TASK_LABELS,
   TASK_STATUS_LABELS,
 } from '../format';
-import { BADGE_TONES, DOT_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
+import { BADGE_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
@@ -301,6 +302,14 @@ export function SideCard({ title, children }: { title: string; children: ReactNo
     </Card>
   );
 }
+const OUTCOME_BARS: Record<string, string> = {
+  danger: 'border-l-rose-ink',
+  warn: 'border-l-butter-ink',
+  neutral: 'border-l-ink',
+  ok: 'border-l-ink',
+  info: 'border-l-ink',
+};
+
 function Advice({ detail }: { detail: CaseDetail }) {
   const advice = detail.customer_advice;
   if (!advice) return null;
@@ -309,12 +318,11 @@ function Advice({ detail }: { detail: CaseDetail }) {
 
   return (
     <>
-      <Card padding="none" className="overflow-hidden">
-        <div className={`px-tile py-8 sm:px-tile-lg sm:py-10 ${BADGE_TONES[tone]}`}>
-          <p className="eyebrow flex items-center gap-2 text-current">
-            <span className={`dot ${DOT_TONES[tone]}`} />
-            Kết luận cho doanh nghiệp
-          </p>
+      {/* A white card with the conclusion's colour as a bar on its left edge, as the RM's verdict card has it,
+          rather than a filled band. */}
+      <Card padding="none" className={`overflow-hidden border-l-4 ${OUTCOME_BARS[tone]}`}>
+        <div className="px-tile py-6 sm:px-tile-lg sm:py-8">
+          <p className="eyebrow">Kết luận cho doanh nghiệp</p>
           <h2 className="mt-4 text-display-md text-ink sm:text-display-lg">
             {OUTCOME_LABELS[advice.outcome] ?? advice.outcome}
           </h2>
@@ -328,12 +336,7 @@ function Advice({ detail }: { detail: CaseDetail }) {
           <dl className="grid divide-line sm:grid-cols-3 sm:divide-x">
             {(
               [
-                [
-                  'Sản phẩm được đề xuất',
-                  <Badge key="product" mono>
-                    {advice.product_id}
-                  </Badge>,
-                ],
+                ['Sản phẩm được đề xuất', advice.product_id],
                 ['Số tiền gợi ý', advice.amount ? formatVnd(Number(advice.amount.value)) : '—'],
                 ['Tiền dùng được từ', advice.funds_date ? formatDate(String(advice.funds_date.value)) : '—'],
               ] as const
@@ -362,7 +365,17 @@ function Advice({ detail }: { detail: CaseDetail }) {
           {advice.advice ? (
             <Sectioned
               segments={[{ text: advice.advice, evidence_id: null }]}
-              body={(s) => <Figures text={s.map((x) => x.text).join('')} />}
+              // Only the figures the card above names, the suggested amount and the date the money is usable,
+              // stand out in the text; every other figure reads as part of its sentence.
+              body={(s) => (
+                <Figures
+                  text={s.map((x) => x.text).join('')}
+                  emphasis={[
+                    advice.amount ? formatAmount(Number(advice.amount.value)) : '',
+                    advice.funds_date ? formatDate(String(advice.funds_date.value)) : '',
+                  ]}
+                />
+              )}
             />
           ) : (
             <p className="text-body text-ink-soft">
