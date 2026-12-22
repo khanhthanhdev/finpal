@@ -7,6 +7,7 @@ memory; every change appends its new log entries before the request returns.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import unicodedata
 from collections.abc import AsyncIterable, Iterator
@@ -38,6 +39,7 @@ from .store import CaseStore
 from .users import DEMO_USERS, ERRORS, DemoUser, current_user
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
+_log = logging.getLogger(__name__)
 User = Annotated[DemoUser, Depends(current_user)]
 
 _cases: dict[str, AdvisoryCase] = {}
@@ -1333,7 +1335,8 @@ def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
             draft, model = write_draft(result, rm_comment=note, plan=plan)  # the engine's result is immutable
         except AgentRunError as e:
             # The case stays computed; the RM can ask for a draft again.
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, ERRORS["loi_soan_nhap"].format(why=e)) from e
+            _log.warning("drafting failed on %s: %s", sme_id, e)
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, ERRORS["loi_soan_nhap"]) from e
         with _changing(sme_id, user) as now:
             if now is not case or now.state != COMPUTED or (now.failed_attempts, len(now.log)) != (attempts, logged):
                 return _detail(now, user)
@@ -1671,7 +1674,8 @@ def ask_assistant(sme_id: str, body: Question, user: User) -> AskResult:
     try:
         text, model = answer_question(deps, question)  # the engine's result is immutable, safe to read unlocked
     except AgentRunError as e:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, ERRORS["loi_tro_ly"].format(why=e)) from e
+        _log.warning("the assistant failed on %s: %s", sme_id, e)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, ERRORS["loi_tro_ly"]) from e
     return _finish_ask(sme_id, user, case, question, deps, text, model, body.thread)
 
 
@@ -1728,7 +1732,8 @@ async def ask_assistant_stream(sme_id: str, body: Question, user: User) -> Async
                 result = _finish_ask(sme_id, user, case, question, deps, e["text"], e["model"], body.thread)
                 yield AskDone(result=result)
     except AgentRunError as e:
-        yield AskFailed(status=status.HTTP_502_BAD_GATEWAY, detail=ERRORS["loi_tro_ly"].format(why=e))
+        _log.warning("the assistant failed on %s: %s", sme_id, e)
+        yield AskFailed(status=status.HTTP_502_BAD_GATEWAY, detail=ERRORS["loi_tro_ly"])
     except HTTPException as e:
         yield AskFailed(status=e.status_code, detail=str(e.detail))
     except Rejected as e:

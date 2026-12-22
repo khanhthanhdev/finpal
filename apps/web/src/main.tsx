@@ -11,7 +11,10 @@ client.setConfig({ baseUrl: import.meta.env.VITE_API_BASE_URL ?? '' });
 
 // Data stays fresh for 30 s, so revisiting a page or refocusing the tab does not refetch at once.
 // Changes made here update the cache directly; staleTime only bounds how late another user's change shows.
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
+// A change made offline fails at once with its message; by default it would wait, unseen, for the network.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false, staleTime: 30_000 }, mutations: { networkMode: 'always' } },
+});
 const router = createAppRouter(queryClient);
 
 createRoot(document.getElementById('root') as HTMLElement).render(

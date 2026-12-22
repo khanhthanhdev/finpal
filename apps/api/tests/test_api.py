@@ -1065,7 +1065,7 @@ def test_a_model_that_keeps_calling_tools_stops_at_the_request_limit_and_logs_no
     limit = assistant.QUESTION_LIMITS.request_limit
 
     r = client.post("/api/cases/SME0009/ask", json={"question": "Vì sao cần vay?"})
-    assert r.status_code == 502 and "request_limit" in r.json()["detail"]
+    assert r.status_code == 502 and "request_limit" not in r.json()["detail"]  # the server log has the cause
     assert len(calls) == limit
     sent = stream_events(client.post("/api/cases/SME0009/ask/stream", json={"question": "Vì sao cần vay?"}))
     assert sent[-1]["type"] == "error" and sent[-1]["status"] == 502

@@ -23,7 +23,7 @@ import {
   YAxis,
 } from 'recharts';
 import terms from '../../../../packages/engine/engine/terms.vi.json';
-import { errorText, refreshCase } from '../caseCache';
+import { errorText, noAnswer, refreshCase } from '../caseCache';
 import { AssistantPanel } from '../components/AssistantPanel';
 import { AuditLog } from '../components/AuditLog';
 import {
@@ -47,6 +47,7 @@ import { ActionList, OfferComparison, TopTwo, VerdictBar } from '../components/E
 import { EvidenceDrawer } from '../components/EvidenceDrawer';
 import { CheckList, ReviewPanel } from '../components/ReviewPanel';
 import { SelectionAsk } from '../components/SelectionAsk';
+import { SignInAgain } from '../components/SignInAgain';
 import {
   ACTION_LABELS,
   CHANNEL_LABELS,
@@ -83,10 +84,12 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
       <div className="mx-auto max-w-6xl px-4 py-10 text-label text-ink-muted sm:px-6 lg:px-page">Đang tải hồ sơ…</div>
     );
   }
-  if (detail.isError) {
+  // With no answer from the API the case stays on screen, and with it whatever the user was typing.
+  if (!detail.data || (detail.isError && !noAnswer(detail.error))) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-10 text-label text-rose-ink sm:px-6 lg:px-page">
         {errorText(detail.error)}
+        <SignInAgain error={detail.error} />
       </div>
     );
   }
