@@ -126,6 +126,8 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
     );
     aside = (
       <>
+        {/* Approved with documents still due: the customer can state their need until the advice is sent. */}
+        {docsDue && !advice && <StatedNeed smeId={smeId} detail={detail} />}
         <Milestones detail={detail} />
         <History detail={detail} />
         {advice && (
