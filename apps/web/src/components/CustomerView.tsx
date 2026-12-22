@@ -396,7 +396,8 @@ function Notice({ text }: { text: string }) {
 function Pending({ state }: { state: string }) {
   const steps = [
     ['Ngân hàng đã nhận hồ sơ', true],
-    ['Phân tích dòng tiền và phương án vốn', false],
+    // The engine runs right after consent, so any later state has its results.
+    ['Phân tích dòng tiền và phương án vốn', state !== 'da_dong_y'],
     ['Chuyên viên rà soát và gửi bản tư vấn', false],
   ] as const;
   return (
