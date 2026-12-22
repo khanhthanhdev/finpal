@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useUi } from '../store';
 import { buttonClass } from '../ui/Button';
 
@@ -7,7 +8,7 @@ const MAX_TEXT = 1500;
 const MAX_IDS = 20;
 const EVIDENCE_ID = /EV-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/g;
 
-type Picked = { text: string; evidenceIds: string[]; top: number; left: number };
+type Picked = { text: string; evidenceIds: string[]; top: number; left: number; dialog: HTMLDialogElement | null };
 
 /** The evidence ids a selection shows: in its text, and on the evidence chips it covers or sits in, whose
  * title names their id. An id the selection cuts short is sent anyway; the API drops ids the case lacks. */
@@ -49,9 +50,11 @@ export function SelectionAsk({
       const text = selection.toString().replace(/\s+/g, ' ').trim();
       if (text.length < 2 || !within.current?.contains(range.commonAncestorContainer)) return setPicked(null);
       const rect = range.getBoundingClientRect();
+      const node = range.commonAncestorContainer;
       setPicked({
         text: text.slice(0, MAX_TEXT),
         evidenceIds: evidenceIn(range, text),
+        dialog: (node instanceof Element ? node : node.parentElement)?.closest('dialog') ?? null,
         // Above the selection, or below it when it starts near the top of the window.
         top: rect.top > 56 ? rect.top - 44 : rect.bottom + 8,
         left: Math.min(Math.max(rect.left + rect.width / 2, 120), window.innerWidth - 120),
@@ -75,7 +78,7 @@ export function SelectionAsk({
   }, [within]);
 
   if (!picked) return null;
-  return (
+  const button = (
     <button
       type="button"
       // Keep the selection while the button is pressed.
@@ -84,6 +87,7 @@ export function SelectionAsk({
         addPassage(smeId, { text: picked.text, evidence_ids: picked.evidenceIds });
         window.getSelection()?.removeAllRanges();
         setPicked(null);
+        picked.dialog?.close(); // the assistant opens on the page, which a modal dialog covers
         onAdd();
       }}
       style={{ top: picked.top, left: picked.left }}
@@ -98,4 +102,6 @@ export function SelectionAsk({
       )}
     </button>
   );
+  // A modal dialog makes everything outside it inert, so over a selection in one the button goes inside it.
+  return picked.dialog ? createPortal(button, picked.dialog) : button;
 }
