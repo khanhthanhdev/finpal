@@ -29,7 +29,7 @@ import { Badge } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
 import { cx } from '../ui/cx';
-import { Input } from '../ui/Input';
+import { DateInput, Input } from '../ui/Input';
 import { Figures, Sectioned } from './Figures';
 
 // Shown until the API returns the advice the RM sent, which carries the same notice.
@@ -218,12 +218,7 @@ function StatedNeed({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
               </option>
             ))}
           </select>
-          <Input
-            type="date"
-            value={neededBy}
-            onChange={(e) => setNeededBy(e.target.value)}
-            aria-label="Ngày cần có vốn"
-          />
+          <DateInput value={neededBy} onChange={setNeededBy} aria-label="Ngày cần có vốn" />
           <Button size="sm" variant="outline" disabled={!digits || save.isPending} onClick={submit}>
             Gửi nhu cầu dự kiến
           </Button>
@@ -613,14 +608,7 @@ function TodoRow({
           </Button>
           {/* The field fills its box, so the box sets its width. */}
           <span className="w-40 shrink-0">
-            <Input
-              size="sm"
-              type="date"
-              value={due}
-              onChange={(e) => setDue(e.target.value)}
-              title="Ngày dự kiến nộp"
-              aria-label="Ngày dự kiến nộp"
-            />
+            <DateInput size="sm" value={due} onChange={setDue} title="Ngày dự kiến nộp" aria-label="Ngày dự kiến nộp" />
           </span>
           <Button size="sm" variant="ghost" disabled={mark.isPending || !due} onClick={() => send('hen_nop')}>
             Lưu ngày hẹn
