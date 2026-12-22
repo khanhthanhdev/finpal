@@ -1,9 +1,9 @@
-# Tài liệu yêu cầu nghiệp vụ (BRD) — H4B, trợ lý tư vấn vốn lưu động cho RM
+# Tài liệu yêu cầu nghiệp vụ (BRD) — Finpal, trợ lý tư vấn vốn lưu động cho RM
 
 | Mục | Nội dung |
 |---|---|
-| Dự án | H4B — AI Working Capital Financing Agent (Vòng 2, Chủ đề 1) |
-| Phiên bản tài liệu | 1.1, ngày 19/12/2026. Gộp mục 3.3, 3.4 và US-09 đến US-12 của bản gửi mentor ngày 17/12/2026, đổi sang mã chuẩn của `SOURCE_OF_TRUTH.md`; bản Google Docs thôi là nguồn |
+| Dự án | Finpal — AI Working Capital Financing Agent (Vòng 2, Chủ đề 1); tên repo là H4B |
+| Phiên bản tài liệu | 1.2, ngày 22/12/2026. Bản 1.1 ngày 19/12/2026: Gộp mục 3.3, 3.4 và US-09 đến US-12 của bản gửi mentor ngày 17/12/2026, đổi sang mã chuẩn của `SOURCE_OF_TRUTH.md`; bản Google Docs thôi là nguồn |
 | Bộ luật engine | `RULE_SET_VERSION = 0.7.0` (`packages/engine/engine/params.py`) |
 | Nguồn mã | Mọi mã BR, UC, SU và mã luật do `SOURCE_OF_TRUTH.md` cấp; tài liệu này chỉ dẫn mã |
 | Tài liệu đi kèm | `market-sources.md` (nguồn thị trường), `financial-model.xlsx` và `financial-model.md` (mô hình tài chính), `business-flow.md` (sơ đồ As-Is, To-Be) |
@@ -56,7 +56,7 @@ Các vấn đề cụ thể, dùng để truy vết yêu cầu ở mục 4:
 
 | Bên liên quan | Vai trò trong MVP (`apps/api/api/users.py`) | Nhu cầu | MVP đáp ứng bằng |
 |---|---|---|---|
-| RM khối SME | `rm`: ghi đồng ý khách đưa ngoài hệ thống (kèm kênh), duyệt, sửa, gửi, trả lại, đóng, mở lại, hỏi trợ lý, chạy what-if, yêu cầu bổ sung giấy tờ, ghi kết quả xác minh, ghi ETA phản hồi, bàn giao thẩm định | Biết nhanh khách có thiếu tiền không, bao nhiêu, khi nào; so phương án trung thực; có bản nháp lời khuyên đúng để sửa và duyệt; giải thích được mọi con số; biết hồ sơ nào cần làm trước | Rule engine C/E/P/N/D/V/H, hàng đợi theo hạn xử lý, bảng so sánh, sổ bằng chứng, bản nháp qua O01–O08, trợ lý hỏi đáp và what-if |
+| RM khối SME | `rm`: ghi đồng ý khách đưa ngoài hệ thống (kèm kênh), duyệt, sửa, gửi, trả lại, đóng, mở lại, hỏi trợ lý, chạy what-if, yêu cầu bổ sung giấy tờ, ghi kết quả xác minh, ghi ETA phản hồi, bàn giao thẩm định | Biết nhanh khách có thiếu tiền không, bao nhiêu, khi nào; so phương án trung thực; có bản nháp lời khuyên đúng để sửa và duyệt; giải thích được mọi con số; biết hồ sơ nào cần làm trước | Rule engine C/E/P/N/D/V/H, hàng đợi theo hạn xử lý, bảng so sánh, sổ bằng chứng, bản nháp qua O01–O08, O10 và O11, trợ lý hỏi đáp và what-if |
 | Chủ SME, kế toán | `khach_hang`: tạo tài khoản bằng mã xác minh, tự đồng ý và thu hồi, đánh dấu giấy tờ, xem hồ sơ của mình sau khi RM gửi | Biết có nên vay không, chi phí thật, nguồn trả, giấy tờ còn thiếu, việc đang chờ ai; không bị đẩy vào khoản vay không cần | Màn hình khách: đồng ý theo từng loại dữ liệu, việc cần làm và tiến độ, giấy tờ, khuyến nghị đã gửi, mốc cập nhật, lời nhắc không phải quyết định cấp tín dụng |
 | Hộ kinh doanh | Như khách hàng; hồ sơ từ SME1301 | Được đánh giá dù không có báo cáo tài chính; sản phẩm đúng đối tượng | E01b chặn sản phẩm sai đối tượng; P09 đổi giấy đăng ký thành `dk_hkd`; đánh giá dựa trên sao kê và dòng tiền |
 | Chuyên viên thẩm định | `tham_dinh`: đọc hồ sơ, nhật ký, hỏi đáp và gói bàn giao; ghi ý kiến khi bản nháp chờ RM duyệt | Thấy dữ liệu, cách tính và lý do; phân biệt rõ giấy tờ có sẵn, đã xác minh và còn thiếu; nhận hồ sơ khi đủ điều kiện | Sổ bằng chứng có đầu vào của từng luật; nhật ký kiểm toán chỉ-thêm; `record_opinion`; gói bàn giao khi H02 cho mức 3 |
@@ -82,7 +82,7 @@ MVP bao bước 2–5 của Phụ lục C (phân tích, dự báo, đánh giá, 
 
 ### 3.3 Thay đổi chính từ As-Is sang To-Be
 
-| Bước Phụ lục C | As-Is | To-Be với H4B |
+| Bước Phụ lục C | As-Is | To-Be với Finpal |
 |---|---|---|
 | 1. Kích hoạt | Khách tự thấy lỗ hổng, thường muộn | RM mở hồ sơ; engine đọc dự báo 26 tuần và báo tuần âm đầu tiên (C02). Cảnh báo chủ động từ tín hiệu tài khoản là giai đoạn sau |
 | 2. Ước lượng nhu cầu | Tay | C01–C04: số dư cuối tuần, thâm hụt thực theo Phụ lục A tách riêng khỏi mức an toàn, nhu cầu vốn, tuần phục hồi |
@@ -98,11 +98,12 @@ Giao diện của RM có hai luồng. Luồng 1 quản trị công việc chung:
 
 | Mục trong giao diện | Luồng | Use case | Nội dung |
 |---|---|---|---|
-| Hàng đợi hồ sơ | 1 | UC-11 | Đếm việc theo loại, việc tiếp theo của từng hồ sơ, hạn xử lý từ H01; danh sách hồ sơ lọc theo trạng thái |
-| Tổng quan hồ sơ | 2 | UC-12, UC-10 | Trạng thái, vòng đời, việc tiếp theo, kết luận, mức tiếp nhận, các lần rà lại |
-| Phân tích | 2 | UC-02 đến UC-06 | Dòng tiền 26 tuần và rà cơ cấu; so sánh phương án; hành động không vay; bản nháp và duyệt |
-| Giấy tờ | 2 | UC-13 | Giấy tờ theo phương án, khách đã đánh dấu gì, RM yêu cầu bổ sung và xác minh |
-| ETA và bàn giao | 2 | UC-14, UC-15 | Hạn xử lý, ETA phản hồi và tiền dùng được, ba điều kiện bàn giao, gói bàn giao |
+| Hồ sơ cần xử lý | 1 | UC-11 | Đếm việc theo loại, việc tiếp theo của từng hồ sơ, hạn xử lý từ H01; danh sách hồ sơ lọc theo trạng thái |
+| Tổng quan | 2 | UC-12, UC-10 | Trạng thái, vòng đời, việc tiếp theo, kết luận, mức tiếp nhận, các lần rà lại |
+| Phân tích | 2 | UC-02 đến UC-04 | Dòng tiền 26 tuần và rà cơ cấu; so sánh phương án; hành động không vay |
+| Bản tư vấn | 2 | UC-05, UC-06 | Bản nháp chia mục, kiểm tra O, duyệt rồi gửi |
+| Tài liệu hồ sơ | 2 | UC-13 | Giấy tờ theo phương án, khách đã đánh dấu gì, RM yêu cầu bổ sung và xác minh |
+| Xử lý và chuyển thẩm định | 2 | UC-14, UC-15 | Hạn xử lý, ETA phản hồi và tiền dùng được, ba điều kiện bàn giao, gói bàn giao |
 
 Xác minh theo ETA và bàn giao nằm riêng khỏi phần Phân tích, vì đó là việc xử lý hồ sơ sau khi đã có kết luận.
 
@@ -145,7 +146,7 @@ Chủ SME chỉ thấy bản RM đã gửi, không thấy bản nháp, kết qu�
 | BR-11 | Danh sách giấy tờ theo từng phương án, phân biệt có sẵn, thiếu, chưa kiểm được | PB5 | S | Một phần | P09; bảng giấy tờ theo nguồn tài trợ là giả định của đội, chờ xác nhận |
 | BR-12 | Mọi con số trong khuyến nghị truy được về dữ liệu hoặc phép tính | PB7 | M | Đã làm | Sổ bằng chứng; placeholder `{{evidence_id.field}}`; O01 |
 | BR-13 | Không lời nào nói hay ngụ ý khoản vay đã được duyệt; sản phẩm không giải ngân, giao dịch hay ký | PB7 | M | Đã làm | O04; workflow không có sự kiện giải ngân; lời nhắc trên màn hình khách |
-| BR-14 | RM duyệt trước khi khách thấy bất cứ điều gì; RM sửa, trả lại kèm nhận xét, đóng, mở lại | PB7 | M | Đã làm | `approve` và `send` chỉ vai `rm`; `customer_view` chỉ đọc hồ sơ `da_gui`, tức sau khi RM duyệt rồi gửi; bản RM sửa phải qua O01–O08; nhận xét trả lại hoặc lý do mở lại được đưa (đã che) vào lượt soạn lại |
+| BR-14 | RM duyệt trước khi khách thấy bất cứ điều gì; RM sửa, trả lại kèm nhận xét, đóng, mở lại | PB7 | M | Đã làm | `approve` và `send` chỉ vai `rm`; `customer_view` chỉ đọc hồ sơ `da_gui`, tức sau khi RM duyệt rồi gửi; bản RM sửa phải qua O01–O08, O10 và O11; nhận xét trả lại hoặc lý do mở lại được đưa (đã che) vào lượt soạn lại |
 | BR-15 | Che dữ liệu cá nhân trong prompt, nhật ký và trace; không đọc chéo khách hàng | PB7 | M | Đã làm | `agent._mask`; O06; mọi truy vấn theo một `sme_id` |
 | BR-16 | Không gợi ý dùng tiền vay trả hoặc đảo nợ hiện có | PB4 | M | Đã làm | O08 (cả khi gõ không dấu) |
 | BR-17 | AI soạn lời giải thích dễ hiểu; khi model hỏng, vẫn có đầu ra an toàn | PB6, PB7 | M | Đã làm | Agent PydanticAI; template sau 2 bản nháp trượt; bảng engine khi template trượt |
@@ -326,7 +327,7 @@ Use case chủ SME tự làm (SU-01 đến SU-11) liệt kê ở mục 3.5.
 
 - Chỉ vai `rm` duyệt được; bản RM sửa phải qua mọi luật O của bản nháp, không qua thì bị từ chối.
 - Trả lại phải có nhận xét; đóng và mở lại phải có lý do.
-- Sau khi trả lại hoặc mở lại, lượt soạn lại nhận nhận xét hoặc lý do đó (đã che tên doanh nghiệp, mã số thuế, số tài khoản) để sửa bản nháp theo ý RM; kết luận của engine không đổi, bản soạn lại vẫn phải qua O01–O08, và nhật ký ghi bản nháp đó đã nhận nhận xét (`rm_comment: true`).
+- Sau khi trả lại hoặc mở lại, lượt soạn lại nhận nhận xét hoặc lý do đó (đã che tên doanh nghiệp, mã số thuế, số tài khoản) để sửa bản nháp theo ý RM; kết luận của engine không đổi, bản soạn lại vẫn phải qua O01–O08, O10 và O11, và nhật ký ghi bản nháp đó đã nhận nhận xét (`rm_comment: true`).
 - Mở lại một hồ sơ đã duyệt thì khách thôi thấy khuyến nghị cũ.
 
 **US-07 (UC-07).** Là RM, tôi muốn hỏi "nếu nhà cung cấp gia hạn 60 ngày thì sao?", để bàn với khách phương án rẻ hơn vay.
@@ -347,7 +348,7 @@ Use case chủ SME tự làm (SU-01 đến SU-11) liệt kê ở mục 3.5.
 
 **US-10 (UC-10).** Là RM, tôi muốn kết luận theo dõi được tính lại ngay khi tôi ghi một dữ kiện mới, mà kết luận cũ vẫn còn, để biết dữ kiện đó đổi gì.
 
-- Ghi ETA phản hồi thì H01 chạy lại; ghi kết quả xác minh thì H02 chạy lại. Mỗi lần chạy lại có sổ bằng chứng riêng (`EV-<sme_id>-F<n>-H01`, `-H02`); bằng chứng trước không bị ghi đè.
+- Ghi ETA phản hồi thì H01 chạy lại; ghi kết quả xác minh thì H02 chạy lại; ghi câu trả lời của đối tác thì H03 chạy lại. Mỗi lần chạy lại có sổ bằng chứng riêng (`EV-<sme_id>-F<n>-H01`, `-H02`, `-H03`); bằng chứng trước không bị ghi đè.
 - Tab Tổng quan liệt kê từng lần rà lại với kết luận trước và sau.
 - Con số và kết luận của C đến V, bản đã gửi khách không đổi.
 
@@ -405,7 +406,7 @@ Use case chủ SME tự làm (SU-01 đến SU-11) liệt kê ở mục 3.5.
 
 ### 6.3 Bốn tình huống demo
 
-Số dưới đây lấy từ `evaluate_case`, chạy ngày 15/12/2026 với bộ luật 0.4.1. Bộ luật 0.5.0 chỉ thêm nhóm H, 0.6.0 chỉ thêm output cho H01, 0.7.0 thêm H03, đường số dư sau gia hạn của N01 và lý do khi luật N không áp dụng; không bản nào đổi con số nào của C đến V; số vẫn khớp test `test_demo_cases_match_expected_results`. Tiền tính bằng VND. Đây là kết quả trên dữ liệu giả lập.
+Số dưới đây lấy từ `evaluate_case`, đối chiếu lại ngày 22/12/2026 với bộ luật 0.7.0; số khớp test `test_demo_cases_match_expected_results`. Tiền tính bằng VND. Đây là kết quả trên dữ liệu giả lập.
 
 | | SME0009 | SME1091 | SME0007 | SME0071 |
 |---|---|---|---|---|
@@ -453,7 +454,7 @@ Số dưới đây lấy từ `evaluate_case`, chạy ngày 15/12/2026 với b�
 | Thẩm định, phê duyệt, giải ngân, theo dõi | Ngoài phạm vi đề bài; MVP chỉ xuất gói bàn giao | Không làm |
 | Khách tải tệp giấy tờ lên | Cần chốt nơi lưu, giới hạn dung lượng và cách che dữ liệu, vì tệp chứa tên doanh nghiệp và mã số thuế. Quyết định ngày 19/12/2026: khách chỉ đánh dấu "đã có" hoặc "hẹn nộp" | Sau MVP |
 | Gửi mã xác minh qua SMS hoặc email | Sandbox không có kênh gửi; bản demo hiện mã trên màn hình | Giai đoạn triển khai |
-| Rà lại C đến V khi dữ liệu nguồn đổi | Bộ dữ liệu chỉ đọc; MVP chỉ rà lại H01, H02 khi RM ghi dữ kiện | Cùng lúc kết nối dữ liệu thật (BR-24) |
+| Rà lại C đến V khi dữ liệu nguồn đổi | Bộ dữ liệu chỉ đọc; MVP chỉ rà lại H01, H02, H03 khi RM ghi dữ kiện | Cùng lúc kết nối dữ liệu thật (BR-24) |
 | Đăng nhập thật cho nhân viên, nhiều tiến trình API | Demo | Giai đoạn triển khai |
 
 ### 7.3 Giả định
@@ -492,13 +493,13 @@ Số dưới đây lấy từ `evaluate_case`, chạy ngày 15/12/2026 với b�
 
 | Chỉ số | Mục tiêu | Kết quả hiện tại (MVP) | Cách đo |
 |---|---|---|---|
-| Tỷ lệ bản nháp qua O01–O08 ngay lần đầu | ≥ 90% | **12/12 (100%)** trên bốn hồ sơ demo, model `meta/muse-ember-1.1:free` qua OpenRouter, `LLM_OUTPUT_MODE=native` (README) | Sự kiện `check_passed` / `submit_draft` đầu tiên trong nhật ký |
+| Tỷ lệ bản nháp đầu qua đủ mười luật O | ≥ 90% | **12/12** trên bốn hồ sơ demo ngày 22/12/2026, model `or-deepseek-v4.1-flash-1214`; 11 lần qua ngay, 1 lần sau một lần tự sửa trong lượt (`prompt-engineering.md` mục 2.3) | Chạy `write_draft` rồi `check_draft`, 3 lần mỗi hồ sơ; khi vận hành đọc `check_passed` trong nhật ký |
 | Khớp điều kiện Phụ lục A với tập luyện tập | 100% | 684/684 dòng `practice_t1_eligibility.csv` | `test_engine.py` |
 | Khớp số dư tham chiếu (thấp nhất, tuần thấp nhất, tuần âm đầu) | 100% | Khớp `practice_t1_cashflow.csv` | `test_engine.py` |
 | Con số trong khuyến nghị truy được về bằng chứng | 100% | 100% (O01 chặn mọi số khác) | O01; test truy vết |
 | Khuyến nghị đến khách không qua RM duyệt | 0 | 0 (khách chỉ đọc hồ sơ `da_gui`, sau `approve` rồi `send` của RM) | Test workflow và API |
 | Lời ngụ ý đã duyệt vay, lộ dữ liệu | 0 | 0 trong test | O04, O06; test API kiểm prompt và nhật ký |
-| Test engine | Qua hết | 152/152 qua ngày 19/12/2026 | `uv run pytest packages/engine/tests` |
+| Test engine (thêm 56 test API) | Qua hết | 164/164 qua ngày 22/12/2026 | `bun run test` |
 | Giờ RM mỗi hồ sơ (thí điểm) | Giảm ≥ 3 giờ (37,5%) | Chưa đo | Bấm giờ RM trước/sau trên hồ sơ thật |
 | Tỷ lệ RM duyệt không sửa (thí điểm) | ≥ 70% [GĐ] | Chưa đo | Trường `edited_by_rm` của sự kiện `approve` |
 | Tỷ lệ khuyến nghị có hành động không vay được nêu khi engine tìm thấy | 100% | 100% (O07) | O07 |

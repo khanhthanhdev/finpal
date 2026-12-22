@@ -11,18 +11,22 @@ sequenceDiagram
     participant LOG as Nhật ký<br/>(SQLite append-only)
     participant DATA as Dữ liệu giả lập<br/>(working_capital.sqlite)
 
-    RM->>Web: Ghi nhận đồng ý CIC + dữ liệu
-    Web->>API: POST /api/cases/{sme_id}/consent {cic, customer_data}
+    alt khách tự đồng ý
+        KH->>Web: Đồng ý CIC + dữ liệu
+    else khách đồng ý ngoài hệ thống
+        RM->>Web: Ghi nhận đồng ý kèm kênh
+    end
+    Web->>API: POST /api/cases/{sme_id}/consent {cic, customer_data, channel?}
     Note over API: giữ _lock
-    alt thiếu đồng ý hoặc không phải RM
-        API->>LOG: record_consent (accepted=false, reason)
+    alt thiếu đồng ý, RM thiếu kênh hoặc sai vai
+        API->>LOG: give_consent hoặc record_consent (accepted=false)
         API-->>Web: 409 Event rejected
     else đủ đồng ý
-        API->>LOG: record_consent: moi_tao → da_dong_y
+        API->>LOG: give_consent hoặc record_consent: → da_dong_y
         API->>ENG: evaluate_case(sme_id)
         ENG->>DATA: đọc đúng một sme_id
         DATA-->>ENG: hồ sơ, dự báo 26 tuần, công nợ, sản phẩm
-        Note over ENG: C → E → P → N → D → V<br/>mỗi luật một Ledger.add (EV-...)
+        Note over ENG: C → E → P → N → D → V → H<br/>mỗi luật một Ledger.add (EV-...)
         ENG-->>API: CaseResult + sổ bằng chứng
         API->>LOG: run_engine: da_dong_y → da_tinh (rule_set_version)
     end
@@ -52,7 +56,7 @@ sequenceDiagram
                 API-->>Web: bỏ bản nháp cũ, trả hồ sơ hiện tại
             else vẫn như cũ
                 API->>LOG: submit_draft: da_tinh → da_soan
-                API->>OC: run_checks: check_draft O01–O08
+                API->>OC: run_checks: check_draft O01–O08, O10, O11
                 OC-->>API: kết quả từng luật
                 API->>LOG: check_passed → cho_duyet hoặc check_failed → da_tinh
             end
@@ -70,18 +74,18 @@ sequenceDiagram
     Web->>API: GET /evidence/{evidence_id}, GET /audit
     alt duyệt (có thể kèm bản sửa)
         Web->>API: POST /approve {text?}
-        API->>OC: bản sửa phải qua O01–O08
+        API->>OC: bản sửa phải qua O01–O08, O10, O11
         API->>LOG: approve: cho_duyet → da_duyet (hoặc từ chối → 409)
-        Note over RM,API: Khách chưa thấy gì cho đến khi RM gửi
+        Note over RM,API: Khách chưa thấy khuyến nghị cho đến khi RM gửi
         Web->>API: POST /send
-        API->>LOG: send: da_duyet → da_gui, ghi số phiên bản
+        API->>LOG: send: da_duyet → da_gui, ghi số phiên bản<br/>(từ chối khi bản không còn theo kế hoạch chính H03)
     else trả lại kèm nhận xét
         Web->>API: POST /return {comment}
         API->>LOG: return: cho_duyet → da_tinh, rồi soạn lại qua POST /draft<br/>(comment vào bản tóm tắt thành rm_comment)
     else đóng hồ sơ
         Web->>API: POST /close {reason}
         API->>LOG: close: cho_duyet → da_dong
-    else mở lại hồ sơ đã duyệt hoặc đã đóng
+    else mở lại hồ sơ đã duyệt, đã gửi hoặc đã đóng
         Web->>API: POST /reopen {reason}
         API->>LOG: reopen: → da_tinh, khách thôi thấy lời khuyên<br/>(reason thành rm_comment khi soạn lại)
     end
@@ -93,4 +97,21 @@ sequenceDiagram
         API-->>Web: customer_advice (có version) + CUSTOMER_NOTICE
     else trạng thái khác
         API-->>Web: customer_advice = null
+    end
+
+    opt theo dõi sau khi engine đã tính
+        KH->>Web: Đánh dấu giấy tờ đã có hoặc hẹn nộp
+        Web->>API: POST /documents/{code}
+        API->>LOG: mark_document
+        RM->>Web: Ghi xác minh, ETA, câu trả lời đối tác
+        Web->>API: POST /verifications, /eta, /partner-responses
+        API->>ENG: chạy lại H02, H01 hoặc H03
+        ENG-->>API: bằng chứng trong sổ riêng EV-...-F(n)-H..
+        API->>LOG: record_verification, record_eta, record_partner_response
+    end
+    opt da_gui và H02 đủ ba điều kiện
+        RM->>Web: Bàn giao thẩm định
+        Web->>API: POST /handoff
+        API->>LOG: hand_off
+        API-->>Web: HandoffPackage
     end

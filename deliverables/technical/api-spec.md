@@ -1,6 +1,6 @@
-# Đặc tả API — H4B Working Capital Advisory API
+# Đặc tả API — Finpal (H4B Working Capital Advisory API)
 
-Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code tại commit `9d08b32` (`apps/api/api/users.py`, `cases.py`, `main.py`, `discovery.py`; `packages/engine/engine/workflow.py`). Mọi route nằm dưới `/api`, nhận và trả JSON. Tên hàm trong client sinh (`packages/api-client`) là `operationId` viết camelCase, ví dụ `record_consent` → `recordConsent`.
+Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code của `main` ngày 22/12/2026, `RULE_SET_VERSION` 0.7.0 (`apps/api/api/users.py`, `cases.py`, `main.py`, `discovery.py`; `packages/engine/engine/workflow.py`). Mọi route nằm dưới `/api`, nhận và trả JSON. Tên hàm trong client sinh (`packages/api-client`) là `operationId` viết camelCase, ví dụ `record_consent` → `recordConsent`.
 
 ## Xác thực và vai trò
 
@@ -37,12 +37,13 @@ Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code tại commi
 
 | Method, path | Tham số | Trả về | Lỗi |
 |-|-|-|-|
-| `GET /api/cases` | `q` (lọc theo `sme_id` hoặc tên, mặc định rỗng), `limit` (mặc định 50) | `CaseSummary[]`: `sme_id`, `ten_doanh_nghiep`, `loai_hinh`, `nganh`, `pham_vi_tu_van`, `ngay_chi_trong_yeu`. Khách hàng chỉ nhận hồ sơ của mình. | 401, 422 |
+| `GET /api/cases` | `q` (lọc theo `sme_id` hoặc tên, mặc định rỗng), `scope` (phạm vi tư vấn), `state` (trạng thái), `limit` (mặc định 50) | `CaseSummary[]`: `sme_id`, `ten_doanh_nghiep`, `loai_hinh`, `nganh`, `pham_vi_tu_van`, `ngay_chi_trong_yeu`. Khách hàng chỉ nhận hồ sơ của mình. | 401, 422 |
+| `GET /api/cases/recent` | | `RecentCase[]`: `sme_id`, `ten_doanh_nghiep`, `state`, `updated_at` của mọi hồ sơ đã có nhật ký, cho thanh bên của nhân viên | 401, 403 |
 | `GET /api/cases/{sme_id}` | | `CaseDetail` (bên dưới) | 401, 404, 409 (b), 422 |
-| `GET /api/cases/queue` | | `Queue {counts, items, unreadable}`: việc của nhân viên đang đăng nhập trên mọi hồ sơ có nhật ký. `QueueItem`: `sme_id`, `ten_doanh_nghiep`, `state`, `kind`, `item`, `processing_deadline` (H01), `evidence_id`; xếp theo hạn gần nhất, hồ sơ không có hạn xếp cuối. `unreadable`: hồ sơ ghi ở bộ luật khác | 401, 403 |
+| `GET /api/cases/queue` | | `Queue {counts, outcomes, items, unreadable}`: việc của nhân viên đang đăng nhập trên mọi hồ sơ có nhật ký; `outcomes` đếm hồ sơ theo kết luận D. `QueueItem`: `sme_id`, `ten_doanh_nghiep`, `state`, `kind`, `item`, `text` (câu mô tả việc theo mẫu cố định), `processing_deadline` (H01), `evidence_id`, `outcome`, `outcome_evidence_id`; xếp theo hạn gần nhất, hồ sơ không có hạn xếp cuối. `unreadable`: hồ sơ ghi ở bộ luật khác | 401, 403 |
 | `GET /api/cases/{sme_id}/handoff` | | `HandoffPackage` của lần bàn giao gần nhất (mục 3) | 401, 403, 404 chưa bàn giao, 409 (b) |
 
-`CaseDetail`, cũng là body trả về của mọi sự kiện ở mục 3 trừ `ask`:
+`CaseDetail`, cũng là body trả về của mọi sự kiện ở mục 3 trừ `/ask`, `/ask/stream` và `/handoff`:
 
 | Trường | Nội dung | Ai thấy |
 |-|-|-|
@@ -52,18 +53,23 @@ Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code tại commi
 | `tasks` | `TaskView[]` việc của vai đang đăng nhập: `kind`, `item`, `item_name`, `status` (`can_lam`, `da_hen`, `cho`, `xong`), `due` | mọi vai |
 | `progress` | `{done, total}` trên việc của khách | mọi vai |
 | `documents` | `DocumentStatus[]`: `code`, `name`, `available`, `status` (`co_san`, `thieu`, `chua_kiem`, `hen_nop`, `cho_xac_minh`, `can_bo_sung`, `da_xac_minh`), `due`, `history` (mọi lần đánh dấu và xác minh) | mọi vai |
-| `eta` | `EtaView` của lần chạy H01 mới nhất: `deadline`, `latest_response`, `processing_deadline`, `response_eta`, `funds_eta`, `funds_after_response`, `bridge_days` và `disburse_days` (đầu vào của H01: phản hồi muộn nhất = hạn chi + số ngày khách tự xoay − số ngày giải ngân), `next_update`, `timing` | nhân viên |
+| `eta` | `EtaView` của lần chạy H01 mới nhất: `deadline`, `latest_response`, `processing_deadline`, `response_eta`, `funds_eta`, `funds_after_response`, `bridge_days` và `disburse_days` (đầu vào của H01: phản hồi muộn nhất = hạn chi + số ngày khách tự xoay − số ngày giải ngân), `next_update`, `timing`, `days_to_deadline`, và nghĩa vụ trọng yếu (`critical_bill`, `critical_bill_supplier`, `critical_bill_amount`, `bills_due_on_critical_date`) | nhân viên |
 | `handoff` | `HandoffView` của lần chạy H02 mới nhất: `level`, `ready`, ba điều kiện, `missing_documents`, lần bàn giao nếu có | nhân viên |
+| `plan` | `PlanView` của lần chạy H03 mới nhất: `main_plan` (`phi_tin_dung`, `khoan_vay`, `khong_vay`), `action`, `action_evidence_id`, `responses` (câu trả lời của đối tác) | nhân viên |
+| `stated_need` | nhu cầu vốn khách tự ước tính: `amount`, `purpose`, `needed_by`, `at`; chỉ để tham khảo, không luật nào đọc | mọi vai |
+| `opinions` | `OpinionView[]` ý kiến của thẩm định: `by_name`, `recorded_at`, `stance`, `note` | nhân viên |
+| `document_counts`, `milestones` | số giấy tờ theo trạng thái; các mốc hồ sơ khách theo dõi được | mọi vai |
+| `uncertainties`, `profile` | điểm RM còn phải xác minh; thông tin doanh nghiệp và quan hệ ngân hàng | nhân viên |
 | `lifecycle` | các trạng thái hồ sơ đã qua, theo nhật ký | nhân viên |
-| `rereviews` | `RereviewView[]`: mỗi lần H01 hoặc H02 chạy lại, kết luận trước và sau, mã bằng chứng cũ và mới | nhân viên |
+| `rereviews` | `RereviewView[]`: mỗi lần H01, H02 hoặc H03 chạy lại, kết luận trước và sau, mã bằng chứng cũ và mới | nhân viên |
 | `allowed_events` | sự kiện người đăng nhập được bắn ở trạng thái này, lấy từ `TRANSITIONS`; web chỉ hiện các nút này | mọi vai |
 | `can_request_draft` | RM và hồ sơ ở `da_tinh` | |
 | `cash` | `CashView`: 26 tuần, số dư thấp nhất, đoạn âm, mức đệm, nhu cầu, mã bằng chứng | nhân viên |
 | `evaluation` | `EvaluationView`: quyết định D, phương án đã xếp hạng (chi phí, ngày giải ngân, nguồn trả nợ, giấy tờ P09, cờ rủi ro P10), sản phẩm và luật E trượt, hành động N, phương án VPBank, giấy tờ | nhân viên |
 | `draft` | `DraftView`: `text` có placeholder, `segments` đã điền số, `model` (tên, tham số, `prompt_version`, `rm_comment`, usage), `from_template`, `edited_by_rm` | nhân viên |
-| `checks` | kết quả O01–O08 của bản nháp gần nhất | nhân viên |
+| `checks` | kết quả O01–O08, O10 và O11 của bản nháp gần nhất | nhân viên |
 | `tables_only` | bản nháp và template đều trượt; RM duyệt trên bảng engine | |
-| `customer_advice` | chỉ khi `da_gui`: `outcome`, `product_id`, `advice` (đã điền số, `null` nếu duyệt bảng engine), `missing_documents`, `notice`, `version` (số lần RM đã gửi), `next_update` (H01) | mọi vai |
+| `customer_advice` | chỉ khi `da_gui`: `outcome`, `product_id`, `advice` (đã điền số, `null` nếu duyệt bảng engine), `missing_documents`, `notice`, `version` (số lần RM đã gửi), `next_update` (H01), `approved_at`, `approved_by`, `amount` (P01), `funds_date` (P02) | mọi vai |
 | `conversation` | `AnswerView[]` hỏi đáp của RM với trợ lý | nhân viên |
 
 ## 3. Sự kiện của hồ sơ
@@ -76,16 +82,20 @@ Mọi route dạng `POST /api/cases/{sme_id}/<sự kiện>`. Lỗi chung: 401, 4
 | `/withdraw-consent` | `Withdrawal {reason?}` | `withdraw_consent` (khách) | `CaseDetail` ở `da_thu_hoi`; kết quả, bản nháp và bản đã gửi bị bỏ khỏi hồ sơ, nhật ký giữ nguyên | 409 khi không phải khách hoặc sai trạng thái |
 | `/documents/{code}` | `DocumentMark {status, due?, note?}`; `status` là `da_co` hoặc `hen_nop` (kèm `due`) | `mark_document` (khách) | `CaseDetail`; lần đánh dấu vào `documents[].history` | 409 khi giấy tờ không trong danh sách, thiếu ngày hẹn, sai vai/trạng thái |
 | `/document-requests` | `DocumentRequest {codes, note?}` | `request_documents` (rm) | `CaseDetail`; mỗi giấy tờ thành việc của khách | 409 khi mã giấy tờ không trong danh sách |
-| `/verifications` | `Verification {item, result, note?}`; `item` là mã giấy tờ hoặc `nguon_tra_no`; `result` là `dat` hoặc `khong_dat` | `record_verification` (rm); H02 chạy lại trong sổ `EV-<sme_id>-F<n>-H02` | `CaseDetail` với `handoff` mới và một dòng `rereviews` | 409 khi `khong_dat` không kèm ghi chú, mục không có trong hồ sơ |
+| `/verifications` | `Verification {item, result, note?}`; `item` là mã giấy tờ, `nguon_tra_no`, hoặc `han_muc_hien_huu` khi có phương án rút hạn mức hiện hữu; `result` là `dat` hoặc `khong_dat` | `record_verification` (rm); H02 chạy lại trong sổ `EV-<sme_id>-F<n>-H02` | `CaseDetail` với `handoff` mới và một dòng `rereviews` | 409 khi `khong_dat` không kèm ghi chú, mục không có trong hồ sơ |
+| `/stated-need` | `NeedStatement {amount, purpose, needed_by?}`; `amount` là số nguyên đồng lớn hơn 0, `purpose` theo danh sách `NEED_PURPOSES` | `state_need` (khách) | `CaseDetail` với `stated_need` mới | 422 khi số tiền không phải số nguyên từ 1 đến 1.000 tỷ đồng; 409 khi mục đích hoặc ngày không hợp lệ, sai vai/trạng thái |
+| `/partner-responses` | `PartnerResponse {action, response, note?}`; `action` là `N01` hoặc `N02`, `response` là `dong_y` hoặc `tu_choi` | `record_partner_response` (rm); H03 chạy lại trong sổ `EV-<sme_id>-F<n>-H03` | `CaseDetail` với `plan` mới; khi kế hoạch chính đổi, bản nháp cũ thành việc `soan_lai` | 409 khi hồ sơ không có hành động đó, từ chối mà không có ghi chú |
+| `/opinion` | `Opinion {stance, note?}`; `stance` là `dong_y`, `luu_y` hoặc `khong_dong_y` | `record_opinion` (thẩm định) khi hồ sơ ở `cho_duyet` | `CaseDetail` với `opinions` mới; không chặn việc duyệt | 409 khi `luu_y` hoặc `khong_dong_y` mà thiếu ghi chú, sai vai/trạng thái |
 | `/eta` | `EtaRecord {response_eta?, next_update?, note?}` (ngày ISO) | `record_eta` (rm); H01 chạy lại trong sổ `EV-<sme_id>-F<n>-H01` | `CaseDetail` với `eta` mới và một dòng `rereviews` | 409 khi không có ETA mà cũng không có ghi chú lý do |
 | `/handoff` | | `hand_off` (rm) | `HandoffPackage`: `case_id`, `rule_set_version`, `handed_off_by`, `handed_off_at`, `level`, `outcome`, `product_id`, `need`, `eta`, `handoff`, `documents`, `evidence_ids` | 409 khi hồ sơ chưa ở `da_gui`, H02 mới nhất chưa cho mức 3, hoặc lần chạy H02 đó đã bàn giao |
 | `/draft` | | soạn lại như trên; sau `return` hoặc `reopen`, nhận xét (`comment`) hoặc lý do (`reason`) của RM được che rồi đưa vào bản tóm tắt gửi model (khóa `rm_comment`) | `CaseDetail`; `draft.model.rm_comment` là `true` khi lượt soạn nhận nhận xét | 409 (c); 502 |
-| `/approve` | `Approval {text?}`: bỏ trống để duyệt nguyên bản; có `text` khác bản nháp thì là bản RM sửa | `approve` | `CaseDetail` ở `da_duyet`; khách hàng chưa thấy gì | 409 khi bản sửa trượt luật O (detail liệt kê luật), không có gì để duyệt, sai vai/trạng thái |
-| `/send` | | `send` | `CaseDetail` ở `da_gui`; khách hàng bắt đầu thấy `customer_advice`, `version` tăng một | 409 khi sai vai/trạng thái |
+| `/approve` | `Approval {text?}`: bỏ trống để duyệt nguyên bản; có `text` khác bản nháp thì là bản RM sửa | `approve` | `CaseDetail` ở `da_duyet`; khách hàng chưa thấy nội dung khuyến nghị | 409 khi bản được duyệt, kể cả nguyên bản, trượt luật O theo H03 mới nhất (detail liệt kê luật), không có gì để duyệt, sai vai/trạng thái |
+| `/send` | | `send` | `CaseDetail` ở `da_gui`; khách hàng bắt đầu thấy `customer_advice`, `version` tăng một | 409 khi sai vai/trạng thái, hoặc bản đã duyệt không còn theo kế hoạch chính H03 mới nhất (RM mở lại để soạn lại) |
 | `/return` | `Return {comment}` | `return` | `CaseDetail` ở `da_tinh`, bản nháp bị xóa; `comment` tới lượt soạn lại (`POST /draft`) | 409 khi `comment` rỗng |
 | `/close` | `Closure {reason}` | `close` | `CaseDetail` ở `da_dong` | 409 khi `reason` rỗng |
 | `/reopen` | `Reopening {reason}` | `reopen` | `CaseDetail` ở `da_tinh`; khách hàng thôi thấy lời khuyên; `reason` tới lượt soạn lại (`POST /draft`) | 409 khi `reason` rỗng |
 | `/ask` | `Question {question, thread, context}`: câu hỏi 1–2000 ký tự, có ký tự khác khoảng trắng; `thread` là đoạn chat đang có, bỏ trống để mở đoạn mới; `context` tối đa 5 `Passage {text, evidence_ids}` RM bôi đen (mã bằng chứng hồ sơ không có bị bỏ) | `run_scenario` (0–3, mỗi kịch bản what-if một sự kiện) rồi `ask`; trạng thái không đổi | `AskResult {answer, conversation}`. `AnswerView`: `seq`, `thread`, `asked_by`, `asked_at`, `question` (đã che), `context` (đã che), `passed`, `text` và `segments` (rỗng khi bị giữ lại), `checks` (O01, O02, O04, O06, O08, O09; câu hỏi cũ giữ bộ luật lúc ghi), `model`, `scenarios` (`ScenarioView`: `number`, `rule_id`, `evidence_id`, `document`, giả định, `need_before`, `need_after`, `cost`) | 409 khi không phải RM hoặc trạng thái không cho hỏi (ghi nhật ký, trước khi gọi model), 404 khi `thread` không có, 409 (d); 502 model hỏng (không ghi gì) |
+| `/ask/stream` | như `/ask` | như `/ask` | Server-sent events: `AskStep` (bước đang làm), `AskSentence` (từng câu đã qua luật O), `AskRestart` (cả câu trả lời trượt, viết lại), cuối cùng `AskDone` chứa `AskResult` | 401 và 422 trả như HTTP thường; lỗi còn lại (404, 409, 502) đến dưới dạng sự kiện `AskFailed {status, detail}` vì luồng đã mở |
 
 Câu trả lời trượt luật O sau một lần tự sửa vẫn trả 200 với `passed: false`, `text: null` và danh sách luật trượt.
 
@@ -93,7 +103,7 @@ Câu trả lời trượt luật O sau một lần tự sửa vẫn trả 200 v�
 
 | Method, path | Trả về | Lỗi |
 |-|-|-|
-| `GET /api/cases/{sme_id}/evidence/{evidence_id}` | `EvidenceView`: `evidence_id`, `rule_id`, `subject`, `inputs`, `output`, `passed`, `fix_hint`, `rule_set_version`, `data_date`. Tra sổ của hồ sơ, sổ của các kịch bản (`EV-<sme_id>-S<n>-N01/N02`) và sổ của các lần rà lại (`EV-<sme_id>-F<n>-H01/H02`). | 401, 403, 404 (không có bằng chứng, hoặc engine chưa chạy), 409 (b) |
+| `GET /api/cases/{sme_id}/evidence/{evidence_id}` | `EvidenceView`: `evidence_id`, `rule_id`, `subject`, `inputs`, `output`, `passed`, `fix_hint`, `rule_set_version`, `data_date`. Tra sổ của hồ sơ, sổ của các kịch bản (`EV-<sme_id>-S<n>-N01/N02`) và sổ của các lần rà lại (`EV-<sme_id>-F<n>-H01/H02/H03`). | 401, 403, 404 (không có bằng chứng, hoặc engine chưa chạy), 409 (b) |
 | `GET /api/cases/{sme_id}/audit` | `AuditEntry[]`: `seq`, `event`, `actor`, `role`, `from_state`, `to_state`, `accepted`, `detail`, `evidence_ids`, `recorded_at`. Gồm cả sự kiện bị từ chối (`accepted: false`, `detail.reason`). Bảng SQLite chỉ-thêm; trigger chặn UPDATE và DELETE. | 401, 403, 404, 409 (b) |
 
 ## 5. Công khai và khám phá
@@ -133,7 +143,8 @@ Câu trả lời trượt luật O sau một lần tự sửa vẫn trả 200 v�
 | `da_gui` | `run_scenario` | rm | `da_gui` |
 | `cho_duyet` | `record_opinion` | tham_dinh | `cho_duyet` |
 | `da_tinh`, `cho_duyet`, `da_duyet`, `da_gui` | `mark_document` | khach_hang | không đổi |
-| `da_tinh`, `cho_duyet`, `da_duyet`, `da_gui` | `request_documents`, `record_verification`, `record_eta` | rm | không đổi |
+| `da_tinh`, `cho_duyet`, `da_duyet`, `da_gui` | `request_documents`, `record_verification`, `record_eta`, `record_partner_response` | rm | không đổi |
+| `moi_tao`, `da_tinh`, `cho_duyet`, `da_duyet`, `da_gui` | `state_need` | khach_hang | không đổi |
 | `da_gui` | `hand_off` | rm | `da_gui` |
 
 Vai `system` và `agent` chỉ do API bắn (actor `rule-engine`, `drafting-agent`, `template-writer`, `output-check`); không route nào cho người dùng bắn chúng. Sự kiện ngoài bảng, sai vai hoặc trượt điều kiện bị từ chối, được ghi với `accepted: false`, và API trả 409.
