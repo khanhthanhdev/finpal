@@ -116,13 +116,14 @@ Mỗi màn chỉ có một nút đen, dành cho hành động làm đổi hồ s
 
 Bốn primitive ở [src/ui](src/ui). Mỗi file xuất component và một hàm class cùng kiểu (`buttonClass`, `cardClass`, `badgeClass`), để một `Link` hay một nút đặc biệt mang đúng giao diện mà không bọc thêm. Không truyền `className` ghi đè thuộc tính mà primitive đã đặt (nền, bo góc, cỡ chữ); cần biến thể mới thì thêm vào primitive.
 
-| Primitive           | Prop                                                                                                                           | Ghi chú                                                                                                                                    |
-| :------------------ | :----------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`            | `variant`: `primary` (đen), `secondary` (oat, mặc định), `accent` (lime), `outline`, `ghost`; `size`: `sm`, `md`, `lg`, `icon` | `type` mặc định `button`. Mỗi vùng hành động có một `primary`.                                                                             |
-| `Input`, `Textarea` | `size`: `sm`, `md`; `icon` cho icon bên trái                                                                                   | Giếng trắng `shadow-tile`, focus đổi sang `shadow-focus`. Bọc trong `<label>`.                                                             |
-| `Card`              | `tone`: `paper`, `oat`; `padding`: `none`, `sm`, `md`, `lg`; `radius`: `tile`, `panel`; `interactive`; `as`                    | Tile oat dùng để lồng trong tile trắng. Nút có dáng tile dùng `cardClass`.                                                                 |
-| `Badge`             | `tone`: `ok`, `warn`, `danger`, `info`, `neutral`; `size`: `sm`, `md`; `mono`; `dot`                                           | `dot` là `true` (chấm theo tone) hoặc class chấm khác, như chấm trạng thái workflow. Badge xuống dòng khi ô hẹp; `mono` (mã) giữ một dòng. |
-| `StatusText`        | `tone` hoặc `dot`                                                                                                              | Trạng thái là chữ xám kèm chấm, không nền. Dùng ở header, câu trả lời của đối tác, trạng thái bản nháp; Badge giữ cho chỗ cần RM xử lý.    |
+| Primitive           | Prop                                                                                                                           | Ghi chú                                                                                                                                             |
+| :------------------ | :----------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`            | `variant`: `primary` (đen), `secondary` (oat, mặc định), `accent` (lime), `outline`, `ghost`; `size`: `sm`, `md`, `lg`, `icon` | `type` mặc định `button`. Mỗi vùng hành động có một `primary`.                                                                                      |
+| `Input`, `Textarea` | `size`: `sm`, `md`; `icon` cho icon bên trái                                                                                   | Giếng trắng `shadow-tile`, focus đổi sang `shadow-focus`. Bọc trong `<label>`.                                                                      |
+| `DateInput`         | `value` và `onChange` dùng ngày ISO; `size` như `Input`                                                                        | Ô nhập ngày duy nhất của ứng dụng: gõ dd/mm/yyyy bất kể ngôn ngữ trình duyệt, hoặc chọn từ lịch. Ngày không có thật thì `onChange` nhận chuỗi rỗng. |
+| `Card`              | `tone`: `paper`, `oat`; `padding`: `none`, `sm`, `md`, `lg`; `radius`: `tile`, `panel`; `interactive`; `as`                    | Tile oat dùng để lồng trong tile trắng. Nút có dáng tile dùng `cardClass`.                                                                          |
+| `Badge`             | `tone`: `ok`, `warn`, `danger`, `info`, `neutral`; `size`: `sm`, `md`; `mono`; `dot`                                           | `dot` là `true` (chấm theo tone) hoặc class chấm khác, như chấm trạng thái workflow. Badge xuống dòng khi ô hẹp; `mono` (mã) giữ một dòng.          |
+| `StatusText`        | `tone` hoặc `dot`                                                                                                              | Trạng thái là chữ xám kèm chấm, không nền. Dùng ở header, câu trả lời của đối tác, trạng thái bản nháp; Badge giữ cho chỗ cần RM xử lý.             |
 
 Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, tab `.tabs-bar`/`.tab-item`, `.segmented`/`.segment`, `.amount`, `.ev`) ở [base.css](src/base.css) và chỉ đọc biến từ `theme.css`.
 
@@ -167,6 +168,7 @@ Bố cục theo ref giao diện RM: mỗi bước công việc là một màn ri
 Sử dụng màu từ `CHART_COLORS` trong [tokens.ts](src/tokens.ts):
 
 - **Đường số dư cuối tuần:** `CHART_COLORS.balance` (`#0053b5`, blueberry-700), `strokeWidth={2.25}`, `isAnimationActive={false}` (tránh lag khi chuyển hồ sơ).
+- **Nhãn tuần thấp nhất:** trục tung chừa 24px phía dưới để nhãn không đè lên tên tuần.
 - **Đường mức 0:** `ReferenceLine y={0}` màu `CHART_COLORS.zero` (`#b21a3f`).
 - **Đường mức đệm an toàn:** `ReferenceLine y={cash.buffer}` màu `CHART_COLORS.buffer` (`#9f9b93`), `strokeDasharray="6 4"`.
 - **Vùng thâm hụt (< 0):** Tô mờ `CHART_COLORS.deficitFill` (`rgba(178, 26, 63, 0.06)`) để nổi bật độ sâu & thời lượng thiếu vốn.

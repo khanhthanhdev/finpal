@@ -31,7 +31,7 @@ import { type SemanticTone, STATE_DOTS } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { Input } from '../ui/Input';
+import { DateInput, Input } from '../ui/Input';
 
 // The case's work after the engine: what it waits on, how it got here, its documents, the response ETA (H01) and
 // the handoff to appraisal (H02). Every date, level and condition comes from the API; the page only lays them out.
@@ -629,8 +629,14 @@ export function EtaSection({
       </dl>
       {canRecord && (
         <div className="grid gap-2 rounded-control bg-paper-sunken p-4 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
-          <DateInput label="Ngày dự kiến tín dụng phản hồi" value={response} onChange={setResponse} />
-          <DateInput label="Ngày theo dõi tiếp theo" value={update} onChange={setUpdate} />
+          <div className="text-caption text-ink-muted">
+            <label htmlFor="eta-response">Ngày dự kiến tín dụng phản hồi</label>
+            <DateInput id="eta-response" size="sm" value={response} onChange={setResponse} className="mt-1" />
+          </div>
+          <div className="text-caption text-ink-muted">
+            <label htmlFor="eta-update">Ngày theo dõi tiếp theo</label>
+            <DateInput id="eta-update" size="sm" value={update} onChange={setUpdate} className="mt-1" />
+          </div>
           <label className="text-caption text-ink-muted">
             {response ? 'Ghi chú (tùy chọn)' : 'Lý do chưa có ngày phản hồi (bắt buộc)'}
             <Input size="sm" value={note} onChange={(e) => setNote(e.target.value)} className="mt-1" />
@@ -700,38 +706,6 @@ function Milestones({ eta, today }: { eta: EtaView; today: string }) {
       </ol>
       {missing.length > 0 && <p className="mt-2 text-caption text-ink-muted">{missing.join(' ')}</p>}
     </div>
-  );
-}
-
-/** A date typed as dd/mm/yyyy whatever the browser's language; onChange gets the ISO date, or '' until the
- * text is a whole valid date. */
-function DateInput({ label, value, onChange }: { label: string; value: string; onChange: (iso: string) => void }) {
-  const [text, setText] = useState(value ? formatDate(value) : '');
-  const toIso = (s: string) => {
-    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim());
-    if (!m) return '';
-    const [, dd = '', mm = '', yyyy] = m;
-    const iso = `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
-    // A day that does not exist, such as 31/02, comes back from Date as another day.
-    return new Date(`${iso}T00:00:00Z`).toISOString().startsWith(iso) ? iso : '';
-  };
-  const bad = text.trim() !== '' && toIso(text) === '';
-  return (
-    <label className="text-caption text-ink-muted">
-      {label}
-      <Input
-        size="sm"
-        inputMode="numeric"
-        placeholder="dd/mm/yyyy"
-        value={value || bad ? text : ''}
-        aria-invalid={bad || undefined}
-        onChange={(e) => {
-          setText(e.target.value);
-          onChange(toIso(e.target.value));
-        }}
-        className="mt-1"
-      />
-    </label>
   );
 }
 
