@@ -203,6 +203,11 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           <CaseNav view={view} onOpen={open} detail={d} onAsk={canAsk ? () => setAiOpen(true) : undefined} />
         )}
       </div>
+      {detail.isError && (
+        <p role="alert" className="px-5 pt-2 text-caption text-rose-ink">
+          Chưa cập nhật được hồ sơ, số liệu đang hiển thị có thể đã cũ. {errorText(detail.error)}
+        </p>
+      )}
     </header>
   );
 
