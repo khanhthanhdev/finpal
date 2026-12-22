@@ -753,3 +753,98 @@ def test_a_case_without_a_dated_repayment_document_or_without_a_product_never_re
     h02, h01 = sme0007.ledger[sme0007.handoff].output, sme0007.ledger[sme0007.eta].output
     assert (h02["san_pham"], h02["level"], h01["timing"], h01["latest_response"]) == (False, 2, "khong_ap_dung", None)
     assert h01["processing_deadline"] == h01["deadline"]
+
+
+def verify_for_handoff(case, result):
+    verify_all(case, result)
+    case.fire("record_verification", "rm-01", "rm", item="nguon_tra_no", result="dat")
+
+
+def test_new_consent_after_a_withdrawal_starts_over_without_the_earlier_facts(sme1091):
+    case = computed_case(sme1091)
+    verify_for_handoff(case, sme1091)
+    code = case.checklist()[0]["code"]
+    case.fire("record_eta", "rm-01", "rm", response_eta="2026-12-15")
+    submit(case, SME1091_DRAFT)
+    case.fire("approve", "rm-01", "rm")
+    case.fire("send", "rm-01", "rm")
+    case.fire("hand_off", "rm-01", "rm")
+    case.fire("record_partner_response", "rm-01", "rm", action="N02", response="dong_y")
+    assert (case.level, case.output("H03")["main_plan"]) == (3, "phi_tin_dung")
+    earlier = {e.detail["evidence_id"] for e in case.log if "evidence_id" in e.detail}
+
+    case.fire("withdraw_consent", "kh-sme1091", "khach_hang", reason="")
+    case.fire("give_consent", "kh-sme1091", "khach_hang", cic=True, customer_data=True)
+    case.fire("run_engine", "engine", "system", result=sme1091)
+    # As the engine left it: no answer, verification, ETA, document history or handoff counts.
+    assert (case.level, case.output("H03")["main_plan"]) == (2, "khoan_vay")
+    assert set(case.output("H03")["pending"]) == {"N01", "N02"}
+    assert case.output("H01")["timing"] == "chua_xac_dinh"
+    assert case.handed_off is None and case.rereviews() == []
+    assert not any(d["history"] for d in case.documents())
+    # One new verification does not bring the others back, and its evidence takes a number of its own.
+    case.fire("record_verification", "rm-01", "rm", item=code, result="dat")
+    assert case.level == 2 and case.log[-1].detail["evidence_id"] not in earlier
+    # The new round can be handed off on its own facts.
+    verify_for_handoff(case, sme1091)
+    submit(case, SME1091_DRAFT)
+    case.fire("approve", "rm-01", "rm")
+    case.fire("send", "rm-01", "rm")
+    case.fire("hand_off", "rm-01", "rm")
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert stored(rebuilt.log) == stored(case.log) and rebuilt.level == 3
+
+
+def test_a_withdrawal_logged_before_facts_expired_replays_with_them(sme1091):
+    case = computed_case(sme1091)
+    case.fire("record_partner_response", "rm-01", "rm", action="N02", response="dong_y")
+    case.fire("withdraw_consent", "kh-sme1091", "khach_hang", reason="", expire=False)
+    assert case.log[-1].detail == {"reason": ""}  # as those logs have it
+    case.fire("give_consent", "kh-sme1091", "khach_hang", cic=True, customer_data=True)
+    case.fire("run_engine", "engine", "system", result=sme1091)
+    case.fire("record_partner_response", "rm-01", "rm", action="N01", response="tu_choi", note="NCC từ chối")
+    assert case.log[-1].detail["output"]["agreed"] == ["N02"]
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert stored(rebuilt.log) == stored(case.log)
+
+
+def tables_case(result) -> AdvisoryCase:
+    case = computed_case(result)
+    submit(case, BAD_DRAFT)
+    submit(case, BAD_DRAFT)
+    submit_template(case, BAD_DRAFT)
+    assert case.tables_only
+    return case
+
+
+def test_tables_alone_are_neither_approved_nor_sent_once_a_partner_agreed(sme1091):
+    # The tables tell the customer D's conclusion, the loan, while H03's main plan is now the early payment (DQ-12).
+    agree = {"action": "N02", "response": "dong_y"}
+    waiting = tables_case(sme1091)
+    waiting.fire("record_partner_response", "rm-01", "rm", **agree)
+    kinds = [t["kind"] for t in waiting.tasks("rm")]
+    assert "soan_lai" in kinds and "duyet" not in kinds
+    with pytest.raises(Rejected, match="chỉ có bảng số liệu"):
+        waiting.fire("approve", "rm-01", "rm")
+
+    approved = tables_case(sme1091)
+    approved.fire("approve", "rm-01", "rm")
+    approved.fire("record_partner_response", "rm-01", "rm", **agree)
+    kinds = [t["kind"] for t in approved.tasks("rm")]
+    assert "soan_lai" in kinds and "gui" not in kinds
+    with pytest.raises(Rejected, match="không còn theo kế hoạch chính"):
+        approved.fire("send", "rm-01", "rm")
+    # The buyer changes its mind: the loan is the plan again, and the tables say so.
+    approved.fire("record_partner_response", "rm-01", "rm", action="N02", response="tu_choi", note="Đổi ý")
+    assert approved.fire("send", "rm-01", "rm") == SENT
+
+
+def test_stale_tables_sent_before_they_were_refused_still_open(sme1091):
+    case = tables_case(sme1091)
+    case.fire("record_partner_response", "rm-01", "rm", action="N02", response="dong_y")
+    case.fire("approve", "rm-01", "rm", logged=True)
+    case.fire("send", "rm-01", "rm", logged=True)
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert rebuilt.state == SENT and stored(rebuilt.log) == stored(case.log)
+    assert "soan_lai" in [t["kind"] for t in rebuilt.tasks("rm")]

@@ -61,7 +61,7 @@ Mã đã phát hành thì không đổi nghĩa và không dùng lại. Thứ gì
 | SU | Use case khách hàng tự làm | Mục 7.2 | SU-11 |
 | C, E, P, N, D, V, H, O + hai chữ số | Luật engine | Code; danh mục ở mục 5 | Xem mục 5 |
 | `EV-<sme_id>-<luật>` | Bản ghi bằng chứng | Engine sinh khi chạy | |
-| DQ | Quyết định, còn mở hoặc đã chốt | Mục 9 | DQ-12 |
+| DQ | Quyết định, còn mở hoặc đã chốt | Mục 9 | DQ-13 |
 | DR | Bí danh từ tài liệu "Decision Rules" | Mục 5.2; không dùng trên giao diện hay BRD | |
 | YC | Bí danh của BR trong bản BRD gửi mentor | Mục 6.1; không dùng trên giao diện hay BRD | |
 
@@ -93,14 +93,14 @@ Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/work
 | `da_duyet` | Đã duyệt, chưa gửi | RM đã duyệt nội dung; khách hàng chưa thấy gì |
 | `da_gui` | Đã gửi khách hàng | RM đã gửi bản đã duyệt; khách hàng đọc bản đó, có số phiên bản |
 | `da_dong` | Đã đóng | RM đóng hồ sơ kèm lý do |
-| `da_thu_hoi` | Khách đã thu hồi đồng ý | Hồ sơ dừng; kết quả, bản nháp và bản đã duyệt bị bỏ khỏi hồ sơ, khách thôi thấy khuyến nghị; nhật ký giữ nguyên. Đồng ý lại thì engine chạy lại |
+| `da_thu_hoi` | Khách đã thu hồi đồng ý | Hồ sơ dừng; kết quả, bản nháp và bản đã duyệt bị bỏ khỏi hồ sơ, khách thôi thấy khuyến nghị; nhật ký giữ nguyên. Đồng ý lại thì engine chạy lại và dữ kiện của vòng trước hết hiệu lực (DQ-13) |
 
 ### 4.3 Sự kiện
 
 | Sự kiện | Vai | Từ | Đến | Ghi chú |
 |---|---|---|---|---|
 | `give_consent` | `khach_hang` | `moi_tao` | `da_dong_y` | Khách tự đồng ý; cần cả đồng ý tra CIC và đồng ý dùng dữ liệu; mục thứ ba `tax_invoice` tùy chọn, chỉ ghi nhận (DQ-10) |
-| `give_consent` | `khach_hang` | `da_thu_hoi` | `da_dong_y` | Đồng ý lại sau khi thu hồi |
+| `give_consent` | `khach_hang` | `da_thu_hoi` | `da_dong_y` | Đồng ý lại sau khi thu hồi; bắt đầu lại, không dùng dữ kiện của vòng trước (DQ-13) |
 | `record_consent` | `rm` | `moi_tao` | `da_dong_y` | Khách đồng ý ngoài hệ thống; như `give_consent`, cộng kênh bắt buộc `giay` hoặc `dien_thoai` |
 | `record_consent` | `rm` | `da_thu_hoi` | `da_dong_y` | |
 | `withdraw_consent` | `khach_hang` | `da_tinh` | `da_thu_hoi` | Hồ sơ dừng, khách thôi thấy khuyến nghị, nhật ký giữ nguyên |
@@ -111,10 +111,10 @@ Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/work
 | `run_engine` | `system` | `da_dong_y` | `da_tinh` | C → E → P → N → D → V → H |
 | `submit_draft` | `agent` | `da_tinh` | `da_soan` | Template chỉ soạn sau `MAX_DRAFT_ATTEMPTS` lần trượt |
 | `run_checks` | `system` | `da_soan` | `cho_duyet` hoặc `da_tinh` | Ghi nhật ký là `check_passed` hoặc `check_failed` |
-| `approve` | `rm` | `cho_duyet` | `da_duyet` | Bản RM sửa phải qua đủ luật O |
+| `approve` | `rm` | `cho_duyet` | `da_duyet` | Bản RM sửa phải qua đủ luật O. Hồ sơ chỉ có bảng số thì bị từ chối khi H03 là `phi_tin_dung`; RM trả lại để soạn lại (DQ-12) |
 | `return` | `rm` | `cho_duyet` | `da_tinh` | Bắt buộc có nhận xét |
 | `close` | `rm` | `cho_duyet` | `da_dong` | Bắt buộc có lý do |
-| `send` | `rm` | `da_duyet` | `da_gui` | Gửi bản đã duyệt cho khách; nhật ký ghi số phiên bản, là số lần gửi của hồ sơ. Bản không còn qua luật O theo kế hoạch chính H03 mới nhất thì bị từ chối; RM mở lại để soạn lại (DQ-12) |
+| `send` | `rm` | `da_duyet` | `da_gui` | Gửi bản đã duyệt cho khách; nhật ký ghi số phiên bản, là số lần gửi của hồ sơ. Bản không còn qua luật O theo kế hoạch chính H03 mới nhất, hoặc chỉ có bảng số khi H03 là `phi_tin_dung`, thì bị từ chối; RM mở lại để soạn lại (DQ-12) |
 | `reopen` | `rm` | `da_duyet` | `da_tinh` | Bắt buộc có lý do |
 | `reopen` | `rm` | `da_gui` | `da_tinh` | Khách thôi thấy khuyến nghị đã gửi |
 | `reopen` | `rm` | `da_dong` | `da_tinh` | |
@@ -287,7 +287,7 @@ BRD mục 4 diễn giải BR-01 đến BR-39. Tên, ưu tiên và trạng thái 
 | BR-26 | Thẩm định, phê duyệt, giải ngân, theo dõi sau giải ngân | W | Không làm | Ngoài phạm vi đề bài |
 | BR-27 | Thẩm định ghi ý kiến về bản nháp trước khi RM duyệt; khách không thấy | S | Đã làm | `record_opinion` |
 | BR-28 | Khách hàng tự tạo tài khoản và xác minh bằng mã | M | Đã làm | `POST /api/accounts/code` và `/verify` (`apps/api/api/accounts.py`): mã số thuế chỉ dùng để tìm `sme_id`, không lưu; mã xác minh dùng một lần, hết hạn sau 10 phút, khóa sau 5 lần sai. Bản demo trả mã trong phản hồi thay cho SMS |
-| BR-29 | Khách hàng tự đồng ý theo từng loại dữ liệu và thu hồi được | Chưa xếp | Đã làm | `give_consent`, `withdraw_consent`, trạng thái `da_thu_hoi`; `record_consent` của RM ghi kênh (DQ-10) |
+| BR-29 | Khách hàng tự đồng ý theo từng loại dữ liệu và thu hồi được | Chưa xếp | Đã làm | `give_consent`, `withdraw_consent`, trạng thái `da_thu_hoi`; `record_consent` của RM ghi kênh (DQ-10); đồng ý lại thì dữ kiện của vòng trước hết hiệu lực (DQ-13) |
 | BR-30 | Khách hàng đánh dấu giấy tờ "đã có" hoặc "hẹn nộp" kèm ngày, bổ sung sau; mọi lần gửi được giữ lại. Tải tệp: đã bỏ khỏi MVP | Chưa xếp | Đã làm | `mark_document`; lịch sử từng giấy tờ đọc từ nhật ký |
 | BR-31 | Việc cần làm của khách có trạng thái từng việc và tiến độ | Chưa xếp | Đã làm | Việc cần làm và tiến độ dựng từ nhật ký và P09 (`AdvisoryCase.tasks`, `progress`); màn khách hàng |
 | BR-32 | Hàng đợi của RM: đếm việc theo loại, việc tiếp theo, hạn xử lý | M | Đã làm | `GET /api/cases/queue`; hạn xử lý là `processing_deadline` của H01. Mỗi việc của nhân viên kèm một câu ghép theo mẫu cố định trong `TASK_TEXTS` (`apps/api/api/cases.py`): tên giấy tờ và hạn xử lý, không dùng model |
@@ -295,7 +295,7 @@ BRD mục 4 diễn giải BR-01 đến BR-39. Tên, ưu tiên và trạng thái 
 | BR-34 | RM yêu cầu khách bổ sung và ghi kết quả xác minh giấy tờ | Chưa xếp | Đã làm | `request_documents`, `record_verification`; cả hạn mức hiện hữu mà phương án định rút |
 | BR-35 | Xác minh theo hạn chi: ETA phản hồi, ETA tiền dùng được, mốc cập nhật | Chưa xếp | Đã làm | `record_eta`, H01; mốc cập nhật hiện trên màn khách hàng |
 | BR-36 | Bàn giao thẩm định: ba mức tiếp nhận, ba điều kiện chuyển | Chưa xếp | Đã làm | H02, `hand_off`, `GET /api/cases/{sme_id}/handoff` trả gói thông tin (DQ-03). Mức 1 là hồ sơ chưa có kết quả engine |
-| BR-37 | Tách Duyệt và Gửi; bản tư vấn có số phiên bản | M | Đã làm | `send`, trạng thái `da_gui`; `customer_view` chỉ đọc hồ sơ `da_gui` và trả `version` (DQ-02) |
+| BR-37 | Tách Duyệt và Gửi; bản tư vấn có số phiên bản | M | Đã làm | `send`, trạng thái `da_gui`; `customer_view` chỉ đọc hồ sơ `da_gui` và trả `version` (DQ-02); bản không còn theo kế hoạch chính thì không duyệt hay gửi được (DQ-12) |
 | BR-38 | Rà lại khi dữ liệu trọng yếu đổi: giữ kết luận trước, chạy lại luật bị ảnh hưởng | M | Một phần | Dữ kiện RM ghi (`record_eta`, `record_verification`, `record_partner_response`) chạy lại đúng luật H đọc nó trong sổ `F<n>` riêng, giữ bằng chứng trước; màn Tổng quan liệt kê các lần rà lại. Bộ dữ liệu chỉ đọc nên C đến V không chạy lại; khi dữ liệu nguồn đổi được (BR-24) thì RM mở lại hồ sơ. Cách hiểu này chờ Minh Hoàng xác nhận |
 | BR-39 | Khách tự nêu nhu cầu vốn ước tính (số tiền, mục đích, ngày cần) khi bắt đầu hành trình; RM thấy bên cạnh nhu cầu engine tính, chỉ để tham khảo | C | Đã làm | `state_need`; mục đích chọn từ danh sách cố định nên không ghi chữ tự do về doanh nghiệp. Không luật nào đọc số này, nên nó không đổi con số hay kết luận nào |
 
@@ -417,7 +417,7 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 | Hồ sơ: Tài liệu hồ sơ (khách đánh dấu, RM yêu cầu bổ sung theo từng dòng hoặc nhiều dòng và xác minh (ô lý do chỉ hiện khi không đạt), nhóm giấy tờ theo phương án hay hồ sơ chung; cột phải: thông tin doanh nghiệp và quan hệ ngân hàng theo ngày chốt dữ liệu) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-03, UC-13 | `request_documents`, `record_verification` | P09, H02 |
 | Hồ sơ: Xử lý và chuyển thẩm định › Hạn thanh toán (cách đọc thời điểm của H01, các mốc trên một trục, ô nhập ngày dd/mm/yyyy; cột phải: giấy tờ chưa xác minh), Chuyển thẩm định (trạng thái từng điều kiện, lý do khi đủ điều kiện mà vẫn khóa; cột phải: hồ sơ chuyển gồm gì, khách đã nhận gì) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-14, UC-15 | `record_eta`, `record_verification`, `hand_off` | H01, H02 |
 | Hồ sơ: Nhật ký | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-06, UC-09 | | |
-| Hồ sơ: Bản tư vấn, tab riêng (bản nháp chia mục theo tiêu đề của O10, kèm số lần soạn lại tự động, và băng báo phải soạn lại khi đối tác đồng ý sau khi soạn (DQ-12); cột phải: thẻ Duyệt và gửi với 3 bước, kiểm tra O, nhật ký) | `components/ReviewPanel.tsx`, `components/Figures.tsx` | `rm`, `tham_dinh` | UC-05, UC-06, UC-09 | `approve`, `send`, `return`, `close`, `reopen`, `record_opinion` | O01 đến O08, O10, O11 |
+| Hồ sơ: Bản tư vấn, tab riêng (bản nháp chia mục theo tiêu đề của O10, kèm số lần soạn lại tự động, và băng báo bản đã lỗi thời khi câu trả lời của đối tác đổi kế hoạch chính sau khi soạn, lúc đó nút Duyệt, Gửi bị khóa kèm các bước cần làm tiếp (DQ-12); cột phải: thẻ Duyệt và gửi với 3 bước, kiểm tra O, nhật ký) | `components/ReviewPanel.tsx`, `components/Figures.tsx` | `rm`, `tham_dinh` | UC-05, UC-06, UC-09 | `approve`, `send`, `return`, `close`, `reopen`, `record_opinion` | O01 đến O08, O10, O11 |
 | Trợ lý hỏi đáp | `components/AssistantPanel.tsx` | `rm` | UC-07 | `ask`, `run_scenario` | N01, N02 của what-if |
 | Ngăn bằng chứng | `components/EvidenceDrawer.tsx` | `rm`, `tham_dinh` | UC-09 | | Mọi luật |
 | Màn khách hàng (phần diễn giải chia mục theo tiêu đề của O10): thanh 5 bước, đồng ý có mô tả từng mục, thẻ tự ước tính nhu cầu vốn ở bước 2 và 3, nộp hồ sơ theo từng giấy tờ kèm số giấy tờ theo trạng thái, bổ sung theo yêu cầu của RM, mốc tiến độ không kèm người làm, khuyến nghị kèm người và lúc duyệt, số tiền (P01) và ngày tiền dùng được (P02), việc cần làm và tiến độ, đánh dấu giấy tờ, khuyến nghị đã gửi, mốc cập nhật, thu hồi | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-02, SU-03, SU-05 đến SU-07, SU-10, SU-11 | `give_consent`, `state_need`, `mark_document`, `withdraw_consent` | H01 (mốc cập nhật), P01, P02 |
@@ -448,6 +448,7 @@ Bảng đầu ghi câu hỏi như lúc nó được nêu; cột Đề xuất là
 | DQ-10 | Sau DQ-01: hồ sơ chưa có tài khoản khách thì ai ghi đồng ý; mục thứ ba chặn dữ liệu nào; thu hồi đồng ý thì hồ sơ ra sao | Bản demo có 4 tài khoản khách cho 1.350 hồ sơ. Chỉ vai `rm` gọi được `record_consent`, với hai cờ `cic` và `customer_data` | Khách tự đồng ý ba mục; bản gửi mentor ghi thu hồi qua RM (YC-26) | Thêm một sự kiện đồng ý cho vai `khach_hang`. Giữ `record_consent` của RM cho khách đồng ý ngoài hệ thống và ghi rõ kênh. Mục thứ ba chỉ ghi nhận, chưa chặn dữ liệu nào trong MVP | Mục 9.1 |
 | DQ-12 | Khi đối tác đã đồng ý và H03 chọn biện pháp không cần vay làm kế hoạch chính, bản tư vấn gửi khách có đổi theo không | H03 chỉ hiện cho RM. Bản nháp vẫn theo kết luận D và nêu mọi biện pháp N (O07); khoản vay đề xuất ghi là dự phòng khi bên kia chưa đồng ý | Biện pháp đã xác nhận đứng đầu bản tư vấn | Giữ D là kết luận. Muốn bản tư vấn đổi theo thì thêm luật O kiểm bản nháp nói đúng kế hoạch chính của H03, và RM mở lại hồ sơ để soạn lại | Mục 9.1 |
 | DQ-11 | ETA lấy từ đâu | Engine đã tính ngày giải ngân (P02) và kịp hạn chi hay không (P05) từ dữ liệu sản phẩm. Bộ dữ liệu không có ETA phản hồi; DR-03 ghi ETA đó do đầu mối tín dụng cung cấp và RM ghi lại | Màn xác minh có ETA phản hồi, ETA tiền dùng được và mốc cập nhật | ETA tiền dùng được đọc từ P02. ETA phản hồi là dữ kiện RM nhập qua một sự kiện có nhật ký; engine chỉ so nó với hạn chi. Chưa ai nhập thì hiện "chưa xác định" | Mục 9.1 |
+| DQ-13 | Khách thu hồi rồi đồng ý lại thì dữ kiện đã ghi ở vòng trước còn hiệu lực không | Câu trả lời của đối tác, kết quả xác minh, ETA, đánh dấu và yêu cầu giấy tờ, lần bàn giao cũ vẫn được dùng: hồ sơ mới đồng ý lại có thể đã ở mức 3 và không bàn giao lại được | Chưa nêu | Bắt đầu lại từ đầu, nhật ký giữ nguyên | Mục 9.1 |
 
 ### 9.1 Kết quả
 
@@ -463,8 +464,9 @@ Bảng đầu ghi câu hỏi như lúc nó được nêu; cột Đề xuất là
 | DQ-08 | Đã chốt | SU-01 đến SU-11 là mã chuẩn, nghĩa theo mục 7.2; ref chỉ trỏ tới | 19/12/2026, Minh Hoàng | Việc gộp BRD chuyển sang DQ-09 |
 | DQ-09 | Đã chốt | `deliverables/brd/BRD.md` là bản nộp. Mục 3.3, 3.4 và US-09 đến US-12 của bản gửi mentor gộp vào đó, đổi sang mã chuẩn theo mục 6.1 và 7.3 | 19/12/2026, Minh Hoàng | Gộp BRD; bản Google Docs thôi là nguồn |
 | DQ-10 | Đã chốt | Khách có tài khoản tự đồng ý. RM vẫn ghi được cho khách đồng ý ngoài hệ thống và phải ghi kênh. Mục thứ ba chỉ ghi nhận, chưa chặn dữ liệu nào. Khách thu hồi thì hồ sơ dừng, khách thôi thấy khuyến nghị, nhật ký giữ nguyên | 19/12/2026, Minh Hoàng | BR-28, BR-29 code được: sự kiện đồng ý và thu hồi cho vai `khach_hang`, trường kênh trên `record_consent` |
-| DQ-12 | Đã chốt | Bản tư vấn đổi theo kế hoạch chính của H03: biện pháp đối tác đã đồng ý đứng đầu, khoản vay của D là dự phòng. Kết luận D giữ nguyên | 20/12/2026, khanhthanhdev | O10 đọc H03, thêm O11. Bản nháp, bản đã duyệt hoặc đã gửi viết trước khi đối tác đồng ý thành việc `soan_lai` của RM; `send` từ chối bản đó |
+| DQ-12 | Đã chốt | Bản tư vấn đổi theo kế hoạch chính của H03: biện pháp đối tác đã đồng ý đứng đầu, khoản vay của D là dự phòng. Kết luận D giữ nguyên | 20/12/2026, khanhthanhdev | O10 đọc H03, thêm O11. Bản nháp, bản đã duyệt hoặc đã gửi viết trước khi câu trả lời của đối tác đổi kế hoạch chính thành việc `soan_lai` của RM; `approve` và `send` từ chối bản đó. Từ 22/12/2026, hồ sơ chỉ có bảng số cũng theo quy tắc này khi H03 là `phi_tin_dung`; nhật ký đã duyệt hoặc gửi bảng số trước đó vẫn dựng lại được |
 | DQ-11 | Đã chốt | ETA tiền dùng được đọc từ P02. ETA phản hồi do RM nhập qua một sự kiện có nhật ký; engine chỉ so với hạn chi. Chưa ai nhập thì hiện "chưa xác định" | 19/12/2026, Minh Hoàng | BR-35 đã làm: `record_eta` và H01, bộ luật 0.5.0. Hồ sơ ghi ở 0.4.1 từ chối dựng lại |
+| DQ-13 | Đã chốt | Dữ kiện của vòng trước hết hiệu lực; RM, khách và đối tác ghi lại từ đầu. Nhật ký, số phiên bản, hội thoại với trợ lý, kịch bản what-if và nhu cầu khách tự ước tính giữ nguyên | 22/12/2026, khanhthanhdev | `withdraw_consent` ghi `facts_expired`. Nhật ký thu hồi trước quyết định này không có trường đó và dựng lại theo cách cũ, nên không tăng `RULE_SET_VERSION` |
 
 ## 10. Quy trình thay đổi
 

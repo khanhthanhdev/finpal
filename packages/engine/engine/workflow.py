@@ -24,6 +24,7 @@ from .evidence import Ledger
 from .handoff import (
     EXISTING_LIMIT,
     INTAKE,
+    NON_CREDIT,
     NOT_VERIFIED,
     PARTNER_DECLINED,
     PARTNER_RESPONSES,
@@ -186,6 +187,8 @@ class AdvisoryCase:
     scenarios: list[Scenario] = field(default_factory=list)
     # Reruns of H01 or H02 on a fact the RM recorded, F1 first, one rule each (BR-38).
     followups: list[Ledger] = field(default_factory=list)
+    # How many of them a withdrawal expired: kept for the audit log and the numbering, read by no rule.
+    expired_followups: int = 0
     _log: list[LogEntry] = field(default_factory=list)
 
     @property
@@ -211,10 +214,16 @@ class AdvisoryCase:
     def _accepted(self, *events: str) -> list[LogEntry]:
         return [e for e in self._log if e.accepted and e.event in events]
 
+    def facts(self, *events: str) -> list[LogEntry]:
+        """The accepted events that still count: those since the customer last withdrew consent (DQ-13)."""
+        withdrawals = self._accepted("withdraw_consent")
+        start = max((e.seq for e in withdrawals if e.detail.get("facts_expired")), default=0)
+        return [e for e in self._accepted(*events) if e.seq > start]
+
     @property
     def verifications(self) -> dict[str, str]:
         """What the RM verified, item -> dat or khong_dat; an item's latest record counts."""
-        return {e.detail["item"]: e.detail["result"] for e in self._accepted("record_verification")}
+        return {e.detail["item"]: e.detail["result"] for e in self.facts("record_verification")}
 
     @property
     def stated_need(self) -> LogEntry | None:
@@ -224,11 +233,11 @@ class AdvisoryCase:
     @property
     def partner_responses(self) -> dict[str, str]:
         """What each counterparty answered, N rule -> dong_y or tu_choi; a rule's latest record counts."""
-        return {e.detail["action"]: e.detail["response"] for e in self._accepted("record_partner_response")}
+        return {e.detail["action"]: e.detail["response"] for e in self.facts("record_partner_response")}
 
     def current(self, rule: str) -> tuple[Ledger, str]:
         """The latest run of H01, H02 or H03, as (ledger, evidence id): its last rerun, else the engine's own."""
-        for ledger in reversed(self.followups):
+        for ledger in reversed(self.followups[self.expired_followups :]):
             found = [rec.evidence_id for rec in ledger.records() if rec.rule_id == rule]
             if found:
                 return ledger, found[0]
@@ -250,9 +259,12 @@ class AdvisoryCase:
     @property
     def stale_advice(self) -> bool:
         """That text no longer passes the O rules: a counterparty agreed after it was written (DR-08), so the
-        main plan moved and the text needs redrafting."""
+        main plan moved and the text needs redrafting. The engine's tables alone tell the customer D's
+        conclusion, so they are stale once the main plan is a non-credit action."""
         checks = self.recheck()
-        return checks is not None and not all(c.passed for c in checks)
+        if checks is None:
+            return self.state in (IN_REVIEW, APPROVED, SENT) and self.output("H03")["main_plan"] == NON_CREDIT
+        return not all(c.passed for c in checks)
 
     @property
     def level(self) -> int:
@@ -262,7 +274,7 @@ class AdvisoryCase:
     @property
     def handed_off(self) -> LogEntry | None:
         """The latest handoff to appraisal, if any."""
-        return next(reversed(self._accepted("hand_off")), None)
+        return next(reversed(self.facts("hand_off")), None)
 
     def checklist(self) -> list[dict]:
         """The documents asked of the customer: the chosen offer's (P09), then the rest of the case's
@@ -283,7 +295,7 @@ class AdvisoryCase:
         tell), hen_nop (the customer will send it by `due`), cho_xac_minh (the customer has it and
         the RM has not checked it), can_bo_sung (the RM asked for it, or found it wanting) or
         da_xac_minh (the RM verified it)."""
-        about = self._accepted("mark_document", "request_documents", "record_verification")
+        about = self.facts("mark_document", "request_documents", "record_verification")
         out = []
         for d in self.checklist():
             code = d["code"]
@@ -382,7 +394,7 @@ class AdvisoryCase:
         r = self.result
         before = {rule: (i, r.ledger[i].output) for rule, i in (("H01", r.eta), ("H02", r.handoff), ("H03", r.plan))}
         out = []
-        for e in self._accepted("record_eta", "record_verification", "record_partner_response"):
+        for e in self.facts("record_eta", "record_verification", "record_partner_response"):
             rule, d = e.detail["rule"], e.detail
             previous, earlier = before[rule]
             key = conclusion[rule]
@@ -447,7 +459,8 @@ class AdvisoryCase:
                 fields = ("cic", "customer_data", "tax_invoice", *(("channel",) if e.event == "record_consent" else ()))
                 case.fire(e.event, e.actor, e.role, **{k: d[k] for k in fields})
             elif e.event == "withdraw_consent":
-                case.fire(e.event, e.actor, e.role, reason=d["reason"])
+                # A withdrawal logged before DQ-13 expired no fact, and later entries were computed on them.
+                case.fire(e.event, e.actor, e.role, reason=d["reason"], expire=d.get("facts_expired", False))
             elif e.event == "mark_document":
                 case.fire(e.event, e.actor, e.role, code=d["code"], status=d["status"], due=d["due"], note=d["note"])
             elif e.event == "request_documents":
@@ -481,9 +494,9 @@ class AdvisoryCase:
             elif e.event == "approve":
                 decision = case.result.decision
                 edited = Draft(decision.outcome, decision.chosen.product_id if decision.chosen else None, d["text"])
-                case.fire(e.event, e.actor, e.role, **({"draft": edited} if d["edited_by_rm"] else {}))
+                case.fire(e.event, e.actor, e.role, logged=True, **({"draft": edited} if d["edited_by_rm"] else {}))
             elif e.event == "send":
-                case.fire(e.event, e.actor, e.role)
+                case.fire(e.event, e.actor, e.role, logged=True)
             elif e.event == "return":
                 case.fire(e.event, e.actor, e.role, comment=d["comment"])
             elif e.event in ("close", "reopen"):
@@ -583,13 +596,17 @@ class AdvisoryCase:
     def _give_consent(self, target, *, cic: bool, customer_data: bool, tax_invoice: bool = False):
         return "give_consent", target, self._consent(cic, customer_data, tax_invoice), ()
 
-    def _withdraw_consent(self, target, *, reason: str = ""):
+    def _withdraw_consent(self, target, *, reason: str = "", expire: bool = True):
         reason = self._require_masked(reason, "Lý do")
         # The case stops: nothing computed from the customer's data stays readable, and the customer
         # no longer sees the advice. The log keeps every earlier entry.
         self.result, self.draft, self.approved_draft, self.checks = None, None, None, []
         self.tables_only, self.failed_attempts = False, 0
-        return "withdraw_consent", target, {"reason": reason}, ()
+        if not expire:
+            return "withdraw_consent", target, {"reason": reason}, ()
+        # What was recorded under this consent stops counting too, so new consent starts over (DQ-13).
+        self.expired_followups = len(self.followups)
+        return "withdraw_consent", target, {"reason": reason, "facts_expired": True}, ()
 
     def _mark_document(self, target, *, code: str, status: str, due: str | None = None, note: str = ""):
         if code not in {d["code"] for d in self.checklist()}:
@@ -741,11 +758,14 @@ class AdvisoryCase:
         self.draft, self.tables_only = None, True
         return "check_failed", IN_REVIEW, {**detail, "tables_only": True}, ()
 
-    def _approve(self, target, *, draft: Draft | None = None):
+    def _approve(self, target, *, draft: Draft | None = None, logged: bool = False):
+        """logged: replaying an approval that was accepted, maybe before stale tables were refused."""
         final = draft or self.draft
         if final is None:
             if not self.tables_only:
                 raise Rejected(refusal("khong_co_gi_de_duyet"))
+            if self.stale_advice and not logged:
+                raise Rejected(refusal("bang_so_da_doi"))
         else:
             failed = [c for c in self._check(final) if not c.passed]
             if failed:
@@ -756,8 +776,9 @@ class AdvisoryCase:
         detail = {"edited_by_rm": draft is not None, "text": final.text if final else None}
         return "approve", target, detail, (self.result.decision.evidence,)
 
-    def _send(self, target):
-        if self.stale_advice:
+    def _send(self, target, *, logged: bool = False):
+        """logged: replaying a sending that was accepted, maybe before stale tables were refused."""
+        if self.stale_advice and not (logged and self.approved_draft is None):
             raise Rejected(refusal("phuong_an_da_doi"))
         # What goes out is the approved advice as it stands; the log numbers each sending.
         return "send", target, {"version": self.version + 1}, (self.result.decision.evidence,)

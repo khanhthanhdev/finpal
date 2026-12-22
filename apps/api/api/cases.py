@@ -944,7 +944,7 @@ TASK_TEXTS = TERMS["mo_ta_viec_can_lam"]
 def _checks(case: AdvisoryCase) -> list[CheckResult]:
     """The O rules as they stand now: rerun under H03's latest plan once a partner's answer has failed the text
     (DQ-12), else as logged when the draft was checked."""
-    return case.recheck() if case.stale_advice else case.checks
+    return (case.recheck() if case.stale_advice else None) or case.checks
 
 
 def _tasks(case: AdvisoryCase, role: str) -> list[TaskView]:
@@ -1004,7 +1004,7 @@ def _handoff_view(case: AdvisoryCase, ledger: Ledger, evidence_id: str) -> Hando
 
 def _plan_view(case: AdvisoryCase, ledger: Ledger, evidence_id: str) -> PlanView:
     record = ledger[evidence_id]
-    answers = {e.detail["action"]: e for e in case.log if e.accepted and e.event == "record_partner_response"}
+    answers = {e.detail["action"]: e for e in case.facts("record_partner_response")}
     return PlanView(
         evidence_id=evidence_id,
         main_plan=record.output["main_plan"],
@@ -1037,13 +1037,13 @@ def _ledgers(case: AdvisoryCase) -> list[Ledger]:
 
 
 def _opinions(case: AdvisoryCase) -> list[OpinionView]:
-    """The opinions logged since the draft was last returned or the case reopened: older ones were
+    """The opinions logged since the draft was last returned or withdrawn or the case reopened: older ones were
     about a draft the RM no longer reviews."""
     out: list[OpinionView] = []
     for e in case.log:
         if not e.accepted:
             continue
-        if e.event in ("return", "reopen"):
+        if e.event in ("return", "reopen", "withdraw_consent"):
             out = []
         elif e.event == "record_opinion":
             user = DEMO_USERS.get(e.actor)
