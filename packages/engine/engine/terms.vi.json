@@ -667,8 +667,8 @@
     "chi_nhan_vien": "Chỉ RM và chuyên viên thẩm định xem được nội dung này.",
     "chua_ban_giao": "Hồ sơ {case} chưa được bàn giao thẩm định.",
     "chua_soan_duoc": "RM chỉ yêu cầu soạn bản tư vấn được khi hồ sơ ở trạng thái “{state}”.",
-    "loi_soan_nhap": "Trợ lý AI chưa soạn được bản nháp. Kết quả phân tích vẫn được giữ, bạn có thể yêu cầu soạn lại. Chi tiết kỹ thuật: {why}",
-    "loi_tro_ly": "Chưa lấy được câu trả lời. Vui lòng thử lại. Chi tiết kỹ thuật: {why}",
+    "loi_soan_nhap": "Trợ lý AI chưa soạn được bản nháp. Kết quả phân tích vẫn được giữ, bạn có thể yêu cầu soạn lại.",
+    "loi_tro_ly": "Chưa lấy được câu trả lời. Vui lòng thử lại.",
     "khong_co_hoi_thoai": "Hồ sơ không có cuộc trao đổi {thread}.",
     "ho_so_da_doi": "Hồ sơ đã thay đổi trong lúc trợ lý trả lời. Vui lòng hỏi lại.",
     "khong_co_can_cu": "Hồ sơ không có căn cứ {id}."

@@ -4,6 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText } from '../caseCache';
+import { SignInAgain } from '../components/SignInAgain';
 import { formatDate, OUTCOME_LABELS, SCOPE_LABELS, STATE_LABELS, TASK_LABELS, URGENCY_LABELS } from '../format';
 import { OUTCOME_TONES, STATE_ORDER, STATE_TONES, URGENCY_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
@@ -79,7 +80,10 @@ export function CaseListPage({ q }: { q: string }) {
           </select>
         </div>
         {cases.isError ? (
-          <p className="px-5 py-6 text-label text-rose-ink">Chưa tải được danh sách hồ sơ. {errorText(cases.error)}</p>
+          <div className="px-5 py-6 text-label text-rose-ink">
+            Chưa tải được danh sách hồ sơ. {errorText(cases.error)}
+            <SignInAgain error={cases.error} />
+          </div>
         ) : (
           // relative: the screen-reader text inside is placed against the scroll box, not the page, so it never
           // widens the page on a phone.

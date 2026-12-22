@@ -16,6 +16,13 @@ export const errorText = (e: unknown) => {
   return detail ? terms.thong_bao_loi.thong_tin_khong_hop_le : terms.thong_bao_loi.mat_ket_noi;
 };
 
+/** The API never answered, so nothing says the page on screen is out of date. */
+export const noAnswer = (e: unknown) => !(e as { detail?: unknown } | null)?.detail;
+
+/** The session ended: only signing in again helps. */
+export const signedOut = (e: unknown) =>
+  (e as { detail?: unknown } | null)?.detail === terms.thong_bao_loi.chua_dang_nhap;
+
 // A successful change returns the new case, so it goes straight into the cache; a failed one is refetched.
 // The audit log, and with it the sidebar's list of cases worked on and the RM queue, changes either way.
 export const refreshCase = (queryClient: QueryClient, smeId: string, data: CaseDetail | undefined) => {
