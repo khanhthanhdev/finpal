@@ -48,10 +48,13 @@ import { EvidenceDrawer } from '../components/EvidenceDrawer';
 import { CheckList, ReviewPanel } from '../components/ReviewPanel';
 import { SelectionAsk } from '../components/SelectionAsk';
 import {
+  ACTION_LABELS,
   CHANNEL_LABELS,
+  CUSTOMER_STATE_LABELS,
   DOCUMENT_STATUS_LABELS,
   formatAmount,
   formatDate,
+  formatDateTime,
   formatVnd,
   LEVEL_LABELS,
   NEED_PURPOSE_LABELS,
@@ -100,7 +103,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
     summary.nganh,
     SCOPE_LABELS[summary.pham_vi_tu_van] ?? summary.pham_vi_tu_van,
     ...(staff && computed ? [LEVEL_LABELS[detail.data.level] ?? String(detail.data.level)] : []),
-    ...(detail.data.profile ? [`Dữ liệu chốt ${formatDate(detail.data.profile.data_date)}`] : []),
+    ...(detail.data.profile ? [`Dữ liệu đến ngày ${formatDate(detail.data.profile.data_date)}`] : []),
   ].join(' · ');
   // The payment deadline takes a colour only when H01 says the money may not land in time.
   const deadlineTone = d_timing(detail.data.eta?.timing);
@@ -163,19 +166,32 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                       ·
                     </span>
                     <span
-                      title="Số ngày tính từ ngày chốt dữ liệu"
+                      title={
+                        detail.data.eta.days_to_deadline != null
+                          ? `Cách ngày chốt dữ liệu ${detail.data.eta.days_to_deadline} ngày`
+                          : undefined
+                      }
                       className={cx('tabular-nums', deadlineTone === 'danger' && 'font-medium text-rose-ink')}
                     >
                       Hạn thanh toán {formatDate(detail.data.eta.deadline)}
-                      {detail.data.eta.days_to_deadline != null && ` (còn ${detail.data.eta.days_to_deadline} ngày)`}
                     </span>
                   </>
                 )}
               </>
             ) : (
-              // Customers see two plain states, not the internal workflow.
-              <StatusText tone={state === 'da_gui' ? 'ok' : state === 'da_thu_hoi' ? 'danger' : 'warn'}>
-                {state === 'da_gui' ? 'Đã có khuyến nghị' : state === 'da_thu_hoi' ? 'Đã thu hồi đồng ý' : 'Đang xử lý'}
+              // Customers read the state in their own words, never the internal workflow's.
+              <StatusText
+                tone={
+                  state === 'da_gui'
+                    ? 'ok'
+                    : state === 'da_thu_hoi'
+                      ? 'danger'
+                      : state === 'da_dong'
+                        ? 'neutral'
+                        : 'warn'
+                }
+              >
+                {CUSTOMER_STATE_LABELS[state] ?? 'Đang xử lý'}
               </StatusText>
             )}
           </div>
@@ -205,10 +221,10 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
         <Columns>
           {state === 'da_thu_hoi' && (
             <Card tone="oat">
-              <p className="text-label font-medium text-rose-ink">Khách hàng đã thu hồi đồng ý dùng dữ liệu.</p>
+              <p className="text-label font-medium text-rose-ink">Khách đã rút chấp thuận sử dụng dữ liệu</p>
               <p className="mt-1 text-label text-ink-muted">
-                Hồ sơ dừng: kết quả phân tích và khuyến nghị không còn hiển thị, nhật ký giữ nguyên. Hệ thống chỉ tính
-                lại khi khách đồng ý lại.
+                Hồ sơ đã dừng. Kết quả phân tích và bản tư vấn không còn hiển thị, nhật ký vẫn được giữ. Hệ thống chỉ
+                phân tích lại khi khách cho phép sử dụng dữ liệu trở lại.
               </p>
             </Card>
           )}
@@ -230,9 +246,11 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                 <SideCard title="Tiến độ hồ sơ">
                   <dl className="divide-y divide-line text-label">
                     {[
-                      ['Chứng từ đã xác minh', `${d.document_counts.da_xac_minh ?? 0}/${d.documents.length}`],
-                      ['Điều kiện chuyển thẩm định đạt', `${d.handoff.conditions_met}/3`],
-                      ...(d.eta.processing_deadline ? [['Hạn xử lý', formatDate(d.eta.processing_deadline)]] : []),
+                      ['Giấy tờ đã xác minh', `${d.document_counts.da_xac_minh ?? 0}/${d.documents.length}`],
+                      ['Điều kiện bàn giao đã đáp ứng', `${d.handoff.conditions_met}/3`],
+                      ...(d.eta.processing_deadline
+                        ? [['Hạn xử lý hồ sơ', formatDate(d.eta.processing_deadline)]]
+                        : []),
                     ].map(([k, v]) => (
                       <div key={k} className="flex justify-between gap-3 py-2 first:pt-0 last:pb-0">
                         <dt className="text-ink-soft">{k}</dt>
@@ -242,18 +260,19 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                   </dl>
                   {d.stated_need && (
                     <p className="mt-3 border-t border-line pt-3 text-caption text-ink-muted">
-                      Khách tự ước tính, để tham khảo: {formatVnd(d.stated_need.amount)} ·{' '}
+                      Nhu cầu vốn do khách ước tính (tham khảo): {formatVnd(d.stated_need.amount)} ·{' '}
                       {NEED_PURPOSE_LABELS[d.stated_need.purpose] ?? d.stated_need.purpose}
-                      {d.stated_need.needed_by && ` · trước ${formatDate(d.stated_need.needed_by)}`}
+                      {d.stated_need.needed_by && ` · Ngày cần có vốn ${formatDate(d.stated_need.needed_by)}`}
                     </p>
                   )}
                 </SideCard>
-                <SideCard title="Diễn biến hồ sơ">
+                <SideCard title="Lịch sử trạng thái">
                   <CaseLog detail={d} />
                 </SideCard>
                 {d.rereviews.length === 0 && (
                   <p className="px-2 text-caption text-ink-muted">
-                    Khi có ngày phản hồi hoặc kết quả xác minh mới, hệ thống tính lại và giữ kết quả cũ để so sánh.
+                    Khi có ngày phản hồi hoặc kết quả xác minh mới, hệ thống đánh giá lại và giữ kết quả trước để so
+                    sánh.
                   </p>
                 )}
               </>
@@ -285,7 +304,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-label text-ink-muted">Không còn điểm nào chờ RM xác minh.</p>
+                    <p className="text-label text-ink-muted">Không còn điểm cần xác minh.</p>
                   )}
                 </SideCard>
                 {/* D02 pauses lending: the next step is operating advice in the draft, not the financing options. */}
@@ -304,11 +323,11 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
             {summary.ngay_chi_trong_yeu && (
               <Card>
                 <h3 className="text-title">
-                  Tại hạn thanh toán {formatDate(summary.ngay_chi_trong_yeu)}: chờ xác minh
+                  Số dư vào ngày {formatDate(summary.ngay_chi_trong_yeu)} · Chưa đủ dữ liệu
                 </h3>
                 {d.eta.critical_bill && d.eta.critical_bill_amount != null && (
                   <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-control bg-paper-sunken px-3.5 py-3 text-label">
-                    <span className="text-ink-muted">Khoản phải trả lớn nhất</span>
+                    <span className="text-ink-muted">Khoản phải trả lớn nhất đến hạn</span>
                     <span className="whitespace-nowrap text-ink">{d.eta.critical_bill}</span>
                     <span className="whitespace-nowrap text-ink-muted">{d.eta.critical_bill_supplier}</span>
                     <span className="ml-auto font-medium text-ink tabular-nums">
@@ -316,17 +335,17 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                     </span>
                     {d.eta.bills_due_on_critical_date > 1 && (
                       <span className="basis-full text-caption text-ink-muted">
-                        Lớn nhất trong {d.eta.bills_due_on_critical_date} hóa đơn đến hạn ngày này
+                        Có {d.eta.bills_due_on_critical_date} hóa đơn cùng đến hạn ngày này.
                       </span>
                     )}
                   </div>
                 )}
                 <p className="mt-2 text-label text-ink-soft">
-                  Chưa tính được số thiếu tại đúng ngày thanh toán, vì dữ liệu chưa có số dư đầu ngày và thứ tự thu chi
-                  trong ngày. Kết quả theo tuần ở trên và kết quả tại ngày thanh toán được báo riêng.
+                  Cần số dư đầu ngày và thứ tự các khoản thu, chi để ước tính phần thiếu hụt vào ngày thanh toán. Dự báo
+                  phía trên tính theo tuần.
                 </p>
                 <div className="mt-3 flex items-center justify-between gap-3">
-                  <NextLink label="Xem khả năng kịp hạn" onClick={() => open('eta')} />
+                  <NextLink label="Xem khả năng có vốn trước hạn" onClick={() => open('eta')} />
                   <EvidenceChip id={d.eta.evidence_id} />
                 </div>
               </Card>
@@ -338,7 +357,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           <Columns
             aside={
               <>
-                <PlanCard detail={d} />
+                <PlanCard detail={d} loan={evaluation.offers.find((o) => o.chosen)?.product_name} />
                 {d.handoff?.draws_on_existing_limit && (
                   <SideCard title="Hạn mức hiện hữu">
                     <ExistingLimitCheck smeId={smeId} detail={d} />
@@ -351,8 +370,10 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           >
             <VerdictBar evaluation={evaluation} />
             <Card>
-              <h2 className="text-display-sm">Biện pháp không cần vay</h2>
-              <p className="mt-1 mb-5 text-caption text-ink-muted">Làm trước khi vay để giảm nhu cầu vốn.</p>
+              <h2 className="text-display-sm">Giảm nhu cầu vay</h2>
+              <p className="mt-1 mb-5 text-caption text-ink-muted">
+                Cân nhắc trước khi vay để giảm số tiền cần bổ sung.
+              </p>
               <ActionList
                 actions={evaluation.actions}
                 skipped={evaluation.skipped_actions}
@@ -365,12 +386,12 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
               />
             </Card>
             <Card>
-              <TopTwo evaluation={evaluation} />
+              <TopTwo evaluation={evaluation} fundsDatePassed={d.funds_date_passed} />
             </Card>
             <Card padding="none">
               <details>
                 <summary className="cursor-pointer px-tile py-4 text-title">
-                  Tất cả phương án ({evaluation.offers.length}) và sản phẩm chưa đủ điều kiện
+                  Xem tất cả phương án ({evaluation.offers.length}) và sản phẩm chưa đáp ứng điều kiện
                 </summary>
                 <div className="px-tile pb-tile">
                   <OfferComparison evaluation={evaluation} />
@@ -390,11 +411,11 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                   <>
                     {actions}
                     {d.checks.length > 0 && (
-                      <SideCard title="Kiểm tra bản nháp">
+                      <SideCard title="Kiểm tra nội dung">
                         <CheckList checks={d.checks} />
                       </SideCard>
                     )}
-                    <SideCard title="Diễn biến hồ sơ">
+                    <SideCard title="Lịch sử trạng thái">
                       <CaseLog detail={d} />
                     </SideCard>
                   </>
@@ -430,7 +451,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                             d.profile.unused_limit == null ? '—' : formatVnd(d.profile.unused_limit),
                           ],
                           ['Tài khoản tại', d.profile.banks.join(', ') || '—'],
-                          ['Dữ liệu chốt', formatDate(d.profile.data_date)],
+                          ['Dữ liệu đến ngày', formatDate(d.profile.data_date)],
                         ]
                       : []),
                   ].map(([k, v]) => (
@@ -444,7 +465,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
             }
           >
             <Card>
-              <h2 className="mb-4 text-display-sm">Tài liệu của hồ sơ</h2>
+              <h2 className="mb-4 text-display-sm">Giấy tờ hồ sơ</h2>
               <DocumentChecklist smeId={smeId} detail={d} />
             </Card>
           </Columns>
@@ -454,7 +475,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           <Columns
             aside={
               <>
-                <SideCard title="Giấy tờ chưa xong">
+                <SideCard title="Giấy tờ cần bổ sung hoặc xác minh">
                   {d.documents.some((x) => x.status !== 'da_xac_minh') ? (
                     <ul className="space-y-2 text-label">
                       {d.documents
@@ -464,24 +485,24 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                             <span className="min-w-0 text-ink">{x.name}</span>
                             <span className="shrink-0 text-caption text-ink-muted">
                               {DOCUMENT_STATUS_LABELS[x.status]}
-                              {x.due && ` · ${formatDate(x.due)}`}
+                              {x.due && ` ngày ${formatDate(x.due)}`}
                             </span>
                           </li>
                         ))}
                     </ul>
                   ) : (
-                    <p className="text-label text-ink-muted">Mọi giấy tờ đã được xác minh.</p>
+                    <p className="text-label text-ink-muted">Tất cả giấy tờ đã được xác nhận hợp lệ.</p>
                   )}
                   <div className="mt-3">
-                    <NextLink label="Mở tài liệu hồ sơ" onClick={() => open('documents')} />
+                    <NextLink label="Mở giấy tờ hồ sơ" onClick={() => open('documents')} />
                   </div>
                 </SideCard>
-                <NextLink label="Xem điều kiện chuyển thẩm định" onClick={() => open('handoff')} />
+                <NextLink label="Xem điều kiện bàn giao" onClick={() => open('handoff')} />
               </>
             }
           >
             <Card>
-              <EtaSection smeId={smeId} eta={d.eta} canRecord={allowed_events.includes('record_eta')} />
+              <EtaSection smeId={smeId} eta={d.eta} detail={d} canRecord={allowed_events.includes('record_eta')} />
             </Card>
           </Columns>
         );
@@ -490,36 +511,36 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           <Columns
             aside={
               <>
-                <SideCard title="Hồ sơ chuyển thẩm định gồm">
+                <SideCard title="Gói bàn giao gồm">
                   <ul className="space-y-1.5 text-label text-ink-soft">
-                    <li>Kết luận, sản phẩm đề xuất và nhu cầu vốn</li>
-                    <li>Bước tiếp nhận và từng điều kiện chuyển</li>
-                    <li>Ngày phản hồi dự kiến và hạn thanh toán</li>
+                    <li>Kết quả rà soát, phương án đề xuất và nhu cầu vốn dự kiến</li>
+                    <li>Tiến độ tiếp nhận và từng điều kiện bàn giao</li>
+                    <li>Ngày dự kiến tín dụng phản hồi và hạn thanh toán</li>
                     <li>Trạng thái từng giấy tờ</li>
                     <li>Căn cứ của từng số liệu</li>
                   </ul>
                 </SideCard>
-                <SideCard title="Khách đã nhận gì">
+                <SideCard title="Bản tư vấn đã gửi">
                   {d.customer_advice ? (
                     <p className="text-label text-ink-soft">
-                      Bản tư vấn phiên bản {d.customer_advice.version}
+                      Bản {d.customer_advice.version}
                       {(() => {
                         const sent = [...d.lifecycle].reverse().find((s) => s.state === 'da_gui');
-                        return sent ? `, gửi ${formatDate(sent.at)}` : '';
-                      })()}. Kết luận: {OUTCOME_LABELS[d.customer_advice.outcome] ?? d.customer_advice.outcome}.
+                        return sent ? ` · Gửi lúc ${formatDateTime(sent.at)}` : '';
+                      })()}. {OUTCOME_LABELS[d.customer_advice.outcome] ?? d.customer_advice.outcome}.
                     </p>
                   ) : (
-                    <p className="text-label text-ink-muted">Khách chưa nhận bản tư vấn nào.</p>
+                    <p className="text-label text-ink-muted">Chưa gửi bản tư vấn.</p>
                   )}
                 </SideCard>
-                <SideCard title="Diễn biến hồ sơ">
+                <SideCard title="Lịch sử trạng thái">
                   <CaseLog detail={d} />
                 </SideCard>
               </>
             }
           >
             <Card>
-              <h2 className="text-display-sm">Bước tiếp nhận của hồ sơ</h2>
+              <h2 className="text-display-sm">Tiến độ tiếp nhận</h2>
               <div className="mt-4">
                 <LevelSteps level={d.handoff.level} />
               </div>
@@ -616,11 +637,11 @@ function NextLink({ label, onClick }: { label: string; onClick: () => void }) {
 /** DR-10 as the D record logged it: each full block's net, spike weeks cut to the median, and what the pair means. */
 function StructureCard({ structure: s }: { structure: StructureView }) {
   return (
-    <SideCard title="Dòng tiền theo giai đoạn 4 tuần">
+    <SideCard title={`Dòng tiền theo từng kỳ ${s.block_weeks} tuần`}>
       <p className="text-caption text-ink-muted">
-        Mỗi giai đoạn {s.block_weeks} tuần. Tuần chi đột biến (trên {s.spike_multiple} lần mức chi thường gặp,{' '}
-        {formatVnd(s.median_outflow)}) được tính bằng mức thường gặp
-        {s.spike_weeks.length > 0 ? `: tuần ${s.spike_weeks.join(', ')}` : '; không có tuần nào như vậy'}.
+        Tuần chi đột biến là tuần chi trên {s.spike_multiple} lần mức thường gặp ({formatVnd(s.median_outflow)}) và được
+        tính bằng mức thường gặp.{' '}
+        {s.spike_weeks.length > 0 ? `Tuần chi đột biến: ${s.spike_weeks.join(', ')}.` : 'Không có tuần chi đột biến.'}
       </p>
       <ul className="mt-3 divide-y divide-line text-label">
         {s.blocks.map((b) => (
@@ -650,11 +671,12 @@ function StructureCard({ structure: s }: { structure: StructureView }) {
 }
 
 /** DR-08 (H03): the main plan, an agreed non-credit action that covers the need, else the D rules' loan. */
-function PlanCard({ detail: { plan } }: { detail: CaseDetail }) {
+function PlanCard({ detail: { plan }, loan }: { detail: CaseDetail; loan?: string }) {
   if (!plan) return null;
+  const name = plan.main_plan === 'khoan_vay' ? loan : plan.action && ACTION_LABELS[plan.action];
   return (
-    <SideCard title="Phương án đang đề xuất">
-      <p className="text-title text-ink">{PLAN_LABELS[plan.main_plan] ?? plan.main_plan}</p>
+    <SideCard title="Phương án đề xuất">
+      <p className="text-title text-ink">{name || (PLAN_LABELS[plan.main_plan] ?? plan.main_plan)}</p>
       <p className="mt-1 text-label text-ink-soft">
         {plan.main_plan === 'phi_tin_dung'
           ? terms.nhan_xet_ke_hoach.doi_tac_da_dong_y
@@ -677,7 +699,7 @@ function PurposeCard({ detail: { eta, profile } }: { detail: CaseDetail }) {
       <dl className="divide-y divide-line text-label">
         {[
           [
-            'Hóa đơn được thanh toán',
+            'Hóa đơn cần thanh toán',
             // One id to a line, so neither breaks at its hyphens.
             <>
               <span className="block whitespace-nowrap">{eta.critical_bill}</span>
@@ -689,7 +711,7 @@ function PurposeCard({ detail: { eta, profile } }: { detail: CaseDetail }) {
             </>,
           ],
           ['Số tiền còn phải trả', formatVnd(eta.critical_bill_amount)],
-          ['Đến hạn', eta.deadline ? formatDate(eta.deadline) : '—'],
+          ['Hạn thanh toán', eta.deadline ? formatDate(eta.deadline) : '—'],
           ...(profile?.existing_debt != null
             ? [
                 [
@@ -706,7 +728,7 @@ function PurposeCard({ detail: { eta, profile } }: { detail: CaseDetail }) {
         ))}
       </dl>
       <p className="mt-3 text-caption text-ink-muted">
-        Tiền vay chỉ dùng trả khoản chi gây thiếu hụt, không dùng trả dư nợ hiện hữu.
+        Vốn vay chỉ dùng cho khoản chi gây thiếu hụt, không dùng để trả dư nợ hiện hữu.
       </p>
       <div className="mt-3">
         <EvidenceChip id={eta.evidence_id} />
@@ -721,15 +743,15 @@ const NAV: ReadonlyArray<CaseView | readonly [string, readonly CaseView[]]> = [
   ['Phân tích', ['cash', 'offers']],
   'draft',
   'documents',
-  ['Xử lý và chuyển thẩm định', ['eta', 'handoff']],
+  ['Theo dõi và bàn giao', ['eta', 'handoff']],
   'audit',
 ];
 
 const VIEW_HINTS: Partial<Record<CaseView, string>> = {
-  cash: 'Số dư 26 tuần, thiếu hụt vốn và mức dự phòng',
-  offers: 'Biện pháp không cần vay và so sánh phương án',
-  eta: 'Hạn thanh toán và ngày phản hồi dự kiến',
-  handoff: 'Ba điều kiện để chuyển thẩm định',
+  cash: 'Số dư dự kiến theo tuần và mức dự phòng',
+  offers: 'So sánh phương án vốn và cách giảm nhu cầu vay',
+  eta: 'Ngày dự kiến tín dụng phản hồi và ngày có vốn',
+  handoff: 'Ba điều kiện để bàn giao hồ sơ thẩm định',
 };
 
 function CaseNav({
@@ -831,11 +853,11 @@ function CaseNav({
           <button
             type="button"
             onClick={onAsk}
-            title="Hỏi Trợ lý AI về số liệu hồ sơ"
+            title="Hỏi trợ lý AI về hồ sơ này"
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-label text-ink-soft hover:text-ink"
           >
             <SparkIcon />
-            Hỏi trợ lý AI
+            Hỏi về hồ sơ
           </button>
         )}
       </div>
@@ -859,7 +881,7 @@ function NextTask({ detail, onOpen }: { detail: CaseDetail; onOpen: (v: CaseView
       title={text}
       className="inline-flex h-control-sm min-w-0 max-w-md items-center gap-2 whitespace-nowrap rounded-control bg-brand px-3.5 text-caption text-paper transition-colors hover:bg-brand-hover disabled:opacity-40"
     >
-      <span className="shrink-0 text-paper/75">Việc tiếp theo</span>
+      <span className="shrink-0 text-paper/75">Việc cần làm</span>
       <span className="min-w-0 truncate font-medium">{text}</span>
       <span aria-hidden="true">→</span>
     </button>
@@ -910,7 +932,7 @@ export function ConsentCard({
             onChange={(e) => setCic(e.target.checked)}
             className="h-4 w-4 accent-ink"
           />
-          <span>Đồng ý tra cứu thông tin tín dụng CIC</span>
+          <span>Tra cứu thông tin tín dụng tại CIC</span>
         </label>
         <label className={option}>
           <input
@@ -919,7 +941,7 @@ export function ConsentCard({
             onChange={(e) => setCustomerData(e.target.checked)}
             className="h-4 w-4 accent-ink"
           />
-          <span>Đồng ý sử dụng dữ liệu tài khoản, công nợ, hoá đơn</span>
+          <span>Sử dụng dữ liệu tài khoản, công nợ và hóa đơn</span>
         </label>
         <label className={option}>
           <input
@@ -928,11 +950,11 @@ export function ConsentCard({
             onChange={(e) => setTaxInvoice(e.target.checked)}
             className="h-4 w-4 accent-ink"
           />
-          <span>Tùy chọn: tờ khai thuế và hóa đơn điện tử</span>
+          <span>Tờ khai thuế và hóa đơn điện tử (tùy chọn)</span>
         </label>
       </div>
       <fieldset className="mt-5 flex flex-wrap items-center gap-2">
-        <legend className="eyebrow mb-2">Kênh khách đồng ý</legend>
+        <legend className="eyebrow mb-2">Kênh xác nhận</legend>
         {Object.entries(CHANNEL_LABELS).map(([id, label]) => (
           <label key={id} className={`${option} py-2.5`}>
             <input
@@ -955,7 +977,7 @@ export function ConsentCard({
         }
         className={compact ? 'mt-5 w-full' : 'mt-6'}
       >
-        {consent.isPending ? 'Đang chạy phân tích…' : 'Ghi nhận đồng ý và chạy phân tích'}
+        {consent.isPending ? 'Đang phân tích dòng tiền…' : 'Ghi nhận và phân tích'}
       </Button>
       {consent.isError && <p className="mt-3 text-label text-rose-ink">{errorText(consent.error)}</p>}
     </>
@@ -963,11 +985,11 @@ export function ConsentCard({
   if (compact) return form;
   return (
     <Card padding="lg">
-      <p className="eyebrow">Bước 1 · Xác nhận đồng ý</p>
-      <h2 className="mt-3 text-display-sm">Ghi nhận đồng ý khách đã ký ngoài hệ thống</h2>
+      <p className="eyebrow">Bước 1 · Chấp thuận sử dụng dữ liệu</p>
+      <h2 className="mt-3 text-display-sm">Ghi nhận chấp thuận của khách hàng</h2>
       <p className="mt-2 text-label text-ink-muted">
-        Khách có tài khoản tự đồng ý trên cổng khách hàng. RM chỉ ghi khi khách đồng ý qua văn bản giấy hoặc điện thoại,
-        và phải ghi kênh.
+        Ghi nhận chấp thuận khách đã xác nhận qua văn bản hoặc điện thoại. Khách có tài khoản cũng có thể xác nhận trên
+        cổng doanh nghiệp.
       </p>
       {form}
     </Card>
@@ -991,7 +1013,7 @@ function KpiCards({ cash }: { cash: CashView }) {
     {
       label: terms.chi_so_dong_tien.thieu_hut_lon_nhat.ten,
       figure: <Vnd value={cash.factual_deficit} />,
-      note: terms.chi_so_dong_tien.thieu_hut_lon_nhat.mo_ta,
+      note: cash.factual_deficit === 0 ? 'Không có thiếu hụt dự kiến' : terms.chi_so_dong_tien.thieu_hut_lon_nhat.mo_ta,
       ev: cash.evidence.C02,
       alert: cash.factual_deficit > 0,
     },
@@ -1011,8 +1033,8 @@ function KpiCards({ cash }: { cash: CashView }) {
     },
     {
       label: terms.chi_so_dong_tien.bat_dau_thieu_tien.ten,
-      figure: cash.first_negative_week ? `Tuần ${cash.first_negative_week}` : 'Không thiếu',
-      note: `${cash.negative_weeks} tuần thiếu tiền, thấp nhất ở tuần ${cash.lowest_week}`,
+      figure: cash.first_negative_week ? `Tuần ${cash.first_negative_week}` : 'Không có',
+      note: `${cash.negative_weeks} tuần có số dư âm · Thấp nhất ở tuần ${cash.lowest_week}`,
       ev: cash.evidence.C02,
       alert: false,
     },
@@ -1054,21 +1076,21 @@ function CashChart({ cash, deferral }: { cash: CashView; deferral?: ActionView }
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-display-sm">Số dư cuối tuần, 26 tuần</h2>
+        <h2 className="text-display-sm">Số dư dự kiến cuối tuần · 26 tuần</h2>
         <p className="flex flex-wrap gap-4 text-caption text-ink-muted">
-          <Legend color={CHART_COLORS.balance}>Số dư</Legend>
+          <Legend color={CHART_COLORS.balance}>Số dư dự kiến</Legend>
           <Legend color={CHART_COLORS.buffer} dashed>
-            Mức dự phòng {shortVnd(cash.buffer)}
+            Mức dự phòng tiền mặt {shortVnd(cash.buffer)}
           </Legend>
-          <Legend color={CHART_COLORS.zero}>Mức 0</Legend>
+          <Legend color={CHART_COLORS.zero}>Số dư bằng 0</Legend>
           {after && deferral?.to_date && (
             <Legend color={CHART_COLORS.deferral} dashed>
-              Nếu nhà cung cấp gia hạn tới {formatDate(deferral.to_date)}
+              Nếu nhà cung cấp gia hạn đến {formatDate(deferral.to_date)}
             </Legend>
           )}
           {cash.negative_stretches.length > 0 && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-rose-ink/15" /> Giai đoạn thiếu tiền
+              <span className="h-2.5 w-2.5 rounded-sm bg-rose-ink/15" /> Giai đoạn số dư âm
             </span>
           )}
         </p>
@@ -1127,7 +1149,7 @@ function CashChart({ cash, deferral }: { cash: CashView; deferral?: ActionView }
               fill={CHART_COLORS.balance}
               stroke="none"
               label={{
-                value: `Thấp nhất tuần ${cash.lowest_week}: ${shortVnd(cash.lowest)}`,
+                value: `Số dư thấp nhất · Tuần ${cash.lowest_week} · ${shortVnd(cash.lowest)}`,
                 // Beside the dot when it sits at either end of the chart, so the label never runs off its edge.
                 position: cash.lowest_week > cash.weeks.length - 4 ? 'left' : cash.lowest_week < 4 ? 'right' : 'bottom',
                 fontSize: 11,
@@ -1147,7 +1169,7 @@ function CashChart({ cash, deferral }: { cash: CashView; deferral?: ActionView }
             )}
             <Line
               dataKey="balance"
-              name="Số dư"
+              name="Số dư dự kiến"
               stroke={CHART_COLORS.balance}
               strokeWidth={2}
               dot={false}
@@ -1179,7 +1201,7 @@ function NegativeStretches({ cash }: { cash: CashView }) {
     <div className="mt-6">
       <div className="flex items-center gap-3">
         <h3 className="flex-1 text-label font-medium text-ink">
-          Giai đoạn thiếu tiền ({cash.negative_stretches.length})
+          Giai đoạn số dư âm ({cash.negative_stretches.length})
         </h3>
         <button
           type="button"
@@ -1187,7 +1209,7 @@ function NegativeStretches({ cash }: { cash: CashView }) {
           onClick={() => cash.evidence.C02 && open(cash.evidence.C02)}
           className="text-caption text-ink-muted hover:text-brand"
         >
-          Căn cứ ↗
+          Xem căn cứ
         </button>
       </div>
       <ul className="mt-3 space-y-2 text-sm">
@@ -1203,7 +1225,7 @@ function NegativeStretches({ cash }: { cash: CashView }) {
                 Từ <span className="fig">tuần {s.from_week}</span>
                 {from && <span className="text-ink-muted"> ({formatDate(from.start)})</span>} đến{' '}
                 {s.open_at_end ? (
-                  <span className="font-medium text-rose-ink">hết kỳ dự báo vẫn thiếu</span>
+                  <span className="font-medium text-rose-ink">hết kỳ dự báo</span>
                 ) : (
                   <>
                     <span className="fig">tuần {s.to_week}</span>
@@ -1211,7 +1233,7 @@ function NegativeStretches({ cash }: { cash: CashView }) {
                   </>
                 )}
               </span>
-              <span className="font-medium text-rose-ink tabular-nums">Thấp nhất {formatVnd(s.lowest)}</span>
+              <span className="font-medium text-rose-ink tabular-nums">Số dư thấp nhất {formatVnd(s.lowest)}</span>
             </li>
           );
         })}

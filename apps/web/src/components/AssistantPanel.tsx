@@ -15,7 +15,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import terms from '../../../../packages/engine/engine/terms.vi.json';
-import { errorText, refreshCase } from '../caseCache';
+import { refreshCase } from '../caseCache';
 import { useUi } from '../store';
 import { BADGE_TONES } from '../tokens';
 import { badgeClass } from '../ui/Badge';
@@ -26,16 +26,17 @@ import { CHECK_LABELS } from './ReviewPanel';
 const askedAt = (iso: string) => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
 const STARTER_QUESTIONS = [
-  'Vì sao nhu cầu vốn lớn hơn thâm hụt thực tế?',
-  'Phương án nào kịp hạn chi và có tổng chi phí thấp nhất?',
-  'Có thể kết hợp hành động phi tín dụng nào để giảm nhu cầu vốn?',
+  'Vì sao nhu cầu vốn dự kiến cao hơn mức thiếu hụt?',
+  'Phương án nào dự kiến có vốn đúng hạn với chi phí thấp nhất?',
+  'Có thể thu tiền sớm hoặc giãn thanh toán để giảm số tiền cần vay không?',
 ];
 // Offered instead while selected passages wait to go with the question.
 const PASSAGE_QUESTIONS = [
   'Giải thích đoạn này giúp tôi.',
-  'Con số này được engine tính từ đâu?',
-  'Đoạn này ảnh hưởng thế nào đến kết luận?',
+  'Con số này được tính từ dữ liệu nào?',
+  'Đoạn này ảnh hưởng thế nào đến kết quả rà soát?',
 ];
+const NO_ANSWER = 'Chưa lấy được câu trả lời. Vui lòng thử lại.';
 
 // Passages selected on another case never show here.
 const NO_PASSAGES: Passage[] = [];
@@ -81,7 +82,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
     const asked = question;
     const context = passages;
     setError(null);
-    setLive({ question: asked, context, step: 'Đang gửi câu hỏi', sentences: [], rewriting: null });
+    setLive({ question: asked, context, step: 'Đang phân tích câu hỏi', sentences: [], rewriting: null });
     const update = (change: (l: Live) => Live) => setLive((l) => l && change(l));
     let failure: string | null = null;
     let finished = false;
@@ -92,8 +93,8 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         body: { question: asked, thread, context },
         // Never retried: every attempt would ask the model, and log, again.
         sseMaxRetryAttempts: 1,
-        onSseError: (e) => {
-          failure = errorText(e);
+        onSseError: () => {
+          failure = NO_ANSWER;
         },
       });
       for await (const item of stream) {
@@ -112,11 +113,11 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
           queryClient.setQueryData<CaseDetail>(key, (old) => old && { ...old, conversation: e.result.conversation });
         }
       }
-    } catch (e) {
-      failure = errorText(e);
+    } catch {
+      failure = NO_ANSWER;
     } finally {
       setLive(null);
-      if (!finished) setError(failure ?? 'mất kết nối với máy chủ trước khi có câu trả lời');
+      if (!finished) setError(failure ?? NO_ANSWER);
       // The audit log changes either way, and a refused question may mean the case moved on: refetch both.
       refreshCase(queryClient, smeId, undefined);
     }
@@ -129,19 +130,19 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
       {/* The chats of this case: pick one to continue it, or start a new one with its own context. */}
       <div className="flex shrink-0 items-center gap-1.5 border-b border-line px-tile py-2.5">
         <label className="min-w-0 flex-1">
-          <span className="sr-only">Đoạn chat</span>
+          <span className="sr-only">Cuộc trao đổi</span>
           <select
             value={thread ?? 'new'}
             disabled={live !== null}
             onChange={(e) => setChosen(e.target.value === 'new' ? 'new' : Number(e.target.value))}
             className="h-control-sm w-full truncate rounded-control bg-paper-sunken px-2.5 text-caption text-ink-soft transition-colors hover:bg-sand focus:shadow-focus focus-visible:outline-none disabled:opacity-50"
           >
-            {thread === null && <option value="new">Đoạn chat mới</option>}
+            {thread === null && <option value="new">Cuộc trao đổi mới</option>}
             {[...chats].reverse().map(([n, items]) => {
               const first = items[0]?.question ?? '';
               return (
                 <option key={n} value={n}>
-                  Đoạn chat {n} · {first.length > 48 ? `${first.slice(0, 48)}…` : first} ({items.length})
+                  Cuộc trao đổi {n} · {first.length > 48 ? `${first.slice(0, 48)}…` : first} ({items.length})
                 </option>
               );
             })}
@@ -154,13 +155,14 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             setChosen('new');
             setError(null);
           }}
-          title="Bắt đầu đoạn chat mới; trợ lý không đọc các lượt hỏi của đoạn khác"
+          title="Bắt đầu cuộc trao đổi mới. Trợ lý không dùng nội dung của các cuộc trao đổi khác."
+          aria-label="Bắt đầu cuộc trao đổi mới"
           className={buttonClass({ variant: 'ghost', size: 'sm' })}
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor">
             <path d="M8 3.5v9M3.5 8h9" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
-          Chat mới
+          Bắt đầu mới
         </button>
       </div>
 
@@ -168,7 +170,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         {answers.length === 0 && !live ? (
           <div>
             <p className="text-caption text-ink-muted">
-              {passages.length > 0 ? 'Hỏi về đoạn đã bôi đen' : 'Hỏi trợ lý về số liệu của hồ sơ này, ví dụ:'}
+              {passages.length > 0 ? 'Hỏi về đoạn đã chọn, ví dụ:' : 'Bạn có thể hỏi về số liệu của hồ sơ, ví dụ:'}
             </p>
             <ul className="mt-2 divide-y divide-line border-y border-line">
               {starters.map((q) => (
@@ -220,7 +222,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         }}
       >
         {passages.length > 0 && (
-          <ul className="mb-2.5 space-y-1.5" aria-label="Đoạn hỏi kèm">
+          <ul className="mb-2.5 space-y-1.5" aria-label="Đoạn đã chọn để hỏi">
             {passages.map((p, i) => (
               <li
                 key={p.text}
@@ -262,7 +264,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             }}
             rows={2}
             maxLength={2000}
-            placeholder="Đặt câu hỏi về số liệu hoặc kịch bản…"
+            placeholder="Nhập câu hỏi về hồ sơ…"
             className="flex-1 resize-none bg-transparent py-1 text-label text-ink outline-none placeholder:text-ink-faint"
           />
           <button
@@ -286,11 +288,11 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         </label>
         <p
           className="mt-2 px-1 text-[11px] text-ink-faint"
-          title="Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký. Chỉ RM thấy cuộc hỏi đáp này."
+          title="Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký. Khách hàng không xem được cuộc trao đổi này."
         >
-          {live ? 'Trợ lý đang trả lời…' : 'Bôi đen số liệu trên hồ sơ để hỏi kèm · dữ liệu định danh được che'}
+          {live ? 'Đang phân tích câu hỏi…' : 'Chọn một đoạn trên hồ sơ để hỏi kèm. Thông tin định danh được che.'}
         </p>
-        {error && <p className="mt-1 px-1 text-xs text-rose-ink">Chưa hỏi được: {error}</p>}
+        {error && <p className="mt-1 px-1 text-xs text-rose-ink">{error}</p>}
       </form>
     </div>
   );
@@ -318,7 +320,7 @@ function LiveAnswer({ live }: { live: Live }) {
     <div aria-live="polite">
       {live.rewriting && (
         <p className={`mb-2 rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
-          Câu trả lời trước vi phạm {live.rewriting.join(', ')} nên đã bị bỏ; trợ lý đang viết lại.
+          Câu trả lời vừa rồi chưa đạt kiểm tra nội dung. Trợ lý đang viết lại.
         </p>
       )}
       {live.sentences.length > 0 && (
@@ -352,13 +354,13 @@ function Answer({ answer }: { answer: AnswerView }) {
       ) : (
         <div className={`rounded-control p-3.5 text-label ${BADGE_TONES.warn}`}>
           <p>
-            Câu trả lời của trợ lý không qua kiểm tra nên không được hiển thị. Xem trực tiếp bảng số liệu và bằng chứng
-            ở các tab bên cạnh.
+            Chưa thể hiển thị câu trả lời vì nội dung chưa đạt kiểm tra. Thử đặt câu hỏi cụ thể hơn, hoặc xem số liệu và
+            căn cứ trong hồ sơ.
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">
             {failed.map((c) => (
               <li key={c.rule_id} title={c.detail} className={badgeClass({ tone: 'danger', size: 'sm' })}>
-                ✗ {c.rule_id} {CHECK_LABELS[c.rule_id] ?? ''}
+                Chưa đạt: {CHECK_LABELS[c.rule_id] ?? c.rule_id}
               </li>
             ))}
           </ul>
@@ -386,23 +388,22 @@ function ScenarioCard({ scenario: s }: { scenario: ScenarioView }) {
       {seg.text}
     </button>
   );
-  const assumptions = [
-    s.extension_days != null && `gia hạn ${s.extension_days} ngày`,
-    `${s.share_pct}% chứng từ`,
-    s.discount_annual_pct != null && `chiết khấu ${s.discount_annual_pct}%/năm`,
-  ].filter(Boolean);
+  const share = `${Number(s.share_pct) === 100 ? 'toàn bộ' : `${s.share_pct}%`} giá trị chứng từ được chọn`;
+  const assumption =
+    s.extension_days != null
+      ? `Gia hạn thêm ${s.extension_days} ngày cho ${share}.`
+      : `Thu sớm ${share}${s.discount_annual_pct != null ? `, chiết khấu ${s.discount_annual_pct}%/năm` : ''}.`;
   return (
     <div className="mt-3 border-l-2 border-line-strong pl-3.5 text-sm text-ink">
-      <p className="text-caption text-ink-muted">Kịch bản giả định · không đổi kết luận</p>
+      <p className="text-caption text-ink-muted">Kịch bản tham khảo · Kết luận hồ sơ giữ nguyên</p>
       <p className="mt-1">
-        <span className="font-mono text-xs">{s.rule_id}</span> {SCENARIO_RULES[s.rule_id] ?? ''} ·{' '}
-        <span className="font-mono text-xs">{s.document}</span>
+        {SCENARIO_RULES[s.rule_id] ?? s.rule_id} · <span className="font-mono text-xs">{s.document}</span>
       </p>
       <p className="mt-1 text-xs text-ink-soft">
-        Giả định: <Figures text={assumptions.join(' · ')} />
+        <Figures text={assumption} />
       </p>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-xs text-ink-soft">Nhu cầu vốn</span>
+        <span className="text-xs text-ink-soft">Nhu cầu vốn dự kiến</span>
         {chip(s.need_before)}
         <span aria-hidden="true">→</span>
         {chip(s.need_after)}

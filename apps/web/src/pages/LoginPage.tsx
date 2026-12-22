@@ -29,16 +29,14 @@ export function LoginPage({ only }: { only?: string }) {
     <main className="flex min-h-screen flex-col items-center justify-center bg-paper-sunken px-4 py-16">
       <div className="flex max-w-xl flex-col items-center text-center">
         <Logo large />
-        <p className="eyebrow mt-8">Sandbox · Doanh nghiệp SME</p>
+        <p className="eyebrow mt-8">Bản demo · Doanh nghiệp vừa và nhỏ</p>
         <h1 className="mt-3 text-display-lg sm:text-display-xl">Finpal</h1>
         <p className="mt-2 text-title text-ink-soft">Your Finance Partner</p>
-        <p className="mt-4 text-body text-ink-soft">Hệ thống hỗ trợ tư vấn vốn lưu động cho doanh nghiệp SME</p>
+        <p className="mt-4 text-body text-ink-soft">Tư vấn vốn lưu động cho doanh nghiệp vừa và nhỏ</p>
       </div>
 
       <Card padding="lg" radius="panel" className="mt-10 w-full max-w-md shadow-float">
-        <p className="text-label text-ink-muted">
-          Đăng nhập giả lập: chọn một người dùng demo để tiếp tục vào không gian làm việc.
-        </p>
+        <p className="text-label text-ink-muted">Chọn vai trò để mở bản demo.</p>
 
         {codeRequired && (
           <label className="mt-6 block">
@@ -56,9 +54,7 @@ export function LoginPage({ only }: { only?: string }) {
 
         {signIn.isError && (
           <p className={`mt-4 rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.danger}`}>
-            {codeRequired
-              ? 'Mã truy cập không đúng hoặc còn trống.'
-              : `Chưa đăng nhập được: ${errorText(signIn.error)}`}
+            Chưa đăng nhập được. {errorText(signIn.error)}
           </p>
         )}
 
@@ -101,7 +97,7 @@ export function LoginPage({ only }: { only?: string }) {
         </Link>
       </p>
 
-      <p className="mt-8 text-center text-caption text-ink-muted">Môi trường sandbox · dữ liệu và danh tính giả lập</p>
+      <p className="mt-8 text-center text-caption text-ink-muted">Bản demo · Dữ liệu và người dùng đều là giả lập</p>
     </main>
   );
 }

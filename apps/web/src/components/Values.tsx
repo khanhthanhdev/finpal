@@ -1,13 +1,52 @@
-import { formatAmount, formatDate } from '../format';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
+import {
+  ACTION_LABELS,
+  formatAmount,
+  formatDate,
+  ITEM_LABELS,
+  OUTCOME_LABELS,
+  PARTNER_RESPONSE_LABELS,
+  PLAN_LABELS,
+  SKIP_REASON_LABELS,
+  SOURCE_LABELS,
+  TIMING_LABELS,
+} from '../format';
 import { useUi } from '../store';
 import { Badge } from '../ui/Badge';
 
 // Engine records and log details as people read them: digits grouped, dates as dd/mm/yyyy, yes or no as a
-// badge, a list of records as a table. Formatting only: every value is shown as the engine wrote it.
+// badge, a list of records as a table, and the engine's field names and codes in Vietnamese with the original in
+// the tooltip. Formatting only: every figure is shown as the engine wrote it.
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // An input the engine read from another record, keyed "EV-SME0009-C01.balances".
 const EVIDENCE_REF = /^(EV-[\w-]+)\.(.+)$/;
+// How C02 names the whole balance line it read, "B(1..26)".
+const WEEKLY_BALANCES = /^B\((\d+)\.\.(\d+)\)$/;
+
+const FIELD_LABELS: Record<string, string> = terms.truong_du_lieu;
+
+/** A field's name as people read it. An input is named by its table, "customers.la_anchor", and a forecast week by
+ * its number, "weekly_cashflow_forecast.tuan_3.chi_ky_vong_vnd"; only the last part says what the value is. */
+const fieldLabel = (name: string) => {
+  const parts = name.split('.');
+  const week = parts.map((p) => /^tuan_(\d+)$/.exec(p)?.[1]).find(Boolean);
+  const label = FIELD_LABELS[parts.at(-1) ?? ''];
+  if (!label) return name;
+  return week ? `${label} · Tuần ${week}` : label;
+};
+
+// The codes an engine record holds as a value.
+const CODE_LABELS: Record<string, string> = {
+  ...ACTION_LABELS,
+  ...ITEM_LABELS,
+  ...OUTCOME_LABELS,
+  ...PARTNER_RESPONSE_LABELS,
+  ...PLAN_LABELS,
+  ...SKIP_REASON_LABELS,
+  ...SOURCE_LABELS,
+  ...TIMING_LABELS,
+};
 
 type Row = Record<string, unknown>;
 const isRow = (v: unknown): v is Row => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -29,11 +68,20 @@ export function Value({ value }: { value: unknown }) {
         {formatAmount(value)}
       </span>
     );
+  const weeks = typeof value === 'string' && WEEKLY_BALANCES.exec(value);
+  if (weeks)
+    return (
+      <span className="text-ink" title={weeks[0]}>
+        Số dư cuối tuần, từ tuần {weeks[1]} đến tuần {weeks[2]}
+      </span>
+    );
   if (typeof value === 'string')
     return ISO_DATE.test(value) ? (
       <span className="font-medium tabular-nums text-ink">{formatDate(value)}</span>
     ) : (
-      <span className="whitespace-pre-line break-words text-ink">{value}</span>
+      <span className="whitespace-pre-line break-words text-ink" title={CODE_LABELS[value] && value}>
+        {CODE_LABELS[value] ?? value}
+      </span>
     );
   if (Array.isArray(value)) {
     if (value.length === 0) return <span className="text-ink-faint">Không có</span>;
@@ -68,7 +116,7 @@ export function Fields({ value, nested = false }: { value: unknown; nested?: boo
           key={key}
           className={`grid gap-1 py-2.5 ${nested ? 'border-line border-b last:border-b-0' : ''} ${isFlat(v) ? 'sm:grid-cols-[minmax(0,11rem)_1fr] sm:items-baseline sm:gap-3' : ''}`}
         >
-          <dt className="min-w-0 break-words font-mono text-[11px] text-ink-muted">
+          <dt className="min-w-0 break-words text-caption text-ink-muted" title={key}>
             <Key name={key} />
           </dt>
           <dd className="min-w-0">
@@ -83,14 +131,11 @@ export function Fields({ value, nested = false }: { value: unknown; nested?: boo
 function Key({ name }: { name: string }) {
   const open = useUi((s) => s.openEvidence);
   const [, id, field] = EVIDENCE_REF.exec(name) ?? [];
-  if (!id) return <>{name}</>;
+  if (!id || !field) return <>{fieldLabel(name)}</>;
   return (
-    <>
-      <button type="button" onClick={() => open(id)} className="ev font-mono text-[11px]" title={`Mở ${id}`}>
-        {id} ↗
-      </button>
-      <span>.{field}</span>
-    </>
+    <button type="button" onClick={() => open(id)} className="ev text-left text-caption" title={`Mở căn cứ ${id}`}>
+      {fieldLabel(field)}
+    </button>
   );
 }
 
@@ -102,8 +147,8 @@ function RowTable({ rows }: { rows: Row[] }) {
         <thead>
           <tr className="border-line border-b">
             {columns.map((c) => (
-              <th key={c} className="px-3 py-2 text-left font-mono text-[11px] font-normal text-ink-muted">
-                {c}
+              <th key={c} title={c} className="px-3 py-2 text-left font-normal text-ink-muted">
+                {fieldLabel(c)}
               </th>
             ))}
           </tr>
@@ -135,7 +180,7 @@ export function RawJson({ value, folded = false }: { value: unknown; folded?: bo
   if (!folded) return pre;
   return (
     <details className="text-caption">
-      <summary className="cursor-pointer text-ink-muted hover:text-ink">Dữ liệu gốc (JSON)</summary>
+      <summary className="cursor-pointer text-ink-muted hover:text-ink">Chi tiết kỹ thuật (JSON)</summary>
       {pre}
     </details>
   );

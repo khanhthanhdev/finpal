@@ -490,7 +490,7 @@ def test_a_scenario_reruns_n02_with_a_share_and_a_discount(results):
         ("SME0009", "N01", {"share_pct": 5}, "từ 10 đến 100"),
         ("SME1091", "N02", {"discount_annual_pct": 40}, "từ 0 đến 36"),
         ("SME1091", "N02", {"extension_days": 60}, "chỉ áp dụng cho N01"),
-        ("SME0009", "N02", {}, "không đề xuất biện pháp N02"),
+        ("SME0009", "N02", {}, "không có biện pháp N02"),
         ("SME0009", "D05", {}, "chỉ chạy lại N01, N02"),
     ],
 )

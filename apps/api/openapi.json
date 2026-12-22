@@ -1990,6 +1990,14 @@
             "type": "string",
             "title": "State"
           },
+          "today": {
+            "type": "string",
+            "title": "Today"
+          },
+          "funds_date_passed": {
+            "type": "boolean",
+            "title": "Funds Date Passed"
+          },
           "allowed_events": {
             "items": {
               "type": "string"
@@ -2177,6 +2185,8 @@
         "required": [
           "summary",
           "state",
+          "today",
+          "funds_date_passed",
           "allowed_events",
           "can_request_draft",
           "cash",
@@ -2575,6 +2585,10 @@
                 "type": "null"
               }
             ]
+          },
+          "data_date": {
+            "type": "string",
+            "title": "Data Date"
           }
         },
         "type": "object",
@@ -2591,7 +2605,8 @@
           "approved_at",
           "approved_by",
           "amount",
-          "funds_date"
+          "funds_date",
+          "data_date"
         ],
         "title": "CustomerAdvice",
         "description": "What the customer reads once the RM has sent the approved advice: rendered text, no placeholders."

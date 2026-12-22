@@ -67,7 +67,7 @@ export function EvidenceChip({ id }: { id: string }) {
       onClick={() => open(id)}
       className="shrink-0 whitespace-nowrap text-caption text-ink-muted hover:text-brand"
     >
-      Căn cứ ↗
+      Xem căn cứ
     </button>
   );
 }
@@ -112,9 +112,9 @@ const STEP = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-chip px
 export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view: CaseView) => void }) {
   const { tasks } = detail;
   return (
-    <Section title={`Việc cần làm của hồ sơ (${tasks.length})`}>
+    <Section title={`Việc cần làm (${tasks.length})`}>
       {tasks.length === 0 ? (
-        <p className="text-label text-ink-muted">Hồ sơ không còn việc cần xử lý.</p>
+        <p className="text-label text-ink-muted">Hồ sơ không có việc cần làm.</p>
       ) : (
         // One oat block per task, set apart by space rather than lines, each with a link to where it is done.
         <ol className="space-y-2">
@@ -132,7 +132,7 @@ export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view
                   <span className="block text-sm text-ink">{t.text ?? TASK_LABELS[t.kind] ?? t.kind}</span>
                   {!t.text && t.item_name && <span className="block text-caption text-ink-muted">{t.item_name}</span>}
                 </span>
-                {t.kind === 'ra_lai' && <Badge tone="danger">Thông tin đổi sau khi chuyển</Badge>}
+                {t.kind === 'ra_lai' && <Badge tone="danger">Thông tin thay đổi sau khi bàn giao</Badge>}
                 {view && (
                   <button
                     type="button"
@@ -179,7 +179,7 @@ const RERUN_LABELS: Record<string, string> = terms.quy_tac_tinh_lai;
 export function Rereviews({ detail }: { detail: CaseDetail }) {
   const { rereviews } = detail;
   return (
-    <Section title="Tính lại khi thông tin thay đổi">
+    <Section title="Lịch sử cập nhật đánh giá">
       {/* Shown only once there is a rerun; before that the overview says in one line what will appear here. */}
       <ul className="divide-y divide-line border-y border-line text-sm">
         {[...rereviews].reverse().map((r) => {
@@ -195,9 +195,9 @@ export function Rereviews({ detail }: { detail: CaseDetail }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-ink-muted">{RERUN_LABELS[r.rule_id] ?? r.rule_id}:</span>
                 <span className={changed ? 'font-medium text-ink' : 'text-ink-soft'}>
-                  {label(r.before)} → {label(r.after)}
+                  {changed ? `${label(r.before)} → ${label(r.after)}` : label(r.after)}
                 </span>
-                {!changed && <Badge size="sm">Kết luận không đổi</Badge>}
+                {!changed && <Badge size="sm">Giữ nguyên</Badge>}
               </div>
               <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
                 <span>
@@ -232,12 +232,12 @@ export function DocumentChecklist({ smeId, detail }: { smeId: string; detail: Ca
   return (
     <div className="space-y-4">
       <p className="text-label text-ink-muted">
-        Giấy tờ của phương án đề xuất đứng trước, sau đó là giấy tờ chung của hồ sơ. Khách đánh dấu "đã có" hoặc "hẹn
-        nộp" kèm ngày; bản thử nghiệm chưa nhận tệp tải lên.
+        Khách báo đã có giấy tờ hoặc hẹn ngày nộp trên cổng doanh nghiệp. RM nhận giấy tờ qua kênh đã thống nhất rồi ghi
+        kết quả xác minh. Bản demo chưa nhận tệp tải lên.
       </p>
       {detail.documents.length === 0 ? (
         <p className="rounded-control bg-paper-sunken px-3.5 py-3 text-label text-ink-muted">
-          Hồ sơ chưa có giấy tờ nào cần khách cung cấp.
+          Hồ sơ không có giấy tờ cần khách cung cấp.
         </p>
       ) : (
         <ul className="divide-y divide-line border-y border-line">
@@ -266,7 +266,7 @@ export function DocumentChecklist({ smeId, detail }: { smeId: string; detail: Ca
             size="sm"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Ghi chú cho khách (tùy chọn)"
+            placeholder="Ghi chú gửi khách hàng (tùy chọn)"
             className="min-w-0 flex-1"
           />
           <Button
@@ -277,11 +277,18 @@ export function DocumentChecklist({ smeId, detail }: { smeId: string; detail: Ca
               request.mutate({ ...path, body: { codes: chosen, note } }, { onSuccess: () => setChosen([]) })
             }
           >
-            Yêu cầu bổ sung {chosen.length > 0 ? `(${chosen.length})` : ''}
+            Gửi yêu cầu bổ sung {chosen.length > 0 ? `(${chosen.length})` : ''}
           </Button>
         </div>
       )}
-      {request.isError && <p className="text-label text-rose-ink">{errorText(request.error)}</p>}
+      {request.isSuccess && (
+        <p role="status" className="text-label text-mint-ink">
+          Đã gửi yêu cầu bổ sung {request.variables.body.codes.length} giấy tờ.
+        </p>
+      )}
+      {request.isError && (
+        <p className="text-label text-rose-ink">Chưa gửi được yêu cầu bổ sung. {errorText(request.error)}</p>
+      )}
     </div>
   );
 }
@@ -325,14 +332,15 @@ function DocumentRow({
   const status = (
     <>
       {DOCUMENT_STATUS_LABELS[doc.status] ?? doc.status}
-      {doc.due && ` · ${formatDate(doc.due)}`}
+      {doc.due && ` ngày ${formatDate(doc.due)}`}
     </>
   );
-  // On a screen with a pointer the row's buttons show when the row is hovered or holds focus, so seven rows are not
-  // fourteen buttons. The button row folds to no height rather than hiding, so a keyboard still tabs into it and
-  // opens it. Touch screens always show them.
+  // On a screen with a pointer the row's buttons show when the row is hovered, so seven rows are not fourteen
+  // buttons. The button row folds to no height rather than hiding, so a keyboard still tabs into it and opens it.
+  // Only keyboard focus on a button holds it open: focus left by a mouse click would fold the row, and move the list,
+  // while the next button is being pressed, and that click would be lost. Touch screens always show them.
   const folding =
-    '[@media(hover:hover)]:max-h-0 [@media(hover:hover)]:overflow-hidden group-hover:max-h-24 group-focus-within:max-h-24';
+    '[@media(hover:hover)]:max-h-0 [@media(hover:hover)]:overflow-hidden group-hover:max-h-24 has-[:focus-visible]:max-h-24';
   return (
     <li className="group -mx-2 rounded-control px-2 py-3 hover:bg-paper-sunken">
       <div className="flex flex-wrap items-center gap-3">
@@ -348,7 +356,7 @@ function DocumentRow({
         <span className="min-w-0 flex-1 text-sm text-ink">
           {doc.name}
           <span className="block text-caption text-ink-muted">
-            {doc.group === 'phuong_an' ? 'Theo phương án đề xuất' : 'Hồ sơ chung'}
+            {doc.group === 'phuong_an' ? 'Giấy tờ theo phương án đề xuất' : 'Giấy tờ chung'}
           </span>
         </span>
         {tone === 'neutral' || tone === 'ok' ? (
@@ -365,16 +373,16 @@ function DocumentRow({
           <div className="flex flex-wrap items-center gap-2 pt-2 pb-1 pl-7">
             {onRequest && (
               <Button size="sm" variant="primary" disabled={requesting} onClick={onRequest}>
-                Yêu cầu
+                Yêu cầu bổ sung
               </Button>
             )}
             {canVerify && (
               <>
                 <Button size="sm" variant="outline" disabled={verify.isPending} onClick={() => record('dat')}>
-                  Xác minh đạt
+                  Xác nhận giấy tờ hợp lệ
                 </Button>
                 <Button size="sm" variant="ghost" disabled={verify.isPending} onClick={() => setFailing(true)}>
-                  Không đạt…
+                  Ghi nhận không hợp lệ…
                 </Button>
               </>
             )}
@@ -388,7 +396,7 @@ function DocumentRow({
             autoFocus
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Lý do không đạt"
+            placeholder="Lý do giấy tờ không hợp lệ (bắt buộc)"
             className="min-w-0 flex-1"
           />
           <Button
@@ -397,14 +405,23 @@ function DocumentRow({
             disabled={verify.isPending || !note.trim()}
             onClick={() => record('khong_dat')}
           >
-            Ghi không đạt
+            Lưu kết quả
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setFailing(false)}>
             Hủy
           </Button>
         </div>
       )}
-      {verify.isError && <p className="mt-2 pl-7 text-caption text-rose-ink">{errorText(verify.error)}</p>}
+      {verify.isSuccess && (
+        <p role="status" className="mt-2 pl-7 text-caption text-mint-ink">
+          Đã lưu kết quả xác minh.
+        </p>
+      )}
+      {verify.isError && (
+        <p className="mt-2 pl-7 text-caption text-rose-ink">
+          Chưa lưu được kết quả xác minh. {errorText(verify.error)}
+        </p>
+      )}
       {doc.history.length > 0 && <History doc={doc} />}
     </li>
   );
@@ -415,7 +432,7 @@ const HISTORY_LABELS: Record<string, string> = terms.lich_su_giay_to;
 function History({ doc }: { doc: DocumentStatus }) {
   return (
     <details className="mt-2 pl-7 text-caption text-ink-muted">
-      <summary className="cursor-pointer select-none hover:text-ink">Lịch sử ({doc.history.length} lần)</summary>
+      <summary className="cursor-pointer select-none hover:text-ink">Lịch sử cập nhật ({doc.history.length})</summary>
       <ol className="mt-2 space-y-1">
         {doc.history.map((h) => (
           <li key={h.seq}>
@@ -443,14 +460,15 @@ export function PartnerAnswer({ smeId, action }: { smeId: string; action: string
           size="sm"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Ghi chú (bắt buộc khi ghi từ chối)"
+          placeholder="Ghi chú, hoặc lý do nếu đối tác từ chối"
+          aria-label="Ghi chú (bắt buộc khi đối tác từ chối)"
           className="min-w-0 flex-1"
         />
         <Button size="sm" variant="outline" disabled={answer.isPending} onClick={() => record('dong_y')}>
-          Ghi nhận đồng ý
+          Ghi nhận đối tác đồng ý
         </Button>
         <Button size="sm" variant="ghost" disabled={answer.isPending || !note.trim()} onClick={() => record('tu_choi')}>
-          Ghi nhận từ chối
+          Ghi nhận đối tác từ chối
         </Button>
       </div>
       {answer.isError && <p className="text-caption text-rose-ink">{errorText(answer.error)}</p>}
@@ -488,9 +506,9 @@ export function ExistingLimitCheck({ smeId, detail }: { smeId: string; detail: C
       </dl>
       <Badge tone={status === 'dat' ? 'ok' : status === 'khong_dat' ? 'danger' : 'warn'} dot>
         {status === 'dat'
-          ? 'RM xác minh: rút được'
+          ? 'Đã xác minh · Hạn mức còn đủ'
           : status === 'khong_dat'
-            ? 'RM xác minh: không đủ'
+            ? 'Đã xác minh · Hạn mức không đủ'
             : 'Chưa xác minh'}
       </Badge>
       {detail.allowed_events.includes('record_verification') && (
@@ -499,11 +517,12 @@ export function ExistingLimitCheck({ smeId, detail }: { smeId: string; detail: C
             size="sm"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Ghi chú (bắt buộc khi không đủ)"
+            placeholder="Ghi chú, hoặc lý do nếu không đủ"
+            aria-label="Ghi chú (bắt buộc khi hạn mức không đủ)"
           />
           <div className="flex gap-2">
             <Button size="sm" variant="outline" disabled={verify.isPending} onClick={() => record('dat')}>
-              Rút được
+              Xác nhận còn đủ
             </Button>
             <Button
               size="sm"
@@ -511,7 +530,7 @@ export function ExistingLimitCheck({ smeId, detail }: { smeId: string; detail: C
               disabled={verify.isPending || !note.trim()}
               onClick={() => record('khong_dat')}
             >
-              Không đủ
+              Ghi nhận không đủ
             </Button>
           </div>
           {verify.isError && <p className="text-caption text-rose-ink">{errorText(verify.error)}</p>}
@@ -543,7 +562,17 @@ export function LevelSteps({ level }: { level: number }) {
 }
 
 /** BR-35: the response ETA against the payment deadline (H01). */
-export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaView; canRecord: boolean }) {
+export function EtaSection({
+  smeId,
+  eta,
+  detail,
+  canRecord,
+}: {
+  smeId: string;
+  eta: EtaView;
+  detail: CaseDetail;
+  canRecord: boolean;
+}) {
   const [response, setResponse] = useState('');
   const [update, setUpdate] = useState('');
   const [note, setNote] = useState('');
@@ -551,17 +580,20 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
   const record = useMutation({ ...recordEtaMutation(), onSettled: (d) => refresh(d) });
   const rows: [string, ReactNode][] = [
     ['Hạn thanh toán', day(eta.deadline, 'Không có')],
-    ['Ngày phản hồi muộn nhất để còn kịp', day(eta.latest_response, 'Không áp dụng')],
-    ['Số ngày khách tự xoay vốn', eta.bridge_days == null ? '—' : `${eta.bridge_days} ngày`],
-    ['Số ngày giải ngân của sản phẩm', eta.disburse_days == null ? '—' : `${eta.disburse_days} ngày`],
-    ['Ngày bộ phận tín dụng dự kiến phản hồi', day(eta.response_eta)],
-    ['Ngày dự kiến có vốn nếu nộp hồ sơ hôm nay', day(eta.funds_eta, 'Không áp dụng')],
-    ['Ngày dự kiến có vốn sau phản hồi', day(eta.funds_after_response, '—')],
-    ['Lần cập nhật tiếp theo', day(eta.next_update)],
+    ['Hạn phản hồi để kịp bố trí vốn', day(eta.latest_response, 'Không áp dụng')],
+    [
+      'Thời gian doanh nghiệp có thể tự thu xếp vốn',
+      eta.bridge_days == null ? 'Không áp dụng' : `${eta.bridge_days} ngày`,
+    ],
+    ['Thời gian từ xử lý đến giải ngân', eta.disburse_days == null ? 'Không áp dụng' : `${eta.disburse_days} ngày`],
+    ['Ngày dự kiến tín dụng phản hồi', day(eta.response_eta)],
+    ['Ngày dự kiến có vốn, ước tính từ ngày chốt dữ liệu', day(eta.funds_eta, 'Không áp dụng')],
+    ['Ngày dự kiến có vốn sau khi tín dụng phản hồi', day(eta.funds_after_response)],
+    ['Ngày theo dõi tiếp theo', day(eta.next_update)],
   ];
   return (
     <Section
-      title="Khả năng kịp hạn thanh toán"
+      title="Khả năng có vốn trước hạn thanh toán"
       aside={
         // The reading sits on the title's line, where it is seen first; a narrow screen wraps it under the title.
         <div className="flex flex-wrap items-center gap-3">
@@ -573,11 +605,17 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
       }
     >
       {eta.note && <p className="text-caption text-ink-muted">Lý do chưa có ngày phản hồi: {eta.note}</p>}
-      <Milestones eta={eta} />
+      {detail.funds_date_passed && (
+        <p className="text-caption text-ink">
+          Ngày dự kiến có vốn của phương án đề xuất đã qua. Ghi ngày dự kiến tín dụng phản hồi để có ước tính mới.
+        </p>
+      )}
+      <Milestones eta={eta} today={detail.today} />
       {eta.latest_response && eta.bridge_days != null && eta.disburse_days != null && (
         <p className="text-caption text-ink-muted">
-          Ngày phản hồi muộn nhất = hạn thanh toán + {eta.bridge_days} ngày khách tự xoay vốn − {eta.disburse_days} ngày
-          giải ngân. Tiền về sau hạn thanh toán vẫn kịp nếu nằm trong số ngày khách tự xoay được.
+          Hạn phản hồi = hạn thanh toán + {eta.bridge_days} ngày doanh nghiệp tự thu xếp vốn − {eta.disburse_days} ngày
+          từ xử lý đến giải ngân. Có vốn sau hạn thanh toán vẫn kịp nếu nằm trong thời gian doanh nghiệp tự thu xếp
+          được.
         </p>
       )}
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
@@ -590,10 +628,10 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
       </dl>
       {canRecord && (
         <div className="grid gap-2 rounded-control bg-paper-sunken p-4 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
-          <DateInput label="Ngày phản hồi" value={response} onChange={setResponse} />
-          <DateInput label="Cập nhật tiếp" value={update} onChange={setUpdate} />
+          <DateInput label="Ngày dự kiến tín dụng phản hồi" value={response} onChange={setResponse} />
+          <DateInput label="Ngày theo dõi tiếp theo" value={update} onChange={setUpdate} />
           <label className="text-caption text-ink-muted">
-            Ghi chú (bắt buộc khi chưa có ngày)
+            {response ? 'Ghi chú (tùy chọn)' : 'Lý do chưa có ngày phản hồi (bắt buộc)'}
             <Input size="sm" value={note} onChange={(e) => setNote(e.target.value)} className="mt-1" />
           </label>
           <Button
@@ -616,11 +654,11 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
               )
             }
           >
-            Ghi lại
+            Lưu cập nhật
           </Button>
         </div>
       )}
-      {record.isError && <p className="text-label text-rose-ink">{errorText(record.error)}</p>}
+      {record.isError && <p className="text-label text-rose-ink">Chưa lưu được cập nhật. {errorText(record.error)}</p>}
     </Section>
   );
 }
@@ -629,17 +667,18 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
  * response that still lands the money in time, and the payment deadline. The engine's reading of them is the
  * badge beside the section's title, so the line carries no verdict of its own; a date not known yet is named
  * under it. Points are evenly spaced, so close dates never overlap. */
-function Milestones({ eta }: { eta: EtaView }) {
+function Milestones({ eta, today }: { eta: EtaView; today: string }) {
+  // Each date, and what to say while it is not known.
   const all = [
-    ['Hôm nay', new Date().toISOString().slice(0, 10)],
-    ['Phản hồi dự kiến', eta.response_eta],
-    ['Phản hồi muộn nhất', eta.latest_response],
-    ['Hạn thanh toán', eta.deadline],
+    ['Hôm nay', today, ''],
+    ['Tín dụng dự kiến phản hồi', eta.response_eta, 'Chưa có ngày tín dụng dự kiến phản hồi.'],
+    ['Hạn phản hồi', eta.latest_response, 'Chưa xác định được hạn phản hồi để kịp bố trí vốn.'],
+    ['Hạn thanh toán', eta.deadline, 'Chưa có hạn thanh toán.'],
   ] as const;
-  const known = all.filter(([, date]) => date) as unknown as [string, string][];
+  const known = all.flatMap(([label, date]) => (date ? [[label, date] as const] : []));
   // ISO dates sort as text; the sort is only for layout.
   known.sort((a, b) => a[1].localeCompare(b[1]));
-  const missing = all.filter(([, date]) => !date).map(([label]) => label);
+  const missing = all.filter(([, date]) => !date).map(([, , text]) => text);
   return (
     <div>
       <ol className="relative flex justify-between px-2 pt-1">
@@ -658,9 +697,7 @@ function Milestones({ eta }: { eta: EtaView }) {
           </li>
         ))}
       </ol>
-      {missing.length > 0 && (
-        <p className="mt-2 text-caption text-ink-muted">Chưa có: {missing.join(', ').toLowerCase()}.</p>
-      )}
+      {missing.length > 0 && <p className="mt-2 text-caption text-ink-muted">{missing.join(' ')}</p>}
     </div>
   );
 }
@@ -729,24 +766,24 @@ export function HandoffSection({
 
   // Each condition, whether H02 found it met, why not, and the view where the RM can fix it.
   const conditions: [string, boolean, ReactNode, CaseView][] = [
-    ['Sản phẩm phù hợp với hồ sơ', handoff.product, null, 'offers'],
+    ['Có phương án phù hợp', handoff.product, null, 'offers'],
     [
-      'Nguồn trả nợ đối chiếu được',
+      'Đã xác minh nguồn trả nợ',
       handoff.repayment_source,
       !handoff.repayment_source_documented
-        ? 'Nguồn trả nợ chỉ là dòng tiền hồi phục, không có chứng từ: bộ phận tín dụng sẽ xét như trường hợp ngoại lệ.'
+        ? 'Nguồn trả nợ là dòng tiền hồi phục, chưa có chứng từ. Bộ phận tín dụng cần xem xét như trường hợp ngoại lệ.'
         : handoff.repayment_source_verification === 'khong_dat'
-          ? 'RM đối chiếu không đạt.'
+          ? 'Kết quả xác minh nguồn trả nợ không đạt.'
           : handoff.repayment_source_verification !== 'dat'
-            ? 'Chờ RM đối chiếu bên trả, số tiền và ngày thu.'
+            ? 'Cần đối chiếu bên thanh toán, số tiền và ngày dự kiến thu.'
             : null,
       'handoff',
     ],
     [
-      'Đủ giấy tờ tối thiểu của sản phẩm',
+      'Đủ giấy tờ bắt buộc',
       handoff.documents,
       handoff.missing_documents.length > 0
-        ? `Còn: ${handoff.missing_documents.map((c) => names[c] ?? c).join(', ')}`
+        ? `Còn thiếu hoặc chưa xác minh: ${handoff.missing_documents.map((c) => names[c] ?? c).join(', ')}`
         : null,
       'documents',
     ],
@@ -755,12 +792,10 @@ export function HandoffSection({
   // One line beside the button when the conditions are met but the handoff is still locked. Unmet conditions are
   // already marked in the list above, so they are not repeated here.
   const locked =
-    !handoff.handed_off_current && handoff.ready && !canHandOff
-      ? 'Chuyển thẩm định được sau khi RM gửi bản tư vấn cho khách.'
-      : null;
+    !handoff.handed_off_current && handoff.ready && !canHandOff ? 'Gửi bản tư vấn trước khi bàn giao hồ sơ.' : null;
 
   return (
-    <Section title="Điều kiện chuyển thẩm định" aside={<EvidenceChip id={handoff.evidence_id} />}>
+    <Section title="Điều kiện bàn giao thẩm định" aside={<EvidenceChip id={handoff.evidence_id} />}>
       {/* The level these conditions add up to is the step row above this card and the header, not a chip here. */}
       <ul className="divide-y divide-line border-t border-line">
         {conditions.map(([label, met, hint, view]) => (
@@ -784,19 +819,20 @@ export function HandoffSection({
               )}
             </span>
             <span className={cx('shrink-0 text-caption', met ? 'text-ink-muted' : 'font-medium text-ink')}>
-              {met ? 'Đạt' : 'Chưa đạt'}
+              {met ? 'Đã đáp ứng' : 'Chưa đáp ứng'}
             </span>
           </li>
         ))}
       </ul>
       {canVerify && handoff.repayment_source_documented && (
         <div className="flex flex-wrap items-center gap-2 rounded-control bg-paper-sunken p-3">
-          <span className="text-caption text-ink-muted">Đối chiếu nguồn trả nợ</span>
+          <span className="text-caption text-ink-muted">Xác minh nguồn trả nợ</span>
           <Input
             size="sm"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Ghi chú (bắt buộc khi không đạt)"
+            placeholder="Ghi chú, hoặc lý do nếu không đạt"
+            aria-label="Ghi chú (bắt buộc khi không đạt)"
             className="min-w-0 flex-1"
           />
           {(['dat', 'khong_dat'] as const).map((result) => (
@@ -812,12 +848,14 @@ export function HandoffSection({
                 )
               }
             >
-              {result === 'dat' ? 'Đạt' : 'Không đạt'}
+              {result === 'dat' ? 'Xác nhận đạt' : 'Ghi nhận không đạt'}
             </Button>
           ))}
         </div>
       )}
-      {verify.isError && <p className="text-label text-rose-ink">{errorText(verify.error)}</p>}
+      {verify.isError && (
+        <p className="text-label text-rose-ink">Chưa lưu được kết quả xác minh. {errorText(verify.error)}</p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         {canHandOff && (
           <Button
@@ -825,26 +863,28 @@ export function HandoffSection({
             disabled={!handoff.ready || handoff.handed_off_current || handOff.isPending}
             onClick={() => handOff.mutate(path)}
           >
-            Chuyển thẩm định
+            {handOff.isPending ? 'Đang bàn giao…' : 'Bàn giao hồ sơ thẩm định'}
           </Button>
         )}
         {locked && <span className="text-caption text-ink-muted">{locked}</span>}
         {handoff.handed_off_at && (
           <>
             <span className="text-caption text-ink-muted">
-              Đã chuyển {formatDateTime(handoff.handed_off_at)} · {handoff.handed_off_by}
-              {!handoff.handed_off_current && ' · thông tin đã đổi sau đó'}
+              Đã bàn giao hồ sơ thẩm định lúc {formatDateTime(handoff.handed_off_at)} · {handoff.handed_off_by}
+              {!handoff.handed_off_current && ' · Thông tin đã thay đổi sau khi bàn giao'}
             </span>
             <Button size="sm" onClick={download}>
-              Tải hồ sơ đã chuyển
+              Tải gói bàn giao
             </Button>
           </>
         )}
       </div>
-      {handOff.isError && <p className="text-label text-rose-ink">{errorText(handOff.error)}</p>}
+      {handOff.isError && (
+        <p className="text-label text-rose-ink">Chưa bàn giao được hồ sơ. {errorText(handOff.error)}</p>
+      )}
       <p className="text-caption text-ink-muted">
-        Chuyển thẩm định là gửi gói thông tin; thẩm định và quyết định tín dụng do bộ phận riêng của ngân hàng thực
-        hiện.
+        Khi đủ điều kiện, RM có thể bàn giao hồ sơ cho bộ phận thẩm định. Bộ phận thẩm định xem xét và quyết định tín
+        dụng.
       </p>
     </Section>
   );

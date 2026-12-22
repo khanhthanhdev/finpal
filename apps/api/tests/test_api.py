@@ -57,7 +57,7 @@ def test_with_an_access_code_set_signing_in_needs_it(client, monkeypatch):
     assert client.get("/api/sign-in-options").json() == {"access_code_required": True}
     for body in ({"user_id": "rm-01"}, {"user_id": "rm-01", "access_code": "a long shared phras"}):
         r = client.post("/api/session", json=body)
-        assert r.status_code == 401 and r.json()["detail"] == "wrong or missing access code"
+        assert r.status_code == 401 and r.json()["detail"] == "Mã truy cập chưa đúng hoặc còn trống."
     assert client.get("/api/me").status_code == 401
     r = client.post("/api/session", json={"user_id": "rm-01", "access_code": "a long shared phrase"})
     assert r.status_code == 200
@@ -830,7 +830,7 @@ def test_only_the_rm_asks_and_the_customer_never_sees_the_conversation(client, m
     monkeypatch.setattr(cases, "answer_question", recording)
     sign_in(client, "rm-01")
     r = client.post("/api/cases/SME0009/ask", json={"question": "Trước khi đồng ý?"})
-    assert r.status_code == 409 and "trạng thái “Mới tạo”" in r.json()["detail"]
+    assert r.status_code == 409 and "trạng thái “Hồ sơ mới”" in r.json()["detail"]
     client.post("/api/cases/SME0009/consent", json=CONSENT)
     client.post("/api/cases/SME0009/ask", json={"question": "Vì sao cần vay?"})
     for user in ("td-01", "kh-sme0009"):
@@ -1172,7 +1172,7 @@ def test_a_wrong_code_five_times_voids_it(client):
             == 401
         )
     r = client.post("/api/accounts/verify", json={"challenge_id": sent["challenge_id"], "code": sent["demo_code"]})
-    assert r.status_code == 401 and "expired" in r.json()["detail"]
+    assert r.status_code == 401 and "không còn hiệu lực" in r.json()["detail"]
 
 
 def test_the_queue_says_how_close_each_deadline_is_to_today(client, monkeypatch):
@@ -1223,7 +1223,7 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
     assert queue["counts"] == {"duyet": 2, "nhap_eta": 2, "xac_nhan_gia_han": 2, "xac_nhan_thu_som": 1}
     assert queue["unreadable"] == []
     ask = next(i for i in queue["items"] if i["kind"] == "xac_nhan_thu_som")
-    assert ask["text"] == "Hỏi người mua có đồng ý trả sớm hóa đơn AR-SME1091-0061 và ghi kết quả trước 17/12/2026"
+    assert ask["text"] == "Hỏi người mua về thanh toán sớm hóa đơn AR-SME1091-0061 và ghi phản hồi · Hạn 17/12/2026"
     plan = client.post(
         "/api/cases/SME1091/partner-responses", json={"action": "N02", "response": "dong_y", "note": "Bên mua đồng ý"}
     ).json()["plan"]
@@ -1245,16 +1245,16 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
     assert {
         "kind": "xac_minh",
         "item": "dk_kd",
-        "text": "Xác minh Giấy chứng nhận đăng ký doanh nghiệp khách đã báo có trước 22/12/2026",
+        "text": "Xác minh Giấy chứng nhận đăng ký doanh nghiệp · Hạn 22/12/2026",
     } in [{k: i[k] for k in ("kind", "item", "text")} for i in client.get("/api/cases/queue").json()["items"]]
     case = client.get("/api/cases/SME1091").json()
     assert case["document_counts"]["cho_xac_minh"] == 1
     assert sum(case["document_counts"].values()) == len(case["documents"])
-    pending = "Giấy chứng nhận đăng ký doanh nghiệp: khách đã báo có, RM chưa xác minh"
+    pending = "Giấy chứng nhận đăng ký doanh nghiệp: khách đã báo có, chờ xác minh"
     assert {"kind": "giay_to", "text": pending} in case["uncertainties"]
     assert {
         "kind": "eta",
-        "text": "Bộ phận tín dụng chưa cho ngày phản hồi dự kiến, nên chưa biết có kịp hạn thanh toán",
+        "text": "Chưa có ngày tín dụng dự kiến phản hồi, nên chưa xác định được khả năng có vốn trước hạn thanh toán",
     } in case["uncertainties"]
     # As the data package records it on 03/12/2026.
     assert case["profile"] == {

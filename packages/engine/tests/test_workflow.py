@@ -55,7 +55,7 @@ def submit(case, draft):
 def test_approved_advice_reaches_the_customer_only_once_the_rm_sends_it(sme1091):
     case = computed_case(sme1091)
     assert submit(case, SME1091_DRAFT) == IN_REVIEW
-    with pytest.raises(Rejected, match="trạng thái “Chờ RM duyệt”"):
+    with pytest.raises(Rejected, match="trạng thái “Bản tư vấn chờ duyệt”"):
         case.fire("send", "rm-01", "rm")
     assert case.fire("approve", "rm-01", "rm") == APPROVED
     # Approved is not sent: the customer reads nothing yet, and only the RM sends.
@@ -384,14 +384,14 @@ def test_asks_keep_their_chat_and_passages_and_an_older_ask_replays_under_its_ow
     assert "thread" not in old and "context" not in old and old["passed"] and len(old["checks"]) == 4
     assert case.next_thread == 2  # it counts as chat 1
     ask(thread=1, context=[passage])
-    with pytest.raises(Rejected, match="không có cuộc trò chuyện 4"):
+    with pytest.raises(Rejected, match="không có cuộc trao đổi 4"):
         ask(thread=4)
     ask(thread=2, context=[])
     ask(thread=1)
     asks = [e.detail for e in case.log if e.event == "ask" and e.accepted]
     assert [d.get("thread") for d in asks] == [None, 1, 2, 1] and case.next_thread == 3
     assert asks[1]["context"] == [passage] and asks[1]["passed"] and len(asks[1]["checks"]) == 6
-    with pytest.raises(Rejected, match="không có bằng chứng"):
+    with pytest.raises(Rejected, match="không có căn cứ EV-SME1091-C09"):
         ask(thread=1, context=[{"text": "x", "evidence_ids": ["EV-SME1091-C09"]}])
     name = sme1091.data.case["ten_doanh_nghiep"]
     with pytest.raises(Rejected, match="Đoạn được chọn còn chứa tên doanh nghiệp"):
@@ -403,7 +403,7 @@ def test_asks_keep_their_chat_and_passages_and_an_older_ask_replays_under_its_ow
 
 def test_the_appraiser_records_an_opinion_only_while_the_draft_waits_for_the_rm(sme1091):
     case = computed_case(sme1091)
-    with pytest.raises(Rejected, match="trạng thái “Đã tính toán”"):
+    with pytest.raises(Rejected, match="trạng thái “Đã lập dự báo dòng tiền”"):
         case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="")
     submit(case, SME1091_DRAFT)
     assert case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="") == IN_REVIEW
@@ -422,7 +422,7 @@ def test_the_appraiser_records_an_opinion_only_while_the_draft_waits_for_the_rm(
     # An opinion changes nothing the RM approves or the customer reads.
     assert case.draft == SME1091_DRAFT and all(c.passed for c in case.checks)
     case.fire("approve", "rm-01", "rm")
-    with pytest.raises(Rejected, match="trạng thái “Đã duyệt, chưa gửi”"):
+    with pytest.raises(Rejected, match="trạng thái “Bản tư vấn chờ gửi”"):
         case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="")
     case.fire("send", "rm-01", "rm")
     assert "xác minh" not in json.dumps(case.customer_view(), ensure_ascii=False)
@@ -626,7 +626,7 @@ def test_the_handoff_needs_all_three_h02_conditions_and_a_later_change_sends_it_
     handed = case.log[-1]
     assert handed.detail == {"level": 3, "h01": sme1091.eta, "h02": case.current("H02")[1]}
     assert not any(t["kind"] in ("ban_giao", "ra_lai") for t in case.tasks("rm"))
-    with pytest.raises(Rejected, match="đã được chuyển thẩm định"):
+    with pytest.raises(Rejected, match="đã được bàn giao"):
         case.fire("hand_off", "rm-01", "rm")
     # The repayment source falls through after the handoff: back to level 2, and the RM reviews again.
     case.fire("record_verification", "rm-01", "rm", item="nguon_tra_no", result="khong_dat", note="Bên mua hủy đơn")
@@ -837,7 +837,7 @@ def test_tables_alone_are_neither_approved_nor_sent_once_a_partner_agreed(sme109
     approved.fire("record_partner_response", "rm-01", "rm", **agree)
     kinds = [t["kind"] for t in approved.tasks("rm")]
     assert "soan_lai" in kinds and "gui" not in kinds
-    with pytest.raises(Rejected, match="không còn theo kế hoạch chính"):
+    with pytest.raises(Rejected, match="không còn khớp phương án đề xuất"):
         approved.fire("send", "rm-01", "rm")
     # The buyer changes its mind: the loan is the plan again, and the tables say so.
     approved.fire("record_partner_response", "rm-01", "rm", action="N02", response="tu_choi", note="Đổi ý")

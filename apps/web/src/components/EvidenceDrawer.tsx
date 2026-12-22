@@ -1,6 +1,7 @@
 import { getEvidenceOptions } from '@h4b/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { errorText } from '../caseCache';
 import { formatDate } from '../format';
 import { useUi } from '../store';
 import { BADGE_TONES } from '../tokens';
@@ -34,17 +35,17 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
     <>
       <button
         type="button"
-        aria-label="Đóng bằng chứng"
+        aria-label="Đóng căn cứ tính toán"
         onClick={closeEvidence}
         className="fixed inset-0 z-40 cursor-default bg-ink/20 backdrop-blur-[1px]"
       />
       <aside
-        aria-label="Bằng chứng của engine"
+        aria-label="Căn cứ tính toán"
         className="fixed top-3 right-3 bottom-3 left-3 z-50 flex flex-col overflow-hidden rounded-panel bg-paper-raised shadow-float sm:left-auto sm:w-[30rem]"
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line bg-paper px-tile-lg py-5">
           <div>
-            <p className="eyebrow">Bằng chứng của engine</p>
+            <p className="eyebrow">Căn cứ tính toán</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <h2 className="font-mono text-title text-ink">{evidenceId}</h2>
               {evidence.data && (
@@ -69,7 +70,10 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
         </div>
 
         <div className="min-h-0 flex-1 scroll-quiet px-tile-lg py-6">
-          {evidence.isPending && <p className="text-sm text-ink-muted">Đang tải…</p>}
+          {evidence.isPending && <p className="text-sm text-ink-muted">Đang tải căn cứ…</p>}
+          {evidence.isError && (
+            <p className="text-label text-rose-ink">Chưa tải được căn cứ này. {errorText(evidence.error)}</p>
+          )}
           {evidence.data && (
             <>
               {(evidence.data.passed !== null || evidence.data.subject) && (
@@ -96,13 +100,13 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
               <div className="mt-2">
                 <Fields value={evidence.data.output} />
               </div>
-              <h3 className="section-title mt-8">Đầu vào</h3>
+              <h3 className="section-title mt-8">Dữ liệu sử dụng</h3>
               <div className="mt-2">
                 <Fields value={evidence.data.inputs} />
               </div>
               <div className="mt-8 flex flex-wrap gap-2 border-line border-t pt-5">
-                <Badge size="sm">Bộ luật {evidence.data.rule_set_version}</Badge>
-                <Badge size="sm">Dữ liệu ngày {formatDate(evidence.data.data_date)}</Badge>
+                <Badge size="sm">Phiên bản quy tắc {evidence.data.rule_set_version}</Badge>
+                <Badge size="sm">Dữ liệu đến ngày {formatDate(evidence.data.data_date)}</Badge>
               </div>
               <div className="mt-4">
                 <RawJson value={evidence.data} folded />

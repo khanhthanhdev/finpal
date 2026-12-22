@@ -28,12 +28,16 @@ const STALE = terms.ban_tu_van_loi_thoi;
 
 // The review events that need the RM to write something first.
 const NOTE_FORMS = {
-  return: { button: 'Trả lại để soạn lại', label: 'Nhận xét cho lần soạn lại', confirm: 'Xác nhận trả lại' },
-  close: { button: 'Đóng hồ sơ', label: 'Lý do đóng hồ sơ', confirm: 'Xác nhận đóng hồ sơ' },
+  return: {
+    button: 'Trả bản nháp',
+    label: 'Nhận xét để soạn lại (bắt buộc)',
+    confirm: 'Xác nhận trả bản nháp',
+  },
+  close: { button: 'Đóng hồ sơ', label: 'Lý do đóng hồ sơ (bắt buộc)', confirm: 'Xác nhận đóng hồ sơ' },
   reopen: {
     button: 'Mở lại hồ sơ',
-    label: 'Lý do mở lại (bản đã gửi, nếu có, sẽ không còn hiện cho khách hàng)',
-    confirm: 'Xác nhận mở lại',
+    label: 'Lý do mở lại (bắt buộc). Bản tư vấn đã gửi, nếu có, sẽ được ẩn khỏi cổng khách hàng.',
+    confirm: 'Mở lại hồ sơ',
   },
 } as const;
 type NoteEvent = keyof typeof NOTE_FORMS;
@@ -79,7 +83,7 @@ export function ReviewPanel({
   if (!draft && !tables_only && !can_request_draft) {
     return layout(
       <Card>
-        <p className="text-label text-ink-muted">Hồ sơ chưa có bản nháp.</p>
+        <p className="text-label text-ink-muted">Chưa có bản tư vấn.</p>
       </Card>,
       null,
     );
@@ -95,6 +99,11 @@ export function ReviewPanel({
   // The API refuses stale advice as it stands; the RM's own rewrite may still pass its checks.
   const blocked = stale && (editedText === null || editedText === draft?.text);
   const redraftEvent = can('return') ? 'return' : 'reopen';
+  const title = customer_advice
+    ? 'Bản tư vấn đã gửi'
+    : can_request_draft && !draft
+      ? 'Cần soạn bản tư vấn'
+      : ({ cho_duyet: 'Bản tư vấn · Chờ duyệt', da_soan: 'Bản tư vấn · Nháp' }[state] ?? 'Bản tư vấn');
 
   const draftCard = (
     // A plain tile: the header and the review card beside it already say the draft waits on someone, and the
@@ -108,36 +117,38 @@ export function ReviewPanel({
             className="flex-1 text-title"
             title={draft ? `${String(draft.model.name)} · ${String(draft.model.prompt_version)}` : undefined}
           >
-            Bản nháp gửi khách hàng
+            {title}
           </h3>
-          {/* "Chờ RM duyệt" is the header's state and the review card's step, so it is not said a third time. */}
           {customer_advice ? (
-            <StatusText tone="ok">Đã gửi · bản {customer_advice.version}</StatusText>
+            <StatusText tone="ok">Bản {customer_advice.version}</StatusText>
           ) : (
             state === 'da_duyet' && (
               <StatusText tone="warn">
-                {draft?.edited_by_rm ? 'Đã sửa và duyệt, chưa gửi' : 'Đã duyệt, chưa gửi'}
+                {draft?.edited_by_rm ? 'Đã chỉnh sửa và duyệt, chờ gửi' : 'Đã duyệt, chờ gửi'}
               </StatusText>
             )
           )}
           {draft && !customer_advice && (
-            <span className="text-caption text-ink-muted tabular-nums">
-              Soạn lại tự động {draft.failed_attempts}/{draft.max_attempts} lần
+            <span
+              className="text-caption text-ink-muted tabular-nums"
+              title="Số lần trợ lý AI soạn lại vì bản nháp chưa đạt kiểm tra nội dung"
+            >
+              Đã soạn lại {draft.failed_attempts}/{draft.max_attempts} lần
             </span>
           )}
           {customer_advice && (
             <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
-              {folded ? 'Xem bản đã gửi' : 'Thu gọn'}
+              {folded ? 'Xem nội dung' : 'Thu gọn'}
             </Button>
           )}
         </div>
 
-        {!folded && (opinions.length > 0 || state === 'cho_duyet') && <Opinions opinions={opinions} />}
+        {!folded && (opinions.length > 0 || state === 'cho_duyet') && <Opinions opinions={opinions} canGoOn={!stale} />}
 
         {draft?.from_template && (
           <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
-            Bản nháp của trợ lý AI không đạt kiểm tra sau số lần cho phép, nên nội dung dưới đây lấy từ văn bản mẫu cố
-            định, điền số liệu của hệ thống. RM nên đọc kỹ và sửa câu chữ nếu cần.
+            Bản nháp của trợ lý AI chưa đạt kiểm tra nội dung sau số lần cho phép. Nội dung dưới đây dùng văn bản mẫu và
+            số liệu của hồ sơ. Hãy đọc kỹ và chỉnh sửa câu chữ nếu cần.
           </p>
         )}
 
@@ -149,7 +160,7 @@ export function ReviewPanel({
 
         {editedText !== null && (
           <label className="block text-caption text-ink-muted">
-            Giữ nguyên các mã {'{{EV-…}}'}: con số gõ tay không có bằng chứng và sẽ bị chặn khi duyệt.
+            Giữ nguyên các mã {'{{EV-…}}'} để số liệu có căn cứ. Bản có số liệu nhập tay sẽ không duyệt được.
             <Textarea
               value={editedText}
               onChange={(e) => setEditedText(e.target.value)}
@@ -161,14 +172,14 @@ export function ReviewPanel({
 
         {can_request_draft && !draft && (
           <p className="text-label text-ink-soft">
-            Hồ sơ chưa có bản nháp. Yêu cầu trợ lý AI soạn lại để tiếp tục duyệt.
+            Chưa có bản nháp để duyệt. Yêu cầu trợ lý AI soạn bản tư vấn để tiếp tục.
           </p>
         )}
 
         {tables_only && !stale && (
           <p className={`rounded-control p-3.5 text-label ${BADGE_TONES.warn}`}>
-            Cả bản nháp của trợ lý AI lẫn văn bản mẫu đều không qua kiểm tra. RM duyệt trên bảng số liệu của hệ thống;
-            khách hàng sẽ nhận kết luận mà không có phần diễn giải.
+            Bản nháp và văn bản mẫu đều chưa đạt kiểm tra nội dung. Nếu bạn duyệt, khách hàng chỉ nhận kết luận và số
+            liệu, không có phần giải thích.
           </p>
         )}
       </div>
@@ -181,10 +192,10 @@ export function ReviewPanel({
   const at = customer_advice ? 3 : state === 'da_duyet' ? 2 : state === 'cho_duyet' || state === 'da_soan' ? 1 : 0;
   const actionsCard = (hasActions || error) && (
     <Card>
-      <h3 className="section-title">Duyệt và gửi</h3>
+      <h3 className="section-title">Duyệt và gửi bản tư vấn</h3>
       {/* Numbered circles on a hairline: ink for the current step, a tick for those behind it, grey ahead. */}
       <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        {['Nháp', 'Duyệt', 'Gửi'].map((label, i) => (
+        {['Soạn', 'Duyệt', 'Gửi'].map((label, i) => (
           <li
             key={label}
             aria-current={i === at ? 'step' : undefined}
@@ -207,9 +218,10 @@ export function ReviewPanel({
         ))}
       </ol>
       <p className="mt-3 text-label text-ink-soft">
-        Người nhận: <span className="font-medium text-ink">khách hàng {detail.summary.sme_id}</span>. Khách chỉ thấy bản
-        đã duyệt và đã gửi
-        {customer_advice ? `, hiện là phiên bản ${customer_advice.version}` : ''}. Sửa bản nháp thì phải duyệt lại.
+        Người nhận: <span className="font-medium text-ink">{detail.summary.ten_doanh_nghiep}</span>.{' '}
+        {customer_advice
+          ? `Khách đang xem bản ${customer_advice.version}.`
+          : 'Khách xem bản tư vấn sau khi được gửi. Nếu sửa nội dung, hãy duyệt lại trước khi gửi.'}
       </p>
 
       {stale && (
@@ -257,7 +269,8 @@ export function ReviewPanel({
 
       {error && (
         <p className={`mt-4 rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.danger}`}>
-          Chưa thực hiện được: {error}
+          {send.isError ? 'Chưa gửi được bản tư vấn. ' : 'Chưa thực hiện được. '}
+          {error}
         </p>
       )}
 
@@ -285,7 +298,7 @@ export function ReviewPanel({
               onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
               className="w-full"
             >
-              {editedText === null ? 'Duyệt nội dung' : 'Duyệt bản đã sửa'}
+              {editedText === null ? 'Duyệt bản tư vấn' : 'Duyệt bản đã chỉnh sửa'}
             </Button>
           )}
           {can('send') && (
@@ -297,7 +310,7 @@ export function ReviewPanel({
               onClick={() => send.mutate(path)}
               className="w-full"
             >
-              Gửi khách hàng
+              {send.isPending ? 'Đang gửi bản tư vấn…' : 'Gửi bản tư vấn'}
             </Button>
           )}
           {can_request_draft && (
@@ -308,7 +321,7 @@ export function ReviewPanel({
               onClick={() => redraft.mutate(path)}
               className="w-full"
             >
-              Yêu cầu trợ lý AI soạn lại
+              {redraft.isPending ? 'Đang soạn bản tư vấn…' : 'Yêu cầu trợ lý AI soạn'}
             </Button>
           )}
           <div className="flex flex-wrap gap-2 empty:hidden">
@@ -318,7 +331,7 @@ export function ReviewPanel({
                 disabled={pending}
                 onClick={() => setEditedText(editedText === null ? draft.text : null)}
               >
-                {editedText === null ? 'Sửa' : 'Bỏ phần sửa'}
+                {editedText === null ? 'Chỉnh sửa bản tư vấn' : 'Bỏ chỉnh sửa'}
               </Button>
             )}
             {noteEvents
@@ -346,7 +359,7 @@ export function ReviewPanel({
       )}
 
       {(can('approve') || can('send')) && !note && (
-        <p className="mt-3 text-[11px] text-ink-faint">Duyệt nội dung tư vấn, không phải quyết định cấp tín dụng.</p>
+        <p className="mt-3 text-[11px] text-ink-faint">{terms.loi_nhac_phap_ly}</p>
       )}
     </Card>
   );
@@ -355,13 +368,13 @@ export function ReviewPanel({
 }
 
 /** The appraiser's opinions on the current draft, for the RM to read before approving. */
-function Opinions({ opinions }: { opinions: OpinionView[] }) {
+function Opinions({ opinions, canGoOn }: { opinions: OpinionView[]; canGoOn: boolean }) {
   return (
     // Ruled off from the draft below it, not boxed: the panel is already the frame.
     <div className="border-b border-line pb-4">
       {opinions.length === 0 ? (
         <p className="text-caption text-ink-muted">
-          Ý kiến thẩm định: <span className="text-ink-faint">chưa có. RM vẫn có thể duyệt khi cần.</span>
+          Chưa có ý kiến thẩm định.{canGoOn && ' RM có thể tiếp tục duyệt bản tư vấn.'}
         </p>
       ) : (
         <>
@@ -409,7 +422,7 @@ function OpinionForm({ smeId }: { smeId: string }) {
   const needsNote = stance !== 'dong_y';
   return (
     <div className="space-y-3 border-t border-line px-tile py-4">
-      <p className="text-caption font-medium text-ink-soft">Ý kiến của bạn về bản nháp này</p>
+      <p className="text-caption font-medium text-ink-soft">Ý kiến về bản tư vấn</p>
       <div className="segmented w-full">
         {Object.entries(OPINION_LABELS).map(([id, label]) => (
           <button
@@ -428,20 +441,25 @@ function OpinionForm({ smeId }: { smeId: string }) {
         value={note}
         onChange={(e) => setNote(e.target.value)}
         rows={3}
-        placeholder={needsNote ? 'Nêu lý do để RM xem trước khi duyệt (bắt buộc)' : 'Ghi chú thêm (không bắt buộc)'}
+        placeholder={needsNote ? 'Lý do hoặc lưu ý cho RM (bắt buộc)' : 'Ghi chú cho RM (tùy chọn)'}
+        aria-label={needsNote ? 'Lý do hoặc lưu ý cho RM (bắt buộc)' : 'Ghi chú cho RM (tùy chọn)'}
       />
       {error && (
-        <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.danger}`}>Chưa ghi được: {error}</p>
+        <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.danger}`}>
+          Chưa lưu được ý kiến. {error}
+        </p>
       )}
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] leading-relaxed text-ink-muted">Chỉ RM và thẩm định thấy ý kiến này.</p>
+        <p className="text-[11px] leading-relaxed text-ink-muted">
+          Chỉ RM và chuyên viên thẩm định xem được ý kiến này.
+        </p>
         <Button
           variant="primary"
           size="sm"
           disabled={record.isPending || (needsNote && !note.trim())}
           onClick={() => record.mutate({ path: { sme_id: smeId }, body: { stance, note } })}
         >
-          Ghi ý kiến
+          Lưu ý kiến thẩm định
         </Button>
       </div>
     </div>
@@ -471,7 +489,7 @@ export function CheckList({ checks }: { checks: CheckView[] }) {
     return (
       <div>
         <p className="text-caption font-medium text-rose-ink">
-          {failed}/{checks.length} kiểm tra không đạt
+          {failed}/{checks.length} tiêu chí chưa đạt
         </p>
         {list}
       </div>
@@ -480,7 +498,7 @@ export function CheckList({ checks }: { checks: CheckView[] }) {
   return (
     <details>
       <summary className="cursor-pointer text-label font-medium text-mint-ink">
-        Đạt {checks.length}/{checks.length} kiểm tra
+        Đạt {checks.length}/{checks.length} tiêu chí kiểm tra nội dung
       </summary>
       {list}
     </details>

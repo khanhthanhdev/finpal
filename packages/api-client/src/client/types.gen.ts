@@ -282,6 +282,14 @@ export type CaseDetail = {
    */
   state: string;
   /**
+   * Today
+   */
+  today: string;
+  /**
+   * Funds Date Passed
+   */
+  funds_date_passed: boolean;
+  /**
    * Allowed Events
    */
   allowed_events: Array<string>;
@@ -585,6 +593,10 @@ export type CustomerAdvice = {
   approved_by: string;
   amount: Figure | null;
   funds_date: Figure | null;
+  /**
+   * Data Date
+   */
+  data_date: string;
 };
 
 /**

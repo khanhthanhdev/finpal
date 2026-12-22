@@ -45,6 +45,9 @@ export const SOURCE_LABELS: Record<string, string> = terms.nguon_tra_no;
 
 export const STATE_LABELS: Record<string, string> = terms.trang_thai_ho_so;
 
+// The same states as the customer reads them.
+export const CUSTOMER_STATE_LABELS: Record<string, string> = terms.trang_thai_ho_so_cho_khach_hang;
+
 // engine.workflow.CONSENT_CHANNELS: how the customer gave the RM consent outside the system.
 export const CHANNEL_LABELS: Record<string, string> = terms.kenh_dong_y;
 
@@ -55,6 +58,17 @@ export const TASK_STATUS_LABELS: Record<string, string> = terms.trang_thai_viec;
 
 // AdvisoryCase.documents: a checklist document's status.
 export const DOCUMENT_STATUS_LABELS: Record<string, string> = terms.trang_thai_giay_to;
+export const CUSTOMER_DOCUMENT_STATUS_LABELS: Record<string, string> = terms.trang_thai_giay_to_cho_khach_hang;
+
+// What a verification or a document event is about, by the code the log records.
+export const ITEM_LABELS: Record<string, string> = {
+  ...terms.ten_giay_to,
+  nguon_tra_no: 'Nguồn trả nợ',
+  han_muc_hien_huu: 'Hạn mức hiện hữu',
+};
+
+// The N rules' actions.
+export const ACTION_LABELS: Record<string, string> = terms.bien_phap_khong_vay;
 
 // engine.workflow.NEED_PURPOSES: what the customer says the money is for (BR-39).
 export const NEED_PURPOSE_LABELS: Record<string, string> = terms.muc_dich_vay;
