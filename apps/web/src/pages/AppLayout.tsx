@@ -4,7 +4,8 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { ROLE_LABELS, STATE_LABELS } from '../format';
 import { useUi } from '../store';
-import { STATE_DOTS, STATE_ORDER } from '../tokens';
+import { BADGE_TONES, STATE_DOTS, STATE_ORDER, STATE_TONES } from '../tokens';
+import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
@@ -196,8 +197,8 @@ export function AppLayout({ me }: { me: DemoUser }) {
 }
 
 /** "Hồ sơ khách hàng" opens the full list; the chevron folds the cases worked on so far, which the RM can
- * search, narrow to one state and sort. A case's state is in its tooltip and read out to screen readers; the
- * filter chips count the states with a dot each. */
+ * search, narrow to one state and sort. Each row names its state in the state's colour, and the filter chips
+ * count the states in the same colours. */
 function CasesNav() {
   const [open, setOpen] = useState(true);
   const [query, setQuery] = useState('');
@@ -221,7 +222,7 @@ function CasesNav() {
   };
   if (byState) shown.sort((a, b) => rank(a.state) - rank(b.state));
 
-  // Outlined chips; the chosen one takes an ink outline instead of a black fill, so the filter row stays quiet.
+  // The chosen chip takes an ink outline; a state's chip is filled with the state's colour.
   const filterButton =
     'inline-flex items-center gap-1.5 rounded-chip border px-2 py-0.5 text-[11px] tabular-nums transition-colors';
 
@@ -313,7 +314,11 @@ function CasesNav() {
                   aria-pressed={state === s}
                   aria-label={`${STATE_LABELS[s] ?? s}: ${counts.get(s)}`}
                   title={STATE_LABELS[s] ?? s}
-                  className={`${filterButton} ${state === s ? FILTER_ON : FILTER_OFF}`}
+                  className={cx(
+                    filterButton,
+                    BADGE_TONES[STATE_TONES[s] ?? 'neutral'],
+                    state === s ? 'border-ink' : 'border-transparent hover:border-ink-faint',
+                  )}
                 >
                   <span className={`dot ${STATE_DOTS[s]}`} />
                   {counts.get(s)}
@@ -339,12 +344,14 @@ function CasesNav() {
                   className="flex items-center gap-2.5 rounded-control px-3 py-2 transition-[background-color,box-shadow] hover:bg-sand"
                   activeProps={{ className: 'bg-paper shadow-tile hover:bg-paper' }}
                 >
-                  {/* No dot per row: with most cases waiting on the RM, a dot on each said nothing. The state is
-                      in the row's tooltip, read out to screen readers, and the filter chips above count it. */}
-                  <span className="sr-only">{STATE_LABELS[c.state] ?? c.state}:</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-caption text-ink">{c.ten_doanh_nghiep}</span>
-                    <span className="block font-mono text-[10px] text-ink-faint">{c.sme_id}</span>
+                    <span className="mt-1 flex flex-wrap items-center justify-between gap-1">
+                      <Badge size="sm" tone={STATE_TONES[c.state] ?? 'neutral'} dot>
+                        {STATE_LABELS[c.state] ?? c.state}
+                      </Badge>
+                      <span className="ml-auto font-mono text-[10px] text-ink-faint">{c.sme_id}</span>
+                    </span>
                   </span>
                 </Link>
               </li>

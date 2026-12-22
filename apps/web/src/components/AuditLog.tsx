@@ -1,6 +1,6 @@
 import { type AuditEntry, getAuditOptions } from '@h4b/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import terms from '../../../../packages/engine/engine/terms.vi.json';
 import {
   AUTO_ACTOR_LABELS,
@@ -17,10 +17,11 @@ import {
 import { useUi } from '../store';
 import { BADGE_TONES, OPINION_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
-import { Figures } from './Figures';
+import { Figures, Sectioned, Segments } from './Figures';
 import { CHECK_LABELS } from './ReviewPanel';
-import { RawJson, Value } from './Values';
+import { Value } from './Values';
 
 // The case's append-only log as a timeline people can follow: what happened, who did it, how the state moved,
 // and the few details that matter for each kind of event. The record as logged stays one click away.
@@ -168,7 +169,7 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
           )}
         </div>
 
-        {/* The record's evidence as quiet links, and the logged detail (model, prompt, tokens, rule set) folded. */}
+        {/* The record's evidence as quiet links, and the logged detail (model, prompt, tokens, rule set) a click away. */}
         <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
           {e.evidence_ids.map((id, i) => (
             <button
@@ -181,7 +182,11 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
               Căn cứ{e.evidence_ids.length > 1 ? ` ${i + 1}` : ''} ↗
             </button>
           ))}
-          <RawJson value={e.detail} folded />
+          <Popup label="Dữ liệu gốc (JSON)" title={`#${e.seq} · ${EVENT_LABELS[e.event] ?? e.event}`}>
+            <pre className="whitespace-pre-wrap break-words rounded-control bg-paper-sunken p-3.5 font-mono text-[11px] leading-relaxed text-ink-soft">
+              {JSON.stringify(e.detail, null, 2)}
+            </pre>
+          </Popup>
         </div>
       </div>
     </li>
@@ -257,7 +262,7 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
             {model.name === 'template' && <Badge tone="warn">Dùng văn bản mẫu</Badge>}
             {text(d.product) && <span>Đề xuất {text(d.product)}</span>}
           </Facts>
-          <Folded label="Xem nội dung bản nháp" body={text(d.text)} />
+          <DraftText label="Xem nội dung bản nháp" title="Nội dung bản nháp" entry={e} />
         </>
       );
     }
@@ -285,7 +290,7 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
           <Badge size="sm" tone={d.edited_by_rm ? 'warn' : 'ok'}>
             {d.edited_by_rm ? 'RM đã sửa nội dung trước khi duyệt' : 'Duyệt nguyên bản nháp'}
           </Badge>
-          <Folded label="Xem nội dung đã duyệt" body={text(d.text)} />
+          <DraftText label="Xem nội dung đã duyệt" title="Nội dung đã duyệt" entry={e} />
         </>
       );
     case 'send':
@@ -414,14 +419,58 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
   }
 }
 
-function Folded({ label, body }: { label: string; body: string }) {
+/** The draft an entry logged, laid out as on the advice tab: its sections, with each figure a link to its
+ * evidence. Without segments from the API the text shows as logged. */
+function DraftText({ label, title, entry: e }: { label: string; title: string; entry: AuditEntry }) {
+  const body = text(e.detail.text);
   if (!body) return null;
   return (
-    <details className="text-caption">
-      <summary className="cursor-pointer text-ink-muted hover:text-ink">{label}</summary>
-      <p className="mt-2 whitespace-pre-line rounded-control bg-paper-sunken px-3.5 py-3 text-label text-ink-soft">
-        {body}
-      </p>
-    </details>
+    <Popup label={label} title={title}>
+      <Sectioned
+        segments={e.segments?.length ? e.segments : [{ text: body }]}
+        body={(s) => <Segments segments={s} />}
+      />
+    </Popup>
+  );
+}
+
+/** A link that opens long content in a modal dialog, so the timeline keeps its height. Escape, the close
+ * button or a click outside shuts it; so does a figure's link, or the evidence drawer would open behind it. */
+function Popup({ label, title, children }: { label: string; title: string; children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (shown) dialog.current?.showModal();
+  }, [shown]);
+  const close = () => dialog.current?.close();
+  return (
+    <>
+      <button type="button" onClick={() => setShown(true)} className="text-caption text-ink-muted hover:text-brand">
+        {label}
+      </button>
+      {shown && (
+        // biome-ignore lint/a11y/useKeyWithClickEvents: a modal dialog closes on Escape by itself
+        <dialog
+          ref={dialog}
+          aria-label={title}
+          onClose={() => setShown(false)}
+          onClick={(event) => {
+            const target = event.target as Element;
+            if (target === dialog.current || target.closest('.ev')) close();
+          }}
+          className="m-auto w-[min(42rem,calc(100vw-1.5rem))] overflow-hidden rounded-panel bg-paper-raised text-ink shadow-float backdrop:bg-ink/20"
+        >
+          <div className="flex max-h-[85dvh] flex-col">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-tile-lg py-4">
+              <h3 className="text-title">{title}</h3>
+              <Button size="sm" onClick={close}>
+                Đóng
+              </Button>
+            </div>
+            <div className="min-h-0 overflow-y-auto px-tile-lg py-5">{children}</div>
+          </div>
+        </dialog>
+      )}
+    </>
   );
 }

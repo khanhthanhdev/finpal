@@ -53,22 +53,6 @@ export const vAskStep = v.object({
 });
 
 /**
- * AuditEntry
- */
-export const vAuditEntry = v.object({
-  seq: v.pipe(v.number(), v.integer()),
-  event: v.string(),
-  actor: v.string(),
-  role: v.string(),
-  from_state: v.string(),
-  to_state: v.string(),
-  accepted: v.boolean(),
-  detail: v.record(v.string(), v.unknown()),
-  evidence_ids: v.array(v.string()),
-  recorded_at: v.string()
-});
-
-/**
  * BlockView
  */
 export const vBlockView = v.object({
@@ -634,6 +618,23 @@ export const vSegment = v.object({
 export const vAskSentence = v.object({
   type: v.optional(v.literal('sentence'), 'sentence'),
   segments: v.array(vSegment)
+});
+
+/**
+ * AuditEntry
+ */
+export const vAuditEntry = v.object({
+  seq: v.pipe(v.number(), v.integer()),
+  event: v.string(),
+  actor: v.string(),
+  role: v.string(),
+  from_state: v.string(),
+  to_state: v.string(),
+  accepted: v.boolean(),
+  detail: v.record(v.string(), v.unknown()),
+  evidence_ids: v.array(v.string()),
+  recorded_at: v.string(),
+  segments: v.optional(v.array(vSegment), [])
 });
 
 /**
