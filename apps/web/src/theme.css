@@ -35,6 +35,7 @@
   --color-pomegranate-700: #b21a3f;
   --color-ube-100: #e9e4ff;
   --color-ube-500: #8b5cf6;
+  --color-ube-800: #5b21b6;
   --color-tangerine-600: #fa6900;
   --color-slushie-800: #0089ad;
   --color-lime-200: #eef673;
@@ -74,6 +75,8 @@
   --color-rose-ink: var(--color-pomegranate-700);
   --color-sky: var(--color-blueberry-100);
   --color-sky-ink: var(--color-blueberry-700);
+  --color-plum: var(--color-ube-100);
+  --color-plum-ink: var(--color-ube-800);
 
   /* 7. Type. Clay sets Roobert, a licensed face without Vietnamese; Be Vietnam Pro is the closest open grotesk
      that has it, and JetBrains Mono stands in for Roobert Mono. Headings follow Clay: weight 500, tracking

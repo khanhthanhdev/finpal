@@ -248,6 +248,10 @@ export type AuditEntry = {
    * Recorded At
    */
   recorded_at: string;
+  /**
+   * Segments
+   */
+  segments?: Array<Segment>;
 };
 
 /**

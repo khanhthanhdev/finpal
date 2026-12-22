@@ -685,6 +685,9 @@ class AuditEntry(BaseModel):
     detail: dict[str, Any]
     evidence_ids: list[str]
     recorded_at: str
+    # A draft or approved text as it reads, figures filled in; empty when the entry holds no text,
+    # or the case has no engine result to fill them from.
+    segments: list[Segment] = []
 
 
 @cache
@@ -779,11 +782,7 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
             outcome=shown.outcome,
             product_id=shown.product_id,
             text=shown.text,
-            # As the customer will read it: products by name, not code.
-            segments=[
-                s.model_copy(update={"text": name_products(s.text, case.result)})
-                for s in _segments(shown.text, case.result.ledger)
-            ],
+            segments=_draft_segments(shown.text, case.result),
             model=_plain(model),
             from_template=model["name"] == TEMPLATE_WRITER,
             edited_by_rm=any(e.event == "approve" and e.accepted and e.detail["edited_by_rm"] for e in case.log),
@@ -1247,6 +1246,11 @@ def _evaluation(r: CaseResult) -> EvaluationView:
             for doc in r.data.documents
         ],
     )
+
+
+def _draft_segments(text: str, result: CaseResult) -> list[Segment]:
+    """A draft as the customer will read it: figures filled in, products by name, not code."""
+    return [s.model_copy(update={"text": name_products(s.text, result)}) for s in _segments(text, result.ledger)]
 
 
 def _segments(text: str, ledger: Ledger, *scenarios: Ledger) -> list[Segment]:
@@ -1747,4 +1751,11 @@ def get_evidence(sme_id: str, evidence_id: str, user: User) -> EvidenceView:
 @router.get("/{sme_id}/audit")
 def get_audit(sme_id: str, user: User) -> list[AuditEntry]:
     _staff_only(user)
-    return [AuditEntry(**_plain(asdict(e))) for e in _open(sme_id, user).log]
+    case = _open(sme_id, user)
+    out = []
+    for e in case.log:
+        entry = AuditEntry(**_plain(asdict(e)))
+        if case.result and e.accepted and e.event in ("submit_draft", "approve") and e.detail.get("text"):
+            entry.segments = _draft_segments(e.detail["text"], case.result)
+        out.append(entry)
+    return out

@@ -1908,6 +1908,14 @@
           "recorded_at": {
             "type": "string",
             "title": "Recorded At"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "type": "array",
+            "title": "Segments",
+            "default": []
           }
         },
         "type": "object",

@@ -434,6 +434,11 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves_and_sends_it(c
     sent = client.post("/api/cases/SME0009/send").json()
     assert sent["state"] == "da_gui" and sent["allowed_events"] == ["reopen", "ask", "run_scenario", *FACTS, "hand_off"]
     assert sent["customer_advice"]["version"] == 1
+    # The log keeps the text as written, and also hands it over as it reads.
+    for entry in client.get("/api/cases/SME0009/audit").json():
+        if entry["accepted"] and entry["event"] in ("submit_draft", "approve"):
+            assert "{{" in entry["detail"]["text"]
+            assert entry["segments"] == sent["draft"]["segments"]
 
     sign_in(client, "kh-sme0009")
     own = client.get("/api/cases/SME0009").json()

@@ -15,7 +15,7 @@ export const CHART_COLORS = {
   axisText: '#6e6a63',
 } as const;
 
-export type SemanticTone = 'ok' | 'warn' | 'danger' | 'neutral' | 'info';
+export type SemanticTone = 'ok' | 'warn' | 'danger' | 'neutral' | 'info' | 'draft';
 
 // A pale fruit fill with a readable ink: the Badge primitive and short notices, never whole cards.
 export const BADGE_TONES: Record<SemanticTone, string> = {
@@ -24,6 +24,7 @@ export const BADGE_TONES: Record<SemanticTone, string> = {
   danger: 'bg-rose text-rose-ink',
   neutral: 'bg-sand text-ink-soft',
   info: 'bg-sky text-sky-ink',
+  draft: 'bg-plum text-plum-ink',
 };
 
 // The status dot that goes with a tone.
@@ -33,6 +34,7 @@ export const DOT_TONES: Record<SemanticTone, string> = {
   danger: 'bg-rose-ink',
   neutral: 'bg-ink-faint',
   info: 'bg-sky-ink',
+  draft: 'bg-plum-ink',
 };
 
 // A conclusion takes a colour only when it holds the case back: amber when it comes with conditions or only part
@@ -66,28 +68,20 @@ export const STATE_ORDER = [
   'da_thu_hoi',
 ] as const;
 
-// A workflow state's dot says only whether it needs attention: amber while it waits on the RM, green once the
-// customer has the advice, rose when the customer withdrew, grey for every other state.
-export const STATE_DOTS: Record<string, string> = {
-  moi_tao: 'bg-ink-faint',
-  da_dong_y: 'bg-ink-faint',
-  da_tinh: 'bg-ink-faint',
-  da_soan: 'bg-ink-faint',
-  cho_duyet: 'bg-butter-ink',
-  da_duyet: 'bg-butter-ink',
-  da_gui: 'bg-mint-ink',
-  da_dong: 'bg-ink-faint',
-  da_thu_hoi: 'bg-rose-ink',
-};
-
+// A workflow state's colour says where the case stands: amber waits for approval, blue is approved and waits to
+// be sent, green has reached the customer, violet is being prepared, rose was withdrawn, grey is new or closed.
 export const STATE_TONES: Record<string, SemanticTone> = {
   moi_tao: 'neutral',
-  da_dong_y: 'neutral',
-  da_tinh: 'neutral',
-  da_soan: 'neutral',
+  da_dong_y: 'draft',
+  da_tinh: 'draft',
+  da_soan: 'draft',
   cho_duyet: 'warn',
-  da_duyet: 'warn', // approved, and still waiting on the RM to send it
+  da_duyet: 'info',
   da_gui: 'ok',
   da_dong: 'neutral',
   da_thu_hoi: 'danger', // the customer withdrew consent: nothing of the case is readable
 };
+
+export const STATE_DOTS: Record<string, string> = Object.fromEntries(
+  Object.entries(STATE_TONES).map(([state, tone]) => [state, DOT_TONES[tone]]),
+);
