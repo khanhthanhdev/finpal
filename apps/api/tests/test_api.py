@@ -496,7 +496,7 @@ def test_an_rm_edit_must_pass_the_output_checks_before_it_is_approved(client):
     assert client.get("/api/cases/SME1091").json()["customer_advice"]["advice"].endswith("kế toán trưởng.")
 
 
-def test_the_redraft_reads_the_rms_comment_with_the_business_name_masked(client, monkeypatch):
+def test_the_rms_return_close_and_reopen_notes_are_masked_before_the_model_and_the_log(client, monkeypatch):
     prompts = []
 
     def capturing(messages, info):
@@ -510,11 +510,18 @@ def test_the_redraft_reads_the_rms_comment_with_the_business_name_masked(client,
     sign_in(client, "rm-01")
     client.post("/api/cases/SME0007/consent", json=CONSENT)
     assert "rm_comment" not in prompts[-1]
-    client.post("/api/cases/SME0007/return", json={"comment": f"Nêu rõ việc {name} cần cắt chi phí nào."})
+    client.post("/api/cases/SME0007/return", json={"comment": f"Nêu rõ việc {name} cần cắt chi phí nào, như SME1091."})
     redrafted = client.post("/api/cases/SME0007/draft").json()
     assert "cần cắt chi phí nào" in prompts[-1] and "[TEN_DOANH_NGHIEP]" in prompts[-1]
-    assert name.casefold() not in prompts[-1].casefold()
     assert redrafted["draft"]["model"]["rm_comment"] is True
+    for event in ("close", "reopen"):
+        r = client.post(f"/api/cases/SME0007/{event}", json={"reason": f"{name} đổi ý, như SME1091 ({event})."})
+        assert r.status_code == 200
+    rows = repr(cases.case_store()._con.execute("SELECT * FROM audit_log").fetchall())
+    assert "(close)" in rows and "(reopen)" in rows
+    for where, text in (("model", "\n".join(prompts)), ("audit table", rows)):
+        leaked = [s for s in (name, "SME1091") if s.casefold() in text.casefold()]
+        assert not leaked, f"{where} holds {leaked}"
 
 
 def test_a_returned_draft_is_written_again_and_a_closed_case_reaches_nobody(client):
