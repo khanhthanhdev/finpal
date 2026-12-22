@@ -573,8 +573,8 @@ export function EtaSection({
   detail: CaseDetail;
   canRecord: boolean;
 }) {
-  const [response, setResponse] = useState('');
-  const [update, setUpdate] = useState('');
+  const [response, setResponse] = useState<string | null>('');
+  const [update, setUpdate] = useState<string | null>('');
   const [note, setNote] = useState('');
   const refresh = useRefresh(smeId);
   const record = useMutation({ ...recordEtaMutation(), onSettled: (d) => refresh(d) });
@@ -644,7 +644,7 @@ export function EtaSection({
           <Button
             size="sm"
             variant="primary"
-            disabled={record.isPending || (!response && !note.trim())}
+            disabled={record.isPending || response === null || update === null || (!response && !note.trim())}
             onClick={() =>
               record.mutate(
                 {

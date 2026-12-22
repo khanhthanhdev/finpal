@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { formatDate } from '../format';
 import { cx } from './cx';
 
@@ -48,50 +48,51 @@ function toIso(text: string) {
 }
 
 type DateInputProps = Omit<InputProps, 'value' | 'onChange' | 'type' | 'icon'> & {
-  value: string;
-  onChange: (iso: string) => void;
+  value: string | null;
+  onChange: (iso: string | null) => void;
 };
 
-/** A date typed as dd/mm/yyyy whatever the browser's language, or picked from the browser's calendar; onChange
- * gets the ISO date, or '' until the text is a whole valid date. */
+/** A date typed as dd/mm/yyyy whatever the browser's language, or picked from the browser's calendar. The value is
+ * the ISO date, '' for a blank field, or null while the text is not a whole valid date, so a form can refuse it. */
 export function DateInput({ value, onChange, size = 'md', className, ...props }: DateInputProps) {
   const [text, setText] = useState(value ? formatDate(value) : '');
-  const picker = useRef<HTMLInputElement>(null);
-  const bad = text.trim() !== '' && toIso(text) === '';
   return (
     <span className={cx('relative block w-full', className)}>
       <Input
         size={size}
-        inputMode="numeric"
         placeholder="dd/mm/yyyy"
-        value={value || bad ? text : ''}
-        aria-invalid={bad || undefined}
+        value={value === '' ? '' : text}
+        aria-invalid={value === null || undefined}
         onChange={(e) => {
           setText(e.target.value);
-          onChange(toIso(e.target.value));
+          onChange(e.target.value.trim() ? toIso(e.target.value) || null : '');
         }}
         className="pr-9 tabular-nums"
         {...props}
       />
-      {/* Only its calendar is used: the native field shows dates in the browser's own order. */}
+      {/* The browser's own date field, unseen over the icon because it shows dates in the browser's order. It takes
+          the tap itself: iOS opens its calendar on a tap but not through showPicker. */}
       <input
-        ref={picker}
         type="date"
-        tabIndex={-1}
-        aria-hidden="true"
-        value={value}
+        aria-label="Chọn ngày từ lịch"
+        disabled={props.disabled}
+        value={value ?? ''}
         onChange={(e) => {
           setText(e.target.value && formatDate(e.target.value));
           onChange(e.target.value);
         }}
-        className="pointer-events-none absolute right-0 bottom-0 h-full w-px opacity-0"
+        onClick={(e) => {
+          try {
+            e.currentTarget.showPicker();
+          } catch {
+            // Without showPicker the tap alone opens the calendar.
+          }
+        }}
+        className="peer absolute inset-y-0 right-0 w-9 min-w-0 cursor-pointer appearance-none opacity-0"
       />
-      <button
-        type="button"
-        aria-label="Mở lịch"
-        disabled={props.disabled}
-        onClick={() => picker.current?.showPicker()}
-        className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-control text-ink-muted hover:text-ink"
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 grid w-9 place-items-center rounded-control text-ink-muted peer-hover:text-ink peer-focus-visible:shadow-focus"
       >
         <svg
           viewBox="0 0 16 16"
@@ -104,11 +105,10 @@ export function DateInput({ value, onChange, size = 'md', className, ...props }:
           <rect x="2" y="3" width="12" height="11" rx="2" />
           <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" strokeLinecap="round" />
         </svg>
-      </button>
+      </span>
     </span>
   );
 }
-
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return <textarea className={cx(FIELD, 'px-3.5 py-2.5 text-label leading-relaxed', className)} {...props} />;
 }

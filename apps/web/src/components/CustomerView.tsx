@@ -159,7 +159,7 @@ function StatedNeed({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState('');
   const [purpose, setPurpose] = useState('tra_nha_cung_cap');
-  const [neededBy, setNeededBy] = useState('');
+  const [neededBy, setNeededBy] = useState<string | null>('');
   const refresh = useRefresh(smeId);
   const save = useMutation({ ...stateNeedMutation(), onSettled: (d) => refresh(d) });
   const canState = detail.allowed_events.includes('state_need');
@@ -219,7 +219,12 @@ function StatedNeed({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
             ))}
           </select>
           <DateInput value={neededBy} onChange={setNeededBy} aria-label="Ngày cần có vốn" />
-          <Button size="sm" variant="outline" disabled={!digits || save.isPending} onClick={submit}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!digits || neededBy === null || save.isPending}
+            onClick={submit}
+          >
             Gửi nhu cầu dự kiến
           </Button>
           {save.isError && <p className="text-caption text-rose-ink">{errorText(save.error)}</p>}
@@ -559,7 +564,7 @@ function TodoRow({
   doc?: DocumentStatus;
   canMark: boolean;
 }) {
-  const [due, setDue] = useState('');
+  const [due, setDue] = useState<string | null>('');
   const [note, setNote] = useState('');
   const refresh = useRefresh(smeId);
   const mark = useMutation({ ...markDocumentMutation(), onSettled: (d) => refresh(d) });
