@@ -2460,6 +2460,28 @@
             ],
             "title": "Product Id"
           },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
           "advice": {
             "anyOf": [
               {
@@ -2527,6 +2549,8 @@
           "version",
           "outcome",
           "product_id",
+          "product_name",
+          "provider",
           "advice",
           "missing_documents",
           "notice",

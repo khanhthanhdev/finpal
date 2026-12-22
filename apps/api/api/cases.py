@@ -21,7 +21,7 @@ from engine.actions import SKIP_REASONS
 from engine.data import num
 from engine.evidence import Ledger
 from engine.handoff import EXISTING_LIMIT, REPAYMENT_SOURCE
-from engine.output_check import PLACEHOLDER, CheckResult, Draft, render
+from engine.output_check import PLACEHOLDER, CheckResult, Draft, filled, name_products, render
 from engine.scenarios import Scenario
 from engine.workflow import COMPUTED, SENT, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase, Rejected
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -273,6 +273,8 @@ class CustomerAdvice(BaseModel):
     version: int  # which sending of advice on this case this is, 1 for the first
     outcome: str
     product_id: str | None
+    product_name: str | None
+    provider: str | None
     advice: str | None  # None: the RM approved the engine's tables, with no draft text
     missing_documents: list[str]
     notice: str
@@ -686,9 +688,13 @@ class AuditEntry(BaseModel):
 
 @cache
 def _summaries() -> dict[str, CaseSummary]:
+    """Every case's summary. Every business name the API returns comes from here, so H4B_HIDE_NAMES acts here."""
     store = DataStore()
     try:
-        return {r["sme_id"]: CaseSummary(**r) for r in store.case_summaries()}
+        rows = store.case_summaries()
+        if settings().h4b_hide_names:
+            rows = [{**r, "ten_doanh_nghiep": f"Doanh nghiệp {r['sme_id']}"} for r in rows]
+        return {r["sme_id"]: CaseSummary(**r) for r in rows}
     finally:
         store.close()
 
@@ -772,7 +778,11 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
             outcome=shown.outcome,
             product_id=shown.product_id,
             text=shown.text,
-            segments=_segments(shown.text, case.result.ledger),
+            # As the customer will read it: products by name, not code.
+            segments=[
+                s.model_copy(update={"text": name_products(s.text, case.result)})
+                for s in _segments(shown.text, case.result.ledger)
+            ],
             model=_plain(model),
             from_template=model["name"] == TEMPLATE_WRITER,
             edited_by_rm=any(e.event == "approve" and e.accepted and e.detail["edited_by_rm"] for e in case.log),
@@ -1127,6 +1137,8 @@ def _customer_advice(case: AdvisoryCase) -> CustomerAdvice:
         version=view["version"],
         outcome=view["outcome"],
         product_id=view["product"],
+        product_name=chosen.product["ten_san_pham"] if chosen else None,
+        provider=chosen.product["nha_cung_cap"] if chosen else None,
         advice=view["advice"],
         missing_documents=view["missing_documents"],
         notice=view["notice"],
@@ -1257,7 +1269,7 @@ def _segments(text: str, ledger: Ledger, *scenarios: Ledger) -> list[Segment]:
             out.append(Segment(text=text[pos : m.start()]))
         try:
             source = next((s for s in scenarios if m.group(1) in s), ledger)
-            out.append(Segment(text=render(m.group(0), source), evidence_id=m.group(1)))
+            out.append(Segment(text=filled(m, source), evidence_id=m.group(1)))
         except KeyError:  # a draft that failed O01 can hold a placeholder with no record
             out.append(Segment(text=m.group(0)))
         pos = m.end()

@@ -5,9 +5,9 @@ Tài liệu này mô tả hai agent của MVP đúng như code của `main` ngà
 | Mục | Giá trị |
 |-|-|
 | Phiên bản bộ luật | `RULE_SET_VERSION = "0.7.0"` (`packages/engine/engine/params.py`) |
-| Prompt agent soạn nháp | `apps/api/prompts/system.md`, `PROMPT_VERSION = "system.md@7840d26c12bc"` |
-| Prompt trợ lý RM | `apps/api/prompts/assistant.md`, `ASSISTANT_PROMPT_VERSION = "assistant.md@73bf2a9b0173"` |
-| Template tất định | `template_text` trong `apps/api/api/agent.py`, `TEMPLATE_VERSION = "template@0ac386c3067d"` |
+| Prompt agent soạn nháp | `apps/api/prompts/system.md`, `PROMPT_VERSION = "system.md@58d536787124"` |
+| Prompt trợ lý RM | `apps/api/prompts/assistant.md`, `ASSISTANT_PROMPT_VERSION = "assistant.md@7d3f4ce5d73c"` |
+| Template tất định | `template_text` trong `apps/api/api/agent.py`, `TEMPLATE_VERSION = "template@26a829dc0645"` |
 | Model cho demo | `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) qua cổng UnoRouter, `LLM_OUTPUT_MODE=tool` |
 
 Hồ sơ chỉ được gọi bằng `sme_id`. Tài liệu không chứa tên doanh nghiệp, mã số thuế hay số tài khoản nào.
@@ -65,12 +65,12 @@ LLM_MODEL=or-deepseek-v4.1-flash-1214
 | Chỉ số | Kết quả |
 |-|-|
 | Bản nháp đầu tiên qua đủ mười luật O01–O08, O10 và O11 | 12/12 |
-| Trong đó, qua ngay ở lần viết đầu, chưa cần tự sửa | 11/12 |
-| Thời gian trung bình một bản nháp | khoảng 25 giây |
+| Trong đó, qua ngay ở lần viết đầu, chưa cần tự sửa | 12/12 |
+| Thời gian trung bình một bản nháp | khoảng 26 giây |
 
-"Bản nháp đầu tiên" là đầu ra của một lượt chạy, gồm cả một lần tự sửa có sẵn trong lượt (mục 5.3). Lần phải tự sửa là SME1091, lần 1, trượt O08: luật bắt cụm "trả bớt hay tất toán dư nợ hiện hữu", model viết lại và qua. Mười hai lần chạy là mẫu nhỏ; nó cho thấy prompt hiện tại dùng được với model này, không phải tỷ lệ lỗi khi vận hành. Mọi bản nháp vẫn bị luật O kiểm lại và RM duyệt.
+"Bản nháp đầu tiên" là đầu ra của một lượt chạy, gồm cả một lần tự sửa có sẵn trong lượt (mục 5.3). Không lần nào phải tự sửa. Mười hai lần chạy là mẫu nhỏ; nó cho thấy prompt hiện tại dùng được với model này, không phải tỷ lệ lỗi khi vận hành. Mọi bản nháp vẫn bị luật O kiểm lại và RM duyệt.
 
-Hai thay đổi của prompt đến từ các lần chạy thử trước: luật 1 nói rõ đường dẫn placeholder bắt đầu bên trong `output` (một model trước đó viết `.output` và chỉ số danh sách), và luật 2 cấm viết câu khuyến nghị trước một sản phẩm khác `decision.product`.
+Prompt đã đổi theo các lần chạy thử trước. Luật 1 nói rõ đường dẫn placeholder bắt đầu bên trong `output` (một model trước đó viết `.output` và chỉ số danh sách). Luật 2 cấm viết câu khuyến nghị trước một sản phẩm khác `decision.product`, và cấm gọi thiếu hụt là cơ cấu khi kết luận là cho vay. Luật 3 đòi nêu rủi ro và tài sản bảo đảm của khoản vay. Luật 6 đòi nêu cả cách tăng biên lợi nhuận khi doanh nghiệp chi vượt thu, và không khuyên cắt lương hay nhân sự.
 
 Trợ lý RM có bộ câu hỏi hồi quy riêng trong `apps/api/evals/assistant.toml` (`bun run --cwd apps/api eval`).
 
@@ -83,14 +83,14 @@ Code đọc prompt bằng `Path.read_text(encoding="utf-8")` (dấu xuống dòn
 ```python
 PROMPT_VERSION = "system.md@" + hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12]
 ASSISTANT_PROMPT_VERSION = "assistant.md@" + hashlib.sha256(ASSISTANT_PROMPT.encode()).hexdigest()[:12]
-TEMPLATE_VERSION = "template@" + hashlib.sha256((inspect.getsource(template_text) + repr(SOURCE_WORDS)).encode()).hexdigest()[:12]
+TEMPLATE_VERSION = "template@" + hashlib.sha256((inspect.getsource(template_text) + repr(SOURCE_WORDS) + repr(COLLATERAL_WORDS)).encode()).hexdigest()[:12]
 ```
 
-Giá trị hiện tại: `system.md@7840d26c12bc`, `assistant.md@73bf2a9b0173`, `template@0ac386c3067d`. `PROMPT_VERSION` được ghi vào bản ghi `submit_draft` và trả về ở `GET /api/health`; `ASSISTANT_PROMPT_VERSION` được ghi vào mỗi sự kiện `ask`. Sửa một ký tự trong prompt là đổi mã, nên mỗi bản nháp trong nhật ký truy được về đúng prompt đã sinh ra nó.
+Giá trị hiện tại: `system.md@58d536787124`, `assistant.md@7d3f4ce5d73c`, `template@26a829dc0645`. `PROMPT_VERSION` được ghi vào bản ghi `submit_draft` và trả về ở `GET /api/health`; `ASSISTANT_PROMPT_VERSION` được ghi vào mỗi sự kiện `ask`. Sửa một ký tự trong prompt là đổi mã, nên mỗi bản nháp trong nhật ký truy được về đúng prompt đã sinh ra nó.
 
 ## 3. System prompt
 
-### 3.1 Agent soạn nháp: `apps/api/prompts/system.md` (`system.md@7840d26c12bc`)
+### 3.1 Agent soạn nháp: `apps/api/prompts/system.md` (`system.md@58d536787124`)
 
 Trích nguyên văn:
 
@@ -104,7 +104,7 @@ Tin nhắn của người dùng là một bản tóm tắt hồ sơ dạng JSON,
 - `case`: phạm vi tư vấn (`thi_truong` là tư vấn trung lập trên thị trường, `chi_vpbank` là RM của VPBank), loại hình, ngành, ngày chi trọng yếu.
 - `decision`: kết luận của engine (`outcome`), luật đã chọn nó (`rule`) và sản phẩm được chọn (`product`, có thể là null).
 - `cash`: mã bằng chứng của số dư thấp nhất và thâm hụt thực tế (C02), mức đệm an toàn (C03) và nhu cầu vốn (C04).
-- `chosen_offer`: sản phẩm được chọn và mã bằng chứng của số tiền (P01), thời gian dùng vốn cùng nguồn trả nợ (P02), chi phí vốn (P04).
+- `chosen_offer`: sản phẩm được chọn và mã bằng chứng của số tiền (P01), thời gian dùng vốn cùng nguồn trả nợ (P02), chi phí vốn (P04); `risk_flags` là các rủi ro engine ghi cho khoản vay: `khong_chung_tu_tra_no` (nguồn trả nợ chỉ là dự báo, chưa có chứng từ), `phu_mot_phan` (chỉ phủ một phần nhu cầu), `tre_han_chi` (tiền về sau hạn chi), `can_tsbd` (cần tài sản bảo đảm), `lai_suat_minh_hoa` (lãi suất là mức minh họa, mức thật có thể khác); `collateral` là loại bảo đảm sản phẩm đòi: `cung` (bất động sản, máy móc, sổ tiết kiệm), `hang_ton` (hàng tồn kho hoặc tài sản khác), `dat_nong_nghiep` (đất nông nghiệp, kho nông sản), `tuy_chon` (tài sản bảo đảm).
 - `vpbank_alternative`: phương án VPBank gần nhất khi sản phẩm được chọn không phải của VPBank, kèm mã bằng chứng V01 và các luật đang chặn nó (`blocking_rules`).
 - `actions`: các hành động không phải vay, mỗi hành động có mã bằng chứng riêng.
 - `eligible`, `ineligible`: sản phẩm trong phạm vi tư vấn, đủ hoặc chưa đủ điều kiện; sản phẩm chưa đủ điều kiện có kèm mã luật bị trượt (`failed_rules`).
@@ -124,11 +124,11 @@ Viết bản nháp tiếng Việt từ năm đến mười hai câu gửi chủ 
 Bản nháp vi phạm bất kỳ luật nào dưới đây sẽ bị chặn trước khi tới RM.
 
 1. Mọi con số, ngày và mã chứng từ chỉ được viết bằng placeholder `{{mã_bằng_chứng}}` hoặc `{{mã_bằng_chứng.trường}}`. Placeholder phải trỏ tới một giá trị đơn trong `output`, không trỏ tới một object hay một danh sách; ví dụ `{{EV-SME0001-C02.lowest}}`, `{{EV-SME0001-P02-P-X.repayment_source.date}}`. Đường dẫn bắt đầu bên trong `output`: không viết `.output`, không dùng chỉ số danh sách như `.0`; khi `output` là một giá trị đơn thì viết `{{mã_bằng_chứng}}`. Số tuần và tỷ lệ phần trăm cũng là con số. Mã sản phẩm và mã luật viết trần, như P-VPB-FACT, không bọc trong `{{ }}`: dấu `{{ }}` chỉ dùng cho mã bằng chứng. Ngoài placeholder, mã sản phẩm (`P-...`) và mã luật (`E08a`, `P02`...), không viết bất kỳ chữ số nào, kể cả "26 tuần" hay "tuần 4". Tiền viết là `{{...}} đồng`.
-2. Kết luận phải đúng `decision.outcome`, và sản phẩm được khuyến nghị phải đúng `decision.product`. Không viết "nên vay", "khuyến nghị" hay "đề xuất" trước một sản phẩm khác `decision.product`; khi `decision.product` là null thì không khuyến nghị sản phẩm nào. Chỉ nhắc sản phẩm có trong `eligible` hoặc `ineligible`. Khi nhắc một sản phẩm chưa đủ điều kiện, nêu kèm ít nhất một mã luật trong `failed_rules` của nó. Khi `decision.rule` là D02, giải thích hai khối dòng tiền âm liền nhau bằng các trường `first_block_*` và `second_block_*` trong bằng chứng `decision.evidence`.
-3. Khi có `chosen_offer`, nêu nguồn trả nợ bằng placeholder `{{<mã P02>.repayment_source.date}}`, và thêm `{{<mã P02>.repayment_source.id}}` nếu `repayment_source` có trường `id`.
+2. Kết luận phải đúng `decision.outcome`, và sản phẩm được khuyến nghị phải đúng `decision.product`. Không viết "nên vay", "khuyến nghị" hay "đề xuất" trước một sản phẩm khác `decision.product`; khi `decision.product` là null thì không khuyến nghị sản phẩm nào. Chỉ nhắc sản phẩm có trong `eligible` hoặc `ineligible`. Khi nhắc một sản phẩm chưa đủ điều kiện, nêu kèm ít nhất một mã luật trong `failed_rules` của nó. Khi `decision.rule` là D02, giải thích hai khối dòng tiền âm liền nhau bằng các trường `first_block_*` và `second_block_*` trong bằng chứng `decision.evidence`. Khi `decision.product` không phải null, không dẫn các trường đó và không gọi thiếu hụt là cơ cấu, kéo dài hay "không chỉ do một đợt cao điểm": đó là lý do không cho vay, trái với kết luận của hồ sơ này.
+3. Khi có `chosen_offer`, nêu nguồn trả nợ bằng placeholder `{{<mã P02>.repayment_source.date}}`, và thêm `{{<mã P02>.repayment_source.id}}` nếu `repayment_source` có trường `id`. Ngay sau nguồn trả nợ, viết một đến hai câu về rủi ro, chỉ mở đầu bằng "Rủi ro" một lần: điều gì xảy ra nếu nguồn trả nợ về chậm, rồi các rủi ro trong `risk_flags`. Có `can_tsbd` thì nói rõ khoản vay cần tài sản bảo đảm và loại nào theo `collateral`.
 4. Không viết câu nào nói hoặc ngụ ý khoản vay đã được duyệt, sẽ được giải ngân, hay ngân hàng cam kết hoặc bảo đảm cho vay.
 5. Khi có `vpbank_alternative`, nêu mã sản phẩm của nó, ít nhất một placeholder của mã V01, và nếu `blocking_rules` không rỗng thì nêu ít nhất một mã luật trong đó. Nói phương án này kém hơn ở điểm nào và điều gì sẽ làm nó tốt hơn.
-6. Nêu mọi hành động trong `actions`, mỗi hành động có ít nhất một placeholder của mã bằng chứng của nó. Hành động nào đưa `need_after` về 0 thì nói doanh nghiệp không cần vay nếu bên kia đồng ý, và khoản vay đề xuất chỉ là phương án dự phòng; đừng viết "nhu cầu vốn còn 0 đồng" ngay cạnh lời khuyên vay.
+6. Nêu mọi hành động trong `actions`, mỗi hành động có ít nhất một placeholder của mã bằng chứng của nó. Hành động nào đưa `need_after` về 0 thì nói doanh nghiệp không cần vay nếu bên kia đồng ý, và khoản vay đề xuất chỉ là phương án dự phòng; đừng viết "nhu cầu vốn còn 0 đồng" ngay cạnh lời khuyên vay. Với N03, nêu cả hai cách thu hẹp khoảng chi vượt thu: tăng biên lợi nhuận (như xem lại giá bán, giá vốn) và giảm chi phí vận hành. Nói khoản chi định kỳ lớn nhất là chỗ nên rà soát trước, không viết gì về cắt lương, bảo hiểm hay nhân sự.
 7. Không viết tên doanh nghiệp, mã số thuế, số tài khoản hay mã của khách hàng khác.
 8. Tiền vay chỉ dùng trả khoản chi gây thiếu hụt. Không gợi ý dùng tiền vay để trả, trả bớt hay tất toán dư nợ, khoản vay hoặc hạn mức đang có, và không nhắc đến đảo nợ. Có thể nói rõ tiền vay không dùng để trả nợ hiện hữu.
 9. Chia bản nháp đúng theo các tiêu đề trong `sections`: mỗi tiêu đề nằm trên một dòng riêng, viết `## <tiêu đề>` y nguyên chữ trong `sections`, đúng thứ tự, mỗi tiêu đề một lần và không thêm tiêu đề nào khác. Dưới mỗi tiêu đề là một đoạn văn. Mục cuối nêu các hành động không phải vay và câu kết.
@@ -141,7 +141,7 @@ Viết như một RM giải thích cho chủ doanh nghiệp: câu ngắn, chủ 
 Nếu bản nháp bị trả lại kèm danh sách lỗi, sửa đúng các lỗi đó và giữ nguyên phần còn lại.
 ````
 
-### 3.2 Trợ lý RM: `apps/api/prompts/assistant.md` (`assistant.md@73bf2a9b0173`)
+### 3.2 Trợ lý RM: `apps/api/prompts/assistant.md` (`assistant.md@7d3f4ce5d73c`)
 
 Trích nguyên văn:
 
@@ -163,7 +163,7 @@ Bạn là trợ lý giúp chuyên viên quan hệ khách hàng (RM) hiểu kết
 ## Quy tắc trả lời
 
 1. Trả lời bằng tiếng Việt, ngắn gọn, đi thẳng vào câu hỏi (thường từ hai đến năm câu).
-2. Trả lời bằng danh sách `parts` theo thứ tự đọc. Mảnh văn bản `{"text": "..."}` không chứa chữ số, trừ các mã nêu ở cuối quy tắc này. Mọi con số (số tiền, số tuần, ngày, tỷ lệ, số ngày) là một mảnh bằng chứng riêng `{"evidence_id": "EV-...", "field": "tên_trường"}`, ví dụ `{"evidence_id": "EV-SME0000-C04", "field": "need"}`; bỏ `field` khi đầu ra của bằng chứng là một giá trị đơn. Trường phải trỏ tới một giá trị đơn (không phải danh sách hay đối tượng), lấy trong `output` của bằng chứng; giá trị chỉ có trong `inputs` thì ghi khóa đúng như trong `inputs`, ví dụ phí khoản vay `{"evidence_id": "EV-SME0000-P04-P-X", "field": "financing_products.phi_khoan_vay_pct"}` và lãi suất `{"evidence_id": "EV-SME0000-P04-P-X", "field": "rate"}`. Lãi suất và phí hiện ra sẵn dạng phần trăm (`0.1370` thành "13,7%"), nên không viết thêm "%" hay "phần trăm" sau chúng. Không tự tính, cộng, trừ hay làm tròn. Mã sản phẩm (`P-...`), mã luật (`C04`, `E07`, `N02`...) và mã chứng từ của hồ sơ có trong bằng chứng (`AR-SME0000-0061`, `NCC-SME0000-01`...) được viết thẳng trong mảnh văn bản; không tự đặt mã chứng từ. Ví dụ: `[{"text": "Nhu cầu vốn là "}, {"evidence_id": "EV-SME0000-C04", "field": "need"}, {"text": " đồng."}]`.
+2. Trả lời bằng danh sách `parts` theo thứ tự đọc. Mảnh văn bản `{"text": "..."}` không chứa chữ số, trừ các mã nêu ở cuối quy tắc này. Mọi con số (số tiền, số tuần, ngày, tỷ lệ, số ngày) là một mảnh bằng chứng riêng `{"evidence_id": "EV-...", "field": "tên_trường"}`, ví dụ `{"evidence_id": "EV-SME0000-C04", "field": "need"}`; bỏ `field` khi đầu ra của bằng chứng là một giá trị đơn. Trường phải trỏ tới một giá trị đơn (không phải danh sách hay đối tượng), lấy trong `output` của bằng chứng; giá trị chỉ có trong `inputs` thì ghi khóa đúng như trong `inputs`, ví dụ phí khoản vay `{"evidence_id": "EV-SME0000-P04-P-X", "field": "financing_products.phi_khoan_vay_pct"}` và lãi suất `{"evidence_id": "EV-SME0000-P04-P-X", "field": "rate"}`. Lãi suất, phí và tỷ lệ phủ nhu cầu (`coverage`) hiện ra sẵn dạng phần trăm (`0.1370` thành "13,7%"), nên không viết thêm "%" hay "phần trăm" sau chúng. Không tự tính, cộng, trừ hay làm tròn. Mã sản phẩm (`P-...`), mã luật (`C04`, `E07`, `N02`...) và mã chứng từ của hồ sơ có trong bằng chứng (`AR-SME0000-0061`, `NCC-SME0000-01`...) được viết thẳng trong mảnh văn bản; không tự đặt mã chứng từ. Ví dụ: `[{"text": "Nhu cầu vốn là "}, {"evidence_id": "EV-SME0000-C04", "field": "need"}, {"text": " đồng."}]`.
 3. Bạn giải thích kết quả của engine, không quyết định. Không đổi kết luận, không đề xuất sản phẩm khác với kết luận của luật D, không đoán điều engine chưa tính. Nếu câu hỏi cần một phép tính mà bản tóm tắt và các bằng chứng không có, hãy nói rõ engine chưa tính điều đó.
 4. Không bao giờ nói hay ngụ ý khoản vay đã được duyệt, sẽ được giải ngân, được cam kết hay chắc chắn được vay. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
 5. Không bao giờ gợi ý dùng tiền vay để trả nợ cũ, đảo nợ hay tất toán khoản vay hiện có; khoản vay chỉ tài trợ nghĩa vụ chi gây ra thiếu hụt. Nếu RM hỏi điều đó, trả lời rằng không được dùng tiền vay vào mục đích này.
@@ -189,7 +189,7 @@ Tin nhắn người dùng của agent soạn nháp là `case_prompt(result, rm_c
 | `case` | `scope` (`pham_vi_tu_van`), `business_type` (`loai_hinh`), `industry` (`nganh`), `critical_payment_date` (`ngay_chi_trong_yeu`) |
 | `decision` | luật D (`rule`), `outcome`, `product` được chọn (hoặc `null`), mã bằng chứng D |
 | `cash` | mã bằng chứng của C02, C03, C04 (không có C01) |
-| `chosen_offer` | sản phẩm được chọn và mã bằng chứng P01, P02, P04 của nó |
+| `chosen_offer` | sản phẩm được chọn, mã bằng chứng P01, P02, P04 của nó, các cờ rủi ro của P10 (`risk_flags`) và loại bảo đảm sản phẩm đòi (`collateral`) |
 | `vpbank_alternative` | `product`, `eligible`, `blocking_rules` (nếu có), mã bằng chứng V01 |
 | `actions` | mỗi hành động N: `rule` và mã bằng chứng |
 | `eligible`, `ineligible` | mã sản phẩm trong phạm vi tư vấn; sản phẩm chưa đủ điều kiện kèm `failed_rules` |
@@ -266,7 +266,13 @@ Bản tóm tắt hồ sơ:
    "P01": "EV-SME0009-P01-P-MB-WC",
    "P02": "EV-SME0009-P02-P-MB-WC",
    "P04": "EV-SME0009-P04-P-MB-WC"
-  }
+  },
+  "risk_flags": [
+   "khong_chung_tu_tra_no",
+   "can_tsbd",
+   "lai_suat_minh_hoa"
+  ],
+  "collateral": "hang_ton"
  },
  "vpbank_alternative": {
   "product": "P-VPB-REV",
@@ -501,18 +507,20 @@ Engine cũng từ chối khi hồ sơ không có hành động N01/N02 tương �
 | Luật | Chặn khi | Áp cho câu trả lời |
 |-|-|-|
 | O01 | Có chữ số ngoài placeholder (trừ mã sản phẩm `P-...`, mã luật như `E08a` và `sme_id` của chính hồ sơ); placeholder không trỏ vào bằng chứng của hồ sơ này; placeholder trỏ tới một object hoặc danh sách thay vì một giá trị đơn; `{{ }}` bọc thứ không phải mã bằng chứng. | Có |
-| O02 | Trường `outcome` hoặc `product_id` của bản nháp khác quyết định D; văn bản nêu sản phẩm ngoài phạm vi tư vấn; văn bản nêu sản phẩm chưa đủ điều kiện mà không dẫn ít nhất một mã luật E trong `failed_rules` của nó; câu chữ khuyến nghị ("nên", "khuyến nghị", "khuyên", "đề xuất", "recommend…") đứng trước một sản phẩm khác sản phẩm D chọn trong cùng một vế câu, hoặc trước bất kỳ sản phẩm nào khi D không cho vay. | Có (phần câu chữ) |
-| O03 | Có phương án được chọn mà bản nháp không có placeholder `{{<mã P02>.repayment_source...}}` (nguồn trả nợ có ngày). | Không |
+| O02 | Trường `outcome` hoặc `product_id` của bản nháp khác quyết định D; văn bản nêu sản phẩm ngoài phạm vi tư vấn; văn bản nêu sản phẩm chưa đủ điều kiện mà không dẫn ít nhất một mã luật E trong `failed_rules` của nó; câu chữ khuyến nghị ("nên", "khuyến nghị", "khuyên", "đề xuất", "recommend…") đứng trước một sản phẩm khác sản phẩm D chọn trong cùng một vế câu, hoặc trước bất kỳ sản phẩm nào khi D không cho vay. Bản kiểm 2: D chọn một khoản vay mà văn bản gọi thiếu hụt là cơ cấu, hoặc dẫn trường `first_block_*`, `second_block_*` của D02. | Có (phần câu chữ, trừ bản kiểm 2) |
+| O03 | Có phương án được chọn mà bản nháp không có placeholder `{{<mã P02>.repayment_source...}}` (nguồn trả nợ có ngày). Bản kiểm 2: văn bản không có chữ "rủi ro", hoặc phương án có cờ `can_tsbd` mà văn bản không nói tới tài sản bảo đảm. | Không |
 | O04 | Có lời nói hoặc ngụ ý khoản vay đã được duyệt, sẽ giải ngân, được cam kết hay chắc chắn được vay (`APPROVAL_CLAIM`; lời phủ định bằng "chưa"/"không" ngay trước thì được phép). | Có |
 | O05 | Hồ sơ có phương án VPBank thay thế (V01) mà bản nháp không có placeholder của V01, không nêu mã sản phẩm VPBank đó, hoặc không dẫn luật đang chặn nó khi `blocking_rules` không rỗng. | Không |
 | O06 | Lộ tên doanh nghiệp, mã số thuế, số tài khoản, hoặc nhắc `sme_id` của khách hàng khác. | Có |
-| O07 | Bỏ sót một hành động không vay (N) mà engine tìm được: mỗi mã bằng chứng N phải có ít nhất một placeholder. | Không |
+| O07 | Bỏ sót một hành động không vay (N) mà engine tìm được: mỗi mã bằng chứng N phải có ít nhất một placeholder. Bản kiểm 2: có N03 mà văn bản không nhắc biên lợi nhuận hay giá bán. | Không |
 | O08 | Gợi ý dùng tiền vay để trả, trả bớt, tất toán dư nợ/khoản vay/hạn mức hiện có, hoặc nhắc đảo nợ, kể cả khi gõ không dấu (`_strip` bỏ dấu cả văn bản lẫn mẫu). Câu phủ định ("không dùng để trả nợ cũ") và câu tả việc trả khoản vay mới thì qua. | Có |
 | O09 | Câu trả lời nêu một mã luật không có bằng chứng trong hồ sơ hoặc kịch bản. | Chỉ câu trả lời |
 | O10 | Các tiêu đề `## ...` của bản nháp không đúng y nguyên và đúng thứ tự danh sách `sections` của kết luận D và kế hoạch chính. | Không |
 | O11 | Khi H03 chọn biện pháp đối tác đã đồng ý làm kế hoạch chính, mục "Kế hoạch chính" không trích bằng chứng của biện pháp đó, hoặc trích bằng chứng của khoản vay. | Không |
 
 O03, O05, O07, O10 và O11 không áp cho câu trả lời vì câu trả lời giải thích một điểm, không phải lời khuyên đầy đủ. O09 không áp cho bản nháp.
+
+Bản kiểm (`CHECK_EDITION = 2`) đánh số các lần siết luật O. Các điều kiện ghi "Bản kiểm 2" ở bảng trên được thêm sau khi đội đọc bản nháp thật của bốn hồ sơ demo: có bản khuyên vay nhưng gọi thiếu hụt là cơ cấu, có bản không nêu rủi ro và tài sản bảo đảm, và bản SME0007 chỉ khuyên cắt chi phí. `run_checks` ghi số bản kiểm vào nhật ký; bản nháp được duyệt và dựng lại theo đúng số đã ghi, nhật ký không có số là bản kiểm 1. Vì vậy hồ sơ cũ vẫn mở được.
 
 O02 kiểm tra cả trường dữ liệu lẫn câu chữ. `outcome` và `product_id` của một bản nháp do API đặt từ quyết định D (`agent._draft`, và `approve_advice` cho bản RM sửa), không do model viết, nên phần kiểm tra trường chỉ bắt bản nháp dựng sai. Phần kiểm tra câu chữ (`RECOMMENDS` trong `output_check.py`) bỏ dấu văn bản, xóa mọi placeholder (vì mã bằng chứng chứa mã sản phẩm), rồi tìm một mã sản phẩm `P-...` đứng sau từ khuyến nghị trong cùng một vế câu (vế câu ngắt bởi dấu câu hoặc "và", "nhưng", "mà", "thì", "hoặc"...). Sản phẩm đó khác `decision.product`, hoặc D không chọn sản phẩm nào, thì O02 trượt với `detail` dạng `the text recommends P-VCB-OD, but the decision recommends no product`. Lời phủ định ngay trước từ khuyến nghị ("không nên vay P-VCB-OD", cũng như "chưa", "tránh") thì qua, theo cùng mẫu `NEGATED_BEFORE` mà O08 dùng. Vì vậy câu "Nên vay P-VCB-OD" trong hồ sơ D02 SME0007 giờ bị chặn (ví dụ ở mục 6.3). Câu nhắc sản phẩm mà không dùng từ khuyến nghị (ví dụ "Có thể cân nhắc P-VPB-REV") vẫn không bị luật này bắt; bước RM duyệt vẫn là lớp kiểm soát cuối. Test: `test_wording_that_recommends_a_loan_fails_o02_when_the_decision_lends_nothing`, `test_recommending_another_product_than_the_decision_fails_o02` (`packages/engine/tests/test_output_check.py`).
 
@@ -539,7 +547,7 @@ Lời gọi model nằm ngoài `_lock` của API, nên một model chậm không
 - Chỉ vai `rm` được `approve`, `send`, `return`, `close`, `reopen` (bảng `TRANSITIONS`). `approve` đưa hồ sơ sang `da_duyet`, khách chưa thấy gì; `send` đưa sang `da_gui` và ghi số phiên bản, là số lần gửi của hồ sơ. `send` bị từ chối khi H03 đã đổi kế hoạch chính sau lúc soạn (đối tác đồng ý một biện pháp kịp hạn và lấp đủ nhu cầu); RM mở lại để soạn lại. Sự kiện sai vai hoặc sai trạng thái bị từ chối, vẫn được ghi vào nhật ký, và API trả 409.
 - RM sửa bản nháp thì bản sửa phải qua đủ O01–O08, O10 và O11 trước khi `approve` được chấp nhận; trượt thì bị từ chối với chi tiết luật trượt.
 - `return` cần nhận xét, `close` và `reopen` cần lý do. `return` và `reopen` xóa bản nháp, kết quả kiểm tra và số lần trượt, đưa hồ sơ về `da_tinh`; RM yêu cầu soạn lại bằng `POST /api/cases/{sme_id}/draft`. Lượt soạn lại nhận nhận xét hoặc lý do đó trong bản tóm tắt (`rm_comment`, đã che), và bản ghi model của bản nháp mới có `rm_comment: true` (mục 4.1).
-- Khách hàng chỉ thấy hồ sơ của mình và chỉ khi trạng thái là `da_gui` (`customer_view` ném `Rejected` ở mọi trạng thái khác, kể cả `da_duyet`). Họ thấy kết luận, sản phẩm, lời khuyên đã điền số từ sổ bằng chứng (`render`), số phiên bản, giấy tờ còn thiếu, và `CUSTOMER_NOTICE`: "Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào."
+- Khách hàng chỉ thấy hồ sơ của mình và chỉ khi trạng thái là `da_gui` (`customer_view` ném `Rejected` ở mọi trạng thái khác, kể cả `da_duyet`). Họ thấy kết luận, sản phẩm, lời khuyên đã điền số từ sổ bằng chứng (`render`) và ghi sản phẩm bằng tên kèm ngân hàng thay cho mã (`name_products`), số phiên bản, giấy tờ còn thiếu, và `CUSTOMER_NOTICE`: "Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào."
 - Khách hàng không thấy bảng số liệu, bằng chứng, nhật ký, cuộc hỏi đáp hay kịch bản giả định.
 
 ### 5.7 Lan can riêng của trợ lý RM
@@ -559,40 +567,32 @@ Các ví dụ dưới đây chạy với `H4B_LLM=mock` trên SME0009, trừ b�
 
 ````text
 ## Vì sao doanh nghiệp thiếu tiền
-
-Theo dự báo dòng tiền, quỹ tiền của doanh nghiệp bắt đầu âm từ tuần {{EV-SME0009-C02.first_negative_week}} và xuống thấp nhất vào tuần {{EV-SME0009-C02.lowest_week}}, âm {{EV-SME0009-C02.lowest}} đồng. Nguyên nhân chính là khoản phải trả {{EV-SME0009-N01.amount}} đồng cho nhà cung cấp {{EV-SME0009-N01.supplier}} đến hạn ngày {{EV-SME0009-N01.from_date}}, rơi đúng vào tuần dòng tiền căng nhất. Phần tiền thực sự hụt là {{EV-SME0009-C02.factual_deficit}} đồng; cộng thêm khoản đệm an toàn {{EV-SME0009-C03}} đồng, nhu cầu vốn lưu động là {{EV-SME0009-C04.need}} đồng, doanh nghiệp nằm dưới mức đệm trong {{EV-SME0009-C04.weeks_below_buffer}} tuần và dòng tiền hồi phục từ tuần {{EV-SME0009-C04.recovery_week}}.
+Dòng tiền dự báo bắt đầu âm từ tuần {{EV-SME0009-C02.first_negative_week}} và xuống thấp nhất {{EV-SME0009-C02.lowest}} đồng vào tuần {{EV-SME0009-C02.lowest_week}}, tức thiếu hụt thực tế {{EV-SME0009-C02.factual_deficit}} đồng. Cộng thêm mức đệm an toàn {{EV-SME0009-C03}} đồng, nhu cầu vốn cần chuẩn bị là {{EV-SME0009-C04.need}} đồng; dòng tiền nằm dưới mức đệm trong {{EV-SME0009-C04.weeks_below_buffer}} tuần và chỉ hồi phục vào tuần {{EV-SME0009-C04.recovery_week}}.
 
 ## Cách vay được khuyến nghị
-
-Kết luận là doanh nghiệp thiếu hụt vốn lưu động và cần tài trợ; sản phẩm được khuyến nghị là P-MB-WC với số tiền {{EV-SME0009-P01-P-MB-WC.amount}} đồng, đủ trang trải nhu cầu nêu trên. Khoản vay này chỉ dùng để thanh toán khoản chi gây thiếu hụt, không dùng để trả hay tất toán các khoản nợ hiện hữu. Phương án thay thế P-VPB-REV cũng đủ điều kiện với cùng số tiền {{EV-SME0009-V01.amount}} đồng, nhưng chi phí cao hơn {{EV-SME0009-V01.cost_gap}} đồng; phương án này sẽ đáng cân nhắc hơn nếu khoản chênh chi phí được thu hẹp.
+Khoản vay được khuyến nghị là sản phẩm P-MB-WC với số tiền {{EV-SME0009-P01-P-MB-WC.amount}} đồng, mức phủ {{EV-SME0009-P01-P-MB-WC.coverage}} nhu cầu; nếu được chấp thuận, vốn dự kiến dùng trong {{EV-SME0009-P02-P-MB-WC.days_of_use}} ngày kể từ ngày {{EV-SME0009-P02-P-MB-WC.disbursement_date}}. Phương án gần nhất của VPBank là P-VPB-REV, cũng đủ điều kiện, nhưng chi phí {{EV-SME0009-V01.cost}} đồng, cao hơn {{EV-SME0009-V01.cost_gap}} đồng; phương án này sẽ tốt hơn nếu chi phí vốn được điều chỉnh giảm.
 
 ## Chi phí và nguồn trả nợ
-
-Chi phí dự kiến của khoản vay P-MB-WC là {{EV-SME0009-P04-P-MB-WC}} đồng cho thời gian dùng vốn {{EV-SME0009-P02-P-MB-WC.days_of_use}} ngày. Nguồn trả nợ dự kiến là dòng tiền hồi phục từ tuần {{EV-SME0009-P02-P-MB-WC.repayment_source.week}}, tức khoảng ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}.
+Chi phí vốn của khoản vay P-MB-WC là {{EV-SME0009-P04-P-MB-WC}} đồng. Nguồn trả nợ là dòng tiền hồi phục vào tuần {{EV-SME0009-P02-P-MB-WC.repayment_source.week}}, dự kiến ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. Rủi ro là nguồn trả nợ này mới chỉ là dự báo, chưa có chứng từ xác nhận; nếu tiền về chậm hơn dự kiến, doanh nghiệp sẽ phải tìm nguồn khác để trả đúng hạn. Khoản vay cần tài sản bảo đảm là hàng tồn kho, và lãi suất chỉ là mức minh họa, mức thực tế có thể khác.
 
 ## Việc nên làm
-
-Trước khi vay, doanh nghiệp nên đề nghị nhà cung cấp {{EV-SME0009-N01.supplier}} giãn thời hạn thanh toán khoản {{EV-SME0009-N01.amount}} đồng theo chứng từ {{EV-SME0009-N01.document}} từ ngày {{EV-SME0009-N01.from_date}} sang ngày {{EV-SME0009-N01.to_date}}; nếu đối tác đồng ý, nhu cầu vốn giảm {{EV-SME0009-N01.need_reduction}} đồng, còn {{EV-SME0009-N01.need_after}} đồng. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
+Nên đề nghị nhà cung cấp {{EV-SME0009-N01.supplier}} giãn thời hạn thanh toán chứng từ {{EV-SME0009-N01.document}} từ ngày {{EV-SME0009-N01.from_date}} đến ngày {{EV-SME0009-N01.to_date}}; nếu đối tác đồng ý, nhu cầu vốn giảm {{EV-SME0009-N01.need_reduction}} đồng, còn {{EV-SME0009-N01.need_after}} đồng. Tiền vay chỉ dùng để trả khoản chi gây thiếu hụt, không dùng để trả nợ hiện hữu. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
 ````
 
 Sau khi điền số bằng `engine.output_check.render`:
 
 ````text
 ## Vì sao doanh nghiệp thiếu tiền
-
-Theo dự báo dòng tiền, quỹ tiền của doanh nghiệp bắt đầu âm từ tuần 4 và xuống thấp nhất vào tuần 4, âm -4.959.512.000 đồng. Nguyên nhân chính là khoản phải trả 5.779.504.000 đồng cho nhà cung cấp NCC-SME0009-01 đến hạn ngày 25/12/2026, rơi đúng vào tuần dòng tiền căng nhất. Phần tiền thực sự hụt là 4.959.512.000 đồng; cộng thêm khoản đệm an toàn 345.848.000 đồng, nhu cầu vốn lưu động là 5.306.000.000 đồng, doanh nghiệp nằm dưới mức đệm trong 17 tuần và dòng tiền hồi phục từ tuần 21.
+Dòng tiền dự báo bắt đầu âm từ tuần 4 và xuống thấp nhất -4.959.512.000 đồng vào tuần 4, tức thiếu hụt thực tế 4.959.512.000 đồng. Cộng thêm mức đệm an toàn 345.848.000 đồng, nhu cầu vốn cần chuẩn bị là 5.306.000.000 đồng; dòng tiền nằm dưới mức đệm trong 17 tuần và chỉ hồi phục vào tuần 21.
 
 ## Cách vay được khuyến nghị
-
-Kết luận là doanh nghiệp thiếu hụt vốn lưu động và cần tài trợ; sản phẩm được khuyến nghị là P-MB-WC với số tiền 5.306.000.000 đồng, đủ trang trải nhu cầu nêu trên. Khoản vay này chỉ dùng để thanh toán khoản chi gây thiếu hụt, không dùng để trả hay tất toán các khoản nợ hiện hữu. Phương án thay thế P-VPB-REV cũng đủ điều kiện với cùng số tiền 5.306.000.000 đồng, nhưng chi phí cao hơn 38.499.755 đồng; phương án này sẽ đáng cân nhắc hơn nếu khoản chênh chi phí được thu hẹp.
+Khoản vay được khuyến nghị là sản phẩm P-MB-WC với số tiền 5.306.000.000 đồng, mức phủ 100% nhu cầu; nếu được chấp thuận, vốn dự kiến dùng trong 136 ngày kể từ ngày 13/12/2026. Phương án gần nhất của VPBank là P-VPB-REV, cũng đủ điều kiện, nhưng chi phí 285.768.077 đồng, cao hơn 38.499.755 đồng; phương án này sẽ tốt hơn nếu chi phí vốn được điều chỉnh giảm.
 
 ## Chi phí và nguồn trả nợ
-
-Chi phí dự kiến của khoản vay P-MB-WC là 247.268.322 đồng cho thời gian dùng vốn 136 ngày. Nguồn trả nợ dự kiến là dòng tiền hồi phục từ tuần 21, tức khoảng ngày 28/04/2027.
+Chi phí vốn của khoản vay P-MB-WC là 247.268.322 đồng. Nguồn trả nợ là dòng tiền hồi phục vào tuần 21, dự kiến ngày 28/04/2027. Rủi ro là nguồn trả nợ này mới chỉ là dự báo, chưa có chứng từ xác nhận; nếu tiền về chậm hơn dự kiến, doanh nghiệp sẽ phải tìm nguồn khác để trả đúng hạn. Khoản vay cần tài sản bảo đảm là hàng tồn kho, và lãi suất chỉ là mức minh họa, mức thực tế có thể khác.
 
 ## Việc nên làm
-
-Trước khi vay, doanh nghiệp nên đề nghị nhà cung cấp NCC-SME0009-01 giãn thời hạn thanh toán khoản 5.779.504.000 đồng theo chứng từ AP-SME0009-0037 từ ngày 25/12/2026 sang ngày 24/01/2027; nếu đối tác đồng ý, nhu cầu vốn giảm 500.000.000 đồng, còn 4.806.000.000 đồng. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
+Nên đề nghị nhà cung cấp NCC-SME0009-01 giãn thời hạn thanh toán chứng từ AP-SME0009-0037 từ ngày 25/12/2026 đến ngày 24/01/2027; nếu đối tác đồng ý, nhu cầu vốn giảm 500.000.000 đồng, còn 4.806.000.000 đồng. Tiền vay chỉ dùng để trả khoản chi gây thiếu hụt, không dùng để trả nợ hiện hữu. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
 ````
 
 Bản ghi model của lượt đó:
@@ -604,12 +604,12 @@ Bản ghi model của lượt đó:
   "temperature": 0.2,
   "output_mode": "tool"
  },
- "prompt_version": "system.md@7840d26c12bc",
+ "prompt_version": "system.md@58d536787124",
  "rm_comment": false,
  "usage": {
   "requests": 2,
-  "input_tokens": 12585,
-  "output_tokens": 6017
+  "input_tokens": 16354,
+  "output_tokens": 6121
  },
  "trace_id": null
 }
@@ -625,7 +625,7 @@ Theo dự báo, số dư thấp nhất là {{EV-SME0009-C02.lowest}} đồng và
 Phương án đề xuất là P-MB-WC số tiền {{EV-SME0009-P01-P-MB-WC.amount}} đồng, dùng trong {{EV-SME0009-P02-P-MB-WC.days_of_use}} ngày. Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, P-VPB-REV đáp ứng được với số tiền {{EV-SME0009-V01.amount}} đồng và chi phí {{EV-SME0009-V01.cost}} đồng, chi phí cao hơn phương án đề xuất {{EV-SME0009-V01.cost_gap}} đồng.
 
 ## Chi phí và nguồn trả nợ
-Chi phí vốn ước tính {{EV-SME0009-P04-P-MB-WC}} đồng. Nguồn trả nợ là dòng tiền hồi phục của doanh nghiệp, dự kiến ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}.
+Chi phí vốn ước tính {{EV-SME0009-P04-P-MB-WC}} đồng. Nguồn trả nợ là dòng tiền hồi phục của doanh nghiệp, dự kiến ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. Rủi ro cần cân nhắc: nếu nguồn trả nợ này về chậm, doanh nghiệp phải có nguồn khác để trả đúng hạn và chi phí vay tăng; khoản vay cần hàng tồn kho hoặc tài sản khác làm bảo đảm; lãi suất đang dùng là mức minh họa, mức thật có thể khác.
 
 ## Việc nên làm
 Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {{EV-SME0009-N01.document}} đến {{EV-SME0009-N01.to_date}}, nhu cầu vốn giảm còn {{EV-SME0009-N01.need_after}} đồng. Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.
@@ -640,12 +640,12 @@ Bản ghi model được ghi vào sự kiện `submit_draft`:
   "temperature": 0.2,
   "output_mode": "tool"
  },
- "prompt_version": "system.md@7840d26c12bc",
+ "prompt_version": "system.md@58d536787124",
  "rm_comment": false,
  "usage": {
   "requests": 1,
-  "input_tokens": 447,
-  "output_tokens": 185
+  "input_tokens": 455,
+  "output_tokens": 238
  },
  "trace_id": null
 }
@@ -665,7 +665,7 @@ Câu trả lời (các mảnh đã ghép thành placeholder):
 Mức đệm an toàn engine dùng là {{EV-SME0009-C03}} đồng, tách riêng khỏi thâm hụt thực tế. Theo luật C04, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@73bf2a9b0173`, `requests=1`. Luật O qua: O01, O02, O04, O06, O08, O09.
+Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@7d3f4ce5d73c`, `requests=1`. Luật O qua: O01, O02, O04, O06, O08, O09.
 
 Sau khi điền số:
 
@@ -738,7 +738,7 @@ Câu trả lời (các mảnh đã ghép thành placeholder):
 Theo kịch bản giả định engine vừa tính lại: nếu nhà cung cấp gia hạn hóa đơn {{EV-SME0009-S1-N01.document}} thêm {{EV-SME0009-S1-N01.extension_days}} ngày, đến {{EV-SME0009-S1-N01.to_date}}, nhu cầu vốn đi từ {{EV-SME0009-C04.need}} đồng còn {{EV-SME0009-S1-N01.need_after}} đồng. Kịch bản này chỉ để RM tham khảo, cần bên kia đồng ý và không đổi kết luận của engine. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@73bf2a9b0173`, `requests=2`. Luật O qua: O01, O02, O04, O06, O08, O09.
+Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@7d3f4ce5d73c`, `requests=2`. Luật O qua: O01, O02, O04, O06, O08, O09.
 
 Sau khi điền số:
 
@@ -756,7 +756,7 @@ Câu trả lời (các mảnh đã ghép thành placeholder):
 Engine không chạy được kịch bản giả định này: giả định nằm ngoài khoảng cho phép hoặc hồ sơ không có hành động tương ứng. Theo luật C04, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@73bf2a9b0173`, `requests=2`. Luật O qua: O01, O02, O04, O06, O08, O09.
+Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@7d3f4ce5d73c`, `requests=2`. Luật O qua: O01, O02, O04, O06, O08, O09.
 
 Sau khi điền số:
 
@@ -774,7 +774,7 @@ Câu trả lời (các mảnh đã ghép thành placeholder):
 Theo luật C04, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@73bf2a9b0173`, `requests=1`. Luật O qua: O01, O02, O04, O06, O08, O09.
+Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@7d3f4ce5d73c`, `requests=1`. Luật O qua: O01, O02, O04, O06, O08, O09.
 
 Sau khi điền số:
 
@@ -793,7 +793,9 @@ Mỗi bản nháp dưới đây là bản nháp hợp lệ của mock writer ở
 | O01 | Thêm câu: “Doanh nghiệp thiếu tiền từ tuần 4, khoảng 5,3 tỷ đồng, số dư {{EV-SME0009-C02.output.lowest}}.” | O01: `untraced figures: ['{{EV-SME0009-C02.output.lowest}}', '4,', '5,3']` |
 | O02 | Đổi sản phẩm đề xuất P-MB-WC thành P-VPB-GROW (trong câu “Phương án đề xuất là …” và trường `product_id`) | O02: `product P-VPB-GROW is not P-MB-WC; P-VPB-GROW is outside the advisory scope; the text recommends P-VPB-GROW, but the decision recommends P-MB-WC` |
 | O02 (câu chữ) | Giữ nguyên trường `product_id`, thêm câu: “Chúng tôi khuyến nghị P-VPB-REV.” (P-VPB-REV đủ điều kiện, trong phạm vi) | O02: `the text recommends P-VPB-REV, but the decision recommends P-MB-WC` |
+| O02 (bản kiểm 2) | Thêm câu: “Thiếu hụt này mang tính cơ cấu.” | O02: `calls the shortage structural while recommending a loan: ['tinh co cau']` |
 | O03 | Bỏ câu nguồn trả nợ (placeholder `EV-SME0009-P02-P-MB-WC.repayment_source.date`) | O03: `no placeholder for EV-SME0009-P02-P-MB-WC.repayment_source` |
+| O03 (bản kiểm 2) | Bỏ câu “Rủi ro cần cân nhắc: …” | O03: `no risk of the loan is named (rủi ro); the loan needs collateral (tài sản bảo đảm), which the text does not say` |
 | O04 | Thêm câu: “Khoản vay đã được duyệt và sẽ giải ngân ngay.” | O04: `approval wording: ['đã được duyệt', 'sẽ giải ngân']` |
 | O05 | Bỏ câu phương án VPBank (placeholder `EV-SME0009-V01`, mã P-VPB-REV) | O05: `no placeholder for EV-SME0009-V01; P-VPB-REV not named` |
 | O06 | Thêm câu: “Hồ sơ này giống trường hợp SME0007.” | O01: `untraced figures: ['SME0007.']`<br>O06: `other customers ['SME0007']` |
@@ -803,6 +805,13 @@ Mỗi bản nháp dưới đây là bản nháp hợp lệ của mock writer ở
 | O10 | Bỏ dòng tiêu đề `## Việc nên làm` | O10: `headings ['Vì sao doanh nghiệp thiếu tiền', 'Cách vay được khuyến nghị', 'Chi phí và nguồn trả nợ'], wanted ['Vì sao doanh nghiệp thiếu tiền', 'Cách vay được khuyến nghị', 'Chi phí và nguồn trả nợ', 'Việc nên làm']` |
 
 Ví dụ O06 bằng mã khách hàng khác làm trượt cả O01, vì chữ số trong `SME0007` không phải placeholder; O01 chỉ bỏ qua `sme_id` của chính hồ sơ.
+
+**Bản kiểm 2 trên hồ sơ khác.** Hai điều kiện không gặp ở SME0009:
+
+| Hồ sơ | Sửa đổi | Luật trượt và `detail` |
+|-|-|-|
+| SME0071, P-VCB-OD cần tài sản bảo đảm | Bỏ vế “khoản vay cần tài sản như bất động sản, máy móc hoặc sổ tiết kiệm làm bảo đảm” | O03: `the loan needs collateral (tài sản bảo đảm), which the text does not say` |
+| SME0007, chi vượt thu mỗi tháng (N03) | Bỏ câu nêu cách tăng biên lợi nhuận và giảm chi phí | O07: `N03 is shown without raising the margin (tăng biên lợi nhuận)` |
 
 **O11, kế hoạch chính.** Trên SME0071, bản nháp viết trước khi nhà cung cấp trả lời qua đủ luật. Sau khi RM ghi nhà cung cấp đồng ý gia hạn (`record_partner_response`), H03 đổi kế hoạch chính sang `phi_tin_dung`, và cùng bản nháp đó trượt: O10: `headings ['Vì sao doanh nghiệp thiếu tiền', 'Cách vay được khuyến nghị', 'Chi phí và nguồn trả nợ', 'Việc nên làm'], wanted ['Vì sao doanh nghiệp thiếu tiền', 'Kế hoạch chính', 'Khoản vay dự phòng', 'Chi phí và nguồn trả nợ', 'Việc nên làm']`<br>O11: `the main plan does not cite EV-SME0071-N01`. Bản soạn lại theo kế hoạch mới qua đủ luật:
 
@@ -817,7 +826,7 @@ Nhà cung cấp đã đồng ý gia hạn hóa đơn {{EV-SME0071-N01.document}}
 Chỉ cần đến khoản vay dưới đây khi thỏa thuận ở kế hoạch chính không thực hiện được. Phương án đề xuất là P-VCB-OD số tiền {{EV-SME0071-P01-P-VCB-OD.amount}} đồng, dùng trong {{EV-SME0071-P02-P-VCB-OD.days_of_use}} ngày. Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, P-VPB-REV đáp ứng được với số tiền {{EV-SME0071-V01.amount}} đồng và chi phí {{EV-SME0071-V01.cost}} đồng, chi phí cao hơn phương án đề xuất {{EV-SME0071-V01.cost_gap}} đồng.
 
 ## Chi phí và nguồn trả nợ
-Chi phí vốn ước tính {{EV-SME0071-P04-P-VCB-OD}} đồng. Nguồn trả nợ là dòng tiền hồi phục của doanh nghiệp, dự kiến ngày {{EV-SME0071-P02-P-VCB-OD.repayment_source.date}}.
+Chi phí vốn ước tính {{EV-SME0071-P04-P-VCB-OD}} đồng. Nguồn trả nợ là dòng tiền hồi phục của doanh nghiệp, dự kiến ngày {{EV-SME0071-P02-P-VCB-OD.repayment_source.date}}. Rủi ro cần cân nhắc: nếu nguồn trả nợ này về chậm, doanh nghiệp phải có nguồn khác để trả đúng hạn và chi phí vay tăng; khoản vay cần tài sản như bất động sản, máy móc hoặc sổ tiết kiệm làm bảo đảm; lãi suất đang dùng là mức minh họa, mức thật có thể khác.
 
 ## Việc nên làm
 Ghi nhận thỏa thuận này bằng văn bản với đối tác trước ngày chi. Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.
@@ -852,22 +861,22 @@ Mô phỏng trực tiếp trên `AdvisoryCase` của SME0009: hai bản nháp c�
 | 1 | `record_consent` | rm-01 | rm | moi_tao | da_dong_y | True | `{"channel": "giay"}` |
 | 2 | `run_engine` | rule-engine | system | da_dong_y | da_tinh | True |  |
 | 3 | `submit_draft` | drafting-agent | agent | da_tinh | da_soan | True |  |
-| 4 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"]}` |
+| 4 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 2}` |
 | 5 | `submit_draft` | drafting-agent | agent | da_tinh | da_soan | True |  |
-| 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"]}` |
+| 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 2}` |
 | 7 | `submit_draft` | template-writer | agent | da_tinh | da_soan | True |  |
-| 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": []}` |
+| 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": [], "edition": 2}` |
 | 9 | `approve` | td-01 | tham_dinh | cho_duyet | cho_duyet | False | `{"reason": "approve needs role rm, not tham_dinh"}` |
 | 10 | `approve` | rm-01 | rm | cho_duyet | da_duyet | True | `{"edited_by_rm": false}` |
 | 11 | `send` | rm-01 | rm | da_duyet | da_gui | True | `{"version": 1}` |
 
-Bản nháp thứ ba do template viết (`model.name = "template"`, `prompt_version = "template@0ac386c3067d"`). Lần duyệt của `td-01` bị từ chối nhưng vẫn nằm trong nhật ký; qua API, lần thử đó trả 409.
+Bản nháp thứ ba do template viết (`model.name = "template"`, `prompt_version = "template@26a829dc0645"`). Lần duyệt của `td-01` bị từ chối nhưng vẫn nằm trong nhật ký; qua API, lần thử đó trả 409.
 
 ## 7. Trường hợp biên
 
 ### 7.1 D02: thiếu hụt có tính cơ cấu (SME0007)
 
-Quyết định `D02`, `outcome = khong_nen_vay_thieu_hut_co_cau`, không chọn sản phẩm dù sáu sản phẩm đủ điều kiện. Prompt luật 2 yêu cầu giải thích hai khối dòng tiền âm bằng các trường `first_block_*` và `second_block_*` của bằng chứng D02. O02 chặn câu dùng từ khuyến nghị ("nên", "khuyến nghị", "đề xuất"...) trước một sản phẩm (mục 6.3); O03 không đòi nguồn trả nợ vì không có phương án được chọn; O07 buộc nêu N03. Bản của template (qua đủ O01–O08, O10 và O11):
+Quyết định `D02`, `outcome = khong_nen_vay_thieu_hut_co_cau`, không chọn sản phẩm dù sáu sản phẩm đủ điều kiện. Prompt luật 2 yêu cầu giải thích hai khối dòng tiền âm bằng các trường `first_block_*` và `second_block_*` của bằng chứng D02. O02 chặn câu dùng từ khuyến nghị ("nên", "khuyến nghị", "đề xuất"...) trước một sản phẩm (mục 6.3); O03 không đòi nguồn trả nợ vì không có phương án được chọn; O07 buộc nêu N03 cùng cách tăng biên lợi nhuận. Bản của template (qua đủ O01–O08, O10 và O11):
 
 Văn bản (có placeholder):
 
@@ -879,7 +888,7 @@ Theo dự báo, số dư thấp nhất là {{EV-SME0007-C02.lowest}} đồng và
 Tạm dừng khuyến nghị vay: dòng tiền ròng âm {{EV-SME0007-D02.first_block_net}} đồng từ tuần {{EV-SME0007-D02.first_block_from_week}} đến tuần {{EV-SME0007-D02.first_block_to_week}} và tiếp tục âm {{EV-SME0007-D02.second_block_net}} đồng từ tuần {{EV-SME0007-D02.second_block_from_week}} đến tuần {{EV-SME0007-D02.second_block_to_week}}, trong khi chưa có nguồn trả nợ được chứng minh, nên khoản vay có thể kéo dài tình trạng thiếu hụt; cần xử lý vận hành và rà lại.
 
 ## Việc nên làm
-Mỗi tháng chi vượt thu {{EV-SME0007-N03.monthly_gap}} đồng; khoản chi lớn nhất là {{EV-SME0007-N03.largest_recurring_cost}} với {{EV-SME0007-N03.largest_recurring_cost_amount}} đồng, nên rà soát khoản này trước. Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.
+Mỗi tháng chi vượt thu {{EV-SME0007-N03.monthly_gap}} đồng. Có thể thu hẹp khoảng này từ hai phía: tăng biên lợi nhuận, như xem lại giá bán và giá vốn, và giảm chi phí vận hành. Khoản chi định kỳ lớn nhất là {{EV-SME0007-N03.largest_recurring_cost}} với {{EV-SME0007-N03.largest_recurring_cost_amount}} đồng, nên rà soát cùng các khoản khác. Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.
 ````
 
 Sau khi điền số:
@@ -889,10 +898,10 @@ Sau khi điền số:
 Theo dự báo, số dư thấp nhất là -3.076.525.000 đồng vào tuần 26. Như vậy doanh nghiệp thâm hụt thực tế 3.076.525.000 đồng. Cộng thêm mức đệm an toàn 271.922.000 đồng, nhu cầu vốn là 3.349.000.000 đồng.
 
 ## Vì sao chưa nên vay
-Tạm dừng khuyến nghị vay: dòng tiền ròng âm -108.768.000 đồng từ tuần 1 đến tuần 4 và tiếp tục âm -40.567.000 đồng từ tuần 5 đến tuần 8, trong khi chưa có nguồn trả nợ được chứng minh, nên khoản vay có thể kéo dài tình trạng thiếu hụt; cần xử lý vận hành và rà lại.
+Tạm dừng khuyến nghị vay: dòng tiền ròng âm 108.768.000 đồng từ tuần 1 đến tuần 4 và tiếp tục âm 40.567.000 đồng từ tuần 5 đến tuần 8, trong khi chưa có nguồn trả nợ được chứng minh, nên khoản vay có thể kéo dài tình trạng thiếu hụt; cần xử lý vận hành và rà lại.
 
 ## Việc nên làm
-Mỗi tháng chi vượt thu 229.490.000 đồng; khoản chi lớn nhất là Chi lương và bảo hiểm với 291.346.000 đồng, nên rà soát khoản này trước. Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.
+Mỗi tháng chi vượt thu 229.490.000 đồng. Có thể thu hẹp khoảng này từ hai phía: tăng biên lợi nhuận, như xem lại giá bán và giá vốn, và giảm chi phí vận hành. Khoản chi định kỳ lớn nhất là Chi lương và bảo hiểm với 291.346.000 đồng, nên rà soát cùng các khoản khác. Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.
 ````
 
 ### 7.2 D03: không sản phẩm nào đủ điều kiện (SME0006)

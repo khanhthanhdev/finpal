@@ -340,8 +340,9 @@ export function TopTwo({ evaluation }: { evaluation: EvaluationView }) {
     <div>
       <h2 className="text-display-sm">So hai phương án đầu</h2>
       <p className="mt-1 text-caption text-ink-muted">
-        Phương án đề xuất{vpbank ? ' và phương án VPBank gần nhất' : ' và phương án xếp thứ hai'}, so theo cùng các tiêu
-        chí. Cột nền nhạt là phương án đề xuất.
+        {first.chosen
+          ? `Phương án đề xuất và phương án ${vpbank ? 'VPBank gần nhất' : 'xếp thứ hai'}, so theo cùng các tiêu chí. Cột nền nhạt là phương án đề xuất.`
+          : 'Hồ sơ này không có phương án nào được đề xuất. Hai phương án đủ điều kiện xếp đầu được so để tham khảo.'}
       </p>
       <div className="relative mt-4 overflow-x-auto">
         <table className="w-full min-w-[30rem] text-label tabular-nums">

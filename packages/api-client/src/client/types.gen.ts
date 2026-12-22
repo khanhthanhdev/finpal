@@ -548,6 +548,14 @@ export type CustomerAdvice = {
    */
   product_id: string | null;
   /**
+   * Product Name
+   */
+  product_name: string | null;
+  /**
+   * Provider
+   */
+  provider: string | null;
+  /**
    * Advice
    */
   advice: string | null;

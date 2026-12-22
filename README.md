@@ -127,8 +127,9 @@ Agent dùng PydanticAI. Nó chỉ viết lời: kết luận và sản phẩm do
 | `LLM_OUTPUT_MODE` | `tool` | `tool`, `native` (JSON schema) hoặc `prompted` cho endpoint không hỗ trợ tool calling |
 | `LLM_TEMPERATURE` | `0.2` | |
 | `DEMO_ACCESS_CODE` | trống | Mã truy cập chung trước khi đăng nhập demo |
+| `H4B_HIDE_NAMES` | trống | `true`: mọi doanh nghiệp hiện là "Doanh nghiệp <sme_id>", dùng khi quay màn hình |
 
-Kết quả chạy thử ngày 22/12/2026: `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) qua UnoRouter, `LLM_OUTPUT_MODE=tool`, qua đủ mười luật O01–O08, O10 và O11 ở bản nháp đầu trong 12/12 lần chạy trên bốn hồ sơ demo; 11 lần qua ngay, 1 lần sau một lần tự sửa có sẵn trong lượt.
+Kết quả chạy thử ngày 22/12/2026: `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) qua UnoRouter, `LLM_OUTPUT_MODE=tool`, qua đủ mười luật O01–O08, O10 và O11 ở bản nháp đầu trong 12/12 lần chạy trên bốn hồ sơ demo, không lần nào phải tự sửa.
 
 ```bash
 H4B_LLM=openai LLM_BASE_URL=https://api.unorouter.com/v1 LLM_API_KEY=... \
@@ -159,12 +160,12 @@ Mười luật của bản nháp, O01–O08, O10 và O11:
 | Luật | Bản nháp trượt khi |
 |-|-|
 | O01 | Có con số không phải placeholder, placeholder không trỏ vào bằng chứng của hồ sơ này, hoặc `{{ }}` bọc thứ không phải mã bằng chứng (như `{{P-VCB-OD}}`) |
-| O02 | Kết luận hoặc sản phẩm khác quyết định D; nêu sản phẩm ngoài phạm vi; nêu sản phẩm không đủ điều kiện mà không dẫn luật E chặn nó; câu chữ khuyến nghị một sản phẩm khác sản phẩm D chọn, hoặc bất kỳ sản phẩm nào khi D không cho vay ("Nên vay P-VCB-OD" ở SME0007) |
-| O03 | Khuyến nghị vay mà không dẫn nguồn trả nợ có ngày của phương án được chọn |
+| O02 | Kết luận hoặc sản phẩm khác quyết định D; nêu sản phẩm ngoài phạm vi; nêu sản phẩm không đủ điều kiện mà không dẫn luật E chặn nó; câu chữ khuyến nghị một sản phẩm khác sản phẩm D chọn, hoặc bất kỳ sản phẩm nào khi D không cho vay ("Nên vay P-VCB-OD" ở SME0007); hoặc khuyến nghị vay mà gọi thiếu hụt là cơ cấu hay dẫn hai khối tuần âm của D02 |
+| O03 | Khuyến nghị vay mà không dẫn nguồn trả nợ có ngày của phương án được chọn; không nêu rủi ro của khoản vay; hoặc không nói khoản vay cần tài sản bảo đảm khi engine ghi cờ `can_tsbd` |
 | O04 | Có lời nói hoặc ngụ ý khoản vay đã được duyệt, sẽ giải ngân hay được cam kết |
 | O05 | Hồ sơ thị trường chọn sản phẩm không phải VPBank mà không nêu phương án VPBank gần nhất (và luật chặn nó, nếu có) |
 | O06 | Lộ tên doanh nghiệp, mã số thuế, số tài khoản, hoặc nhắc hồ sơ khác |
-| O07 | Bỏ sót một hành động không cần vay mà engine tìm được |
+| O07 | Bỏ sót một hành động không cần vay mà engine tìm được; hoặc nêu khoảng chi vượt thu (N03) mà không nhắc cách tăng biên lợi nhuận |
 | O08 | Gợi ý dùng tiền vay để trả hoặc đảo nợ hiện có, kể cả khi gõ không dấu |
 | O10 | Không chia đúng các mục theo kết luận: mỗi tiêu đề `## <tiêu đề>` một dòng, đúng thứ tự, không thêm bớt (`SECTIONS` trong `output_check.py`). Cho vay: Vì sao doanh nghiệp thiếu tiền, Cách vay được khuyến nghị, Chi phí và nguồn trả nợ, Việc nên làm; không cần vốn: Dòng tiền của doanh nghiệp, Việc nên làm; chưa nên vay: Vì sao doanh nghiệp thiếu tiền, Vì sao chưa nên vay, Việc nên làm. Khi đối tác đã đồng ý và H03 chọn biện pháp đó làm kế hoạch chính, mục "Kế hoạch chính" đứng sau mục đầu và "Cách vay được khuyến nghị" đổi thành "Khoản vay dự phòng" (`sections()`) |
 | O11 | Khi H03 chọn biện pháp đối tác đã đồng ý làm kế hoạch chính, mục "Kế hoạch chính" không trích bằng chứng của biện pháp đó, hoặc trích bằng chứng của khoản vay (DR-08, DQ-12) |

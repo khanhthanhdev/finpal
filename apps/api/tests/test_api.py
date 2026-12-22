@@ -542,6 +542,35 @@ def test_a_returned_draft_is_written_again_and_a_closed_case_reaches_nobody(clie
     assert client.get("/api/cases/SME0007").json()["customer_advice"] is None
 
 
+def test_the_customer_reads_products_by_name(client):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME0009/consent", json=CONSENT)
+    preview = client.post("/api/cases/SME0009/approve", json={}).json()["draft"]
+    client.post("/api/cases/SME0009/send")
+    sign_in(client, "kh-sme0009")
+    advice = client.get("/api/cases/SME0009").json()["customer_advice"]
+    assert (advice["product_name"], advice["provider"]) == ("Vay vốn lưu động ngắn hạn có bảo đảm", "MB")
+    assert "“Vay vốn lưu động ngắn hạn có bảo đảm” (MB)" in advice["advice"]
+    assert "P-MB" not in advice["advice"] and "P-VPB" not in advice["advice"]
+    # The RM previews the words the customer reads.
+    assert "".join(s["text"] for s in preview["segments"]) == advice["advice"]
+
+
+def test_with_names_hidden_no_response_shows_a_business_name(client, monkeypatch):
+    names = {c["sme_id"]: c["ten_doanh_nghiep"] for c in DataStore().case_summaries()}
+    monkeypatch.setattr(settings(), "h4b_hide_names", True)
+    cases._summaries.cache_clear()
+    try:
+        sign_in(client, "rm-01")
+        shown = [client.post(f"/api/cases/{i}/consent", json=CONSENT).text for i in ("SME0009", "SME0007")]
+        shown += [client.get(f"/api/cases{p}").text for p in ("", "/recent", "/queue", "/SME0009", "/SME0009/audit")]
+        assert "Doanh nghiệp SME0009" in shown[0]
+        for text in shown:
+            assert not [i for i in ("SME0009", "SME0007") if names[i].casefold() in text.casefold()]
+    finally:
+        cases._summaries.cache_clear()
+
+
 def test_the_rm_reopens_a_sent_case_and_the_customer_stops_seeing_it(client):
     sign_in(client, "rm-01")
     client.post("/api/cases/SME0009/consent", json=CONSENT)

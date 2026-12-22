@@ -18,7 +18,7 @@ SME1091_TEXT = (
     "P-VPB-REV không dùng được vì E10: chưa có tài sản bảo đảm.\n\n"
     "## Chi phí và nguồn trả nợ\n"
     f"Chi phí {{{{EV-SME1091-P04-{FACT}}}}}, trả bằng hóa đơn {{{{EV-SME1091-P02-{FACT}.repayment_source.id}}}} "
-    f"thu ngày {{{{EV-SME1091-P02-{FACT}.repayment_source.date}}}}.\n\n"
+    f"thu ngày {{{{EV-SME1091-P02-{FACT}.repayment_source.date}}}}. Rủi ro: hóa đơn về chậm thì chi phí tăng.\n\n"
     "## Việc nên làm\n"
     "Ngân hàng không cam kết cho vay."
 )
@@ -232,6 +232,7 @@ def test_market_case_draft_must_show_the_vpbank_alternative(store):
     base = (
         "Nhu cầu vốn {{EV-SME0009-C04.need}}. Đề xuất P-MB-WC, chi phí {{EV-SME0009-P04-P-MB-WC}}, "
         "trả từ dòng tiền hồi phục ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. "
+        "Rủi ro: tiền về chậm, và khoản vay cần hàng tồn kho làm bảo đảm. "
         "Gia hạn hóa đơn nhà cung cấp chỉ giảm nhu cầu {{EV-SME0009-N01.need_reduction}}."
     )
     alternative = " Phương án VPBank gần nhất là P-VPB-REV, đắt hơn {{EV-SME0009-V01.cost_gap}}."
@@ -246,7 +247,7 @@ def test_blocked_vpbank_alternative_must_cite_its_blocking_rule(store):
     pick = r.decision.chosen.product_id
     base = (
         f"Đề xuất {pick}, trả bằng {{{{EV-SME0004-P02-{pick}.repayment_source.id}}}} "
-        f"ngày {{{{EV-SME0004-P02-{pick}.repayment_source.date}}}}. "
+        f"ngày {{{{EV-SME0004-P02-{pick}.repayment_source.date}}}}. Rủi ro: bên mua trả chậm. "
         "Người mua trả sớm thì nhu cầu còn {{EV-SME0004-N02.need_after}}; "
         "nhà cung cấp gia hạn thì còn {{EV-SME0004-N01.need_after}}. "
         "Phương án VPBank gần nhất ({{EV-SME0004-V01.product}}) là P-VPB-REV"
@@ -278,7 +279,7 @@ def test_do_not_borrow_draft_names_no_product(store):
 )
 def test_wording_that_recommends_a_loan_fails_o02_when_the_decision_lends_nothing(store, sentence):
     r = evaluate_case(store, "SME0007")
-    text = "Thay vào đó cần giảm chi phí khoảng {{EV-SME0007-N03.monthly_gap}} mỗi tháng. " + sentence
+    text = "Cần giảm chi phí hoặc tăng biên lợi nhuận {{EV-SME0007-N03.monthly_gap}} mỗi tháng. " + sentence
     assert failed(Draft("khong_nen_vay_thieu_hut_co_cau", None, headed(r, text)), r) == {"O02"}
     # Ruling the product out is not recommending it.
     ruled_out = text.replace(sentence, "Không nên vay P-VCB-OD lúc này.")
@@ -289,6 +290,84 @@ def test_recommending_another_product_than_the_decision_fails_o02(sme1091):
     wrong = replace(SME1091_DRAFT, text=SME1091_DRAFT.text + " Nên vay P-VPB-REV thay vì bao thanh toán.")
     [o02] = [c for c in check_draft(wrong, sme1091) if c.rule_id == "O02"]
     assert not o02.passed and "recommends P-VPB-REV" in o02.detail
+
+
+@pytest.mark.parametrize(
+    "sentence, fails",
+    [
+        (" Thiếu hụt này mang tính cơ cấu.", True),
+        (" Thieu hut mang tinh co cau.", True),  # without diacritics
+        (" Thiếu hụt không chỉ do một tuần cao điểm.", True),
+        (" Về sau còn thiếu {{EV-SME1091-D05.first_block_net}} đồng.", True),
+        (" Thiếu hụt có tính chất cơ cấu và kéo dài.", True),
+        (" Thiếu hụt không đơn thuần do một tuần cao điểm.", True),
+        (" Thiếu hụt không chỉ mang tính cơ cấu.", True),
+        (" Doanh nghiệp không đủ tiền vì thiếu hụt mang tính cơ cấu.", True),
+        (" Thiếu hụt này không mang tính cơ cấu.", False),
+        (" Thiếu hụt này không phải là vấn đề mang tính cơ cấu.", False),
+        (" Chưa có dấu hiệu cho thấy thiếu hụt mang tính cơ cấu.", False),
+        (" Do đó cơ cấu lại lịch chi sẽ giúp giảm nhu cầu.", False),
+        (" Khoản vay không chỉ là giải pháp tạm thời.", False),
+        (" Nên xem lại cơ cấu chi phí.", False),
+    ],
+)
+def test_a_draft_that_recommends_a_loan_never_calls_the_shortage_structural(sme1091, sentence, fails):
+    draft = replace(SME1091_DRAFT, text=SME1091_TEXT + sentence)
+    assert failed(draft, sme1091) == ({"O02"} if fails else set())
+    assert all(c.passed for c in check_draft(draft, sme1091, edition=1))
+
+
+def test_a_loan_draft_names_the_risks_and_the_collateral_the_loan_needs(sme1091, store):
+    no_risk = replace(SME1091_DRAFT, text=SME1091_TEXT.replace(" Rủi ro: hóa đơn về chậm thì chi phí tăng.", ""))
+    assert failed(no_risk, sme1091) == {"O03"}
+    assert all(c.passed for c in check_draft(no_risk, sme1091, edition=1))
+    # P-MB-WC takes inventory as collateral; saying it needs none is as wrong as not saying.
+    r = evaluate_case(store, "SME0009")
+    base = (
+        "Đề xuất P-MB-WC, trả ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. Rủi ro là tiền về chậm. "
+        "P-VPB-REV đắt hơn {{EV-SME0009-V01.cost_gap}}. Gia hạn giảm nhu cầu {{EV-SME0009-N01.need_reduction}}. "
+    )
+    for sentence, fails in (
+        ("", {"O03"}),
+        ("Khoản vay không cần tài sản bảo đảm.", {"O03"}),
+        ("Khoản vay không đòi hỏi doanh nghiệp phải có thêm tài sản bảo đảm.", {"O03"}),
+        ("Nên giảm tồn kho để đảm bảo dòng tiền.", {"O03"}),
+        ("Khoản vay cần được bảo đảm bởi hàng tồn kho.", set()),
+        ("Khoản vay cần bảo đảm là hàng tồn kho.", set()),
+        ("Cần có TSBĐ cho khoản vay.", set()),
+        ("Cần bất động sản hoặc sổ tiết kiệm để bảo đảm khoản vay.", set()),
+        ("Nguồn trả nợ chưa có chứng từ nên khoản vay cần tài sản bảo đảm.", set()),
+        ("Khoản vay cần hàng tồn kho làm bảo đảm.", set()),
+        ("Doanh nghiệp phải thế chấp hàng tồn kho.", set()),
+        ("Khoản vay cần bất động sản, máy móc hoặc sổ tiết kiệm làm bảo đảm.", set()),
+    ):
+        assert failed(Draft("tai_tro_thieu_hut", "P-MB-WC", headed(r, base + sentence)), r) == fails, sentence
+
+
+def test_a_draft_that_shows_the_operating_gap_names_the_margin_as_well_as_the_cost(store):
+    r = evaluate_case(store, "SME0007")
+    text = "Nên cắt chi phí để bù {{EV-SME0007-N03.monthly_gap}} đồng mỗi tháng"
+    draft = Draft("khong_nen_vay_thieu_hut_co_cau", None, headed(r, text + "."))
+    assert failed(draft, r) == {"O07"}
+    for more, fails in (
+        (", hoặc xem lại giá bán.", set()),
+        (" và nâng tỷ suất lợi nhuận.", set()),
+        (". Không chỉ tăng biên lợi nhuận mà còn giảm chi phí.", set()),
+        (", và đánh giá bán hàng.", {"O07"}),
+        (". Không nên tăng giá bán.", {"O07"}),
+    ):
+        assert failed(replace(draft, text=headed(r, text + more)), r) == fails, more
+
+
+def test_shortfalls_and_shares_read_as_people_write_them(store):
+    ledger = evaluate_case(store, "SME0007").ledger
+    net = "{{EV-SME0007-D02.first_block_net}}"
+    assert render(f"thiếu {net} đồng, thiếu thêm {net}, dòng tiền âm {net}", ledger) == (
+        "thiếu 108.768.000 đồng, thiếu thêm 108.768.000, dòng tiền âm 108.768.000"
+    )
+    assert render(f"dòng tiền ròng là {net} đồng", ledger) == "dòng tiền ròng là -108.768.000 đồng"
+    sme1091 = evaluate_case(store, "SME1091").ledger
+    assert render("phủ {{EV-SME1091-P01-P-VPB-OD-HDDT.coverage}} nhu cầu", sme1091) == "phủ 12,39% nhu cầu"
 
 
 def test_a_draft_follows_the_headings_of_its_outcome(sme1091, store):

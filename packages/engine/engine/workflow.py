@@ -34,7 +34,16 @@ from .handoff import (
     check_handoff,
     check_plan,
 )
-from .output_check import PLACEHOLDER, CheckResult, Draft, check_answer, check_draft, render
+from .output_check import (
+    CHECK_EDITION,
+    PLACEHOLDER,
+    CheckResult,
+    Draft,
+    check_answer,
+    check_draft,
+    name_products,
+    render,
+)
 from .scenarios import Scenario, ScenarioRefused, run_scenario
 
 CREATED, CONSENTED, COMPUTED, DRAFTED, IN_REVIEW, APPROVED, SENT, CLOSED, WITHDRAWN = (
@@ -165,6 +174,8 @@ class AdvisoryCase:
     result: CaseResult | None = None
     draft: Draft | None = None
     checks: list[CheckResult] = field(default_factory=list)
+    # The edition of the draft checks the current draft was checked with; its approval is held to the same one.
+    check_edition: int = CHECK_EDITION
     failed_attempts: int = 0
     tables_only: bool = False
     approved_draft: Draft | None = None
@@ -228,7 +239,10 @@ class AdvisoryCase:
         """The O rules on the draft waiting for the RM, or the advice approved or sent, under H03's latest main
         plan; None when there is no such text."""
         advice = {IN_REVIEW: self.draft, APPROVED: self.approved_draft, SENT: self.approved_draft}.get(self.state)
-        return None if advice is None else check_draft(advice, self.result, self.output("H03"))
+        return None if advice is None else self._check(advice)
+
+    def _check(self, draft: Draft) -> list[CheckResult]:
+        return check_draft(draft, self.result, self.output("H03"), self.check_edition)
 
     @property
     def stale_advice(self) -> bool:
@@ -454,7 +468,8 @@ class AdvisoryCase:
                 draft = Draft(d["outcome"], d["product"], d["text"])
                 case.fire(e.event, e.actor, e.role, draft=draft, model=d["model"])
             elif e.event in ("check_passed", "check_failed"):
-                case.fire("run_checks", e.actor, e.role)
+                # Checks logged before editions were the first.
+                case.fire("run_checks", e.actor, e.role, edition=d.get("edition", 1))
             elif e.event == "approve":
                 decision = case.result.decision
                 edited = Draft(decision.outcome, decision.chosen.product_id if decision.chosen else None, d["text"])
@@ -500,7 +515,7 @@ class AdvisoryCase:
             "version": self.version,
             "outcome": r.decision.outcome,
             "product": r.decision.chosen.product_id if r.decision.chosen else None,
-            "advice": render(self.approved_draft.text, r.ledger) if self.approved_draft else None,
+            "advice": name_products(render(self.approved_draft.text, r.ledger), r) if self.approved_draft else None,
             "missing_documents": [d["ten_ho_so"] for d in r.missing_documents],
             "notice": CUSTOMER_NOTICE,
         }
@@ -704,10 +719,13 @@ class AdvisoryCase:
         detail = {"model": model, "outcome": draft.outcome, "product": draft.product_id, "text": draft.text}
         return "submit_draft", target, detail, ()
 
-    def _run_checks(self, target):
-        self.checks = check_draft(self.draft, self.result, self.output("H03"))
+    def _run_checks(self, target, *, edition: int = CHECK_EDITION):
+        self.check_edition = edition
+        self.checks = self._check(self.draft)
         failed = [c.rule_id for c in self.checks if not c.passed]
         detail = {"failed": failed, "details": {c.rule_id: c.detail for c in self.checks if not c.passed}}
+        if edition > 1:  # the first edition was logged without a number
+            detail["edition"] = edition
         if not failed:
             return "check_passed", IN_REVIEW, detail, ()
         self.failed_attempts += 1
@@ -723,7 +741,7 @@ class AdvisoryCase:
             if not self.tables_only:
                 raise Rejected("nothing to approve")
         else:
-            failed = [c for c in check_draft(final, self.result, self.output("H03")) if not c.passed]
+            failed = [c for c in self._check(final) if not c.passed]
             if failed:
                 raise Rejected("approved text fails " + ", ".join(f"{c.rule_id} ({c.detail})" for c in failed))
         self.approved_draft = final

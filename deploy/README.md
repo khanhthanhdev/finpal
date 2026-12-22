@@ -14,6 +14,7 @@ The stack is the app (API plus built web app, cases in the `app-data` volume) be
    - `H4B_DOMAIN` and `H4B_COOKIE_SECURE=true` with a domain pointing at the server; without one, leave `H4B_DOMAIN` empty and keep `H4B_COOKIE_SECURE=false`.
    - `H4B_LLM=openai` with `LLM_MODEL`, `LLM_API_KEY` and, for an endpoint other than OpenAI's, `LLM_BASE_URL`, so a real model drafts; `mock` needs no key.
    - `DEMO_ACCESS_CODE`, the code the login page asks for before anyone signs in. Sign-in has no rate limit, so use a long phrase such as four or five random words. Empty: anyone who reaches the site can sign in.
+   - `H4B_HIDE_NAMES=true` to show every business as "Doanh nghiệp <sme_id>", for recording the screen. Empty: names are shown.
 4. Open ports 80 and 443 in the firewall.
 
 ## GitHub settings
@@ -46,7 +47,7 @@ An audit log entry for a draft records its `trace_id`; search for it in Phoenix 
 ## Operations
 
 - Logs: `cd ~/h4b && docker compose logs -f app`
-- Roll back: `H4B_TAG=<older commit> docker compose up -d --wait`
+- Roll back: `H4B_TAG=<older commit> docker compose up -d --wait`. A version from before the draft checks had editions (`CHECK_EDITION`) cannot open cases drafted since, and `--if-stale` does not notice them: fix forward, or back up the cases and reset by hand as below.
 - Back up cases: `docker compose cp app:/data/app.sqlite ./app-$(date +%F).sqlite`
 - The server keeps the GHCR login from the last deploy only for that job's token lifetime; a manual pull of a new tag needs `docker login ghcr.io` with a personal token that can read packages.
 

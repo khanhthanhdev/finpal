@@ -35,7 +35,7 @@ Run from the repository root. Turbo orders the tasks and caches them, including 
 
 ## The drafting agent
 
-- Draft text states figures only as `{{evidence_id.field}}` placeholders. Every draft must pass `check_draft` in `output_check.py`, which runs every O rule but O09; a new requirement for drafts is a new O rule, plus a line in `prompts/system.md` telling the model about it.
+- Draft text states figures only as `{{evidence_id.field}}` placeholders. Every draft must pass `check_draft` in `output_check.py`, which runs every O rule but O09; a new requirement for drafts is a new O rule, or a stricter existing one under a raised `CHECK_EDITION` that keeps the old check for old logs, plus a line in `prompts/system.md` telling the model about it.
 - `prompts/system.md` is the prompt the code uses and the source for the Prompt Engineering Document. Its hash is logged with every draft, so edit it there and nowhere else.
 - The RM assistant (`assistant.py`) is a second agent with its own prompt, `prompts/assistant.md`, whose hash is logged with every `ask` answer. Its answers pass O01, O02, O04, O06, O08 and O09 (`check_answer`); a new tool for it follows the rules above. An ask is replayed under the answer rules it was logged with, so changing them never breaks a stored case.
 - Everything sent to the model, prompt or tool result, passes through `agent._mask`. A new tool must return masked data and read the case only through `ctx.deps`.

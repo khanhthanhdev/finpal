@@ -289,6 +289,8 @@ export const vCustomerAdvice = v.object({
   version: v.pipe(v.number(), v.integer()),
   outcome: v.string(),
   product_id: v.nullable(v.string()),
+  product_name: v.nullable(v.string()),
+  provider: v.nullable(v.string()),
   advice: v.nullable(v.string()),
   missing_documents: v.array(v.string()),
   notice: v.string(),

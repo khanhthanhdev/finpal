@@ -191,7 +191,13 @@ def brief(r: CaseResult, plan: dict[str, Any] | None = None) -> dict[str, Any]:
     chosen = None
     if d.chosen:
         offer_ev = {k: d.chosen.evidence[k] for k in ("P01", "P02", "P04")}
-        chosen = {"product": d.chosen.product_id, "evidence": offer_ev}
+        chosen = {
+            "product": d.chosen.product_id,
+            "evidence": offer_ev,
+            # O03: the draft tells the customer these.
+            "risk_flags": list(d.chosen.risk_flags),
+            "collateral": d.chosen.product["yeu_cau_tsbd"],
+        }
         ids += offer_ev.values()
     alt = None
     if d.vpbank_alternative:
@@ -300,6 +306,15 @@ SOURCE_WORDS = {
 }
 
 
+# What the loan takes as collateral, by the product's yeu_cau_tsbd.
+COLLATERAL_WORDS = {
+    "cung": "tài sản như bất động sản, máy móc hoặc sổ tiết kiệm làm bảo đảm",
+    "hang_ton": "hàng tồn kho hoặc tài sản khác làm bảo đảm",
+    "dat_nong_nghiep": "đất nông nghiệp hoặc kho nông sản làm bảo đảm",
+    "tuy_chon": "tài sản bảo đảm",
+}
+
+
 def mock_writer(messages: list, info: AgentInfo) -> ModelResponse:
     prompt = next(p.content for m in messages for p in getattr(m, "parts", ()) if isinstance(p, UserPromptPart))
     b = json.loads(prompt.split("```json\n", 1)[1].rsplit("\n```", 1)[0])
@@ -377,6 +392,14 @@ def template_text(b: dict[str, Any]) -> str:
         cost.append(
             f"Nguồn trả nợ là {SOURCE_WORDS.get(source['kind'], 'nguồn thu dự kiến')}{named}, dự kiến ngày {_ph(p02, 'repayment_source.date')}."
         )
+        risks = ["nếu nguồn trả nợ này về chậm, doanh nghiệp phải có nguồn khác để trả đúng hạn và chi phí vay tăng"]
+        if "can_tsbd" in offer["risk_flags"]:
+            risks.append(f"khoản vay cần {COLLATERAL_WORDS[offer['collateral']]}")
+        if "tre_han_chi" in offer["risk_flags"]:
+            risks.append("tiền vay về sau hạn chi")
+        if "lai_suat_minh_hoa" in offer["risk_flags"]:
+            risks.append("lãi suất đang dùng là mức minh họa, mức thật có thể khác")
+        cost.append(f"Rủi ro cần cân nhắc: {'; '.join(risks)}.")
 
     if lead and advice and d["product"]:
         advice.insert(0, "Chỉ cần đến khoản vay dưới đây khi thỏa thuận ở kế hoạch chính không thực hiện được.")
@@ -431,7 +454,10 @@ def template_text(b: dict[str, Any]) -> str:
             )
         elif a["rule"] == "N03":
             todo.append(
-                f"Mỗi tháng chi vượt thu {_ph(e, 'monthly_gap')} đồng; khoản chi lớn nhất là {_ph(e, 'largest_recurring_cost')} với {_ph(e, 'largest_recurring_cost_amount')} đồng, nên rà soát khoản này trước."
+                f"Mỗi tháng chi vượt thu {_ph(e, 'monthly_gap')} đồng. Có thể thu hẹp khoảng này từ hai phía: tăng biên "
+                "lợi nhuận, như xem lại giá bán và giá vốn, và giảm chi phí vận hành. Khoản chi định kỳ lớn nhất là "
+                f"{_ph(e, 'largest_recurring_cost')} với {_ph(e, 'largest_recurring_cost_amount')} đồng, nên rà soát "
+                "cùng các khoản khác."
             )
         else:
             field = next(k for k, v in ev[e]["output"].items() if not isinstance(v, (dict, list)))
@@ -448,5 +474,8 @@ def template_text(b: dict[str, Any]) -> str:
 
 # Changes whenever the template's wording does, as PROMPT_VERSION does for system.md.
 TEMPLATE_VERSION = (
-    "template@" + hashlib.sha256((inspect.getsource(template_text) + repr(SOURCE_WORDS)).encode()).hexdigest()[:12]
+    "template@"
+    + hashlib.sha256(
+        (inspect.getsource(template_text) + repr(SOURCE_WORDS) + repr(COLLATERAL_WORDS)).encode()
+    ).hexdigest()[:12]
 )

@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     h4b_web_dist: Path = REPO_ROOT / "apps" / "web" / "dist"
     # Shared code that signing in requires, for a demo reachable from the internet. Unset: no code.
     demo_access_code: SecretStr | None = None
+    # Show every business as "Doanh nghiệp <sme_id>", for recording the screen (case 6.4).
+    h4b_hide_names: bool = False
 
     h4b_llm: Literal["mock", "openai"] = "mock"
     llm_base_url: str | None = None
