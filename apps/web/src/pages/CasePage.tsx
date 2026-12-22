@@ -386,7 +386,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
               />
             </Card>
             <Card>
-              <TopTwo evaluation={evaluation} fundsDatePassed={d.funds_date_passed} />
+              <TopTwo evaluation={evaluation} fundsDatePassed={d.funds_date_passed && !d.eta.funds_after_response} />
             </Card>
             <Card padding="none">
               <details>

@@ -607,7 +607,8 @@ export function EtaSection({
       {eta.note && <p className="text-caption text-ink-muted">Lý do chưa có ngày phản hồi: {eta.note}</p>}
       {detail.funds_date_passed && (
         <p className="text-caption text-ink">
-          Ngày dự kiến có vốn của phương án đề xuất đã qua. Ghi ngày dự kiến tín dụng phản hồi để có ước tính mới.
+          Ngày dự kiến có vốn của phương án đề xuất đã qua.
+          {canRecord && !eta.funds_after_response && ' Ghi ngày dự kiến tín dụng phản hồi để có ước tính mới.'}
         </p>
       )}
       <Milestones eta={eta} today={detail.today} />

@@ -193,9 +193,9 @@
     "lai_suat_minh_hoa": "Lãi suất minh họa"
   },
   "lop_xep_hang": {
-    "1": "dự kiến đủ vốn trước hạn",
-    "2": "dự kiến có vốn trước hạn, đáp ứng một phần",
-    "3": "dự kiến có vốn sau hạn"
+    "1": "dự kiến đủ vốn và kịp hạn",
+    "2": "dự kiến kịp hạn, đáp ứng một phần nhu cầu vốn",
+    "3": "dự kiến không kịp hạn"
   },
   "tai_san_bao_dam": {
     "khong": "Không yêu cầu",

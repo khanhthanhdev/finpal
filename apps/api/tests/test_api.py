@@ -776,6 +776,10 @@ def test_the_rm_asks_the_assistant_and_every_figure_in_the_answer_resolves(clien
     case = client.get("/api/cases/SME0009").json()
     assert case["state"] == "cho_duyet" and case["conversation"] == second["conversation"]
     assert events(client, "SME0009")[-2:] == [("ask", "rm", "cho_duyet")] * 2
+    # The first question the page suggests, word for word: the shortfall it asks about is in the answer.
+    starter = {"question": "Vì sao nhu cầu vốn dự kiến cao hơn mức thiếu hụt?"}
+    answer = client.post("/api/cases/SME0009/ask", json=starter).json()["answer"]
+    assert {result.cash.evidence[c] for c in ("C02", "C04")} <= {s["evidence_id"] for s in answer["segments"]}
 
 
 def test_the_rm_continues_a_chat_or_starts_one_and_a_selected_passage_reaches_the_model_masked(client, monkeypatch):
