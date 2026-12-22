@@ -493,8 +493,8 @@ async def stream_answer(deps: AskDeps, question: str, model: Model | None = None
 
 # Words in the question -> what the answer cites first.
 _TOPICS = (
-    (("đệm", "dem", "buffer"), "buffer"),
-    (("thấp nhất", "thap nhat", "âm", "thâm hụt", "tham hut"), "lowest"),
+    (("đệm", "dem", "mức dự phòng", "muc du phong", "buffer"), "buffer"),
+    (("thấp nhất", "thap nhat", "âm", "thâm hụt", "tham hut", "thiếu hụt", "thieu hut"), "lowest"),
 )
 
 

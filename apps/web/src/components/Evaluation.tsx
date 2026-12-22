@@ -246,7 +246,7 @@ export function OfferComparison({ evaluation }: { evaluation: EvaluationView }) 
             <div>
               <h2 className="text-display-sm">Tất cả phương án vay</h2>
               <p className="mt-1 text-caption text-ink-muted">
-                Xếp theo khả năng có vốn trước hạn, rồi mức đáp ứng nhu cầu vốn, rồi chi phí ước tính.
+                Xếp theo khả năng kịp hạn, rồi mức đáp ứng nhu cầu vốn, rồi chi phí ước tính.
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -279,7 +279,7 @@ export function TopTwo({
   fundsDatePassed,
 }: {
   evaluation: EvaluationView;
-  /** The chosen offer's funds date is behind today, as the API reads the calendar. */
+  /** The chosen offer's funds date is behind today and no response date gives a newer estimate. */
   fundsDatePassed: boolean;
 }) {
   const { offers, vpbank_alternative: alt } = evaluation;
@@ -316,7 +316,7 @@ export function TopTwo({
           {formatDate(o.disbursement_date)}
           {!o.on_time && (
             <Badge size="sm" tone="danger" className="ml-2">
-              Sau hạn thanh toán
+              Không kịp hạn thanh toán
             </Badge>
           )}
           {o.chosen && fundsDatePassed && (
@@ -549,7 +549,7 @@ function OfferCard({ offer: o }: { offer: OfferView }) {
             className={cx(FIGURE_LINK, 'flex items-center gap-1.5', o.on_time ? 'text-mint-ink' : 'text-rose-ink')}
           >
             <span className={`dot ${o.on_time ? 'bg-mint-ink' : 'bg-rose-ink'}`} />
-            {o.on_time ? 'Trước hạn thanh toán' : 'Sau hạn thanh toán'}
+            {o.on_time ? 'Kịp hạn thanh toán' : 'Không kịp hạn thanh toán'}
           </Ev>
         </Stat>
         <Stat
