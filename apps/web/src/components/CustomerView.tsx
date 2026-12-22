@@ -47,8 +47,12 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
   const [view, setView] = useState<'advice' | 'todo'>('advice');
   const consent = detail.allowed_events.includes('give_consent');
   const advice = detail.customer_advice;
-  const docsDue = detail.tasks.some((t) => t.kind === 'nop_giay_to' && t.status === 'can_lam');
-  const step = consent ? 2 : advice ? 5 : docsDue ? 3 : 4;
+  const docs = detail.tasks.filter((t) => t.kind === 'nop_giay_to');
+  // The RM's approval moves the customer on even with documents missing; before it, documents they have not
+  // answered for hold them at step 3. A promised document lets them on, but still counts as missing.
+  const docsDue = docs.some((t) => t.status === 'can_lam');
+  const docsLeft = docs.filter((t) => t.status === 'can_lam' || t.status === 'da_hen').length;
+  const step = consent ? 2 : advice ? 5 : docsDue && detail.state !== 'da_duyet' ? 3 : 4;
   const withdraw = detail.allowed_events.includes('withdraw_consent') && <Withdraw smeId={smeId} />;
 
   let main: ReactNode;
@@ -143,7 +147,7 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
 
   return (
     <div className="space-y-gutter">
-      <Stepper step={step} />
+      <Stepper step={step} docsLeft={docsLeft} />
       <div className="grid items-start gap-gutter xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-gutter">{main}</div>
         <aside className="min-w-0 space-y-gutter">{aside}</aside>
@@ -237,27 +241,30 @@ function StatedNeed({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
   );
 }
 
-/** The five steps of the customer's journey, those behind them ticked. */
-export function Stepper({ step }: { step: number }) {
+/** The five steps of the customer's journey, those behind them ticked; the documents step gets its tick only once
+ * none is missing, and says how many are until then. */
+export function Stepper({ step, docsLeft = 0 }: { step: number; docsLeft?: number }) {
   return (
     <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 text-label">
       {STEPS.map((label, i) => {
         const n = i + 1;
+        const missing = n === 3 && n < step && docsLeft > 0;
         return (
           <li key={label} aria-current={n === step ? 'step' : undefined} className="flex items-center gap-2.5">
             {i > 0 && <span aria-hidden="true" className="h-px w-5 bg-line-strong" />}
             <span
               className={cx(
                 'grid size-7 shrink-0 place-items-center rounded-full text-caption font-medium',
-                n < step && 'bg-mint text-mint-ink',
+                n < step && (missing ? BADGE_TONES.warn : 'bg-mint text-mint-ink'),
                 n === step && 'bg-ink text-paper',
                 n > step && 'border border-line-strong text-ink-faint',
               )}
             >
-              {n < step ? '✓' : n}
+              {n < step && !missing ? '✓' : n}
             </span>
             <span className={n === step ? 'font-medium text-ink' : n < step ? 'text-ink-soft' : 'text-ink-muted'}>
               {label}
+              {missing && <span className="text-butter-ink"> · Còn {docsLeft} giấy tờ</span>}
             </span>
           </li>
         );
