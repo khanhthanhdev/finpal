@@ -393,6 +393,8 @@ def template_text(b: dict[str, Any]) -> str:
             f"Nguồn trả nợ là {SOURCE_WORDS.get(source['kind'], 'nguồn thu dự kiến')}{named}, dự kiến ngày {_ph(p02, 'repayment_source.date')}."
         )
         risks = ["nếu nguồn trả nợ này về chậm, doanh nghiệp phải có nguồn khác để trả đúng hạn và chi phí vay tăng"]
+        if "khong_chung_tu_tra_no" in offer["risk_flags"]:
+            risks.append("nguồn trả nợ mới chỉ là dự báo, chưa có chứng từ xác nhận")
         if "can_tsbd" in offer["risk_flags"]:
             risks.append(f"khoản vay cần {COLLATERAL_WORDS[offer['collateral']]}")
         if "tre_han_chi" in offer["risk_flags"]:

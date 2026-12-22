@@ -90,7 +90,7 @@ Giới hạn: M12 nói về khách hàng doanh nghiệp lớn và vừa tại DB
 | Hồ sơ có N02 (xin người mua trả sớm) | 320 |
 | Hồ sơ có N03 (khoảng lỗ vận hành cần đóng) | 25 |
 | Thời gian chạy engine cho 1.350 hồ sơ | khoảng 4,6 giây trên máy của đội (đo ngày 15/12/2026) |
-| Test engine | 182/182 test qua (`uv run pytest packages/engine/tests`), gồm khớp 684 dòng điều kiện của `practice_set` |
+| Test engine | 184/184 test qua (`uv run pytest packages/engine/tests`), gồm khớp 684 dòng điều kiện của `practice_set` |
 
 ## 9. Số trong BRD và mô hình tài chính không có nguồn công khai ("Giả định")
 

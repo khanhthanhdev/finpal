@@ -449,10 +449,10 @@ CHECK_EDITION = 2
 # to the RM: with a number of weeks after it, it states a fact.
 STRUCTURAL_CLAIM = re.compile(
     _strip(
-        r"\b(?:tính(?: chất)?|yếu tố|vấn đề|theo|do|thiếu hụt)\s+(?:cơ cấu|cấu trúc)\b(?! chi phí| lại)"
+        r"\b(?:tính(?: chất)?|yếu tố|vấn đề|nguyên nhân|theo|do|thiếu hụt)\s+(?:cơ cấu|cấu trúc)\b(?! chi phí| lại)"
         r"|\bkhông (?:phải )?(?:chỉ|đơn thuần|chỉ đơn thuần) (?:do|là|vì|đến từ)\s+"
         r"(?:(?!giải pháp|biện pháp|phương án|cách)\w+\s+){0,3}?"
-        r"(?:cao điểm|nhất thời|tạm thời|chậm thu|lệch|đợt|lần|tuần)\b"
+        r"(?:cao điểm|nhất thời|tạm thời|đợt|lần|tuần)\b"
     )
 )
 _SECURE = r"(?:bảo đảm|đảm bảo)"
@@ -465,6 +465,7 @@ COLLATERAL = re.compile(
         rf"|\bđể {_SECURE}(?: (?:cho )?(?:khoản )?vay\b|\s*(?:[.,;\n]|$))"
     )
 )
+RISK = re.compile(_strip(r"\brủi ro\b"))
 RAISES_MARGIN = re.compile(
     _strip(
         r"\bbiên (?:lợi nhuận|lãi|gộp)\b|\btăng biên\b|\b(?:tỷ|tỉ) suất lợi nhuận\b|\b(?:lợi nhuận|lãi) gộp\b"
@@ -505,8 +506,13 @@ def _hides_the_loans_risks(draft: Draft, r: CaseResult) -> list[str]:
     offer = r.decision.chosen
     if offer is None:
         return []
-    text = _strip(draft.text.lower())
-    problems = [] if "rui ro" in text else ["no risk of the loan is named (rủi ro)"]
+    text = _strip(PLACEHOLDER.sub(" ", draft.text).lower())
+    problems = [] if _affirmed(RISK, text) else ["no risk of the loan is named (rủi ro)"]
+    if r.decision.vpbank_alternative:  # what the alternative takes as collateral says nothing of the chosen loan
+        chosen = offer.product_id.lower()
+        text = re.sub(
+            r"[^.,;\n]*\b(?:vpbank|p-vpb)\b[^.,;\n]*", lambda m: m.group(0) if chosen in m.group(0) else " ", text
+        )
     if "can_tsbd" in offer.risk_flags and not _affirmed(COLLATERAL, text):
         problems.append("the loan needs collateral (tài sản bảo đảm), which the text does not say")
     return problems
