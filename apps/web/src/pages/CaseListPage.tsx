@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import terms from '../../../../packages/engine/engine/terms.vi.json';
-import { errorText } from '../caseCache';
+import { errorText, signedOut } from '../caseCache';
 import { SignInAgain } from '../components/SignInAgain';
 import { formatDate, OUTCOME_LABELS, SCOPE_LABELS, STATE_LABELS, TASK_LABELS, URGENCY_LABELS } from '../format';
 import { OUTCOME_TONES, STATE_ORDER, STATE_TONES, URGENCY_TONES } from '../tokens';
@@ -217,6 +217,14 @@ function OpenCase() {
  * lists the tasks nearest processing deadline (H01) first, so a case's first task is its next one. */
 function RmQueue() {
   const queue = useQuery(getQueueOptions());
+  if (queue.isError && (!queue.data || signedOut(queue.error))) {
+    return (
+      <div className="mt-8 text-label text-rose-ink">
+        Chưa tải được danh sách hồ sơ cần xử lý. {errorText(queue.error)}
+        <SignInAgain error={queue.error} />
+      </div>
+    );
+  }
   if (!queue.data) return null;
   const { counts, outcomes, urgencies, items, unreadable } = queue.data;
   const cases = new Map<string, { next: QueueItem; rest: QueueItem[] }>();

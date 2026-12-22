@@ -66,27 +66,36 @@ function StaffEntries() {
       navigate({ to: '/' });
     },
   });
-  return STAFF_ENTRIES.map(([role, label, short]) => {
-    const user = users.data?.find((u) => u.role === role);
-    return (
-      <Button
-        key={role}
-        variant="ghost"
-        size="sm"
-        className="bg-sand lg:bg-transparent"
-        aria-label={label}
-        disabled={!user || !options.data || signIn.isPending}
-        onClick={() => {
-          if (!user) return;
-          if (options.data?.access_code_required) navigate({ to: '/login', search: { as: user.id } });
-          else signIn.mutate({ body: { user_id: user.id } });
-        }}
-      >
-        <span className="sm:hidden">{short}</span>
-        <span className="hidden sm:inline">{label}</span>
-      </Button>
-    );
-  });
+  return (
+    <>
+      {STAFF_ENTRIES.map(([role, label, short]) => {
+        const user = users.data?.find((u) => u.role === role);
+        return (
+          <Button
+            key={role}
+            variant="ghost"
+            size="sm"
+            className="bg-sand lg:bg-transparent"
+            aria-label={label}
+            disabled={!user || !options.data || signIn.isPending}
+            onClick={() => {
+              if (!user) return;
+              if (options.data?.access_code_required) navigate({ to: '/login', search: { as: user.id } });
+              else signIn.mutate({ body: { user_id: user.id } });
+            }}
+          >
+            <span className="sm:hidden">{short}</span>
+            <span className="hidden sm:inline">{label}</span>
+          </Button>
+        );
+      })}
+      {signIn.isError && (
+        <p role="alert" className="col-span-2 self-center text-caption text-rose-ink">
+          Chưa đăng nhập được. {errorText(signIn.error)}
+        </p>
+      )}
+    </>
+  );
 }
 
 function PublicShell({ children }: { children: ReactNode }) {

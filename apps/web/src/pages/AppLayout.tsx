@@ -2,6 +2,7 @@ import { type DemoUser, listRecentCasesOptions, signOutMutation } from '@h4b/api
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { errorText } from '../caseCache';
 import { ROLE_LABELS, STATE_LABELS } from '../format';
 import { useUi } from '../store';
 import { BADGE_TONES, STATE_DOTS, STATE_ORDER, STATE_TONES } from '../tokens';
@@ -187,6 +188,11 @@ export function AppLayout({ me }: { me: DemoUser }) {
             </svg>
           </Button>
         </div>
+        {signOut.isError && (
+          <p role="alert" className="mt-2 px-1 text-caption text-rose-ink">
+            Chưa đăng xuất được. {errorText(signOut.error)}
+          </p>
+        )}
       </aside>
       {/* Each page sets its own width: the case page adds a full-height AI column on the right. */}
       <main className="min-w-0">
