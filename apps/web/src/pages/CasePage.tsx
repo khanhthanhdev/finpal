@@ -1112,6 +1112,8 @@ function CashChart({ cash, deferral }: { cash: CashView; deferral?: ActionView }
               tickLine={false}
             />
             <YAxis
+              // Room under the lowest point for its label, clear of the week labels.
+              padding={{ bottom: 24 }}
               tickFormatter={shortVnd}
               fontSize={11}
               width={70}
