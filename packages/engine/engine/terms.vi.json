@@ -119,8 +119,17 @@
     ],
     "soan_lai": [
       "Soạn lại theo phương án mới",
-      "Đối tác đồng ý sau khi đã soạn"
+      "Đối tác trả lời làm đổi kế hoạch chính"
     ]
+  },
+  "ban_tu_van_loi_thoi": {
+    "ly_do": "Đối tác trả lời sau khi bản này được soạn và kế hoạch chính đã đổi, nên không duyệt hay gửi bản này được.",
+    "tieu_de": "Cần làm tiếp",
+    "tra_lai": "Trả lại để soạn lại, kèm nhận xét",
+    "mo_lai": "Mở lại hồ sơ, kèm lý do",
+    "soan": "Yêu cầu trợ lý AI soạn lại theo kế hoạch chính hiện tại",
+    "duyet_gui": "Đọc bản mới, duyệt rồi gửi khách hàng",
+    "tu_sua": "Hoặc bấm Sửa để tự viết lại theo kế hoạch chính hiện tại, rồi duyệt bản đã sửa."
   },
   "muc_tren_thanh_tab": {
     "dashboard": "Tổng quan",
@@ -343,7 +352,7 @@
     "soan": "Yêu cầu trợ lý AI soạn lại bản tư vấn",
     "duyet": "Duyệt bản tư vấn",
     "gui": "Gửi bản tư vấn đã duyệt cho khách hàng",
-    "soan_lai": "Đối tác đồng ý sau khi đã soạn: trả lại hoặc mở lại hồ sơ để soạn theo phương án mới",
+    "soan_lai": "Soạn lại bản tư vấn theo kế hoạch chính mới",
     "y_kien": "Ghi ý kiến thẩm định cho bản tư vấn đang chờ RM duyệt",
     "xac_minh": "Xác minh {item} khách đã báo có",
     "xac_nhan_gia_han": "Hỏi nhà cung cấp có đồng ý gia hạn hóa đơn {item} và ghi kết quả",
@@ -456,6 +465,7 @@
     "van_ban_mau_qua_som": "Văn bản mẫu chỉ được dùng sau {attempts} bản nháp không đạt.",
     "khong_co_gi_de_duyet": "Không có nội dung để duyệt.",
     "noi_dung_duyet_khong_dat": "Nội dung duyệt không đạt kiểm tra: {failed}.",
+    "bang_so_da_doi": "Hồ sơ chỉ có bảng số liệu, không còn theo kế hoạch chính (H03); trả lại hồ sơ để soạn lại.",
     "phuong_an_da_doi": "Bản tư vấn đã duyệt không còn theo kế hoạch chính (H03); mở lại hồ sơ để soạn lại.",
     "tra_lai_thieu_nhan_xet": "Trả lại hồ sơ cần nhận xét cho lần soạn lại.",
     "dong_thieu_ly_do": "Đóng hồ sơ cần lý do.",

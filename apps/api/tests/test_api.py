@@ -241,6 +241,22 @@ def test_when_the_template_fails_too_the_rm_has_the_engine_tables(client, stubbo
     ]
 
 
+def test_tables_alone_are_redrafted_once_a_partner_agreed(client, stubborn_model, monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr(cases, "template_draft", lambda r, _: (agent._draft(r, BAD_TEXT), agent.template_draft(r)[1]))
+        sign_in(client, "rm-01")
+        assert client.post("/api/cases/SME1091/consent", json=CONSENT).json()["tables_only"]
+    # The early payment covers SME1091's whole need, so the loan the tables show is no longer the plan.
+    agreed = client.post("/api/cases/SME1091/partner-responses", json={"action": "N02", "response": "dong_y"}).json()
+    assert agreed["tables_only"] and "soan_lai" in [t["kind"] for t in agreed["tasks"]]
+    r = client.post("/api/cases/SME1091/approve", json={})
+    assert r.status_code == 409 and "chỉ có bảng số liệu" in r.json()["detail"]
+    # Returned, the case is drafted again under the new plan.
+    client.post("/api/cases/SME1091/return", json={"comment": "Soạn theo phương án mới"})
+    case = client.post("/api/cases/SME1091/draft").json()
+    assert case["state"] == "cho_duyet" and "## Kế hoạch chính" in case["draft"]["text"]
+
+
 def in_thread(request):
     """Sends a request from another thread; join the thread, then read out["response"]."""
     out = {}

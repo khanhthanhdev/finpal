@@ -24,6 +24,7 @@ import { Textarea } from '../ui/Input';
 import { Figures, Sectioned, Segments } from './Figures';
 
 export const CHECK_LABELS: Record<string, string> = terms.kiem_tra_ban_nhap;
+const STALE = terms.ban_tu_van_loi_thoi;
 
 // The review events that need the RM to write something first.
 const NOTE_FORMS = {
@@ -89,8 +90,11 @@ export function ReviewPanel({
   const canOpine = can('record_opinion');
   // Once sent, the card folds to one line; the text the customer sees is one click away.
   const folded = Boolean(customer_advice) && !expanded && editedText === null;
-  // A partner agreed after this text was written (DQ-12): the API asks the RM to redraft it.
+  // A partner's answer moved the main plan after this text was written (DQ-12): the API asks the RM to redraft it.
   const stale = detail.tasks.some((t) => t.kind === 'soan_lai');
+  // The API refuses stale advice as it stands; the RM's own rewrite may still pass its checks.
+  const blocked = stale && (editedText === null || editedText === draft?.text);
+  const redraftEvent = can('return') ? 'return' : 'reopen';
 
   const draftCard = (
     // A plain tile: the header and the review card beside it already say the draft waits on someone, and the
@@ -137,13 +141,7 @@ export function ReviewPanel({
           </p>
         )}
 
-        {stale && (
-          <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
-            Đối tác đã đồng ý sau khi bản này được soạn, nên bản không còn theo kế hoạch chính và không duyệt hay gửi
-            được. Trả lại hoặc mở lại hồ sơ để trợ lý AI soạn lại: biện pháp đã đồng ý đứng đầu, khoản vay thành dự
-            phòng.
-          </p>
-        )}
+        {stale && <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>{STALE.ly_do}</p>}
 
         {!folded && draft && editedText === null && (
           <Sectioned segments={draft.segments} body={(s) => <Segments segments={s} />} />
@@ -167,7 +165,7 @@ export function ReviewPanel({
           </p>
         )}
 
-        {tables_only && (
+        {tables_only && !stale && (
           <p className={`rounded-control p-3.5 text-label ${BADGE_TONES.warn}`}>
             Cả bản nháp của trợ lý AI lẫn văn bản mẫu đều không qua kiểm tra. RM duyệt trên bảng số liệu của hệ thống;
             khách hàng sẽ nhận kết luận mà không có phần diễn giải.
@@ -214,6 +212,18 @@ export function ReviewPanel({
         {customer_advice ? `, hiện là phiên bản ${customer_advice.version}` : ''}. Sửa bản nháp thì phải duyệt lại.
       </p>
 
+      {stale && (
+        <div id="stale-steps" className="mt-4 text-label text-ink-soft">
+          <p className="font-medium text-ink">{STALE.tieu_de}</p>
+          <ol className="mt-1.5 list-decimal space-y-1 pl-5">
+            <li>{redraftEvent === 'return' ? STALE.tra_lai : STALE.mo_lai}</li>
+            <li>{STALE.soan}</li>
+            <li>{STALE.duyet_gui}</li>
+          </ol>
+          {can('approve') && draft && <p className="mt-2 text-caption text-ink-muted">{STALE.tu_sua}</p>}
+        </div>
+      )}
+
       {note && (
         <div className="mt-4">
           <label className="block text-caption font-medium text-ink-soft">
@@ -254,11 +264,24 @@ export function ReviewPanel({
       {/* Two tiers: the step that moves the case forward, full width, then the quieter ways to change course. */}
       {hasActions && !note && (
         <div className="mt-4 space-y-2">
-          {can('approve') && (
+          {/* On stale advice the way forward is the redraft, so it takes the main button and the usual step is off. */}
+          {blocked && can(redraftEvent) && (
             <Button
               variant="primary"
               size="lg"
               disabled={pending}
+              onClick={() => setNote({ event: redraftEvent, text: '' })}
+              className="w-full"
+            >
+              {NOTE_FORMS[redraftEvent].button}
+            </Button>
+          )}
+          {can('approve') && (
+            <Button
+              variant={blocked ? 'secondary' : 'primary'}
+              size="lg"
+              disabled={pending || blocked}
+              aria-describedby={blocked ? 'stale-steps' : undefined}
               onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
               className="w-full"
             >
@@ -266,7 +289,14 @@ export function ReviewPanel({
             </Button>
           )}
           {can('send') && (
-            <Button variant="primary" size="lg" disabled={pending} onClick={() => send.mutate(path)} className="w-full">
+            <Button
+              variant={blocked ? 'secondary' : 'primary'}
+              size="lg"
+              disabled={pending || blocked}
+              aria-describedby={blocked ? 'stale-steps' : undefined}
+              onClick={() => send.mutate(path)}
+              className="w-full"
+            >
               Gửi khách hàng
             </Button>
           )}
@@ -292,7 +322,7 @@ export function ReviewPanel({
               </Button>
             )}
             {noteEvents
-              .filter((event) => event !== 'close')
+              .filter((event) => event !== 'close' && !(blocked && event === redraftEvent))
               .map((event) => (
                 <Button key={event} variant="outline" disabled={pending} onClick={() => setNote({ event, text: '' })}>
                   {NOTE_FORMS[event].button}
