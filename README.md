@@ -2,6 +2,8 @@
 
 Finpal là tên sản phẩm; H4B là tên repo và tiền tố của biến môi trường. MVP cho Vòng 2, Chủ đề 1 (AI Working Capital Financing Agent). Đề bài nằm trong `Problem.md`.
 
+Code sản phẩm chốt ngày 22/12/2026 ở commit `f8d47650db603afb9689a6663e8ee0645acdb9c4`; các commit sau đó chỉ sửa tài liệu nộp. Bản nộp là commit mang tag `round2-submission`: `git rev-parse "round2-submission^{commit}"` in ra mã của nó.
+
 ## Sản phẩm
 
 ### Bài toán
@@ -48,7 +50,7 @@ RM hỏi được "nếu nhà cung cấp gia hạn 60 ngày thì sao?" hay "nế
 
 - **Giới hạn**: chỉ trên đúng chứng từ engine đã chọn cho N01 hoặc N02 của hồ sơ; hồ sơ không có hành động đó thì không chạy được. Giả định phải nằm trong khoảng ở `params.py` (gia hạn 1–90 ngày, 10–100% chứng từ, chiết khấu 0–36%/năm); ngoài khoảng thì engine từ chối và trợ lý nói lý do. Tối đa ba kịch bản cho một câu hỏi.
 - **Sổ bằng chứng riêng**: mỗi kịch bản ghi vào sổ của riêng nó, mã dạng `EV-SME0009-S1-N01`. Sổ bằng chứng của hồ sơ, hành động N và quyết định D không đổi. Câu trả lời trích được placeholder từ sổ của hồ sơ và của kịch bản; bản nháp gửi khách thì không (O01 trượt).
-- **Chỉ cho RM**: thẻ kịch bản hiện dưới câu trả lời, nhãn "Kịch bản giả định — chỉ để RM tham khảo, không đổi kết luận". Kịch bản không vào bản nháp, quyết định hay màn hình khách hàng.
+- **Chỉ cho RM**: thẻ kịch bản hiện dưới câu trả lời, nhãn "Kịch bản giả định · không đổi kết luận". Kịch bản không vào bản nháp, quyết định hay màn hình khách hàng.
 - **Sự kiện**: mỗi kịch bản là một sự kiện `run_scenario` của RM, không đổi trạng thái, ghi giả định và kết quả, đứng ngay trước sự kiện `ask` dùng nó (`ask` ghi số thứ tự kịch bản). Khi dựng lại hồ sơ, engine tính lại kịch bản từ giả định đã ghi, và kết quả phải khớp đúng bản đã lưu.
 
 ### Đăng nhập demo

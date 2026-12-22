@@ -7,7 +7,7 @@ Tài liệu này mô tả hai agent của MVP đúng như code của `main` ngà
 | Phiên bản bộ luật | `RULE_SET_VERSION = "0.7.0"` (`packages/engine/engine/params.py`) |
 | Prompt agent soạn nháp | `apps/api/prompts/system.md`, `PROMPT_VERSION = "system.md@58d536787124"` |
 | Prompt trợ lý RM | `apps/api/prompts/assistant.md`, `ASSISTANT_PROMPT_VERSION = "assistant.md@7d3f4ce5d73c"` |
-| Template tất định | `template_text` trong `apps/api/api/agent.py`, `TEMPLATE_VERSION = "template@b727951f4b2d"` |
+| Template tất định | `template_text` trong `apps/api/api/agent.py`, `TEMPLATE_VERSION = "template@aa18c7be3b5c"` |
 | Model cho demo | `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) qua cổng UnoRouter, `LLM_OUTPUT_MODE=tool` |
 
 Hồ sơ chỉ được gọi bằng `sme_id`. Tài liệu không chứa tên doanh nghiệp, mã số thuế hay số tài khoản nào.
@@ -83,10 +83,12 @@ Code đọc prompt bằng `Path.read_text(encoding="utf-8")` (dấu xuống dòn
 ```python
 PROMPT_VERSION = "system.md@" + hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12]
 ASSISTANT_PROMPT_VERSION = "assistant.md@" + hashlib.sha256(ASSISTANT_PROMPT.encode()).hexdigest()[:12]
-TEMPLATE_VERSION = "template@" + hashlib.sha256((inspect.getsource(template_text) + repr(SOURCE_WORDS) + repr(COLLATERAL_WORDS)).encode()).hexdigest()[:12]
+TEMPLATE_VERSION = "template@" + hashlib.sha256((inspect.getsource(template_text) + repr((SOURCE_WORDS, COLLATERAL_WORDS, TERMS["cau_ket_luan_trong_ban_nhap"]))).encode()).hexdigest()[:12]
 ```
 
-Giá trị hiện tại: `system.md@58d536787124`, `assistant.md@7d3f4ce5d73c`, `template@b727951f4b2d`. `PROMPT_VERSION` được ghi vào bản ghi `submit_draft` và trả về ở `GET /api/health`; `ASSISTANT_PROMPT_VERSION` được ghi vào mỗi sự kiện `ask`. Sửa một ký tự trong prompt là đổi mã, nên mỗi bản nháp trong nhật ký truy được về đúng prompt đã sinh ra nó.
+`TERMS` đọc từ `packages/engine/engine/terms.vi.json`, nên sửa câu kết luận dùng trong template cũng đổi mã của template.
+
+Giá trị hiện tại: `system.md@58d536787124`, `assistant.md@7d3f4ce5d73c`, `template@aa18c7be3b5c`. `PROMPT_VERSION` được ghi vào bản ghi `submit_draft` và trả về ở `GET /api/health`; `ASSISTANT_PROMPT_VERSION` được ghi vào mỗi sự kiện `ask`. Sửa một ký tự trong prompt là đổi mã, nên mỗi bản nháp trong nhật ký truy được về đúng prompt đã sinh ra nó.
 
 ## 3. System prompt
 
@@ -534,7 +536,7 @@ Mỗi agent có một `output_validator` chạy luật O trên đầu ra. Nếu 
 
 1. **Model, tối đa hai lượt chạy** (`MAX_DRAFT_ATTEMPTS = 2`, mỗi lượt được tự sửa một lần). Mỗi bản nháp là một sự kiện `submit_draft` (vai `agent`) rồi `run_checks` (vai `system`), ghi thành `check_passed` hoặc `check_failed`. Trượt thì hồ sơ về `da_tinh` và vòng lặp chạy lượt tiếp.
 2. **Template tất định**: sau hai bản nháp trượt, `template_due` bật, và chỉ `template_draft` được nộp (tên model `template`, `prompt_version` là `TEMPLATE_VERSION`). `template_text` viết từ chính bản tóm tắt mà model nhận, và cũng phải qua đủ mười luật. Khi một hành động N01 hoặc N02 đưa nhu cầu vốn về 0 mà D vẫn chọn một khoản vay, template viết "doanh nghiệp không cần vay nữa; khoản vay đề xuất ở trên chỉ là phương án dự phòng khi bên kia chưa đồng ý" (ví dụ SME1091, SME0071), và câu phương án VPBank viết như một lựa chọn của khách hàng: "Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, … chi phí cao hơn phương án đề xuất …".
-3. **Bảng engine**: template cũng trượt thì `run_checks` đưa hồ sơ sang `cho_duyet` với `tables_only = True` và không có bản nháp; RM duyệt trên bảng số liệu của engine.
+3. **Bảng engine**: template cũng trượt thì `run_checks` đưa hồ sơ sang `cho_duyet` với `tables_only = True` và không có bản nháp; RM duyệt trên bảng số liệu của engine. Khi H03 đã chọn biện pháp không vay làm kế hoạch chính (`phi_tin_dung`), hồ sơ chỉ có bảng số bị từ chối duyệt; RM trả lại để soạn lại.
 
 State machine bảo đảm thứ tự: `_submit_draft` từ chối bản của model khi đã tới lượt template, và từ chối template khi chưa đủ hai bản nháp trượt.
 
@@ -866,11 +868,11 @@ Mô phỏng trực tiếp trên `AdvisoryCase` của SME0009: hai bản nháp c�
 | 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 2}` |
 | 7 | `submit_draft` | template-writer | agent | da_tinh | da_soan | True |  |
 | 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": [], "edition": 2}` |
-| 9 | `approve` | td-01 | tham_dinh | cho_duyet | cho_duyet | False | `{"reason": "approve needs role rm, not tham_dinh"}` |
+| 9 | `approve` | td-01 | tham_dinh | cho_duyet | cho_duyet | False | `{"reason": "“RM duyệt nội dung” cần vai trò Quản lý quan hệ khách hàng, không phải Thẩm định."}` |
 | 10 | `approve` | rm-01 | rm | cho_duyet | da_duyet | True | `{"edited_by_rm": false}` |
 | 11 | `send` | rm-01 | rm | da_duyet | da_gui | True | `{"version": 1}` |
 
-Bản nháp thứ ba do template viết (`model.name = "template"`, `prompt_version = "template@b727951f4b2d"`). Lần duyệt của `td-01` bị từ chối nhưng vẫn nằm trong nhật ký; qua API, lần thử đó trả 409.
+Bản nháp thứ ba do template viết (`model.name = "template"`, `prompt_version = "template@aa18c7be3b5c"`). Lần duyệt của `td-01` bị từ chối nhưng vẫn nằm trong nhật ký; qua API, lần thử đó trả 409.
 
 ## 7. Trường hợp biên
 

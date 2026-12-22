@@ -139,7 +139,7 @@ Chủ SME chỉ thấy bản RM đã gửi, không thấy bản nháp, kết qu�
 | BR-04 | Áp đúng 10 điều kiện bắt buộc của Phụ lục A cho mọi sản phẩm trong phạm vi, nêu mọi điều kiện chặn | PB2 | M | Đã làm | E01a–E10; khớp 684 dòng `practice_t1_eligibility.csv` |
 | BR-05 | Tôn trọng phạm vi tư vấn: hồ sơ thị trường không thấy sản phẩm `tu_van_vpbank`; hồ sơ VPBank chỉ thấy sản phẩm VPBank | PB2 | M | Đã làm | E01a; O02 chặn bản nháp nêu sản phẩm ngoài phạm vi |
 | BR-06 | So sánh phương án trên số tiền, chi phí tổng, ngày giải ngân, thời gian dùng vốn, kỳ hạn, tài sản bảo đảm, giấy tờ, rủi ro | PB2, PB8 | M | Đã làm | P01–P10; bảng so sánh |
-| BR-07 | Nêu hành động không cần vay (gia hạn NCC, thu sớm, cắt chi phí) và không để khoản vay che phương án rẻ hơn | PB3 | M | Đã làm | N01–N03 (không áp dụng thì ghi lý do); O07; RM ghi đối tác đồng ý hay không, H03 chọn kế hoạch chính |
+| BR-07 | Nêu hành động không cần vay (gia hạn NCC, thu sớm, tăng biên lợi nhuận, cắt chi phí) và không để khoản vay che phương án rẻ hơn | PB3 | M | Đã làm | N01–N03 (không áp dụng thì ghi lý do); O07; RM ghi đối tác đồng ý hay không, H03 chọn kế hoạch chính |
 | BR-08 | Kết luận có nên vay không; nếu không, nói lý do và việc nên làm thay | PB4 | M | Đã làm | D01–D04; ca SME0007 → D02 |
 | BR-09 | Khoản vay khuyến nghị phải có nguồn trả nợ được đặt tên và có ngày | PB4 | M | Đã làm | P02 `repayment_source`; D04; O03 |
 | BR-10 | Phương án VPBank thay thế cho hồ sơ thị trường khi phương án đứng đầu không phải VPBank; nếu không có thì nêu điều kiện chặn | PB2 | M | Đã làm | V01; O05 |
@@ -247,7 +247,7 @@ Trong nhóm D, luật đầu tiên khớp thì thắng. V01, H01, H02 và H03 ch
 
 ### 5.4 Luật kiểm tra bản nháp O
 
-Mọi bản nháp chạy đủ mười luật O01–O08, O10 và O11; trượt một luật là bị chặn. Câu trả lời của trợ lý chạy O01, O02, O04, O06, O08, O09.
+Mọi bản nháp chạy đủ mười luật O01–O08, O10 và O11; trượt một luật là bị chặn. O02 nhận sản phẩm theo mã `P-…`; câu chỉ gọi tên sản phẩm thì RM đọc lại trước khi duyệt. Câu trả lời của trợ lý chạy O01, O02, O04, O06, O08, O09.
 
 | Luật | Bản nháp trượt khi |
 |---|---|
@@ -386,7 +386,7 @@ Use case chủ SME tự làm (SU-01 đến SU-11) liệt kê ở mục 3.5.
 - Chủ SME nhập mã số thuế; hệ thống tìm hồ sơ của doanh nghiệp và cấp mã xác minh. Mã số thuế không được lưu, không vào nhật ký và không gửi cho model. Mã số thuế chưa có hồ sơ thì không tạo tài khoản và khách được hướng dẫn liên hệ RM.
 - Mã xác minh dùng một lần, hết hạn sau 10 phút, sai 5 lần thì hủy. Đăng nhập lại cùng hồ sơ thì dùng lại tài khoản cũ, không tạo trùng.
 - Đồng ý chọn theo từng loại: tra CIC và dữ liệu khách hàng bắt buộc; tờ khai thuế và hóa đơn điện tử tùy chọn, chỉ ghi nhận. Mỗi lần đồng ý hoặc thu hồi ghi thời điểm vào nhật ký.
-- Chưa đồng ý thì hồ sơ dừng ở `moi_tao` và engine không chạy. Thu hồi thì hồ sơ sang `da_thu_hoi`, khách thôi thấy khuyến nghị, nhật ký giữ nguyên; đồng ý lại thì engine chạy lại.
+- Chưa đồng ý thì hồ sơ dừng ở `moi_tao` và engine không chạy. Thu hồi thì hồ sơ sang `da_thu_hoi`, khách thôi thấy khuyến nghị, nhật ký giữ nguyên; đồng ý lại thì engine chạy lại, và dữ kiện đã ghi ở vòng trước (câu trả lời của đối tác, kết quả xác minh, ETA, giấy tờ) hết hiệu lực, phải ghi lại từ đầu.
 - Màn hình nêu rõ đây không phải hồ sơ xin vay.
 
 **SU-10, SU-11 — nộp và bổ sung hồ sơ.** Là chủ SME, tôi muốn biết cần giấy tờ gì và báo cái nào đã có, cái nào nộp sau, để RM bắt đầu mà tôi không phải gom đủ trước.
@@ -421,7 +421,7 @@ Số dưới đây lấy từ `evaluate_case`, đối chiếu lại ngày 22/12/
 | Sản phẩm, chi phí | P-MB-WC, 5.306.000.000, chi phí 247.268.322 | P-VPB-FACT, 4.035.000.000, 66 ngày, chi phí 116.097.452 | Không có | P-VCB-OD, 1.719.000.000, 41 ngày, chi phí 27.518.129 |
 | Nguồn trả nợ | Dòng tiền phục hồi tuần 21 (28/04/2027) | Hóa đơn đã xác nhận 5.519.000.000, đến hạn 11/02/2027 | Không có | Dòng tiền phục hồi tuần 7 (20/01/2027) |
 | Phương án VPBank (V01) | P-VPB-REV, đắt hơn 38.499.755 | Không áp dụng (đã là VPBank) | Không áp dụng | P-VPB-REV, đắt hơn 11.524.364 |
-| Hành động không vay | N01: nhu cầu còn 4.806.000.000 | N02 thu sớm, chi phí 50.805.041, nhu cầu về 0; N01: nhu cầu còn 3.498.000.000 | N03: cần đóng 229.490.000 mỗi tháng | N01: nhu cầu về 0 |
+| Hành động không vay | N01: nhu cầu còn 4.806.000.000 | N02 thu sớm, chi phí 50.805.041, nhu cầu về 0; N01: nhu cầu còn 3.498.000.000 | N03: cần bù khoản chi vượt thu 229.490.000 mỗi tháng | N01: nhu cầu về 0 |
 
 **UC-D1 — SME0009.** Tiêu chí chấp nhận: năm sản phẩm đủ điều kiện được so sánh; sản phẩm `tu_van_vpbank` bị loại ở E01a; P-MB-WC đứng đầu vì rẻ nhất trong nhóm kịp hạn và phủ đủ; P-VPB-REV hiện là phương án VPBank kèm chênh chi phí; N01 hiện nhưng không thay khoản vay vì nhu cầu còn lại vẫn lớn.
 
@@ -483,7 +483,7 @@ Số dưới đây lấy từ `evaluate_case`, đối chiếu lại ngày 22/12/
 | Giấy tờ P09 sai so với quy định sản phẩm thật | Trung bình | Ghi rõ là giả định; giấy tờ không kiểm được hiện là "chưa kiểm" thay vì "có" |
 | Khách thu hồi đồng ý mà dữ liệu vẫn hiện | Cao | `withdraw_consent` bỏ kết quả, bản nháp và bản đã duyệt khỏi hồ sơ; khách và RM chỉ còn thấy nhật ký |
 | Hồ sơ bị bàn giao khi chưa đủ điều kiện | Trung bình | `hand_off` chỉ nhận khi lần chạy H02 mới nhất cho mức 3; xác minh không đạt sau bàn giao sinh việc "rà lại" |
-| Model không gọi được hoặc liên tục trượt | Thấp | Template tất định, rồi bảng engine; hồ sơ không kẹt |
+| Model không gọi được hoặc liên tục trượt | Thấp | Không gọi được: hồ sơ giữ kết quả engine ở `da_tinh`, RM yêu cầu soạn lại. Hai bản nháp liên tiếp trượt luật O: template tất định, rồi bảng engine |
 | RM phụ thuộc quá vào công cụ | Trung bình | Bản nháp đặt cạnh bảng số và bằng chứng; RM chịu trách nhiệm; đầu ra không phải kết luận thẩm định |
 | Lợi ích giờ RM thấp hơn giả định | Trung bình | Kịch bản Thấp cho NPV −530 triệu; đo giờ thực tế ngay khi thí điểm |
 
@@ -499,7 +499,7 @@ Số dưới đây lấy từ `evaluate_case`, đối chiếu lại ngày 22/12/
 | Con số trong khuyến nghị truy được về bằng chứng | 100% | 100% (O01 chặn mọi số khác) | O01; test truy vết |
 | Khuyến nghị đến khách không qua RM duyệt | 0 | 0 (khách chỉ đọc hồ sơ `da_gui`, sau `approve` rồi `send` của RM) | Test workflow và API |
 | Lời ngụ ý đã duyệt vay, lộ dữ liệu | 0 | 0 trong test | O04, O06; test API kiểm prompt và nhật ký |
-| Test engine (thêm 58 test API) | Qua hết | 184/184 qua ngày 22/12/2026 | `bun run test` |
+| Test engine (thêm 59 test API) | Qua hết | 188/188 qua ngày 22/12/2026 | `bun run test` |
 | Giờ RM mỗi hồ sơ (thí điểm) | Giảm ≥ 3 giờ (37,5%) | Chưa đo | Bấm giờ RM trước/sau trên hồ sơ thật |
 | Tỷ lệ RM duyệt không sửa (thí điểm) | ≥ 70% [GĐ] | Chưa đo | Trường `edited_by_rm` của sự kiện `approve` |
 | Tỷ lệ khuyến nghị có hành động không vay được nêu khi engine tìm thấy | 100% | 100% (O07) | O07 |
@@ -527,7 +527,7 @@ Lợi ích định tính cho ngân hàng: đề xuất nhất quán và giải t
 
 1. Xác nhận bảng giấy tờ theo nguồn tài trợ (P09, giả định A4) với khối sản phẩm của ngân hàng trước khi thí điểm.
 2. Đo giờ RM thật trên mỗi hồ sơ, trước và sau khi dùng Finpal, để thay giả định A6 (8 giờ mỗi hồ sơ, tiết kiệm 3 giờ ở kịch bản Cơ sở). Đây là số quyết định NPV nên cần đo đầu tiên.
-3. Đọc lại ba nguồn M13–M15 và bổ sung đường dẫn, rồi hiệu chỉnh các tham số dựa vào chúng (hạn mức tín chấp, chiết khấu trả sớm) theo biểu sản phẩm của ngân hàng.
+3. Hiệu chỉnh các tham số dựa vào M13–M15 (hạn mức tín chấp, chiết khấu trả sớm) theo biểu sản phẩm của ngân hàng.
 
 ## Phụ lục — Nguồn thị trường dùng trong BRD
 
@@ -547,4 +547,4 @@ Chi tiết đầy đủ (con số chính xác, ngày đọc) ở `market-sources
 | M10 | VPBank, thấu chi hóa đơn trên Hilo | Không ghi ngày kết thúc |
 | M11 | VPBank, gói tín dụng ưu đãi 10.000 tỷ cho SME | 17/08/2026–31/12/2026 |
 | M12 | DBS newsroom, agentic AI cho tờ trình tín dụng | 19/08/2026 |
-| M13–M15 | VPBank vay tín chấp SME; Techcombank BusinessOne; C2FO (dùng trong `params.py`) | Đội đọc 10–15/12/2026 |
+| M13–M15 | VPBank vay tín chấp SME; Techcombank BusinessOne; C2FO (dùng trong `params.py`) | Đội đọc 10–15/12/2026, đọc lại 22/12/2026 |

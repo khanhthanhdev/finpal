@@ -1,6 +1,6 @@
 # Nghiên cứu thị trường — nguồn công khai có ngày (Task 07)
 
-Ngày lập: 15/12/2026. Mọi nguồn dưới đây được đội đọc trực tiếp ngày **15/12/2026**, trừ hai nguồn ghi rõ ngày đọc khác ở mục 7. Mỗi dòng ghi tên tài liệu, đơn vị phát hành, ngày phát hành, đường dẫn và đúng con số được dùng.
+Ngày lập: 15/12/2026. Mọi nguồn dưới đây được đội đọc trực tiếp ngày **15/12/2026**, trừ ba nguồn ở mục 7, đọc lại ngày 22/12/2026. Mỗi dòng ghi tên tài liệu, đơn vị phát hành, ngày phát hành, đường dẫn và đúng con số được dùng.
 
 Quy ước trong toàn bộ bộ hồ sơ BRD:
 
@@ -66,13 +66,13 @@ Giới hạn: M12 nói về khách hàng doanh nghiệp lớn và vừa tại DB
 | L1 | Thông tư 39/2016/TT-NHNN về cho vay | Thành phần hồ sơ tín dụng (Phụ lục C, bước 5): cơ sở cho bảng giấy tờ theo sản phẩm P09 (giả định của đội) và luật O08 (không dùng tiền vay trả nợ cũ, Điều 8) |
 | L2 | Nghị định 80/2021/NĐ-CP | Tiêu chí SME (≤200 lao động BHXH; nguồn vốn ≤100 tỷ hoặc doanh thu ≤300 tỷ), dẫn theo M3 |
 
-## 7. Nguồn đội đã dùng trong `params.py` (đọc trước ngày lập file này)
+## 7. Nguồn đội đã dùng trong `params.py`
 
-| # | Tài liệu | Đơn vị | Ngày đội đọc | Con số dùng | Trạng thái |
+| # | Tài liệu | Đơn vị | Ngày đội đọc | Đường dẫn | Con số dùng |
 |---|---|---|---|---|---|
-| M13 | Trang "Vay tín chấp cho doanh nghiệp vừa và nhỏ" | VPBank | 15/12/2026 (theo ghi chú trong `params.py`) | "Hạn mức lên đến 5 tỷ đồng" → `REV_UNSECURED_CAP_VND` | Chưa kiểm lại trong lần này; cần dán URL vào `params.py` |
-| M14 | Techcombank BusinessOne Credit Plus | Techcombank | 15/12/2026 (theo `params.py`) | Vay tín chấp tới 5 tỷ đồng, đối chiếu cho M13 | Như trên |
-| M15 | Trang giới thiệu chiết khấu thanh toán sớm | C2FO (c2fo.com) | 10/12/2026 (theo `params.py`) | Chiết khấu thanh toán sớm 3–6%/năm → `EARLY_PAYMENT_DISCOUNT_ANNUAL = 6%` | Như trên |
+| M13 | Trang "Vay tín chấp cho doanh nghiệp vừa và nhỏ" | VPBank | 15/12/2026, đọc lại 22/12/2026 | https://www.vpbank.com.vn/doanh-nghiep-vua-va-nho/dich-vu-cap-von/vay-tin-chap-cho-doanh-nghiep-vua-va-nho | "Hạn mức lên đến 5 tỷ đồng" → `REV_UNSECURED_CAP_VND` |
+| M14 | Techcombank BusinessOne Credit Plus | Techcombank | 15/12/2026, đọc lại 22/12/2026 | https://techcombank.com/ho-kinh-doanh-va-doanh-nghiep-nho/doanh-nghiep-nho/vay/b1cplus | "Hạn mức cho vay tối đa 25 tỷ, trong đó tín chấp trước lên tới 5 tỷ đồng", đối chiếu cho M13 |
+| M15 | Early Payment vs. a Business Loan: 8 Key Differences (cập nhật 07/2026) | C2FO | 10/12/2026, đọc lại 22/12/2026 | https://c2fo.com/resources/working-capital/how-is-early-payment-different-from-borrowing | "a 3% to 6% annualized rate" → `EARLY_PAYMENT_DISCOUNT_ANNUAL = 6%` |
 
 ## 8. Quan sát trên bộ dữ liệu giả lập (KHÔNG phải bằng chứng thị trường)
 
@@ -90,7 +90,7 @@ Giới hạn: M12 nói về khách hàng doanh nghiệp lớn và vừa tại DB
 | Hồ sơ có N02 (xin người mua trả sớm) | 320 |
 | Hồ sơ có N03 (khoảng lỗ vận hành cần đóng) | 25 |
 | Thời gian chạy engine cho 1.350 hồ sơ | khoảng 4,6 giây trên máy của đội (đo ngày 15/12/2026) |
-| Test engine | 184/184 test qua (`uv run pytest packages/engine/tests`), gồm khớp 684 dòng điều kiện của `practice_set` |
+| Test engine | 188/188 test qua (`uv run pytest packages/engine/tests`), gồm khớp 684 dòng điều kiện của `practice_set` |
 
 ## 9. Số trong BRD và mô hình tài chính không có nguồn công khai ("Giả định")
 
@@ -102,4 +102,4 @@ Giới hạn: M12 nói về khách hàng doanh nghiệp lớn và vừa tại DB
 | Số hồ sơ mỗi khách hàng mỗi năm | 1 | Mô hình tài chính |
 | Mọi khoản CapEx và OpEx | xem sheet `Assumptions` | Mô hình tài chính |
 | Hệ số chi phí ngoài thu nhập | 1,0 (thận trọng) | Mô hình tài chính |
-| Mọi tham số phương pháp trong `params.py` không có nguồn (mức an toàn 14 ngày, ngưỡng 70%/45%, khối 4 tuần…) | xem BRD mục 7 | Rule engine |
+| Mọi tham số phương pháp trong `params.py` không có nguồn (mức an toàn 14 ngày, ngưỡng 70%/45%, khối 4 tuần…) | xem BRD mục 5.1 | Rule engine |

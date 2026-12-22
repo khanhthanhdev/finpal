@@ -141,7 +141,8 @@ sequenceDiagram
 Ghi chú:
 
 - Vòng soạn nháp lặp tối đa `MAX_DRAFT_ATTEMPTS = 2` lần. Nhánh 502 kết thúc request; hồ sơ giữ `da_tinh` và RM gọi `POST /api/cases/{sme_id}/draft` khi model hoạt động lại.
-- Template chỉ soạn khi hai bản của model đều trượt luật O. Nếu template cũng trượt, hồ sơ vẫn sang `cho_duyet` với `tables_only = true` và không có bản nháp.
+- Template chỉ soạn khi hai bản của model đều trượt luật O. Nếu template cũng trượt, hồ sơ vẫn sang `cho_duyet` với `tables_only = true` và không có bản nháp. `approve` từ chối hồ sơ chỉ có bảng số khi H03 đã là `phi_tin_dung`; RM trả lại để soạn lại.
+- Khách đồng ý lại sau khi thu hồi thì sự kiện đồng ý ghi `facts_expired`: câu trả lời của đối tác, kết quả xác minh, ETA và giấy tờ ghi ở vòng trước hết hiệu lực.
 - Sau `return` hoặc `reopen`, hồ sơ về `da_tinh` và vòng soạn nháp chạy lại khi RM gọi `POST /draft`. Lượt soạn lại nhận nhận xét (`comment` của `return`) hoặc lý do (`reason` của `reopen`) trong bản tóm tắt dưới khóa `rm_comment`, đã che như mọi chuỗi gửi model; prompt bảo model sửa theo nhận xét mà không đổi kết luận, luật O vẫn chạy đủ, và bản ghi model của bản nháp mới có `rm_comment: true`.
 - Khách hàng chỉ mở được hồ sơ của mình (hồ sơ khác trả 404) và không bao giờ nhận bảng số liệu, bằng chứng, nhật ký hay hỏi đáp.
 

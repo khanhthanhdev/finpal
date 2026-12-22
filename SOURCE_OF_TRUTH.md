@@ -487,13 +487,13 @@ Mỗi thay đổi đi trong một commit hoặc một pull request, gồm code, 
 - [x] BRD mục 4 và 6.1 chưa có BR-27 đến BR-38, UC-10 đến UC-15 và dãy SU.
 - [x] Bản BRD gửi mentor (Google Docs, 17/12/2026) ghi bộ luật 0.3.0, dùng mã YC và đánh số UC, US riêng; gộp vào `BRD.md` theo DQ-09.
 - [x] Từ bộ luật 0.5.0 (nhóm H, khách tự đồng ý, giấy tờ, ETA, bàn giao): sơ đồ `business-flow.md` và ảnh To-Be, sơ đồ tuần tự `seq-a-advice`.
-- [ ] Các bước mới từ bộ luật 0.5.0 chưa có trong `deliverables/wireframes/` và hai ref giao diện.
+- [ ] Các bước mới từ bộ luật 0.5.0 chưa có trong hai ref giao diện; `deliverables/wireframes/` đã có từ ngày 22/12/2026.
 - [ ] Ref giao diện SME đặt nhãn DR-03 ở khối "Vì sao doanh nghiệp thiếu tiền" và DR-12 ở khối "Cách vay được khuyến nghị". Theo mục 5.2, DR-03 là ETA và DR-12 là thời điểm xác minh; hai khối đó ứng với C02, C04 và P01, P02.
-- [ ] BRD mục 8.1 và deck ghi số test của ngày 22/12/2026; đếm lại khi phát hành.
+- [x] BRD mục 8.1 và deck ghi số test của ngày 22/12/2026; đếm lại khi phát hành.
 - [x] `business-flow.md` viết "E01" ở bảng To-Be; mã đúng là E01a (sơ đồ đã render cần xuất lại nếu có cùng lỗi).
 - [x] `BRD.docx` xuất lại sau khi `BRD.md` được sửa.
 - [x] Sơ đồ trợ lý (`sequence-diagram.md`, `seq-b-assistant.mmd` và `.svg`) còn ghi `check_answer` chạy O01, O04, O06, O08 và chưa có `find_evidence`, đoạn chat và đoạn bôi đen; vẽ lại theo `assistant.py`.
-- [ ] `deliverables/wireframes/` chụp ngày 16/12/2026, trước khi bố cục trang hồ sơ, màn khách hàng và ý kiến thẩm định thay đổi.
+- [x] `deliverables/wireframes/` chụp ngày 16/12/2026, trước khi bố cục trang hồ sơ, màn khách hàng và ý kiến thẩm định thay đổi.
 - [ ] Hai ref giao diện (RM, SME) đổi nhãn theo mục 5.2 và 7.3.
 - [x] Từ khi có `send` (BR-37): ảnh `seq-a-advice` và `seq-b-assistant` render lại; `prompt-engineering.docx` xuất lại; sơ đồ trong `business-flow.md` có bước Gửi.
-- [ ] `deliverables/wireframes/README.md` màn 12 còn tả khách thấy khuyến nghị ngay sau khi RM duyệt; ảnh trên slide 5 và 7 của deck cũng là giao diện cũ.
+- [x] `deliverables/wireframes/README.md` màn 12 còn tả khách thấy khuyến nghị ngay sau khi RM duyệt; ảnh trên slide 5 và 7 của deck cũng là giao diện cũ.

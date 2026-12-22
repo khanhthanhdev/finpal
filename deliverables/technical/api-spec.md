@@ -78,7 +78,7 @@ Mọi route dạng `POST /api/cases/{sme_id}/<sự kiện>`. Lỗi chung: 401, 4
 
 | Route | Body | Sự kiện workflow | Kết quả chính | Lỗi riêng |
 |-|-|-|-|-|
-| `/consent` | `Consent {cic: bool, customer_data: bool, tax_invoice?: bool, channel?}`; `channel` là `giay` hoặc `dien_thoai`, bắt buộc khi RM ghi | khách: `give_consent`; RM: `record_consent`; rồi `run_engine` (system) → soạn nháp (`submit_draft`, `run_checks`; tối đa hai bản của model, rồi template, rồi bảng engine) | `CaseDetail`, thường ở `cho_duyet` | 409 khi vai thẩm định, một trong hai đồng ý bắt buộc là `false`, hoặc RM thiếu kênh; 502 model hỏng (hồ sơ ở `da_tinh`) |
+| `/consent` | `Consent {cic: bool, customer_data: bool, tax_invoice?: bool, channel?}`; `channel` là `giay` hoặc `dien_thoai`, bắt buộc khi RM ghi | khách: `give_consent`; RM: `record_consent`; rồi `run_engine` (system) → soạn nháp (`submit_draft`, `run_checks`; tối đa hai bản của model, rồi template, rồi bảng engine). Đồng ý lại từ `da_thu_hoi` ghi `facts_expired: true`: dữ kiện ghi ở vòng trước hết hiệu lực, nhật ký giữ nguyên | `CaseDetail`, thường ở `cho_duyet` | 409 khi vai thẩm định, một trong hai đồng ý bắt buộc là `false`, hoặc RM thiếu kênh; 502 model hỏng (hồ sơ ở `da_tinh`) |
 | `/withdraw-consent` | `Withdrawal {reason?}` | `withdraw_consent` (khách) | `CaseDetail` ở `da_thu_hoi`; kết quả, bản nháp và bản đã gửi bị bỏ khỏi hồ sơ, nhật ký giữ nguyên | 409 khi không phải khách hoặc sai trạng thái |
 | `/documents/{code}` | `DocumentMark {status, due?, note?}`; `status` là `da_co` hoặc `hen_nop` (kèm `due`) | `mark_document` (khách) | `CaseDetail`; lần đánh dấu vào `documents[].history` | 409 khi giấy tờ không trong danh sách, thiếu ngày hẹn, sai vai/trạng thái |
 | `/document-requests` | `DocumentRequest {codes, note?}` | `request_documents` (rm) | `CaseDetail`; mỗi giấy tờ thành việc của khách | 409 khi mã giấy tờ không trong danh sách |
@@ -89,7 +89,7 @@ Mọi route dạng `POST /api/cases/{sme_id}/<sự kiện>`. Lỗi chung: 401, 4
 | `/eta` | `EtaRecord {response_eta?, next_update?, note?}` (ngày ISO) | `record_eta` (rm); H01 chạy lại trong sổ `EV-<sme_id>-F<n>-H01` | `CaseDetail` với `eta` mới và một dòng `rereviews` | 409 khi không có ETA mà cũng không có ghi chú lý do |
 | `/handoff` | | `hand_off` (rm) | `HandoffPackage`: `case_id`, `rule_set_version`, `handed_off_by`, `handed_off_at`, `level`, `outcome`, `product_id`, `need`, `eta`, `handoff`, `documents`, `evidence_ids` | 409 khi hồ sơ chưa ở `da_gui`, H02 mới nhất chưa cho mức 3, hoặc lần chạy H02 đó đã bàn giao |
 | `/draft` | | soạn lại như trên; sau `return` hoặc `reopen`, nhận xét (`comment`) hoặc lý do (`reason`) của RM được che rồi đưa vào bản tóm tắt gửi model (khóa `rm_comment`) | `CaseDetail`; `draft.model.rm_comment` là `true` khi lượt soạn nhận nhận xét | 409 (c); 502 |
-| `/approve` | `Approval {text?}`: bỏ trống để duyệt nguyên bản; có `text` khác bản nháp thì là bản RM sửa | `approve` | `CaseDetail` ở `da_duyet`; khách hàng chưa thấy nội dung khuyến nghị | 409 khi bản được duyệt, kể cả nguyên bản, trượt luật O theo H03 mới nhất (detail liệt kê luật), không có gì để duyệt, sai vai/trạng thái |
+| `/approve` | `Approval {text?}`: bỏ trống để duyệt nguyên bản; có `text` khác bản nháp thì là bản RM sửa | `approve` | `CaseDetail` ở `da_duyet`; khách hàng chưa thấy nội dung khuyến nghị | 409 khi bản được duyệt, kể cả nguyên bản, trượt luật O theo H03 mới nhất (detail liệt kê luật), hồ sơ chỉ có bảng số mà H03 đã là `phi_tin_dung`, không có gì để duyệt, sai vai/trạng thái |
 | `/send` | | `send` | `CaseDetail` ở `da_gui`; khách hàng bắt đầu thấy `customer_advice`, `version` tăng một | 409 khi sai vai/trạng thái, hoặc bản đã duyệt không còn theo kế hoạch chính H03 mới nhất (RM mở lại để soạn lại) |
 | `/return` | `Return {comment}` | `return` | `CaseDetail` ở `da_tinh`, bản nháp bị xóa; `comment` tới lượt soạn lại (`POST /draft`) | 409 khi `comment` rỗng |
 | `/close` | `Closure {reason}` | `close` | `CaseDetail` ở `da_dong` | 409 khi `reason` rỗng |
@@ -104,7 +104,7 @@ Câu trả lời trượt luật O sau một lần tự sửa vẫn trả 200 v�
 | Method, path | Trả về | Lỗi |
 |-|-|-|
 | `GET /api/cases/{sme_id}/evidence/{evidence_id}` | `EvidenceView`: `evidence_id`, `rule_id`, `subject`, `inputs`, `output`, `passed`, `fix_hint`, `rule_set_version`, `data_date`. Tra sổ của hồ sơ, sổ của các kịch bản (`EV-<sme_id>-S<n>-N01/N02`) và sổ của các lần rà lại (`EV-<sme_id>-F<n>-H01/H02/H03`). | 401, 403, 404 (không có bằng chứng, hoặc engine chưa chạy), 409 (b) |
-| `GET /api/cases/{sme_id}/audit` | `AuditEntry[]`: `seq`, `event`, `actor`, `role`, `from_state`, `to_state`, `accepted`, `detail`, `evidence_ids`, `recorded_at`. Gồm cả sự kiện bị từ chối (`accepted: false`, `detail.reason`). Bảng SQLite chỉ-thêm; trigger chặn UPDATE và DELETE. | 401, 403, 404, 409 (b) |
+| `GET /api/cases/{sme_id}/audit` | `AuditEntry[]`: `seq`, `event`, `actor`, `role`, `from_state`, `to_state`, `accepted`, `detail`, `evidence_ids`, `recorded_at`, `segments` (văn bản của `submit_draft` và `approve` đã điền số, sản phẩm ghi bằng tên; rỗng ở sự kiện khác hoặc khi hồ sơ chưa có kết quả engine). Gồm cả sự kiện bị từ chối (`accepted: false`, `detail.reason`). Bảng SQLite chỉ-thêm; trigger chặn UPDATE và DELETE. | 401, 403, 404, 409 (b) |
 
 ## 5. Công khai và khám phá
 
