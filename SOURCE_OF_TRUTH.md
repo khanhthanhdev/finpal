@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 |---|---|
-| Cập nhật | 20/12/2026 |
+| Cập nhật | 22/12/2026 |
 | Bộ luật engine | `RULE_SET_VERSION = 0.7.0` |
 | Kiểm tự động | `packages/engine/tests/test_source_of_truth.py` so file này và BRD với engine; CI đỏ khi lệch |
 | Dữ liệu cá nhân | Chỉ gọi hồ sơ theo `sme_id`. Không tên doanh nghiệp, mã số thuế, số tài khoản |
@@ -294,7 +294,7 @@ BRD mục 4 diễn giải BR-01 đến BR-39. Tên, ưu tiên và trạng thái 
 | BR-35 | Xác minh theo hạn chi: ETA phản hồi, ETA tiền dùng được, mốc cập nhật | Chưa xếp | Đã làm | `record_eta`, H01; mốc cập nhật hiện trên màn khách hàng |
 | BR-36 | Bàn giao thẩm định: ba mức tiếp nhận, ba điều kiện chuyển | Chưa xếp | Đã làm | H02, `hand_off`, `GET /api/cases/{sme_id}/handoff` trả gói thông tin (DQ-03). Mức 1 là hồ sơ chưa có kết quả engine |
 | BR-37 | Tách Duyệt và Gửi; bản tư vấn có số phiên bản | M | Đã làm | `send`, trạng thái `da_gui`; `customer_view` chỉ đọc hồ sơ `da_gui` và trả `version` (DQ-02) |
-| BR-38 | Rà lại khi dữ liệu trọng yếu đổi: giữ kết luận trước, chạy lại luật bị ảnh hưởng | M | Một phần | Dữ kiện RM ghi (`record_eta`, `record_verification`) chạy lại đúng luật H đọc nó trong sổ `F<n>` riêng, giữ bằng chứng trước; màn Tổng quan liệt kê các lần rà lại. Bộ dữ liệu chỉ đọc nên C đến V không chạy lại; khi dữ liệu nguồn đổi được (BR-24) thì RM mở lại hồ sơ. Cách hiểu này chờ Minh Hoàng xác nhận |
+| BR-38 | Rà lại khi dữ liệu trọng yếu đổi: giữ kết luận trước, chạy lại luật bị ảnh hưởng | M | Một phần | Dữ kiện RM ghi (`record_eta`, `record_verification`, `record_partner_response`) chạy lại đúng luật H đọc nó trong sổ `F<n>` riêng, giữ bằng chứng trước; màn Tổng quan liệt kê các lần rà lại. Bộ dữ liệu chỉ đọc nên C đến V không chạy lại; khi dữ liệu nguồn đổi được (BR-24) thì RM mở lại hồ sơ. Cách hiểu này chờ Minh Hoàng xác nhận |
 | BR-39 | Khách tự nêu nhu cầu vốn ước tính (số tiền, mục đích, ngày cần) khi bắt đầu hành trình; RM thấy bên cạnh nhu cầu engine tính, chỉ để tham khảo | C | Đã làm | `state_need`; mục đích chọn từ danh sách cố định nên không ghi chữ tự do về doanh nghiệp. Không luật nào đọc số này, nên nó không đổi con số hay kết luận nào |
 
 ### 6.1 Bí danh YC từ bản BRD gửi mentor
@@ -345,7 +345,7 @@ UC-01 đến UC-09 giữ nguyên nghĩa đã phát hành trong BRD 1.0. UC-10 l�
 | UC-07 | Hỏi trợ lý và chạy what-if | RM, agent, rule engine | BR-19 | Đã làm |
 | UC-08 | Khách hàng xem khuyến nghị đã duyệt | Khách hàng | BR-13, BR-14 | Đã làm; các bước chi tiết là SU-03 và SU-07 |
 | UC-09 | Thẩm định đọc hồ sơ, nhật ký và ghi ý kiến | Thẩm định | BR-12, BR-18, BR-27 | Đã làm |
-| UC-10 | Rà lại khi dữ liệu trọng yếu đổi | RM, rule engine | BR-38 | Một phần: chạy lại H01, H02 khi RM ghi dữ kiện |
+| UC-10 | Rà lại khi dữ liệu trọng yếu đổi | RM, rule engine | BR-38 | Một phần: chạy lại H01, H02, H03 khi RM ghi dữ kiện |
 | UC-11 | Xem hàng đợi và mở hồ sơ | RM | BR-32 | Đã làm |
 | UC-12 | Xem dashboard của một hồ sơ | RM, thẩm định | BR-33 | Đã làm |
 | UC-13 | Yêu cầu bổ sung và ghi kết quả xác minh giấy tờ | RM | BR-34 | Đã làm |
@@ -365,7 +365,7 @@ Nghĩa của từng mã lấy từ mục 3.4 của bản BRD gửi mentor ngày 
 | SU-05 | Bổ sung chứng từ nguồn trả nợ | BR-30, BR-34 | Đã làm, không tải tệp (DQ-04): khách đánh dấu giấy tờ, RM xác minh nguồn trả nợ |
 | SU-06 | Theo dõi việc đang chờ và mốc cập nhật | BR-31, BR-35 | Đã làm |
 | SU-07 | Nhận tư vấn khi chưa nên vay hoặc tạm dừng vay | BR-08 | Đã làm |
-| SU-08 | Chuyển sang thẩm định của ngân hàng | BR-26, BR-36 | Một phần: RM bàn giao gói thông tin (`hand_off`); khách chưa thấy bước này; thẩm định tín dụng vẫn ngoài phạm vi |
+| SU-08 | Chuyển sang thẩm định của ngân hàng | BR-26, BR-36 | Một phần: RM bàn giao gói thông tin (`hand_off`); khách thấy mốc đã chuyển thẩm định; thẩm định tín dụng vẫn ngoài phạm vi |
 | SU-09 | Tạo tài khoản và bắt đầu hành trình | BR-28 | Đã làm |
 | SU-10 | Nộp hồ sơ ban đầu | BR-30 | Đã làm, không tải tệp (DQ-04) |
 | SU-11 | Bổ sung hồ sơ khi còn thiếu | BR-30, BR-34 | Đã làm, không tải tệp (DQ-04) |
@@ -482,12 +482,14 @@ Mỗi thay đổi đi trong một commit hoặc một pull request, gồm code, 
 - [x] BRD mục 2 và US-09 ghi vai `tham_dinh` chỉ đọc và không có sự kiện nào. Từ khi có `record_opinion`, điều đó không còn đúng.
 - [x] BRD mục 4 và 6.1 chưa có BR-27 đến BR-38, UC-10 đến UC-15 và dãy SU.
 - [x] Bản BRD gửi mentor (Google Docs, 17/12/2026) ghi bộ luật 0.3.0, dùng mã YC và đánh số UC, US riêng; gộp vào `BRD.md` theo DQ-09.
-- [ ] Từ bộ luật 0.5.0 (nhóm H, khách tự đồng ý, giấy tờ, ETA, bàn giao): sơ đồ `business-flow.md` và ảnh To-Be, sơ đồ tuần tự `seq-a-advice`, `deliverables/wireframes/` và hai ref giao diện chưa có các bước mới.
+- [x] Từ bộ luật 0.5.0 (nhóm H, khách tự đồng ý, giấy tờ, ETA, bàn giao): sơ đồ `business-flow.md` và ảnh To-Be, sơ đồ tuần tự `seq-a-advice`.
+- [ ] Các bước mới từ bộ luật 0.5.0 chưa có trong `deliverables/wireframes/` và hai ref giao diện.
 - [ ] Ref giao diện SME đặt nhãn DR-03 ở khối "Vì sao doanh nghiệp thiếu tiền" và DR-12 ở khối "Cách vay được khuyến nghị". Theo mục 5.2, DR-03 là ETA và DR-12 là thời điểm xác minh; hai khối đó ứng với C02, C04 và P01, P02.
-- [ ] BRD mục 8.1 ghi số test engine của ngày 19/12/2026; đếm lại khi phát hành.
-- [ ] `business-flow.md` viết "E01" ở bảng To-Be; mã đúng là E01a (sơ đồ đã render cần xuất lại nếu có cùng lỗi).
-- [ ] `BRD.docx` xuất lại sau khi `BRD.md` được sửa.
-- [ ] Sơ đồ trợ lý (`sequence-diagram.md`, `seq-b-assistant.mmd` và `.svg`) còn ghi `check_answer` chạy O01, O04, O06, O08 và chưa có `find_evidence`, đoạn chat và đoạn bôi đen; vẽ lại theo `assistant.py`.
+- [ ] BRD mục 8.1 và deck ghi số test của ngày 22/12/2026; đếm lại khi phát hành.
+- [x] `business-flow.md` viết "E01" ở bảng To-Be; mã đúng là E01a (sơ đồ đã render cần xuất lại nếu có cùng lỗi).
+- [x] `BRD.docx` xuất lại sau khi `BRD.md` được sửa.
+- [x] Sơ đồ trợ lý (`sequence-diagram.md`, `seq-b-assistant.mmd` và `.svg`) còn ghi `check_answer` chạy O01, O04, O06, O08 và chưa có `find_evidence`, đoạn chat và đoạn bôi đen; vẽ lại theo `assistant.py`.
 - [ ] `deliverables/wireframes/` chụp ngày 16/12/2026, trước khi bố cục trang hồ sơ, màn khách hàng và ý kiến thẩm định thay đổi.
 - [ ] Hai ref giao diện (RM, SME) đổi nhãn theo mục 5.2 và 7.3.
-- [ ] Từ khi có `send` (BR-37): ảnh `seq-a-advice.png`, `.svg` và `seq-b-assistant.png`, `.svg` cần render lại từ file `.mmd` đã sửa; `prompt-engineering.docx` xuất lại; `deliverables/wireframes/README.md` màn 12 còn tả khách thấy khuyến nghị ngay sau khi RM duyệt; sơ đồ trong `business-flow.md` chưa có bước Gửi.
+- [x] Từ khi có `send` (BR-37): ảnh `seq-a-advice` và `seq-b-assistant` render lại; `prompt-engineering.docx` xuất lại; sơ đồ trong `business-flow.md` có bước Gửi.
+- [ ] `deliverables/wireframes/README.md` màn 12 còn tả khách thấy khuyến nghị ngay sau khi RM duyệt; ảnh trên slide 5 và 7 của deck cũng là giao diện cũ.

@@ -10,19 +10,23 @@ sequenceDiagram
     participant LOG as Nhật ký<br/>(SQLite append-only)
 
     RM->>Web: "Nếu nhà cung cấp gia hạn 60 ngày thì sao?"
-    Web->>API: POST /api/cases/{sme_id}/ask {question}
+    Web->>API: POST /api/cases/{sme_id}/ask/stream {question, thread, context}
     Note over API: giữ _lock
     alt không phải RM hoặc trạng thái không cho ask
         API->>LOG: ask (accepted=false, reason)
-        API-->>Web: 409 Event rejected (không gọi model)
+        API-->>Web: AskFailed 409 (không gọi model)
     else da_tinh, cho_duyet, da_duyet hoặc da_gui
         API->>API: mask_question: _mask + mã SME khác → [MA_KHACH_HANG_KHAC]
-        API->>API: AskDeps(result, kịch bản đã có)
+        API->>API: AskDeps(result, kịch bản đã có,<br/>các lượt trước của đoạn chat, đoạn bôi đen đã che)
     end
     Note over API: nhả _lock
 
-    API->>TL: answer_question(deps, câu hỏi đã che), ngoài _lock
+    API->>TL: stream_answer(deps, câu hỏi đã che), ngoài _lock
     TL->>MD: assistant.md + bản tóm tắt đã che + câu hỏi
+    opt cần tìm đúng mã bằng chứng và tên trường
+        MD->>TL: find_evidence(rule, subject)
+        TL-->>MD: danh sách bằng chứng đã che
+    end
     opt cần chi tiết một bằng chứng
         MD->>TL: get_evidence(evidence_id)
         TL-->>MD: inputs/output đã che (hồ sơ này hoặc kịch bản của nó)
@@ -39,20 +43,22 @@ sequenceDiagram
             TL-->>MD: scenario_evidence, assumptions, output (đã che)
         end
     end
-    MD-->>TL: AnswerText (placeholder {{EV-...}})
-    TL->>OC: check_answer: O01, O04, O06, O08
+    MD-->>TL: AnswerParts (mảnh văn bản và mảnh bằng chứng)<br/>ghép thành placeholder {{EV-...}}
+    API-->>Web: AskStep, AskSentence (từng câu đã qua luật O)
+    TL->>OC: check_answer: O01, O02, O04, O06, O08, O09
     opt trượt
         TL->>MD: ModelRetry "Câu trả lời vi phạm: ..." (tự sửa 1 lần)
+        API-->>Web: AskRestart (bỏ các câu đã hiện)
         MD-->>TL: bản sửa
     end
     alt model lỗi (AgentRunError)
         TL-->>API: lỗi
-        API-->>Web: 502, không ghi gì vào nhật ký
+        API-->>Web: AskFailed 502, không ghi gì vào nhật ký
     else có câu trả lời
         TL-->>API: text + bản ghi model (ASSISTANT_PROMPT_VERSION), kịch bản mới
         Note over API: lấy lại _lock
         alt hồ sơ hoặc số kịch bản đã đổi
-            API-->>Web: 409 "the case changed while<br/>the assistant answered, ask again"
+            API-->>Web: AskFailed 409 "the case changed while<br/>the assistant answered, ask again"
         else như cũ
             loop mỗi kịch bản mới
                 API->>ENG: run_scenario: state machine tính lại từ giả định
@@ -60,6 +66,6 @@ sequenceDiagram
             end
             API->>OC: check_answer lại trong sự kiện ask
             API->>LOG: ask (câu hỏi đã che, câu trả lời, checks, passed, số kịch bản)
-            API-->>Web: AskResult (qua: văn bản đã điền số + thẻ kịch bản<br/>"chỉ để RM tham khảo", trượt: chỉ luật trượt)
+            API-->>Web: AskDone chứa AskResult (qua: văn bản đã điền số + thẻ kịch bản<br/>"chỉ để RM tham khảo", trượt: chỉ luật trượt)
         end
     end

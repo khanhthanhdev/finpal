@@ -76,7 +76,7 @@ Giới hạn: M12 nói về khách hàng doanh nghiệp lớn và vừa tại DB
 
 ## 8. Quan sát trên bộ dữ liệu giả lập (KHÔNG phải bằng chứng thị trường)
 
-Đây là kết quả engine (`RULE_SET_VERSION 0.4.1`) trên 1.350 hồ sơ giả lập, đội tự chạy ngày 15/12/2026. Ban tổ chức nói rõ tỷ lệ các kiểu hồ sơ không phản ánh thị trường (`docs/business-context.md`). Các số này chỉ dùng để kiểm tra logic và mô tả phạm vi kiểm thử, không dùng để ước lượng thị trường hay lợi ích.
+Đây là kết quả engine (`RULE_SET_VERSION 0.7.0`) trên 1.350 hồ sơ giả lập, đội tự chạy ngày 22/12/2026. Ban tổ chức nói rõ tỷ lệ các kiểu hồ sơ không phản ánh thị trường (`docs/business-context.md`). Các số này chỉ dùng để kiểm tra logic và mô tả phạm vi kiểm thử, không dùng để ước lượng thị trường hay lợi ích.
 
 | Quan sát | Giá trị |
 |---|---|
@@ -89,8 +89,8 @@ Giới hạn: M12 nói về khách hàng doanh nghiệp lớn và vừa tại DB
 | Hồ sơ có ít nhất một hành động N01 (xin lùi hạn NCC) | 1.054 |
 | Hồ sơ có N02 (xin người mua trả sớm) | 320 |
 | Hồ sơ có N03 (khoảng lỗ vận hành cần đóng) | 25 |
-| Thời gian chạy engine cho 1.350 hồ sơ | khoảng 4,6 giây trên máy của đội |
-| Test engine | 127/127 test qua (`uv run pytest packages/engine/tests`), gồm khớp 684 dòng điều kiện của `practice_set` |
+| Thời gian chạy engine cho 1.350 hồ sơ | khoảng 4,6 giây trên máy của đội (đo ngày 15/12/2026) |
+| Test engine | 164/164 test qua (`uv run pytest packages/engine/tests`), gồm khớp 684 dòng điều kiện của `practice_set` |
 
 ## 9. Số trong BRD và mô hình tài chính không có nguồn công khai ("Giả định")
 

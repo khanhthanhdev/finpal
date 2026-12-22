@@ -1,6 +1,6 @@
-# H4B — Trợ lý tư vấn vốn lưu động cho RM
+# Finpal — Trợ lý tư vấn vốn lưu động cho RM
 
-MVP cho Vòng 2, Chủ đề 1 (AI Working Capital Financing Agent). Đề bài nằm trong `Problem.md`.
+Finpal là tên sản phẩm; H4B là tên repo và tiền tố của biến môi trường. MVP cho Vòng 2, Chủ đề 1 (AI Working Capital Financing Agent). Đề bài nằm trong `Problem.md`.
 
 ## Sản phẩm
 
@@ -12,7 +12,7 @@ MVP này giúp RM tư vấn vốn lưu động cho một SME, từ dòng tiền 
 
 ### Ý tưởng
 
-Một rule engine tính mọi con số và mọi kết luận: tiền thiếu bao nhiêu, khi nào, sản phẩm nào đủ điều kiện, chi phí bao nhiêu, có nên vay không. Mỗi luật ghi một bản ghi bằng chứng (evidence) gồm đầu vào và kết quả. Agent soạn nháp chỉ giải thích kết quả đó bằng lời. Nó không tự viết con số mà viết placeholder `{{evidence_id.field}}` trỏ vào sổ bằng chứng. Tám luật O (O01–O08) kiểm tra mọi bản nháp trước khi RM thấy. RM duyệt rồi khách hàng mới thấy khuyến nghị; sản phẩm không bao giờ duyệt vay, giải ngân hay ký gì.
+Một rule engine tính mọi con số và mọi kết luận: tiền thiếu bao nhiêu, khi nào, sản phẩm nào đủ điều kiện, chi phí bao nhiêu, có nên vay không. Mỗi luật ghi một bản ghi bằng chứng (evidence) gồm đầu vào và kết quả. Agent soạn nháp chỉ giải thích kết quả đó bằng lời. Nó không tự viết con số mà viết placeholder `{{evidence_id.field}}` trỏ vào sổ bằng chứng. Mười luật O (O01–O08, O10, O11) kiểm tra mọi bản nháp trước khi RM thấy. RM duyệt rồi khách hàng mới thấy khuyến nghị; sản phẩm không bao giờ duyệt vay, giải ngân hay ký gì.
 
 ### Luồng sử dụng
 
@@ -20,9 +20,9 @@ Một rule engine tính mọi con số và mọi kết luận: tiền thiếu ba
 2. **Engine**: tính dòng tiền (C), điều kiện sản phẩm theo Phụ lục A (E), chi phí (P), hành động không cần vay (N), quyết định (D), phương án VPBank thay thế cho hồ sơ thị trường (V), rồi hạn xử lý và điều kiện bàn giao thẩm định (H).
 3. **Soạn nháp**: agent viết lời khuyên từ kết quả engine, con số dạng placeholder.
 4. **Kiểm tra**: luật O chạy trên bản nháp. Không qua thì agent soạn lại.
-5. **RM xem xét**: RM xem bản nháp cạnh bảng số liệu và bằng chứng của engine, rồi sửa, duyệt, trả lại (kèm nhận xét; agent soạn lại và nhận nhận xét đó, đã che, trong bản tóm tắt), hoặc đóng hồ sơ. Bản RM sửa cũng phải qua đủ luật O. RM mở lại được hồ sơ đã duyệt hoặc đã đóng; lý do mở lại cũng đến lượt soạn lại.
+5. **RM xem xét**: RM xem bản nháp cạnh bảng số liệu và bằng chứng của engine, rồi sửa, duyệt, trả lại (kèm nhận xét; agent soạn lại và nhận nhận xét đó, đã che, trong bản tóm tắt), hoặc đóng hồ sơ. Bản RM sửa cũng phải qua đủ luật O. RM mở lại được hồ sơ đã duyệt, đã gửi hoặc đã đóng; lý do mở lại cũng đến lượt soạn lại.
 6. **Khách hàng**: chỉ thấy hồ sơ của mình, chỉ sau khi RM duyệt nội dung rồi bấm gửi (hai bước riêng; mỗi lần gửi có một số phiên bản), với con số đã điền từ sổ bằng chứng và lời nhắc rằng đây là tư vấn, không phải quyết định cấp tín dụng.
-7. **Giấy tờ và bàn giao**: khách đánh dấu từng giấy tờ là "đã có" hoặc "hẹn nộp" kèm ngày (không tải tệp). RM yêu cầu bổ sung, ghi kết quả xác minh và ETA phản hồi của đầu mối tín dụng; mỗi dữ kiện chạy lại đúng luật H đọc nó (H01 so ETA với hạn chi, H02 kiểm ba điều kiện bàn giao) trong sổ bằng chứng riêng. Đủ ba điều kiện thì RM xuất gói bàn giao cho thẩm định. Hàng đợi của RM xếp các việc theo hạn xử lý của H01.
+7. **Giấy tờ và bàn giao**: khách đánh dấu từng giấy tờ là "đã có" hoặc "hẹn nộp" kèm ngày (không tải tệp). RM yêu cầu bổ sung, ghi kết quả xác minh và ETA phản hồi của đầu mối tín dụng; mỗi dữ kiện chạy lại đúng luật H đọc nó (H01 so ETA với hạn chi, H02 kiểm ba điều kiện bàn giao) trong sổ bằng chứng riêng. Đủ ba điều kiện thì RM xuất gói bàn giao cho thẩm định. RM cũng ghi nhà cung cấp hay người mua đồng ý hoặc từ chối; khi biện pháp được đồng ý kịp hạn chi và lấp đủ nhu cầu, H03 chọn nó làm kế hoạch chính, và bản nháp viết trước đó phải soạn lại. Hàng đợi của RM xếp các việc theo hạn xử lý của H01.
 
 Ai được làm gì ở trạng thái nào nằm trong bảng `TRANSITIONS` của `packages/engine/engine/workflow.py`. Mọi sự kiện, kể cả sự kiện bị từ chối, được ghi vào nhật ký kiểm toán chỉ-thêm.
 
@@ -38,7 +38,7 @@ Model không gọi được thì hồ sơ giữ ở trạng thái đã tính cho
 
 ### Trợ lý hỏi đáp cho RM
 
-Từ khi engine đã tính đến khi hồ sơ được duyệt, RM hỏi được một agent thứ hai về kết quả của engine, ở tab trợ lý. Trợ lý chỉ giải thích: con số là placeholder như bản nháp, và câu trả lời phải qua O01, O04, O06 và O08 (được tự sửa một lần). Câu trả lời không qua thì RM chỉ thấy các luật bị trượt. Câu hỏi được che tên doanh nghiệp, mã số thuế và số tài khoản trước khi gửi model và ghi nhật ký. Prompt nằm ở `apps/api/prompts/assistant.md`; mã hash của nó được ghi cùng mỗi câu trả lời.
+Từ khi engine đã tính, kể cả sau khi đã gửi khách, RM hỏi được một agent thứ hai về kết quả của engine, ở khung trợ lý. Trợ lý chỉ giải thích: con số là placeholder như bản nháp, và câu trả lời phải qua O01, O02, O04, O06, O08 và O09 (được tự sửa một lần). RM hỏi tiếp được trong cùng một đoạn chat và bôi đen một đoạn trên màn hình hồ sơ để hỏi kèm; trợ lý tìm bằng chứng bằng công cụ `find_evidence` và `get_evidence`. Câu trả lời không qua thì RM chỉ thấy các luật bị trượt. Câu hỏi được che tên doanh nghiệp, mã số thuế và số tài khoản trước khi gửi model và ghi nhật ký. Prompt nằm ở `apps/api/prompts/assistant.md`; mã hash của nó được ghi cùng mỗi câu trả lời.
 
 Mỗi câu hỏi là một sự kiện `ask` của RM, không đổi trạng thái hồ sơ. Chuyên viên thẩm định đọc được cuộc hỏi đáp; khách hàng không bao giờ thấy nó.
 
@@ -128,11 +128,11 @@ Agent dùng PydanticAI. Nó chỉ viết lời: kết luận và sản phẩm do
 | `LLM_TEMPERATURE` | `0.2` | |
 | `DEMO_ACCESS_CODE` | trống | Mã truy cập chung trước khi đăng nhập demo |
 
-Kết quả chạy thử: `meta/muse-ember-1.1:free` trên OpenRouter, `LLM_OUTPUT_MODE=native`, qua đủ O01–O08 ngay bản nháp đầu trong 12/12 lần chạy trên bốn hồ sơ demo. Endpoint đó từ chối chế độ `tool`.
+Kết quả chạy thử ngày 22/12/2026: `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) qua UnoRouter, `LLM_OUTPUT_MODE=tool`, qua đủ mười luật O01–O08, O10 và O11 ở bản nháp đầu trong 12/12 lần chạy trên bốn hồ sơ demo; 11 lần qua ngay, 1 lần sau một lần tự sửa có sẵn trong lượt.
 
 ```bash
-H4B_LLM=openai LLM_BASE_URL=https://openrouter.ai/api/v1 LLM_API_KEY=... \
-LLM_MODEL=meta/muse-ember-1.1:free LLM_OUTPUT_MODE=native bun run dev
+H4B_LLM=openai LLM_BASE_URL=https://api.unorouter.com/v1 LLM_API_KEY=... \
+LLM_MODEL=or-deepseek-v4.1-flash-1214 bun run dev
 ```
 
 ## Testing
