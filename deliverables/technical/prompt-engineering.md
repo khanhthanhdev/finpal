@@ -7,7 +7,7 @@ Tài liệu này mô tả hai agent của MVP đúng như code của `main` ngà
 | Phiên bản bộ luật | `RULE_SET_VERSION = "0.7.0"` (`packages/engine/engine/params.py`) |
 | Prompt agent soạn nháp | `apps/api/prompts/system.md`, `PROMPT_VERSION = "system.md@58d536787124"` |
 | Prompt trợ lý RM | `apps/api/prompts/assistant.md`, `ASSISTANT_PROMPT_VERSION = "assistant.md@7d3f4ce5d73c"` |
-| Template tất định | `template_text` trong `apps/api/api/agent.py`, `TEMPLATE_VERSION = "template@26a829dc0645"` |
+| Template tất định | `template_text` trong `apps/api/api/agent.py`, `TEMPLATE_VERSION = "template@b727951f4b2d"` |
 | Model cho demo | `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) qua cổng UnoRouter, `LLM_OUTPUT_MODE=tool` |
 
 Hồ sơ chỉ được gọi bằng `sme_id`. Tài liệu không chứa tên doanh nghiệp, mã số thuế hay số tài khoản nào.
@@ -86,7 +86,7 @@ ASSISTANT_PROMPT_VERSION = "assistant.md@" + hashlib.sha256(ASSISTANT_PROMPT.enc
 TEMPLATE_VERSION = "template@" + hashlib.sha256((inspect.getsource(template_text) + repr(SOURCE_WORDS) + repr(COLLATERAL_WORDS)).encode()).hexdigest()[:12]
 ```
 
-Giá trị hiện tại: `system.md@58d536787124`, `assistant.md@7d3f4ce5d73c`, `template@26a829dc0645`. `PROMPT_VERSION` được ghi vào bản ghi `submit_draft` và trả về ở `GET /api/health`; `ASSISTANT_PROMPT_VERSION` được ghi vào mỗi sự kiện `ask`. Sửa một ký tự trong prompt là đổi mã, nên mỗi bản nháp trong nhật ký truy được về đúng prompt đã sinh ra nó.
+Giá trị hiện tại: `system.md@58d536787124`, `assistant.md@7d3f4ce5d73c`, `template@b727951f4b2d`. `PROMPT_VERSION` được ghi vào bản ghi `submit_draft` và trả về ở `GET /api/health`; `ASSISTANT_PROMPT_VERSION` được ghi vào mỗi sự kiện `ask`. Sửa một ký tự trong prompt là đổi mã, nên mỗi bản nháp trong nhật ký truy được về đúng prompt đã sinh ra nó.
 
 ## 3. System prompt
 
@@ -625,7 +625,7 @@ Theo dự báo, số dư thấp nhất là {{EV-SME0009-C02.lowest}} đồng và
 Phương án đề xuất là P-MB-WC số tiền {{EV-SME0009-P01-P-MB-WC.amount}} đồng, dùng trong {{EV-SME0009-P02-P-MB-WC.days_of_use}} ngày. Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, P-VPB-REV đáp ứng được với số tiền {{EV-SME0009-V01.amount}} đồng và chi phí {{EV-SME0009-V01.cost}} đồng, chi phí cao hơn phương án đề xuất {{EV-SME0009-V01.cost_gap}} đồng.
 
 ## Chi phí và nguồn trả nợ
-Chi phí vốn ước tính {{EV-SME0009-P04-P-MB-WC}} đồng. Nguồn trả nợ là dòng tiền hồi phục của doanh nghiệp, dự kiến ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. Rủi ro cần cân nhắc: nếu nguồn trả nợ này về chậm, doanh nghiệp phải có nguồn khác để trả đúng hạn và chi phí vay tăng; khoản vay cần hàng tồn kho hoặc tài sản khác làm bảo đảm; lãi suất đang dùng là mức minh họa, mức thật có thể khác.
+Chi phí vốn ước tính {{EV-SME0009-P04-P-MB-WC}} đồng. Nguồn trả nợ là dòng tiền hồi phục của doanh nghiệp, dự kiến ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. Rủi ro cần cân nhắc: nếu nguồn trả nợ này về chậm, doanh nghiệp phải có nguồn khác để trả đúng hạn và chi phí vay tăng; nguồn trả nợ mới chỉ là dự báo, chưa có chứng từ xác nhận; khoản vay cần hàng tồn kho hoặc tài sản khác làm bảo đảm; lãi suất đang dùng là mức minh họa, mức thật có thể khác.
 
 ## Việc nên làm
 Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {{EV-SME0009-N01.document}} đến {{EV-SME0009-N01.to_date}}, nhu cầu vốn giảm còn {{EV-SME0009-N01.need_after}} đồng. Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.
@@ -645,7 +645,7 @@ Bản ghi model được ghi vào sự kiện `submit_draft`:
  "usage": {
   "requests": 1,
   "input_tokens": 455,
-  "output_tokens": 238
+  "output_tokens": 252
  },
  "trace_id": null
 }
@@ -826,7 +826,7 @@ Nhà cung cấp đã đồng ý gia hạn hóa đơn {{EV-SME0071-N01.document}}
 Chỉ cần đến khoản vay dưới đây khi thỏa thuận ở kế hoạch chính không thực hiện được. Phương án đề xuất là P-VCB-OD số tiền {{EV-SME0071-P01-P-VCB-OD.amount}} đồng, dùng trong {{EV-SME0071-P02-P-VCB-OD.days_of_use}} ngày. Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, P-VPB-REV đáp ứng được với số tiền {{EV-SME0071-V01.amount}} đồng và chi phí {{EV-SME0071-V01.cost}} đồng, chi phí cao hơn phương án đề xuất {{EV-SME0071-V01.cost_gap}} đồng.
 
 ## Chi phí và nguồn trả nợ
-Chi phí vốn ước tính {{EV-SME0071-P04-P-VCB-OD}} đồng. Nguồn trả nợ là dòng tiền hồi phục của doanh nghiệp, dự kiến ngày {{EV-SME0071-P02-P-VCB-OD.repayment_source.date}}. Rủi ro cần cân nhắc: nếu nguồn trả nợ này về chậm, doanh nghiệp phải có nguồn khác để trả đúng hạn và chi phí vay tăng; khoản vay cần tài sản như bất động sản, máy móc hoặc sổ tiết kiệm làm bảo đảm; lãi suất đang dùng là mức minh họa, mức thật có thể khác.
+Chi phí vốn ước tính {{EV-SME0071-P04-P-VCB-OD}} đồng. Nguồn trả nợ là dòng tiền hồi phục của doanh nghiệp, dự kiến ngày {{EV-SME0071-P02-P-VCB-OD.repayment_source.date}}. Rủi ro cần cân nhắc: nếu nguồn trả nợ này về chậm, doanh nghiệp phải có nguồn khác để trả đúng hạn và chi phí vay tăng; nguồn trả nợ mới chỉ là dự báo, chưa có chứng từ xác nhận; khoản vay cần tài sản như bất động sản, máy móc hoặc sổ tiết kiệm làm bảo đảm; lãi suất đang dùng là mức minh họa, mức thật có thể khác.
 
 ## Việc nên làm
 Ghi nhận thỏa thuận này bằng văn bản với đối tác trước ngày chi. Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.
@@ -870,7 +870,7 @@ Mô phỏng trực tiếp trên `AdvisoryCase` của SME0009: hai bản nháp c�
 | 10 | `approve` | rm-01 | rm | cho_duyet | da_duyet | True | `{"edited_by_rm": false}` |
 | 11 | `send` | rm-01 | rm | da_duyet | da_gui | True | `{"version": 1}` |
 
-Bản nháp thứ ba do template viết (`model.name = "template"`, `prompt_version = "template@26a829dc0645"`). Lần duyệt của `td-01` bị từ chối nhưng vẫn nằm trong nhật ký; qua API, lần thử đó trả 409.
+Bản nháp thứ ba do template viết (`model.name = "template"`, `prompt_version = "template@b727951f4b2d"`). Lần duyệt của `td-01` bị từ chối nhưng vẫn nằm trong nhật ký; qua API, lần thử đó trả 409.
 
 ## 7. Trường hợp biên
 

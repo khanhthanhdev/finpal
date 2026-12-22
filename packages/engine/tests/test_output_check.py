@@ -302,6 +302,8 @@ def test_recommending_another_product_than_the_decision_fails_o02(sme1091):
         (" Thiếu hụt có tính chất cơ cấu và kéo dài.", True),
         (" Thiếu hụt không đơn thuần do một tuần cao điểm.", True),
         (" Thiếu hụt không chỉ mang tính cơ cấu.", True),
+        (" Thiếu hụt này có nguyên nhân cơ cấu.", True),
+        (" Thiếu hụt không chỉ do chậm thu mà còn do một khoản chi lớn.", False),
         (" Doanh nghiệp không đủ tiền vì thiếu hụt mang tính cơ cấu.", True),
         (" Thiếu hụt này không mang tính cơ cấu.", False),
         (" Thiếu hụt này không phải là vấn đề mang tính cơ cấu.", False),
@@ -321,6 +323,8 @@ def test_a_loan_draft_names_the_risks_and_the_collateral_the_loan_needs(sme1091,
     no_risk = replace(SME1091_DRAFT, text=SME1091_TEXT.replace(" Rủi ro: hóa đơn về chậm thì chi phí tăng.", ""))
     assert failed(no_risk, sme1091) == {"O03"}
     assert all(c.passed for c in check_draft(no_risk, sme1091, edition=1))
+    denied = replace(no_risk, text=no_risk.text + " Khoản vay không có rủi ro.")
+    assert failed(denied, sme1091) == {"O03"}
     # P-MB-WC takes inventory as collateral; saying it needs none is as wrong as not saying.
     r = evaluate_case(store, "SME0009")
     base = (
@@ -332,6 +336,8 @@ def test_a_loan_draft_names_the_risks_and_the_collateral_the_loan_needs(sme1091,
         ("Khoản vay không cần tài sản bảo đảm.", {"O03"}),
         ("Khoản vay không đòi hỏi doanh nghiệp phải có thêm tài sản bảo đảm.", {"O03"}),
         ("Nên giảm tồn kho để đảm bảo dòng tiền.", {"O03"}),
+        ("Phương án VPBank cần tài sản bảo đảm.", {"O03"}),
+        ("Phương án VPBank cần tài sản bảo đảm, P-MB-WC cần thế chấp hàng tồn kho.", set()),
         ("Khoản vay cần được bảo đảm bởi hàng tồn kho.", set()),
         ("Khoản vay cần bảo đảm là hàng tồn kho.", set()),
         ("Cần có TSBĐ cho khoản vay.", set()),
