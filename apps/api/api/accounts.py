@@ -20,7 +20,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from . import cases
-from .users import DemoUser, check_access_code, customer
+from .users import ERRORS, DemoUser, check_access_code, customer
 
 CODE_TTL = timedelta(minutes=10)
 MAX_TRIES = 5
@@ -72,7 +72,7 @@ def request_code(body: CodeRequest) -> CodeSent:
     finally:
         store.close()
     if sme_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "no case has this tax code; contact an RM")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, ERRORS["khong_co_ma_so_thue"])
     challenge_id, now = secrets.token_urlsafe(16), datetime.now(UTC)
     challenge = _Challenge(sme_id, f"{secrets.randbelow(10**6):06d}", now + CODE_TTL)
     with _lock:
@@ -89,12 +89,12 @@ def verify_code(body: CodeCheck, request: Request) -> SignedUp:
         challenge = _challenges.get(body.challenge_id)
         if challenge is None or challenge.expires_at <= datetime.now(UTC):
             _challenges.pop(body.challenge_id, None)
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "the code has expired; ask for a new one")
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, ERRORS["ma_het_han"])
         if not hmac.compare_digest(body.code.strip().encode(), challenge.code.encode()):
             challenge.tries += 1
             if challenge.tries >= MAX_TRIES:
                 del _challenges[body.challenge_id]
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong code")
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, ERRORS["sai_ma_xac_minh"])
         del _challenges[body.challenge_id]
     created = cases.case_store().add_account(challenge.sme_id, datetime.now(UTC).isoformat())
     request.session.clear()

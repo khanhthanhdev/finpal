@@ -244,7 +244,7 @@ function CasesNav() {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="recent-cases"
-          aria-label={open ? 'Thu gọn hồ sơ đã xử lý' : 'Mở hồ sơ đã xử lý'}
+          aria-label={open ? 'Thu gọn hồ sơ gần đây' : 'Mở hồ sơ gần đây'}
           className="grid h-control w-7 shrink-0 place-items-center rounded-control text-ink-faint transition-colors hover:bg-sand hover:text-ink"
         >
           <svg
@@ -262,12 +262,12 @@ function CasesNav() {
       {open && (
         <div id="recent-cases" className="mt-5 space-y-3">
           <div className="flex items-center justify-between gap-2 px-1">
-            <p className="eyebrow">Đã xử lý · {all.length}</p>
+            <p className="eyebrow">Hồ sơ gần đây · {all.length}</p>
             <button
               type="button"
               onClick={() => setByState((v) => !v)}
               aria-pressed={byState}
-              title="Đổi cách sắp xếp"
+              title={byState ? 'Đang xếp theo trạng thái' : 'Đang xếp theo cập nhật mới nhất'}
               className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ink-muted transition-colors hover:bg-sand hover:text-ink"
             >
               <svg
@@ -280,18 +280,18 @@ function CasesNav() {
               >
                 <path d="M5 3v10M2.5 10.5 5 13l2.5-2.5M11 13V3M8.5 5.5 11 3l2.5 2.5" strokeLinecap="round" />
               </svg>
-              {byState ? 'Theo trạng thái' : 'Mới nhất'}
+              {byState ? 'Trạng thái' : 'Mới nhất'}
             </button>
           </div>
 
           <label className="block">
-            <span className="sr-only">Tìm trong hồ sơ đã xử lý</span>
+            <span className="sr-only">Tìm trong hồ sơ gần đây</span>
             <Input
               size="sm"
               icon={<SearchIcon className="h-3.5 w-3.5" />}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm mã hoặc tên"
+              placeholder="Tìm theo mã hoặc tên"
             />
           </label>
 
@@ -327,12 +327,10 @@ function CasesNav() {
             </fieldset>
           )}
 
-          {recent.isError && <p className="px-1 text-xs text-rose-ink">Không tải được danh sách.</p>}
-          {recent.data && all.length === 0 && (
-            <p className="px-1 text-xs text-ink-muted">Chưa có hồ sơ nào. Mở một hồ sơ để bắt đầu.</p>
-          )}
+          {recent.isError && <p className="px-1 text-xs text-rose-ink">Chưa tải được danh sách hồ sơ.</p>}
+          {recent.data && all.length === 0 && <p className="px-1 text-xs text-ink-muted">Chưa có hồ sơ gần đây.</p>}
           {all.length > 0 && shown.length === 0 && (
-            <p className="px-1 text-xs text-ink-muted">Không có hồ sơ nào khớp.</p>
+            <p className="px-1 text-xs text-ink-muted">Không có hồ sơ phù hợp.</p>
           )}
           <ul className="space-y-1">
             {shown.map((c) => (

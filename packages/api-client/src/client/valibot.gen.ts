@@ -282,7 +282,8 @@ export const vCustomerAdvice = v.object({
   approved_at: v.string(),
   approved_by: v.string(),
   amount: v.nullable(vFigure),
-  funds_date: v.nullable(vFigure)
+  funds_date: v.nullable(vFigure),
+  data_date: v.string()
 });
 
 /**
@@ -920,6 +921,8 @@ export const vCashView = v.object({
 export const vCaseDetail = v.object({
   summary: vCaseSummary,
   state: v.string(),
+  today: v.string(),
+  funds_date_passed: v.boolean(),
   allowed_events: v.array(v.string()),
   can_request_draft: v.boolean(),
   cash: v.nullable(vCashView),

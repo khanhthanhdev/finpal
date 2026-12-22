@@ -35,7 +35,7 @@ from .agent import template_draft, write_draft
 from .assistant import AskDeps, Quote, Turn, answer_question, mask_question, stream_answer
 from .settings import settings
 from .store import CaseStore
-from .users import DEMO_USERS, DemoUser, current_user
+from .users import DEMO_USERS, ERRORS, DemoUser, current_user
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 User = Annotated[DemoUser, Depends(current_user)]
@@ -287,6 +287,7 @@ class CustomerAdvice(BaseModel):
     # The chosen offer's amount (P01) and the date its money is usable (P02); None when no offer was chosen.
     amount: Figure | None
     funds_date: Figure | None
+    data_date: str  # the day P02 counts the funds date from
 
 
 class Figure(BaseModel):
@@ -507,6 +508,10 @@ class AskResult(BaseModel):
 class CaseDetail(BaseModel):
     summary: CaseSummary
     state: str
+    today: str  # in Vietnam; the calendar, never an engine input
+    # The chosen offer's funds date (P02) is behind today, so the estimate needs the RM's update. For staff, and
+    # for the customer once the advice naming that date was sent.
+    funds_date_passed: bool
     allowed_events: list[str]  # events the signed-in user may fire in this state
     can_request_draft: bool  # the RM may ask the agent for a draft again
     cash: CashView | None
@@ -741,13 +746,13 @@ def _evaluate(sme_id: str):
 
 def _open(sme_id: str, user: DemoUser) -> AdvisoryCase:
     if sme_id not in _summaries() or (user.role == "khach_hang" and user.sme_id != sme_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"no case {sme_id}")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, ERRORS["khong_mo_duoc_ho_so"].format(case=sme_id))
     with _lock:
         if sme_id not in _cases:
             try:
                 _cases[sme_id] = AdvisoryCase.replay(sme_id, case_store().entries(sme_id), lambda: _evaluate(sme_id))
             except ValueError as e:  # for example, computed under an older rule set version
-                raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+                raise HTTPException(status.HTTP_409_CONFLICT, ERRORS["khong_doc_lai_duoc"].format(why=e)) from e
         return _cases[sme_id]
 
 
@@ -769,7 +774,7 @@ def _changing(sme_id: str, user: DemoUser) -> Iterator[AdvisoryCase]:
 
 def _staff_only(user: DemoUser) -> None:
     if user.role == "khach_hang":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "staff only")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, ERRORS["chi_nhan_vien"])
 
 
 def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
@@ -816,9 +821,12 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
     counts: dict[str, int] = {}
     for doc in documents:
         counts[doc.status] = counts.get(doc.status, 0) + 1
+    chosen, today = case.result.decision.chosen if case.result else None, _today()
     return CaseDetail(
         summary=_summaries()[case.case_id],
         state=case.state,
+        today=today.isoformat(),
+        funds_date_passed=bool(chosen and (staff or case.state == SENT) and chosen.disbursement_date < today),
         allowed_events=events,
         can_request_draft=user.role == "rm" and case.state == COMPUTED,
         cash=cash,
@@ -876,12 +884,12 @@ def _milestones(case: AdvisoryCase) -> list[Milestone]:
 def _uncertainties(case: AdvisoryCase, documents: list[DocumentStatus]) -> list[Uncertainty]:
     """What still rests on a check the RM has not made, read from the documents, H01 and H02."""
     out = [
-        Uncertainty(kind="giay_to", text=f"{d.name}: khách đã báo có, RM chưa xác minh")
+        Uncertainty(kind="giay_to", text=f"{d.name}: khách đã báo có, chờ xác minh")
         for d in documents
         if d.status == "cho_xac_minh"
     ]
     out += [
-        Uncertainty(kind="giay_to", text=f"{d.name}: khách hẹn nộp {date.fromisoformat(d.due):%d/%m/%Y}")
+        Uncertainty(kind="giay_to", text=f"{d.name}: khách hẹn nộp ngày {date.fromisoformat(d.due):%d/%m/%Y}")
         for d in documents
         if d.status == "hen_nop" and d.due
     ]
@@ -903,7 +911,7 @@ def _uncertainties(case: AdvisoryCase, documents: list[DocumentStatus]) -> list[
     h02 = case.output("H02")
     unmet = TERMS["dieu_kien_chuyen_tham_dinh"]
     out += [
-        Uncertainty(kind="ban_giao", text=f"Chưa đủ điều kiện chuyển thẩm định: {label}")
+        Uncertainty(kind="ban_giao", text=f"Chưa đủ điều kiện bàn giao thẩm định: {label}")
         for k, label in unmet.items()
         if not h02[k]
     ]
@@ -937,7 +945,7 @@ def _documents(case: AdvisoryCase) -> list[DocumentStatus]:
     return [
         DocumentStatus(
             code=d["code"],
-            name=d["name"],
+            name=params.DOCUMENT_NAMES.get(d["code"], d["name"]),
             available=d["available"],
             status=d["status"],
             due=d["due"],
@@ -971,7 +979,9 @@ def _checks(case: AdvisoryCase) -> list[CheckResult]:
 
 
 def _tasks(case: AdvisoryCase, role: str) -> list[TaskView]:
-    names = {d["code"]: d["name"] for d in case.checklist()} if case.result else {}
+    names = (
+        {d["code"]: params.DOCUMENT_NAMES.get(d["code"], d["name"]) for d in case.checklist()} if case.result else {}
+    )
     deadline = case.output("H01")["processing_deadline"] if case.result else None
 
     def text(t: dict) -> str | None:
@@ -983,7 +993,7 @@ def _tasks(case: AdvisoryCase, role: str) -> list[TaskView]:
         # withdrawn case has nothing left to do by the deadline.
         by = t["due"] or deadline
         if by and t["kind"] != "thu_hoi":
-            sentence += f" trước {date.fromisoformat(by):%d/%m/%Y}"
+            sentence += f" · Hạn {date.fromisoformat(by):%d/%m/%Y}"
         return sentence
 
     return [TaskView(**t, item_name=names.get(t["item"]), text=text(t)) for t in case.tasks(role)]
@@ -1144,6 +1154,7 @@ def _customer_advice(case: AdvisoryCase) -> CustomerAdvice:
         funds_date=Figure(value=chosen.disbursement_date.isoformat(), evidence_id=chosen.evidence["P02"])
         if chosen
         else None,
+        data_date=case.result.data.case["ngay_danh_gia"],
         version=view["version"],
         outcome=view["outcome"],
         product_id=view["product"],
@@ -1265,7 +1276,11 @@ def _evaluation(r: CaseResult) -> EvaluationView:
         if alt
         else None,
         documents=[
-            DocumentView(code=doc["ma_ho_so"], name=doc["ten_ho_so"], available=doc["trang_thai"] != "thieu")
+            DocumentView(
+                code=doc["ma_ho_so"],
+                name=params.DOCUMENT_NAMES.get(doc["ma_ho_so"], doc["ten_ho_so"]),
+                available=doc["trang_thai"] != "thieu",
+            )
             for doc in r.data.documents
         ],
     )
@@ -1318,7 +1333,7 @@ def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
             draft, model = write_draft(result, rm_comment=note, plan=plan)  # the engine's result is immutable
         except AgentRunError as e:
             # The case stays computed; the RM can ask for a draft again.
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the drafting model failed: {e}") from e
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, ERRORS["loi_soan_nhap"].format(why=e)) from e
         with _changing(sme_id, user) as now:
             if now is not case or now.state != COMPUTED or (now.failed_attempts, len(now.log)) != (attempts, logged):
                 return _detail(now, user)
@@ -1549,7 +1564,7 @@ def get_handoff(sme_id: str, user: User) -> HandoffPackage:
     _staff_only(user)
     case = _open(sme_id, user)
     if case.handed_off is None or case.result is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{sme_id} has not been handed off")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, ERRORS["chua_ban_giao"].format(case=sme_id))
     return _package(case)
 
 
@@ -1578,7 +1593,8 @@ def request_draft(sme_id: str, user: User) -> CaseDetail:
     """The RM asks the agent again, after the drafting model failed."""
     with _lock:
         if user.role != "rm" or _open(sme_id, user).state != COMPUTED:
-            raise HTTPException(status.HTTP_409_CONFLICT, f"a draft can be requested by the RM in {COMPUTED} only")
+            state = TERMS["trang_thai_ho_so"][COMPUTED]
+            raise HTTPException(status.HTTP_409_CONFLICT, ERRORS["chua_soan_duoc"].format(state=state))
     return _draft_until_reviewable(sme_id, user)
 
 
@@ -1655,7 +1671,7 @@ def ask_assistant(sme_id: str, body: Question, user: User) -> AskResult:
     try:
         text, model = answer_question(deps, question)  # the engine's result is immutable, safe to read unlocked
     except AgentRunError as e:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"the assistant model failed: {e}") from e
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, ERRORS["loi_tro_ly"].format(why=e)) from e
     return _finish_ask(sme_id, user, case, question, deps, text, model, body.thread)
 
 
@@ -1712,7 +1728,7 @@ async def ask_assistant_stream(sme_id: str, body: Question, user: User) -> Async
                 result = _finish_ask(sme_id, user, case, question, deps, e["text"], e["model"], body.thread)
                 yield AskDone(result=result)
     except AgentRunError as e:
-        yield AskFailed(status=status.HTTP_502_BAD_GATEWAY, detail=f"the assistant model failed: {e}")
+        yield AskFailed(status=status.HTTP_502_BAD_GATEWAY, detail=ERRORS["loi_tro_ly"].format(why=e))
     except HTTPException as e:
         yield AskFailed(status=e.status_code, detail=str(e.detail))
     except Rejected as e:
@@ -1727,7 +1743,7 @@ def _begin_ask(sme_id: str, body: Question, user: DemoUser) -> tuple[AdvisoryCas
         if allowed is None or allowed[0] != user.role:
             case.fire("ask", actor=user.id, role=user.role, question="", answer="", model={})
         if body.thread is not None and body.thread >= case.next_thread:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"no chat {body.thread} in this case")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, ERRORS["khong_co_hoi_thoai"].format(thread=body.thread))
         # The page reads evidence ids off the selection, which may cut one short; only ids the case
         # holds go on, so the model reads no record it does not have.
         ledgers = [case.result.ledger, *(s.ledger for s in case.scenarios)]
@@ -1765,7 +1781,7 @@ def _finish_ask(
     thread None starts a new chat, numbered here so two new chats at once never share one."""
     with _changing(sme_id, user) as now:
         if now is not case or now.result is not deps.result or len(now.scenarios) != deps.held:
-            raise HTTPException(status.HTTP_409_CONFLICT, "the case changed while the assistant answered; ask again")
+            raise HTTPException(status.HTTP_409_CONFLICT, ERRORS["ho_so_da_doi"])
         # Another request may have moved the case on; the state machine decides whether these still fit.
         for s in deps.new_scenarios:
             now.fire("run_scenario", actor=user.id, role=user.role, rule=s.rule_id, **s.assumptions)
@@ -1791,7 +1807,7 @@ def get_evidence(sme_id: str, evidence_id: str, user: User) -> EvidenceView:
     # The case's own evidence, a what-if scenario's (staff only, like this route) or an H rule rerun's.
     ledger = next((x for x in _ledgers(case) if evidence_id in x), None)
     if ledger is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"no evidence {evidence_id}")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, ERRORS["khong_co_can_cu"].format(id=evidence_id))
     return EvidenceView(**_plain(asdict(ledger[evidence_id])))
 
 

@@ -37,11 +37,9 @@ export function CaseListPage({ q }: { q: string }) {
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-page lg:py-14">
-      <p className="eyebrow">Khách hàng doanh nghiệp SME</p>
-      <h1 className="mt-3 text-display-md sm:text-display-lg">Hồ sơ cần xử lý</h1>
-      <p className="mt-3 text-body text-ink-soft">
-        Hồ sơ đang chờ xử lý, sau đó là toàn bộ hồ sơ trong dữ liệu thử nghiệm
-      </p>
+      <p className="eyebrow">Khách hàng doanh nghiệp vừa và nhỏ</p>
+      <h1 className="mt-3 text-display-md sm:text-display-lg">Hồ sơ doanh nghiệp</h1>
+      <p className="mt-3 text-body text-ink-soft">Hồ sơ cần xử lý xếp trước, sau đó là toàn bộ hồ sơ của bản demo.</p>
 
       <RmQueue />
 
@@ -59,7 +57,7 @@ export function CaseListPage({ q }: { q: string }) {
             aria-label="Lọc theo phạm vi"
             className={SELECT}
           >
-            <option value="">Mọi phạm vi</option>
+            <option value="">Tất cả phạm vi tư vấn</option>
             {Object.entries(SCOPE_LABELS).map(([k, label]) => (
               <option key={k} value={k}>
                 {label}
@@ -72,7 +70,7 @@ export function CaseListPage({ q }: { q: string }) {
             aria-label="Lọc theo trạng thái"
             className={SELECT}
           >
-            <option value="">Mọi trạng thái</option>
+            <option value="">Tất cả trạng thái</option>
             {Object.entries(STATE_LABELS).map(([k, label]) => (
               <option key={k} value={k}>
                 {label}
@@ -81,7 +79,7 @@ export function CaseListPage({ q }: { q: string }) {
           </select>
         </div>
         {cases.isError ? (
-          <p className="px-5 py-6 text-label text-rose-ink">{errorText(cases.error)}</p>
+          <p className="px-5 py-6 text-label text-rose-ink">Chưa tải được danh sách hồ sơ. {errorText(cases.error)}</p>
         ) : (
           // relative: the screen-reader text inside is placed against the scroll box, not the page, so it never
           // widens the page on a phone.
@@ -92,8 +90,13 @@ export function CaseListPage({ q }: { q: string }) {
                   <SortHeader label="Mã hồ sơ" column="sme_id" sort={sort} onSort={setSort} />
                   <SortHeader label="Doanh nghiệp" column="ten_doanh_nghiep" sort={sort} onSort={setSort} />
                   <th className={th}>Ngành</th>
-                  <th className={th}>Phạm vi</th>
-                  <SortHeader label="Ngày chi trọng yếu" column="ngay_chi_trong_yeu" sort={sort} onSort={setSort} />
+                  <th className={th}>Phạm vi tư vấn</th>
+                  <SortHeader
+                    label="Hạn thanh toán của khoản chi chính"
+                    column="ngay_chi_trong_yeu"
+                    sort={sort}
+                    onSort={setSort}
+                  />
                   <th className="w-12 px-5 py-3.5">
                     <span className="sr-only">Mở</span>
                   </th>
@@ -153,7 +156,7 @@ export function CaseListPage({ q }: { q: string }) {
             </table>
             {!cases.isPending && rows.length === 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-10 text-label text-ink-muted">
-                <span>Không có hồ sơ nào khớp với từ khóa.</span>
+                <span>Không có hồ sơ phù hợp. Thử đổi bộ lọc hoặc từ khóa tìm kiếm.</span>
                 {q && (
                   <Button size="sm" onClick={() => navigate({ to: '/cases', search: { q: '' }, replace: true })}>
                     Xóa từ khóa
@@ -183,9 +186,9 @@ function OpenCase() {
   return (
     <Card>
       <p className="eyebrow">Mở hồ sơ mới</p>
-      <h2 className="mt-2 text-title">Ghi đồng ý và chạy phân tích</h2>
+      <h2 className="mt-2 text-title">Ghi nhận chấp thuận của khách hàng</h2>
       <label className="mt-4 block">
-        <span className="text-caption text-ink-muted">Mã SME</span>
+        <span className="text-caption text-ink-muted">Mã hồ sơ</span>
         <Input value={smeId} onChange={(e) => setSmeId(e.target.value)} placeholder="SME0009" className="mt-1" />
       </label>
       {valid ? (
@@ -197,10 +200,11 @@ function OpenCase() {
         />
       ) : (
         <p className="mt-3 text-caption text-ink-muted">
-          Nhập mã SME để ghi đồng ý khách đã ký ngoài hệ thống. Khách có tài khoản thì tự đồng ý trên cổng khách hàng.
+          Ghi nhận chấp thuận khách đã xác nhận qua văn bản hoặc điện thoại. Khách có tài khoản cũng có thể xác nhận
+          trên cổng doanh nghiệp.
         </p>
       )}
-      <p className="mt-4 text-caption text-ink-muted">Sau khi ghi đồng ý, hệ thống tự lập dự báo dòng tiền 26 tuần.</p>
+      <p className="mt-4 text-caption text-ink-muted">Sau khi ghi nhận, hệ thống lập dự báo dòng tiền 26 tuần.</p>
     </Card>
   );
 }
@@ -237,9 +241,9 @@ function RmQueue() {
             />
             {/* Counted by the API over every computed case, by the D02 conclusion; not a task. */}
             <CountCell
-              label="Chưa đề xuất cho vay"
+              label="Hồ sơ chưa đề xuất vay"
               count={noLoan}
-              note="Thiếu hụt kéo dài, chưa có nguồn trả nợ"
+              note="Thiếu hụt kéo dài, chưa xác định được nguồn trả nợ"
               tint={noLoan > 0 ? 'bg-rose text-rose-ink' : undefined}
             />
             {kinds.map(([kind, n]) => (
@@ -254,7 +258,7 @@ function RmQueue() {
           </div>
           {items.length === 0 && (
             <Card className="mt-gutter">
-              <p className="text-label text-ink-muted">Không còn hồ sơ nào chờ xử lý.</p>
+              <p className="text-label text-ink-muted">Không có hồ sơ cần xử lý.</p>
             </Card>
           )}
         </div>
@@ -263,7 +267,7 @@ function RmQueue() {
       {cases.size > 0 && <QueueTable rows={[...cases.values()]} />}
       {unreadable.length > 0 && (
         <p className="text-caption text-ink-muted">
-          {unreadable.length} hồ sơ lập theo phiên bản quy tắc cũ, không mở lại được: {unreadable.join(', ')}.
+          Không mở lại được {unreadable.length} hồ sơ lập theo phiên bản quy tắc cũ: {unreadable.join(', ')}.
         </p>
       )}
     </div>
@@ -281,6 +285,15 @@ function CountCell({ label, count, note, tint }: { label: string; count: number;
 }
 
 type QueueRow = { next: QueueItem; rest: QueueItem[] };
+
+/** The tasks after the next one, each kind named once: "Xác minh 3 giấy tờ", not the same words three times. */
+function laterTasks(rest: QueueItem[]) {
+  const kinds = new Map<string, number>();
+  for (const r of rest) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
+  return [...kinds]
+    .map(([kind, n]) => (kind === 'xac_minh' && n > 1 ? `Xác minh ${n} giấy tờ` : (TASK_LABELS[kind] ?? kind)))
+    .join(' · ');
+}
 
 const collator = new Intl.Collator('vi');
 const stateRank = (s: string) => (STATE_ORDER as readonly string[]).indexOf(s);
@@ -328,7 +341,7 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
           aria-label="Lọc theo trạng thái"
           className={SELECT}
         >
-          <option value="">Mọi trạng thái</option>
+          <option value="">Tất cả trạng thái</option>
           {STATE_ORDER.filter((s) => rows.some((r) => r.next.state === s)).map((s) => (
             <option key={s} value={s}>
               {STATE_LABELS[s] ?? s}
@@ -341,7 +354,7 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
           aria-label="Lọc theo mức độ gấp"
           className={SELECT}
         >
-          <option value="">Mọi mức độ gấp</option>
+          <option value="">Tất cả mức độ gấp</option>
           {Object.entries(URGENCY_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
@@ -359,9 +372,9 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
                   <SortButton label="Mã" column="sme_id" sort={sort} onSort={setSort} />
                 </span>
               </th>
-              <th className={`${th} w-[22%]`}>Kết luận</th>
+              <th className={`${th} w-[22%]`}>Kết quả rà soát</th>
               <SortHeader label="Trạng thái" column="state" sort={sort} onSort={setSort} className="w-[11.5rem]" />
-              <th className={th}>Việc tiếp theo</th>
+              <th className={th}>Việc cần làm</th>
               <SortHeader label="Hạn xử lý" column="deadline" sort={sort} onSort={setSort} className="w-[13.5rem]" />
             </tr>
           </thead>
@@ -383,7 +396,7 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
                       {OUTCOME_LABELS[next.outcome] ?? next.outcome}
                     </span>
                   ) : (
-                    <span className="text-ink-muted">Chưa tính</span>
+                    <span className="text-ink-muted">Chưa phân tích</span>
                   )}
                 </td>
                 <td className={td}>
@@ -401,9 +414,7 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
                     )}
                   </span>
                   {rest.length > 0 && (
-                    <span className="mt-0.5 block text-caption text-ink-muted">
-                      Sau đó: {rest.map((r) => TASK_LABELS[r.kind] ?? r.kind).join(', ')}
-                    </span>
+                    <span className="mt-0.5 block text-caption text-ink-muted">Sau đó: {laterTasks(rest)}</span>
                   )}
                 </td>
                 <td className={`${td} tabular-nums`}>
@@ -425,14 +436,18 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
                       )}
                     </>
                   ) : (
-                    <span className="text-ink-muted">Chưa đặt</span>
+                    <span className="text-ink-muted">Chưa có hạn xử lý</span>
                   )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {shown.length === 0 && <p className="px-5 py-10 text-label text-ink-muted">Không có hồ sơ nào khớp.</p>}
+        {shown.length === 0 && (
+          <p className="px-5 py-10 text-label text-ink-muted">
+            Không có hồ sơ phù hợp. Thử đổi bộ lọc hoặc từ khóa tìm kiếm.
+          </p>
+        )}
       </div>
     </Card>
   );
@@ -450,7 +465,7 @@ function SearchBox({ label, value, onChange }: { label: string; value: string; o
         icon={<SearchIcon className="h-3.5 w-3.5" />}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Tìm mã hoặc tên"
+        placeholder="Tìm theo mã hoặc tên"
       />
     </label>
   );

@@ -11,10 +11,13 @@ from __future__ import annotations
 import hmac
 from typing import Literal
 
+from engine.terms import TERMS
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel
 
 from .settings import settings
+
+ERRORS = TERMS["thong_bao_loi"]
 
 Role = Literal["rm", "tham_dinh", "khach_hang"]
 
@@ -51,7 +54,7 @@ def current_user(request: Request) -> DemoUser:
     sme_id = request.session.get("account_sme_id")
     user = customer(sme_id) if sme_id else DEMO_USERS.get(request.session.get("user_id", ""))
     if user is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in first")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, ERRORS["chua_dang_nhap"])
     return user
 
 
@@ -81,7 +84,7 @@ def check_access_code(given: str | None) -> None:
     """Every way in, demo sign-in or a customer's verification code, needs DEMO_ACCESS_CODE when set."""
     code = settings().demo_access_code
     if code is not None and not hmac.compare_digest((given or "").encode(), code.get_secret_value().encode()):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "wrong or missing access code")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, ERRORS["sai_ma_truy_cap"])
 
 
 @router.post("/session")
@@ -89,7 +92,7 @@ def sign_in(body: SignIn, request: Request) -> DemoUser:
     check_access_code(body.access_code)
     user = DEMO_USERS.get(body.user_id)
     if user is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown demo user {body.user_id}")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, ERRORS["khong_co_nguoi_dung"].format(user=body.user_id))
     request.session.clear()  # a customer account signed in before leaves nothing behind
     request.session["user_id"] = user.id
     return user

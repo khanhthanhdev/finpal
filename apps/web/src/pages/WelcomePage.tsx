@@ -20,24 +20,27 @@ import { Logo, Wordmark } from './AppLayout';
 // SU-09: the public pages a business sees before it has a session: what the journey is, then the sign-up.
 
 const STEP_HINTS = [
-  'Nhập mã số thuế, nhận mã xác minh.',
-  'Chọn từng loại dữ liệu ngân hàng được dùng.',
-  'Đánh dấu giấy tờ đã có, mục chưa có thì hẹn ngày nộp.',
-  'Chuyên viên kiểm tra trước khi bạn nhận kết quả.',
-  'Đọc bản tư vấn đã duyệt và việc cần làm.',
+  'Nhập mã số thuế và mã xác minh.',
+  'Chọn dữ liệu ngân hàng được dùng để tư vấn.',
+  'Báo giấy tờ đã có hoặc chọn ngày dự kiến nộp.',
+  'Chuyên viên phụ trách kiểm tra và duyệt nội dung tư vấn.',
+  'Xem phương án được đề xuất và việc cần làm tiếp theo.',
 ];
 
 const BENEFITS = [
-  ['Thấy rõ vì sao thiếu tiền', 'Khoản nào đến hạn trước khi tiền về, và khoảng chênh kéo dài bao lâu.'],
-  ['Phương án rẻ nhất', 'Mọi con số do bộ máy quy tắc của ngân hàng tính, kèm nguồn và quy tắc áp dụng.'],
-  ['RM duyệt trước khi bạn nhận', 'Bạn chỉ thấy bản đã được chuyên viên duyệt, không thấy bản nháp.'],
+  [
+    'Biết khi nào thiếu tiền và vì sao',
+    'Xem khoản chi nào đến hạn trước khi tiền về và giai đoạn thiếu tiền kéo dài bao lâu.',
+  ],
+  ['So sánh phương án vốn', 'Xem chi phí, thời điểm có vốn và điều kiện của từng phương án.'],
+  ['Chuyên viên rà soát trước khi gửi', 'Bạn có thể xem bản tư vấn sau khi chuyên viên duyệt và gửi.'],
 ] as const;
 
 const PREPARE = [
-  'Hợp đồng hoặc đơn hàng ghi bên trả, số tiền, ngày thu',
+  'Hợp đồng hoặc đơn hàng ghi rõ bên thanh toán, số tiền và ngày thu',
   'Sao kê tài khoản 12 tháng gần nhất',
   'Tờ khai thuế 12 tháng gần nhất',
-  'Xác nhận của nhà cung cấp hoặc người mua',
+  'Văn bản xác nhận của nhà cung cấp hoặc người mua',
 ];
 
 const NOTICE = terms.loi_nhac_khi_tao_tai_khoan;
@@ -121,12 +124,10 @@ export function WelcomePage() {
       <div className="grid items-center gap-gutter lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div>
           <p className="eyebrow">Dành cho doanh nghiệp vừa và nhỏ</p>
-          <h1 className="mt-4 text-display-lg sm:text-display-xl">
-            Biết trước khi nào thiếu tiền, và cách vay rẻ nhất
-          </h1>
+          <h1 className="mt-4 text-display-lg sm:text-display-xl">Biết trước khi nào cần bổ sung vốn</h1>
           <p className="mt-5 max-w-xl text-body text-ink-soft">
-            Gửi hồ sơ một lần. Chuyên viên của ngân hàng xem dòng tiền của doanh nghiệp và tư vấn kế hoạch vốn lưu động,
-            kèm lý do cho từng con số.
+            Xem dự báo dòng tiền và phương án vốn cho doanh nghiệp. Chuyên viên phụ trách rà soát trước khi gửi bản tư
+            vấn.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/signup" className={buttonClass({ variant: 'primary', size: 'lg' })}>
@@ -138,7 +139,7 @@ export function WelcomePage() {
           </div>
         </div>
         <Card padding="lg">
-          <h2 className="section-title">Hành trình của bạn, {STEPS.length} bước</h2>
+          <h2 className="section-title">{STEPS.length} bước để nhận bản tư vấn</h2>
           <ol className="mt-5 space-y-4">
             {STEPS.map((label, i) => (
               <li key={label} className="flex gap-3">
@@ -165,10 +166,10 @@ export function WelcomePage() {
       </div>
 
       <Card padding="lg" className="mt-gutter">
-        <h2 className="text-display-sm">Nên chuẩn bị sẵn</h2>
+        <h2 className="text-display-sm">Giấy tờ có thể cần</h2>
         <p className="mt-2 text-label text-ink-muted">
-          Danh sách cụ thể phụ thuộc sản phẩm RM khuyến nghị. Chưa có đủ cũng không sao: bạn hẹn ngày nộp rồi bổ sung
-          sau.
+          Giấy tờ cụ thể phụ thuộc phương án vốn được đề xuất. Nếu chưa có đủ, bạn có thể chọn ngày dự kiến nộp và bổ
+          sung sau.
         </p>
         <ul className="mt-4 grid list-disc gap-x-8 gap-y-2 pl-5 text-label text-ink-soft sm:grid-cols-2">
           {PREPARE.map((p) => (
@@ -210,9 +211,9 @@ export function SignUpPage() {
         <Stepper step={1} />
         <div className="grid items-start gap-gutter xl:grid-cols-[minmax(0,1fr)_20rem]">
           <Card padding="lg">
-            <h1 className="text-display-md">Tạo tài khoản cho doanh nghiệp</h1>
+            <h1 className="text-display-md">Tạo tài khoản doanh nghiệp</h1>
             <p className="mt-2 text-label text-ink-muted">
-              Nhập mã số thuế của doanh nghiệp. Ngân hàng gửi mã xác minh tới liên hệ đã đăng ký với ngân hàng.
+              Nhập mã số thuế để tìm hồ sơ doanh nghiệp. Trong bản demo, mã xác minh hiện ngay trên trang này.
             </p>
             {!sent ? (
               <form
@@ -239,15 +240,15 @@ export function SignUpPage() {
                   <Input
                     value={taxCode}
                     onChange={(e) => setTaxCode(e.target.value)}
-                    placeholder="Mã số thuế"
+                    placeholder="Nhập mã số thuế"
                     className="mt-2"
                   />
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" variant="primary" size="lg" disabled={!taxCode.trim() || request.isPending}>
-                    Gửi mã xác minh
+                    {request.isPending ? 'Đang tạo mã xác minh…' : 'Lấy mã xác minh'}
                   </Button>
-                  <span className="text-caption text-ink-muted">Mã gồm 6 số, dùng một lần.</span>
+                  <span className="text-caption text-ink-muted">Mã xác minh gồm 6 chữ số và chỉ dùng một lần.</span>
                 </div>
               </form>
             ) : (
@@ -259,7 +260,7 @@ export function SignUpPage() {
                 }}
               >
                 <p className={`rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.info}`}>
-                  Sandbox chưa có SMS hay email, nên mã hiện ở đây:{' '}
+                  Bản demo không gửi SMS hoặc email. Mã xác minh của bạn:{' '}
                   <span className="font-mono font-medium">{sent.demo_code}</span>
                 </p>
                 <label className="block">
@@ -269,7 +270,7 @@ export function SignUpPage() {
                     onChange={(e) => setCode(e.target.value)}
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    placeholder="Mã xác minh 6 số"
+                    placeholder="Nhập 6 chữ số"
                     className="mt-2"
                   />
                 </label>
@@ -285,24 +286,20 @@ export function SignUpPage() {
             )}
             {(request.isError || verify.isError) && (
               <p className={`mt-4 rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.danger}`}>
-                {request.isError
-                  ? errorText(request.error).includes('access code')
-                    ? 'Mã truy cập không đúng hoặc còn trống.'
-                    : 'Chưa có hồ sơ với mã số thuế này. Vui lòng liên hệ RM.'
-                  : errorText(verify.error)}
+                {errorText(request.isError ? request.error : verify.error)}
               </p>
             )}
           </Card>
           <aside className="space-y-gutter">
             <SideCard title="Vì sao cần mã số thuế">
               <p className="text-label text-ink-soft">
-                Mã số thuế chỉ dùng để tìm hồ sơ doanh nghiệp đã có ở ngân hàng, và không được lưu lại.
+                Mã số thuế chỉ dùng để tìm hồ sơ doanh nghiệp đã có tại ngân hàng và không được lưu lại.
               </p>
             </SideCard>
             <Card tone="oat">
-              <h3 className="text-label font-medium text-ink">Chưa có RM?</h3>
+              <h3 className="text-label font-medium text-ink">Chưa có chuyên viên phụ trách?</h3>
               <p className="mt-1 text-caption text-ink-muted">
-                Ngân hàng giao RM phụ trách cho hồ sơ. RM sẽ liên hệ khi bản tư vấn sẵn sàng.
+                Ngân hàng phân công chuyên viên phụ trách hồ sơ sau khi bạn tạo tài khoản.
               </p>
             </Card>
           </aside>

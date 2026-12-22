@@ -1,145 +1,156 @@
 {
   "_huong_dan": "Chỉ sửa phần chữ bên phải dấu hai chấm; giữ nguyên mã bên trái. Giữ {item} trong câu có nó.",
   "ket_luan": {
-    "khong_can_von": "Chưa cần thêm vốn",
-    "khong_nen_vay_thieu_hut_co_cau": "Chưa đề xuất cho vay: thiếu hụt kéo dài, chưa có nguồn trả nợ",
-    "xu_ly_truoc_khi_vay": "Xử lý điều kiện trước khi lập hồ sơ vay",
-    "khong_nen_vay_khong_nguon_tra_no": "Không nên vay: chưa có nguồn trả nợ",
-    "tai_tro_thieu_hut": "Nên tài trợ phần thiếu hụt",
-    "tai_tro_mot_phan_va_von_chu": "Tài trợ một phần, phần còn lại bằng vốn chủ",
-    "chua_du_nguon_tin_dung": "Chưa có phương án tín dụng phủ đủ nhu cầu"
+    "khong_can_von": "Chưa cần bổ sung vốn",
+    "khong_nen_vay_thieu_hut_co_cau": "Chưa đề xuất vay · Thiếu hụt kéo dài, chưa xác định được nguồn trả nợ",
+    "xu_ly_truoc_khi_vay": "Cần bổ sung điều kiện trước khi đề xuất vay",
+    "khong_nen_vay_khong_nguon_tra_no": "Chưa đề xuất vay · Chưa xác định được nguồn trả nợ",
+    "tai_tro_thieu_hut": "Đề xuất phương án bổ sung vốn",
+    "tai_tro_mot_phan_va_von_chu": "Đề xuất vay một phần, phần còn lại dùng vốn chủ sở hữu",
+    "chua_du_nguon_tin_dung": "Chưa có phương án vay đáp ứng đủ nhu cầu vốn"
   },
   "ket_luan_cho_khach_hang": {
     "khong_can_von": {
-      "meaning": "Dòng tiền dự báo đủ cho các khoản chi sắp tới. Doanh nghiệp chưa cần vay thêm.",
-      "next": "Tiếp tục theo dõi dòng tiền và báo RM khi kế hoạch thu chi thay đổi."
+      "meaning": "Theo dự báo hiện tại, doanh nghiệp có đủ tiền cho các khoản chi sắp tới và chưa cần vay thêm.",
+      "next": "Tiếp tục theo dõi dòng tiền và báo chuyên viên phụ trách khi ngày thu tiền hoặc hạn thanh toán thay đổi."
     },
     "tai_tro_thieu_hut": {
-      "meaning": "Doanh nghiệp sẽ thiếu tiền trong một giai đoạn ngắn. Một khoản tài trợ phù hợp có thể bù phần thiếu này.",
-      "next": "Trao đổi với RM về sản phẩm được nêu để bắt đầu lập hồ sơ."
+      "meaning": "Theo dự báo, doanh nghiệp sẽ thiếu tiền trong một giai đoạn. Phương án vốn dưới đây có thể bù phần thiếu này.",
+      "next": "Xem các giấy tờ cần chuẩn bị và trao đổi với chuyên viên phụ trách về phương án được đề xuất."
     },
     "tai_tro_mot_phan_va_von_chu": {
-      "meaning": "Khoản tài trợ phù hợp chỉ bù được một phần thiếu hụt. Phần còn lại cần đến từ vốn của doanh nghiệp.",
-      "next": "Chuẩn bị nguồn vốn tự có cho phần còn lại, rồi trao đổi với RM về sản phẩm được nêu."
+      "meaning": "Phương án vay phù hợp chỉ bù được một phần thiếu hụt. Phần còn lại cần dùng vốn của doanh nghiệp.",
+      "next": "Chuẩn bị vốn tự có cho phần còn lại, rồi trao đổi với chuyên viên phụ trách về phương án được đề xuất."
     },
     "xu_ly_truoc_khi_vay": {
-      "meaning": "Doanh nghiệp cần xử lý một số điều kiện trước khi có thể lập hồ sơ vay.",
-      "next": "Hoàn thiện các điều kiện và giấy tờ bên dưới, rồi liên hệ RM để xem xét lại."
+      "meaning": "Doanh nghiệp cần bổ sung một số điều kiện trước khi chuyên viên có thể đề xuất phương án vay.",
+      "next": "Hoàn thiện các điều kiện nêu trong bản tư vấn, rồi liên hệ chuyên viên phụ trách để rà soát lại."
     },
     "khong_nen_vay_khong_nguon_tra_no": {
-      "meaning": "Chưa xác định được nguồn tiền để trả khoản vay, nên vay lúc này có rủi ro cho doanh nghiệp.",
-      "next": "Trao đổi với RM về các cách giảm nhu cầu vốn không cần vay, như giãn hạn thanh toán hay thu tiền sớm."
+      "meaning": "Hiện chưa xác định được khoản thu có thể dùng để trả nợ đúng hạn, nên vay lúc này có rủi ro cho doanh nghiệp.",
+      "next": "Trao đổi với chuyên viên phụ trách về cách giảm số tiền cần vay, như giãn hạn thanh toán hoặc thu tiền sớm."
     },
     "khong_nen_vay_thieu_hut_co_cau": {
-      "meaning": "Thiếu hụt kéo dài, không chỉ là chênh lệch thời điểm thu chi. Vay ngắn hạn không giải quyết được.",
-      "next": "Trao đổi với RM về việc cân đối lại chi phí, vốn chủ sở hữu hoặc kế hoạch kinh doanh."
+      "meaning": "Theo dự báo, thiếu hụt kéo dài chứ không chỉ do tiền về chậm hơn hạn chi. Vay ngắn hạn không giải quyết được nguyên nhân này.",
+      "next": "Trao đổi với chuyên viên phụ trách về các khoản chi thường xuyên, kế hoạch thu tiền và vốn chủ sở hữu."
     },
     "chua_du_nguon_tin_dung": {
-      "meaning": "Chưa có sản phẩm tín dụng nào phủ đủ nhu cầu của doanh nghiệp vào lúc này.",
-      "next": "Trao đổi với RM về các phương án thay thế và các hành động không cần vay."
+      "meaning": "Hiện chưa có phương án vay nào đáp ứng đủ nhu cầu vốn dự kiến của doanh nghiệp.",
+      "next": "Trao đổi với chuyên viên phụ trách về cách giảm số tiền cần vay và các nguồn vốn khác."
     }
   },
   "cac_buoc_cua_khach_hang": [
     "Tạo tài khoản",
-    "Đồng ý dữ liệu",
-    "Nộp hồ sơ",
-    "RM xem và duyệt",
-    "Nhận khuyến nghị"
+    "Cho phép sử dụng dữ liệu",
+    "Cập nhật giấy tờ",
+    "Chuyên viên rà soát",
+    "Nhận bản tư vấn"
   ],
   "trang_thai_ho_so": {
-    "moi_tao": "Mới tạo",
-    "da_dong_y": "Đã ghi nhận đồng ý",
-    "da_tinh": "Đã tính toán",
-    "da_soan": "Đã soạn nháp",
-    "cho_duyet": "Chờ RM duyệt",
-    "da_duyet": "Đã duyệt, chưa gửi",
-    "da_gui": "Đã gửi khách hàng",
-    "da_dong": "Đã đóng",
-    "da_thu_hoi": "Khách đã thu hồi đồng ý"
+    "moi_tao": "Hồ sơ mới",
+    "da_dong_y": "Đã ghi nhận chấp thuận",
+    "da_tinh": "Đã lập dự báo dòng tiền",
+    "da_soan": "Bản tư vấn nháp",
+    "cho_duyet": "Bản tư vấn chờ duyệt",
+    "da_duyet": "Bản tư vấn chờ gửi",
+    "da_gui": "Đã gửi bản tư vấn",
+    "da_dong": "Hồ sơ đã đóng",
+    "da_thu_hoi": "Khách đã rút chấp thuận"
+  },
+  "trang_thai_ho_so_cho_khach_hang": {
+    "moi_tao": "Chưa cho phép sử dụng dữ liệu",
+    "da_dong_y": "Đang phân tích dòng tiền",
+    "da_tinh": "Đang chuẩn bị bản tư vấn",
+    "da_soan": "Đang chuẩn bị bản tư vấn",
+    "cho_duyet": "Chuyên viên đang rà soát",
+    "da_duyet": "Bản tư vấn đang chờ gửi",
+    "da_gui": "Đã có bản tư vấn",
+    "da_dong": "Hồ sơ tư vấn đã kết thúc",
+    "da_thu_hoi": "Đã rút chấp thuận sử dụng dữ liệu"
   },
   "viec_can_lam": {
     "soan": "Yêu cầu soạn bản tư vấn",
     "duyet": "Duyệt bản tư vấn",
-    "gui": "Gửi khách hàng",
-    "soan_lai": "Soạn lại theo phương án mới",
+    "gui": "Gửi bản tư vấn",
+    "soan_lai": "Cập nhật bản tư vấn theo phương án mới",
     "xac_minh": "Xác minh giấy tờ",
-    "xac_nhan_gia_han": "Hỏi nhà cung cấp gia hạn",
-    "xac_nhan_thu_som": "Hỏi người mua trả sớm",
-    "nhap_eta": "Ghi ngày phản hồi dự kiến",
-    "ban_giao": "Chuyển thẩm định",
-    "ra_lai": "Rà soát lại sau khi chuyển",
-    "thu_hoi": "Khách thu hồi đồng ý",
+    "xac_nhan_gia_han": "Hỏi nhà cung cấp về gia hạn thanh toán",
+    "xac_nhan_thu_som": "Hỏi người mua về thanh toán sớm",
+    "nhap_eta": "Ghi ngày dự kiến tín dụng phản hồi",
+    "ban_giao": "Bàn giao hồ sơ thẩm định",
+    "ra_lai": "Rà soát lại hồ sơ đã bàn giao",
+    "thu_hoi": "Khách đã rút chấp thuận",
     "y_kien": "Ghi ý kiến thẩm định",
-    "dong_y": "Đồng ý cho ngân hàng dùng dữ liệu",
-    "nop_giay_to": "Nộp giấy tờ",
-    "nhan_khuyen_nghi": "Nhận khuyến nghị từ RM"
+    "dong_y": "Cho phép sử dụng dữ liệu",
+    "nop_giay_to": "Cập nhật giấy tờ",
+    "nhan_khuyen_nghi": "Nhận bản tư vấn"
   },
   "trang_thai_viec": {
     "can_lam": "Cần làm",
     "da_hen": "Đã hẹn nộp",
-    "cho": "Chờ ngân hàng",
-    "xong": "Xong"
+    "cho": "Đang được xử lý",
+    "xong": "Đã xong"
   },
   "hang_doi_cua_rm": {
     "duyet": [
-      "Chờ duyệt",
-      "Bản tư vấn cần RM duyệt"
+      "Bản tư vấn chờ duyệt",
+      "RM cần rà soát và duyệt"
     ],
     "gui": [
-      "Chờ gửi khách",
-      "Bản đã duyệt, chưa gửi"
+      "Bản tư vấn chờ gửi",
+      "Đã duyệt, khách hàng chưa xem được"
     ],
     "xac_minh": [
       "Giấy tờ chờ xác minh",
-      "Khách đã báo có, RM chưa ghi kết quả"
+      "Khách đã báo có giấy tờ"
     ],
     "nhap_eta": [
-      "Cần ngày phản hồi",
-      "Chưa có ngày bộ phận tín dụng dự kiến phản hồi"
+      "Chưa có ngày phản hồi từ bộ phận tín dụng",
+      "Cần hỏi và ghi ngày dự kiến"
     ],
     "xac_nhan_gia_han": [
-      "Chờ nhà cung cấp",
-      "Chưa ghi phản hồi của nhà cung cấp về gia hạn"
+      "Chờ nhà cung cấp phản hồi",
+      "Đề nghị gia hạn thanh toán"
     ],
     "xac_nhan_thu_som": [
-      "Chờ người mua",
-      "Chưa ghi phản hồi của người mua về trả sớm"
+      "Chờ người mua phản hồi",
+      "Đề nghị thanh toán sớm"
     ],
     "ban_giao": [
-      "Sẵn sàng chuyển thẩm định",
-      "Đủ ba điều kiện chuyển"
+      "Đủ điều kiện bàn giao thẩm định",
+      "Đã đáp ứng cả ba điều kiện"
     ],
     "ra_lai": [
       "Cần rà soát lại",
-      "Thông tin đổi sau khi chuyển thẩm định"
+      "Thông tin thay đổi sau khi bàn giao thẩm định"
     ],
     "soan": [
-      "Cần soạn lại",
-      "Yêu cầu trợ lý AI soạn bản tư vấn"
+      "Cần soạn lại bản tư vấn",
+      "Chưa có bản nháp để duyệt"
     ],
     "soan_lai": [
-      "Soạn lại theo phương án mới",
-      "Đối tác trả lời làm đổi kế hoạch chính"
+      "Cần cập nhật bản tư vấn",
+      "Phản hồi của đối tác làm thay đổi phương án đề xuất"
     ]
   },
   "ban_tu_van_loi_thoi": {
-    "ly_do": "Đối tác trả lời sau khi bản này được soạn và kế hoạch chính đã đổi, nên không duyệt hay gửi bản này được.",
-    "tieu_de": "Cần làm tiếp",
-    "tra_lai": "Trả lại để soạn lại, kèm nhận xét",
-    "mo_lai": "Mở lại hồ sơ, kèm lý do",
-    "soan": "Yêu cầu trợ lý AI soạn lại theo kế hoạch chính hiện tại",
-    "duyet_gui": "Đọc bản mới, duyệt rồi gửi khách hàng",
-    "tu_sua": "Hoặc bấm Sửa để tự viết lại theo kế hoạch chính hiện tại, rồi duyệt bản đã sửa."
+    "ly_do": "Cần cập nhật bản tư vấn. Đối tác phản hồi sau khi bản này được soạn và phương án đề xuất đã thay đổi, nên chưa thể duyệt hoặc gửi bản này.",
+    "tieu_de": "Các bước tiếp theo",
+    "tra_lai": "Trả bản nháp kèm nhận xét để soạn lại",
+    "mo_lai": "Mở lại hồ sơ kèm lý do",
+    "soan": "Yêu cầu trợ lý AI soạn lại theo phương án đề xuất hiện tại",
+    "duyet_gui": "Rà soát bản mới, duyệt rồi gửi khách hàng",
+    "tu_sua": "Bạn cũng có thể chọn Chỉnh sửa bản tư vấn, viết lại theo phương án đề xuất hiện tại rồi duyệt bản đã sửa."
   },
   "muc_tren_thanh_tab": {
     "dashboard": "Tổng quan",
-    "cash": "Dòng tiền",
+    "cash": "Dự báo dòng tiền",
     "offers": "Phương án vốn",
     "draft": "Bản tư vấn",
-    "documents": "Tài liệu hồ sơ",
+    "documents": "Giấy tờ",
     "eta": "Hạn thanh toán",
-    "handoff": "Chuyển thẩm định",
-    "audit": "Nhật ký"
+    "handoff": "Điều kiện bàn giao",
+    "audit": "Nhật ký hồ sơ"
   },
   "luat_san_pham": {
     "E01b": "Đối tượng khách hàng",
@@ -162,7 +173,7 @@
     "P08": "Vượt kỳ hạn tối đa"
   },
   "kiem_tra_ban_nhap": {
-    "O01": "Mọi con số có bằng chứng",
+    "O01": "Mọi con số có căn cứ",
     "O02": "Đúng kết luận và phạm vi",
     "O03": "Khoản vay nêu nguồn trả nợ",
     "O04": "Không ngụ ý đã duyệt vay",
@@ -171,20 +182,20 @@
     "O07": "Nêu hành động không vay",
     "O08": "Không dùng tiền vay trả nợ cũ",
     "O10": "Chia đúng các mục theo kết luận",
-    "O11": "Kế hoạch chính nêu biện pháp đã đồng ý"
+    "O11": "Nêu biện pháp đối tác đã đồng ý"
   },
   "co_rui_ro": {
-    "khong_chung_tu_tra_no": "Không chứng từ trả nợ",
-    "phu_mot_phan": "Chỉ phủ một phần nhu cầu",
-    "tre_han_chi": "Tiền về sau hạn chi",
-    "vuot_ky_han": "Dùng vốn vượt kỳ hạn tối đa",
+    "khong_chung_tu_tra_no": "Chưa có chứng từ xác minh nguồn trả nợ",
+    "phu_mot_phan": "Chỉ đáp ứng một phần nhu cầu vốn",
+    "tre_han_chi": "Dự kiến có vốn sau hạn thanh toán",
+    "vuot_ky_han": "Thời gian dùng vốn vượt kỳ hạn tối đa",
     "can_tsbd": "Cần tài sản bảo đảm",
     "lai_suat_minh_hoa": "Lãi suất minh họa"
   },
   "lop_xep_hang": {
-    "1": "kịp hạn, đủ vốn",
-    "2": "kịp hạn, đủ một phần",
-    "3": "trễ hạn"
+    "1": "dự kiến đủ vốn trước hạn",
+    "2": "dự kiến có vốn trước hạn, đáp ứng một phần",
+    "3": "dự kiến có vốn sau hạn"
   },
   "tai_san_bao_dam": {
     "khong": "Không yêu cầu",
@@ -202,13 +213,13 @@
     "dong_tien_hoi_phuc": "Dòng tiền hồi phục"
   },
   "bien_phap_khong_vay": {
-    "N01": "Xin nhà cung cấp gia hạn hóa đơn",
-    "N02": "Đề nghị người mua trả sớm hóa đơn",
-    "N03": "Thu hẹp khoản chi vượt thu hằng tháng"
+    "N01": "Đề nghị nhà cung cấp gia hạn thanh toán",
+    "N02": "Đề nghị người mua thanh toán sớm",
+    "N03": "Rà soát chi phí vận hành"
   },
   "kich_ban_gia_dinh": {
-    "N01": "Nhà cung cấp gia hạn",
-    "N02": "Người mua trả sớm"
+    "N01": "Nhà cung cấp gia hạn thanh toán",
+    "N02": "Người mua thanh toán sớm"
   },
   "ly_do_khong_co_bien_phap": {
     "khong_thieu_von": "Hồ sơ không thiếu vốn, nên không cần dời khoản nào",
@@ -220,30 +231,30 @@
     "khong_lo_van_hanh": "Lợi nhuận gộp đã đủ bù chi phí vận hành"
   },
   "phan_hoi_doi_tac": {
-    "chua_xac_nhan": "Chờ phản hồi",
-    "dong_y": "Đã đồng ý",
-    "tu_choi": "Đã từ chối"
+    "chua_xac_nhan": "Chờ đối tác phản hồi",
+    "dong_y": "Đối tác đã đồng ý",
+    "tu_choi": "Đối tác đã từ chối"
   },
   "ke_hoach_chinh": {
-    "phi_tin_dung": "Biện pháp không cần vay",
+    "phi_tin_dung": "Giảm nhu cầu vay",
     "khoan_vay": "Vay theo phương án đề xuất",
-    "khong_vay": "Không vay"
+    "khong_vay": "Chưa đề xuất vay"
   },
   "kha_nang_kip_han": {
-    "khong_ap_dung": "Không áp dụng: không có phương án vay",
-    "tre_han": "Không kịp hạn thanh toán dù phản hồi ngay",
-    "chua_xac_dinh": "Chưa biết có kịp hạn thanh toán",
-    "xac_minh_truoc": "Kịp hạn: xác minh trước khi giải ngân",
-    "du_phong_song_song": "Có thể trễ hạn: chuẩn bị phương án dự phòng"
+    "khong_ap_dung": "Chưa có phương án vay để ước tính ngày giải ngân",
+    "tre_han": "Dự kiến không kịp hạn, kể cả khi tín dụng phản hồi ngay",
+    "chua_xac_dinh": "Chưa xác định được khả năng kịp hạn",
+    "xac_minh_truoc": "Dự kiến kịp hạn · Xác minh trước khi giải ngân",
+    "du_phong_song_song": "Có nguy cơ trễ hạn · Chuẩn bị phương án dự phòng"
   },
   "buoc_tiep_nhan": {
-    "1": "Bước 1/3 · Tiếp nhận",
-    "2": "Bước 2/3 · Rà soát sơ bộ",
-    "3": "Bước 3/3 · Đủ điều kiện chuyển thẩm định"
+    "1": "Tiếp nhận",
+    "2": "Rà soát sơ bộ",
+    "3": "Đủ điều kiện bàn giao thẩm định"
   },
   "quy_tac_tinh_lai": {
-    "H01": "Khả năng kịp hạn thanh toán",
-    "H02": "Bước tiếp nhận",
+    "H01": "Khả năng có vốn trước hạn thanh toán",
+    "H02": "Tiến độ tiếp nhận",
     "H03": "Phương án đề xuất"
   },
   "y_kien_tham_dinh": {
@@ -253,19 +264,35 @@
   },
   "trang_thai_giay_to": {
     "co_san": "Đã có trong hồ sơ",
-    "thieu": "Còn thiếu",
+    "thieu": "Cần bổ sung",
     "chua_kiem": "Chưa xác minh",
-    "hen_nop": "Hẹn nộp",
-    "cho_xac_minh": "Chờ RM xác minh",
-    "can_bo_sung": "Cần bổ sung",
-    "da_xac_minh": "Đã xác minh"
+    "hen_nop": "Khách hẹn nộp",
+    "cho_xac_minh": "Khách đã báo có · Chờ xác minh",
+    "can_bo_sung": "Chờ khách bổ sung",
+    "da_xac_minh": "Đã xác nhận hợp lệ"
+  },
+  "trang_thai_giay_to_cho_khach_hang": {
+    "co_san": "Ngân hàng đã có",
+    "thieu": "Cần bổ sung",
+    "chua_kiem": "Cần cập nhật",
+    "hen_nop": "Đã hẹn nộp",
+    "cho_xac_minh": "Chờ chuyên viên kiểm tra",
+    "can_bo_sung": "Chuyên viên yêu cầu bổ sung",
+    "da_xac_minh": "Đã được xác nhận hợp lệ"
   },
   "lich_su_giay_to": {
-    "da_co": "Khách báo đã có",
-    "hen_nop": "Khách hẹn nộp",
-    "dat": "RM xác minh: đạt",
-    "khong_dat": "RM xác minh: không đạt",
+    "da_co": "Khách đã báo có giấy tờ",
+    "hen_nop": "Khách hẹn nộp ngày",
+    "dat": "RM xác nhận giấy tờ hợp lệ",
+    "khong_dat": "RM ghi nhận giấy tờ không hợp lệ",
     "request_documents": "RM yêu cầu bổ sung"
+  },
+  "lich_su_giay_to_cho_khach_hang": {
+    "da_co": "Đã báo có giấy tờ",
+    "hen_nop": "Hẹn nộp ngày",
+    "dat": "Chuyên viên xác nhận giấy tờ hợp lệ",
+    "khong_dat": "Cần bổ sung lại",
+    "request_documents": "Chuyên viên yêu cầu bổ sung"
   },
   "muc_dich_vay": {
     "tra_nha_cung_cap": "Trả nhà cung cấp",
@@ -275,7 +302,7 @@
     "khac": "Mục đích khác"
   },
   "pham_vi_tu_van": {
-    "thi_truong": "Tư vấn mọi ngân hàng",
+    "thi_truong": "So sánh nhiều ngân hàng",
     "chi_vpbank": "Chỉ sản phẩm VPBank"
   },
   "kenh_dong_y": {
@@ -293,27 +320,29 @@
     "output-check": "Hệ thống kiểm tra bản nháp"
   },
   "su_kien_nhat_ky": {
-    "record_consent": "Ghi nhận đồng ý của khách hàng",
-    "run_engine": "Hệ thống tính toán hồ sơ",
-    "submit_draft": "Trợ lý AI nộp bản nháp",
-    "run_checks": "Kiểm tra bản nháp",
-    "check_passed": "Bản nháp đạt mọi kiểm tra",
-    "check_failed": "Bản nháp không đạt kiểm tra",
-    "approve": "RM duyệt nội dung",
-    "send": "RM gửi khách hàng",
-    "return": "RM trả lại để soạn lại",
+    "record_consent": "Ghi nhận chấp thuận sử dụng dữ liệu",
+    "run_engine": "Cập nhật dự báo dòng tiền",
+    "submit_draft": "Tạo bản nháp tư vấn",
+    "run_checks": "Kiểm tra nội dung bản nháp",
+    "check_passed": "Bản nháp đã qua kiểm tra nội dung",
+    "check_failed": "Bản nháp chưa đạt kiểm tra nội dung",
+    "approve": "Duyệt bản tư vấn",
+    "send": "Gửi bản tư vấn",
+    "return": "Trả bản nháp để soạn lại",
     "close": "Đóng hồ sơ",
     "reopen": "Mở lại hồ sơ",
-    "ask": "RM hỏi trợ lý AI",
-    "run_scenario": "Chạy kịch bản giả định",
-    "record_opinion": "Ý kiến thẩm định",
-    "give_consent": "Khách hàng tự đồng ý dữ liệu",
-    "withdraw_consent": "Khách hàng thu hồi đồng ý",
-    "mark_document": "Khách hàng đánh dấu giấy tờ",
-    "request_documents": "RM yêu cầu bổ sung giấy tờ",
-    "record_verification": "RM ghi kết quả xác minh",
-    "record_eta": "RM ghi ngày phản hồi dự kiến",
-    "hand_off": "Chuyển thẩm định"
+    "ask": "Hỏi trợ lý về hồ sơ",
+    "run_scenario": "Tính kịch bản tham khảo",
+    "record_opinion": "Ghi ý kiến thẩm định",
+    "give_consent": "Khách cho phép sử dụng dữ liệu",
+    "withdraw_consent": "Khách rút chấp thuận sử dụng dữ liệu",
+    "mark_document": "Khách cập nhật giấy tờ",
+    "state_need": "Khách gửi nhu cầu vốn ước tính",
+    "request_documents": "Yêu cầu bổ sung giấy tờ",
+    "record_verification": "Ghi kết quả xác minh",
+    "record_eta": "Ghi ngày dự kiến tín dụng phản hồi",
+    "record_partner_response": "Ghi nhận phản hồi của đối tác",
+    "hand_off": "Bàn giao hồ sơ thẩm định"
   },
   "cach_xu_ly_dieu_kien": {
     "E02a": "Tất toán khoản nợ quá hạn rồi xét lại.",
@@ -330,7 +359,7 @@
     "dk_kd": "Giấy chứng nhận đăng ký doanh nghiệp",
     "dk_hkd": "Giấy chứng nhận đăng ký hộ kinh doanh",
     "uy_quyen_cic": "Giấy ủy quyền tra cứu CIC",
-    "bctc": "Báo cáo tài chính năm gần nhất và số liệu tạm",
+    "bctc": "Báo cáo tài chính năm gần nhất và số liệu tạm tính",
     "to_khai_thue": "Tờ khai thuế 12 tháng gần nhất",
     "sao_ke": "Sao kê tài khoản thanh toán 12 tháng",
     "phuong_an_su_dung_von": "Phương án sử dụng vốn",
@@ -352,15 +381,15 @@
     "soan": "Yêu cầu trợ lý AI soạn lại bản tư vấn",
     "duyet": "Duyệt bản tư vấn",
     "gui": "Gửi bản tư vấn đã duyệt cho khách hàng",
-    "soan_lai": "Soạn lại bản tư vấn theo kế hoạch chính mới",
-    "y_kien": "Ghi ý kiến thẩm định cho bản tư vấn đang chờ RM duyệt",
-    "xac_minh": "Xác minh {item} khách đã báo có",
-    "xac_nhan_gia_han": "Hỏi nhà cung cấp có đồng ý gia hạn hóa đơn {item} và ghi kết quả",
-    "xac_nhan_thu_som": "Hỏi người mua có đồng ý trả sớm hóa đơn {item} và ghi kết quả",
-    "nhap_eta": "Hỏi bộ phận tín dụng ngày phản hồi dự kiến và ghi lại",
-    "ban_giao": "Chuyển hồ sơ sang thẩm định",
-    "ra_lai": "Rà soát lại hồ sơ: thông tin đổi sau khi chuyển thẩm định, điều kiện chuyển không còn đủ",
-    "thu_hoi": "Khách đã thu hồi đồng ý: hồ sơ dừng, không xử lý thêm"
+    "soan_lai": "Cập nhật bản tư vấn theo phương án đề xuất mới",
+    "y_kien": "Ghi ý kiến về bản tư vấn",
+    "xac_minh": "Xác minh {item}",
+    "xac_nhan_gia_han": "Hỏi nhà cung cấp về gia hạn hóa đơn {item} và ghi phản hồi",
+    "xac_nhan_thu_som": "Hỏi người mua về thanh toán sớm hóa đơn {item} và ghi phản hồi",
+    "nhap_eta": "Hỏi bộ phận tín dụng ngày dự kiến phản hồi và ghi lại",
+    "ban_giao": "Bàn giao hồ sơ cho bộ phận thẩm định",
+    "ra_lai": "Rà soát lại hồ sơ đã bàn giao vì có điều kiện không còn đáp ứng",
+    "thu_hoi": "Khách đã rút chấp thuận sử dụng dữ liệu, hồ sơ đã dừng"
   },
   "ket_luan_tro_ly_ai": {
     "khong_can_von": "chưa cần thêm vốn",
@@ -379,8 +408,8 @@
     "nong_san": "tiền bán nông sản sau thu hoạch",
     "dong_tien_hoi_phuc": "dòng tiền hồi phục của doanh nghiệp"
   },
-  "loi_nhac_phap_ly": "Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào.",
-  "loi_nhac_khi_tao_tai_khoan": "Đây là dịch vụ tư vấn. Tạo tài khoản và nộp hồ sơ không phải đăng ký vay và không đồng nghĩa ngân hàng sẽ cho vay.",
+  "loi_nhac_phap_ly": "Đây là bản tư vấn, không phải quyết định cấp tín dụng. Ngân hàng quyết định việc cho vay sau khi thẩm định hồ sơ.",
+  "loi_nhac_khi_tao_tai_khoan": "Tạo tài khoản để nhận tư vấn vốn lưu động, không phải để đăng ký vay. Ngân hàng quyết định việc cho vay sau khi thẩm định hồ sơ.",
   "cau_ket_luan_trong_ban_nhap": {
     "chua_du_dieu_kien": "Hiện chưa có sản phẩm nào trong phạm vi tư vấn đủ điều kiện, nên cần xử lý các điều kiện trước khi lập hồ sơ vay.",
     "khong_nguon_tra_no": "Không nên vay lúc này: không sản phẩm đủ điều kiện nào gắn được với khoản phải thu, đơn hàng hay vụ thu hoạch có ngày cụ thể để trả nợ, và dòng tiền không trở lại mức đệm.",
@@ -391,40 +420,40 @@
     "luu_y_tu_van": "Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng."
   },
   "diem_can_xac_minh": {
-    "nha_cung_cap_chua_tra_loi": "Nhà cung cấp chưa trả lời đề nghị gia hạn",
-    "nguoi_mua_chua_tra_loi": "Người mua chưa trả lời đề nghị trả sớm",
-    "chua_co_ngay_phan_hoi": "Bộ phận tín dụng chưa cho ngày phản hồi dự kiến, nên chưa biết có kịp hạn thanh toán"
+    "nha_cung_cap_chua_tra_loi": "Chờ nhà cung cấp phản hồi về gia hạn",
+    "nguoi_mua_chua_tra_loi": "Chờ người mua phản hồi về thanh toán sớm",
+    "chua_co_ngay_phan_hoi": "Chưa có ngày tín dụng dự kiến phản hồi, nên chưa xác định được khả năng có vốn trước hạn thanh toán"
   },
   "dieu_kien_chuyen_tham_dinh": {
-    "san_pham": "điều kiện sản phẩm",
-    "nguon_tra_no": "nguồn trả nợ",
-    "chung_tu": "chứng từ tối thiểu"
+    "san_pham": "phương án phù hợp",
+    "nguon_tra_no": "nguồn trả nợ đã xác minh",
+    "chung_tu": "giấy tờ bắt buộc"
   },
   "nhan_xet_dong_tien": {
-    "khong_co_hai_giai_doan": "Không có hai giai đoạn thiếu tiền liền nhau.",
-    "co_nguon_tra_no": "Có hai giai đoạn thiếu tiền liền nhau, nhưng đã có nguồn trả nợ nên vẫn có thể đề xuất vay.",
-    "chua_co_nguon_tra_no": "Hai giai đoạn thiếu tiền liền nhau và chưa có nguồn trả nợ, nên chưa đề xuất cho vay."
+    "khong_co_hai_giai_doan": "Không có hai kỳ liên tiếp có dòng tiền âm.",
+    "co_nguon_tra_no": "Có hai kỳ liên tiếp có dòng tiền âm. Đã xác định được nguồn trả nợ nên vẫn có thể đề xuất vay.",
+    "chua_co_nguon_tra_no": "Có hai kỳ liên tiếp có dòng tiền âm và chưa xác định được nguồn trả nợ, nên chưa đề xuất vay."
   },
   "nhan_xet_ke_hoach": {
-    "doi_tac_da_dong_y": "Đối tác đã đồng ý, biện pháp kịp hạn thanh toán và đủ bù thiếu hụt; khoản vay thành phương án dự phòng.",
-    "cho_doi_tac": "Biện pháp không cần vay sẽ thay khoản vay khi đối tác đồng ý, kịp hạn thanh toán và đủ bù thiếu hụt.",
+    "doi_tac_da_dong_y": "Đối tác đã đồng ý. Biện pháp này kịp hạn thanh toán và đủ bù thiếu hụt, nên khoản vay chuyển thành phương án dự phòng.",
+    "cho_doi_tac": "Nếu đối tác đồng ý, biện pháp giảm nhu cầu vay sẽ thay khoản vay khi kịp hạn thanh toán và đủ bù thiếu hụt.",
     "khong_can_doi_tac": "Hồ sơ không có biện pháp nào cần đối tác đồng ý."
   },
   "chi_so_dong_tien": {
     "thieu_hut_lon_nhat": {
-      "ten": "Thiếu hụt vốn lớn nhất",
-      "mo_ta": "Số dư thấp nhất trong 26 tuần tới, nếu dưới 0"
+      "ten": "Thiếu hụt dự kiến lớn nhất",
+      "mo_ta": "Số tiền cần bù khi số dư dự kiến xuống dưới 0"
     },
     "muc_du_phong": {
-      "ten": "Mức dự phòng",
-      "mo_ta": "Khoản giữ lại cho chi phí phát sinh"
+      "ten": "Mức dự phòng tiền mặt",
+      "mo_ta": "Số dư tối thiểu dự kiến giữ lại"
     },
     "nhu_cau_von": {
-      "ten": "Nhu cầu vốn",
-      "mo_ta": "Để số dư thấp nhất không dưới mức dự phòng"
+      "ten": "Nhu cầu vốn dự kiến",
+      "mo_ta": "Số tiền cần chuẩn bị để duy trì mức dự phòng"
     },
     "bat_dau_thieu_tien": {
-      "ten": "Bắt đầu thiếu tiền"
+      "ten": "Tuần bắt đầu thiếu hụt"
     }
   },
   "muc_do_gap": {
@@ -438,6 +467,212 @@
     "tax code": "mã số thuế",
     "account number": "số tài khoản"
   },
+  "truong_du_lieu": {
+    "action": "Biện pháp",
+    "action_evidence": "Căn cứ của biện pháp",
+    "actions": "Các biện pháp",
+    "agreed": "Đối tác đã đồng ý",
+    "amount": "Số tiền",
+    "anchor_customer": "Khách hàng lớn",
+    "applies": "Áp dụng được",
+    "assumptions": "Giả định",
+    "available": "Đã có trong hồ sơ",
+    "balances": "Số dư dự kiến theo tuần",
+    "balances_after": "Số dư dự kiến sau khi gia hạn",
+    "best_coverage": "Mức đáp ứng nhu cầu cao nhất",
+    "bill_id": "Mã hóa đơn",
+    "bills_due_on_critical_date": "Số hóa đơn đến hạn cùng ngày",
+    "blocking_rules": "Điều kiện chưa đạt",
+    "blocks": "Các kỳ được xét",
+    "buffer": "Mức dự phòng tiền mặt",
+    "BUFFER_DAYS": "Số ngày chi phí cần dự phòng",
+    "BUFFER_FLOOR_VND": "Mức dự phòng tối thiểu",
+    "chi_ky_vong_vnd": "Khoản chi dự kiến",
+    "chi_phi_don_hang_vnd": "Chi phí thực hiện đơn hàng",
+    "chi_phi_van_hanh_thang_vnd": "Chi phí vận hành mỗi tháng",
+    "chi_phi_van_hanh_tren_doanh_thu": "Tỷ lệ chi phí vận hành trên doanh thu",
+    "chosen": "Phương án đề xuất",
+    "chosen_tier": "Nhóm xếp hạng của phương án đề xuất",
+    "chung_tu": "Đủ giấy tờ bắt buộc",
+    "chung_tu_xuat_vnd": "Giá trị chứng từ xuất khẩu",
+    "cic_toi_da": "Nhóm nợ CIC cao nhất được nhận",
+    "co_chuong_trinh_chuoi": "Có chương trình tài trợ chuỗi",
+    "co_hoa_don_dien_tu": "Có hóa đơn điện tử",
+    "co_so_lai_suat": "Cơ sở lãi suất",
+    "code": "Mã",
+    "con_lai_vnd": "Số tiền còn lại",
+    "cong_no_xac_nhan_vnd": "Công nợ đã được xác nhận",
+    "cost": "Chi phí ước tính",
+    "cost_gap": "Chênh lệch chi phí so với phương án đề xuất",
+    "coverage": "Tỷ lệ đáp ứng nhu cầu vốn",
+    "credit_file_items": "Giấy tờ trong hồ sơ tín dụng",
+    "critical_bill": "Khoản phải trả lớn nhất",
+    "critical_bill_amount": "Số tiền của khoản phải trả lớn nhất",
+    "critical_bill_supplier": "Nhà cung cấp",
+    "customer": "Người mua",
+    "date": "Ngày",
+    "days_earlier": "Số ngày thu sớm",
+    "days_of_use": "Số ngày dùng vốn",
+    "days_to_critical": "Số ngày đến hạn thanh toán",
+    "days_to_critical_basis": "Cách tính số ngày đến hạn",
+    "days_to_deadline": "Số ngày từ ngày chốt dữ liệu đến hạn",
+    "deadline": "Hạn thanh toán",
+    "deadline_basis": "Cách xác định hạn thanh toán",
+    "declined": "Đối tác đã từ chối",
+    "disbursement_date": "Ngày giải ngân ước tính",
+    "discount_annual_pct": "Chiết khấu (%/năm)",
+    "doanh_thu_12_thang_vnd": "Doanh thu 12 tháng",
+    "doanh_thu_san_cho_ve_vnd": "Doanh thu sàn đang chờ về",
+    "doanh_thu_toi_thieu_vnd": "Doanh thu tối thiểu",
+    "document": "Chứng từ",
+    "document_id": "Mã chứng từ",
+    "documents": "Giấy tờ",
+    "doi_tuong": "Đối tượng áp dụng",
+    "draws_on_existing_limit": "Dùng hạn mức hiện hữu",
+    "due_on_critical_date": "Khoản đến hạn cùng ngày",
+    "EARLY_PAYMENT_DISCOUNT_ANNUAL": "Chiết khấu thanh toán sớm (năm)",
+    "eligible": "Đủ điều kiện",
+    "eligible_products": "Sản phẩm đủ điều kiện",
+    "extension_days": "Số ngày gia hạn",
+    "factual_deficit": "Thiếu hụt dự kiến lớn nhất",
+    "first_below_buffer_week": "Tuần đầu tiên dưới mức dự phòng",
+    "first_block_from_week": "Kỳ thứ nhất · Từ tuần",
+    "first_block_net": "Kỳ thứ nhất · Dòng tiền ròng",
+    "first_block_to_week": "Kỳ thứ nhất · Đến tuần",
+    "first_negative_week": "Tuần bắt đầu thiếu hụt",
+    "fix_hints": "Việc cần làm",
+    "from_date": "Hạn hiện tại",
+    "from_week": "Từ tuần",
+    "funds_after_response": "Ngày dự kiến có vốn sau khi tín dụng phản hồi",
+    "funds_eta": "Ngày dự kiến có vốn",
+    "gia_tri_tsbd_vnd": "Giá trị tài sản bảo đảm",
+    "han_muc_chua_dung_vnd": "Hạn mức chưa dùng",
+    "han_muc_toi_da_vnd": "Hạn mức tối đa của sản phẩm",
+    "han_thanh_toan": "Hạn thanh toán",
+    "headroom": "Số ngày còn dư trước hạn",
+    "id": "Mã",
+    "invoice_id": "Mã hóa đơn",
+    "kind": "Loại",
+    "ky_han_toi_da_ngay": "Kỳ hạn tối đa (ngày)",
+    "la_anchor": "Là khách hàng lớn",
+    "lai_suat_han_muc_hien_huu": "Lãi suất hạn mức hiện hữu",
+    "lai_suat_nam_toi_da": "Lãi suất năm cao nhất",
+    "lai_suat_nam_toi_thieu": "Lãi suất năm thấp nhất",
+    "largest_recurring_cost": "Khoản chi thường xuyên lớn nhất",
+    "largest_recurring_cost_amount": "Số tiền chi thường xuyên lớn nhất",
+    "latest_response": "Hạn phản hồi để kịp bố trí vốn",
+    "level": "Bước tiếp nhận",
+    "loai_hinh": "Loại hình doanh nghiệp",
+    "loai_tsbd": "Loại tài sản bảo đảm",
+    "loi_nhuan_gop_pct": "Tỷ lệ lợi nhuận gộp",
+    "lowest": "Số dư dự kiến thấp nhất",
+    "lowest_after": "Số dư thấp nhất sau biện pháp",
+    "lowest_week": "Tuần có số dư thấp nhất",
+    "lowest_weekly_inflow": "Khoản thu tuần thấp nhất",
+    "lowest_weekly_outflow": "Khoản chi tuần thấp nhất",
+    "ma_nganh": "Mã ngành",
+    "main_plan": "Phương án đề xuất",
+    "median_outflow": "Mức chi tuần thường gặp",
+    "missing": "Còn thiếu",
+    "missing_documents": "Giấy tờ còn thiếu",
+    "monthly_gap": "Chi phí vận hành vượt lợi nhuận gộp mỗi tháng",
+    "name": "Tên",
+    "need": "Nhu cầu vốn dự kiến",
+    "need_after": "Nhu cầu vốn sau biện pháp",
+    "need_reduction": "Mức giảm nhu cầu vốn",
+    "needed_by": "Ngày cần có vốn",
+    "negative_stretches": "Các giai đoạn số dư âm",
+    "negative_weeks": "Số tuần có số dư âm",
+    "net": "Dòng tiền ròng",
+    "next_update": "Ngày theo dõi tiếp theo",
+    "ngan_hang_chinh": "Ngân hàng chính",
+    "nganh_ap_dung": "Ngành áp dụng",
+    "ngay_chi_trong_yeu": "Hạn thanh toán của khoản chi chính",
+    "ngay_danh_gia": "Ngày chốt dữ liệu",
+    "ngay_thu_du_kien": "Ngày thu dự kiến",
+    "nguon_tai_san": "Nguồn tài trợ",
+    "nguon_tra_no": "Đã xác minh nguồn trả nợ",
+    "nha_cung_cap": "Ngân hàng cung cấp",
+    "nhom_no_cic": "Nhóm nợ CIC",
+    "no_qua_han": "Nợ quá hạn",
+    "note": "Ghi chú",
+    "offers_with_repayment_source": "Phương án có nguồn trả nợ",
+    "open_at_end": "Vẫn âm khi hết kỳ dự báo",
+    "outcome": "Kết quả rà soát",
+    "pending": "Đang chờ phản hồi",
+    "pham_vi": "Phạm vi",
+    "pham_vi_tu_van": "Phạm vi tư vấn",
+    "phi_khoan_vay_pct": "Phí khoản vay",
+    "processing_deadline": "Hạn xử lý hồ sơ",
+    "product": "Sản phẩm",
+    "purpose": "Mục đích sử dụng vốn",
+    "rate": "Lãi suất năm",
+    "ready": "Đủ điều kiện bàn giao",
+    "reason": "Lý do",
+    "recovery_week": "Tuần hồi phục",
+    "repayment_source": "Nguồn trả nợ dự kiến",
+    "repayment_source_documented": "Nguồn trả nợ có chứng từ",
+    "repayment_source_proven": "Đã xác định nguồn trả nợ",
+    "response": "Kết quả",
+    "response_eta": "Ngày dự kiến tín dụng phản hồi",
+    "responses": "Phản hồi của đối tác",
+    "san_pham": "Có phương án phù hợp",
+    "second_block_from_week": "Kỳ thứ hai · Từ tuần",
+    "second_block_net": "Kỳ thứ hai · Dòng tiền ròng",
+    "second_block_to_week": "Kỳ thứ hai · Đến tuần",
+    "share_of_operating_cost": "Tỷ trọng trong chi phí vận hành",
+    "share_pct": "Tỷ lệ giá trị chứng từ (%)",
+    "so_nam_hoat_dong": "Số năm hoạt động",
+    "so_nam_hoat_dong_toi_thieu": "Số năm hoạt động tối thiểu",
+    "so_ngay_co_the_tu_xoay": "Số ngày doanh nghiệp có thể tự thu xếp vốn",
+    "so_ngay_giai_ngan": "Số ngày từ xử lý đến giải ngân",
+    "so_thang_hoat_dong": "Số tháng hoạt động",
+    "so_thang_hoat_dong_toi_thieu": "Số tháng hoạt động tối thiểu",
+    "source": "Nguồn",
+    "source_documents": "Chứng từ nguồn trả nợ",
+    "SPIKE_MEDIAN_MULTIPLE": "Ngưỡng tuần chi đột biến (số lần)",
+    "spike_weeks": "Các tuần chi đột biến",
+    "STRUCTURAL_BLOCK_WEEKS": "Số tuần mỗi kỳ",
+    "structural_trigger": "Thiếu hụt kéo dài",
+    "supplier": "Nhà cung cấp",
+    "SUPPLIER_EXTENSION_DAYS": "Số ngày đề nghị gia hạn",
+    "table": "Bảng dữ liệu",
+    "thu_ky_vong_vnd": "Khoản thu dự kiến",
+    "tien_kha_dung_vnd": "Tiền khả dụng",
+    "tier": "Nhóm xếp hạng",
+    "timing": "Khả năng có vốn trước hạn",
+    "to_date": "Hạn đề xuất",
+    "to_week": "Đến tuần",
+    "ty_le_ung_truoc": "Tỷ lệ ứng trước",
+    "unchecked": "Chưa kiểm tra",
+    "verifications": "Kết quả xác minh",
+    "week": "Tuần",
+    "weekly_cashflow_forecast": "Dự báo dòng tiền theo tuần",
+    "weeks_below_buffer": "Số tuần dưới mức dự phòng",
+    "xac_nhan_cong_no": "Người mua đã xác nhận công nợ",
+    "yeu_cau_chuong_trinh_scf": "Yêu cầu chương trình tài trợ chuỗi",
+    "yeu_cau_tsbd": "Yêu cầu tài sản bảo đảm"
+  },
+  "thong_bao_loi": {
+    "mat_ket_noi": "Không kết nối được với hệ thống. Kiểm tra mạng rồi thử lại.",
+    "thong_tin_khong_hop_le": "Thông tin vừa nhập chưa hợp lệ. Kiểm tra rồi thử lại.",
+    "chua_dang_nhap": "Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.",
+    "sai_ma_truy_cap": "Mã truy cập chưa đúng hoặc còn trống.",
+    "khong_co_nguoi_dung": "Không tìm thấy người dùng demo {user}.",
+    "khong_co_ma_so_thue": "Không tìm thấy hồ sơ theo mã số thuế này. Kiểm tra lại mã hoặc liên hệ chuyên viên phụ trách.",
+    "ma_het_han": "Mã xác minh không còn hiệu lực. Vui lòng yêu cầu mã mới.",
+    "sai_ma_xac_minh": "Mã xác minh chưa đúng. Kiểm tra mã và thử lại.",
+    "khong_mo_duoc_ho_so": "Không mở được hồ sơ {case}. Hồ sơ không tồn tại hoặc bạn không có quyền xem.",
+    "khong_doc_lai_duoc": "Không mở lại được hồ sơ này từ nhật ký đã lưu. Chi tiết kỹ thuật: {why}",
+    "chi_nhan_vien": "Chỉ RM và chuyên viên thẩm định xem được nội dung này.",
+    "chua_ban_giao": "Hồ sơ {case} chưa được bàn giao thẩm định.",
+    "chua_soan_duoc": "RM chỉ yêu cầu soạn bản tư vấn được khi hồ sơ ở trạng thái “{state}”.",
+    "loi_soan_nhap": "Trợ lý AI chưa soạn được bản nháp. Kết quả phân tích vẫn được giữ, bạn có thể yêu cầu soạn lại. Chi tiết kỹ thuật: {why}",
+    "loi_tro_ly": "Chưa lấy được câu trả lời. Vui lòng thử lại. Chi tiết kỹ thuật: {why}",
+    "khong_co_hoi_thoai": "Hồ sơ không có cuộc trao đổi {thread}.",
+    "ho_so_da_doi": "Hồ sơ đã thay đổi trong lúc trợ lý trả lời. Vui lòng hỏi lại.",
+    "khong_co_can_cu": "Hồ sơ không có căn cứ {id}."
+  },
   "ly_do_tu_choi": {
     "sai_trang_thai": "Không thể thực hiện “{event}” khi hồ sơ đang ở trạng thái “{state}”.",
     "sai_vai_tro": "“{event}” cần vai trò {needed}, không phải {role}.",
@@ -445,8 +680,8 @@
     "chua_che_truoc_khi_hoi": "{what} còn chứa {found}; cần che trước khi hỏi.",
     "ngay_khong_hop_le": "{what} {value} không phải là ngày hợp lệ.",
     "ngay_truoc_ngay_chot": "{what} {value} trước ngày chốt dữ liệu {date}.",
-    "thieu_dong_y": "Cần đồng ý cả tra cứu CIC và sử dụng dữ liệu khách hàng.",
-    "thieu_kenh_dong_y": "RM ghi nhận đồng ý thì phải nêu kênh, một trong: {channels}.",
+    "thieu_dong_y": "Khách hàng cần đồng ý cả hai mục bắt buộc: tra cứu CIC và sử dụng dữ liệu khách hàng.",
+    "thieu_kenh_dong_y": "RM ghi nhận chấp thuận thì phải nêu kênh xác nhận, một trong: {channels}.",
     "giay_to_ngoai_danh_sach": "{code} không có trong danh sách giấy tờ của hồ sơ.",
     "trang_thai_khong_hop_le": "Trạng thái phải là một trong {allowed}, không phải {value}.",
     "hen_nop_thieu_ngay": "Giấy tờ hẹn nộp sau cần ngày sẽ nộp.",
@@ -461,19 +696,19 @@
     "khong_co_bien_phap": "Hồ sơ không có biện pháp {action} nào cần đối tác trả lời.",
     "phan_hoi_khong_hop_le": "Phản hồi phải là một trong {allowed}, không phải {value}.",
     "tu_choi_thieu_ghi_chu": "Đối tác từ chối thì cần ghi chú lý do.",
-    "chua_du_dieu_kien_chuyen": "Chuyển thẩm định cần đạt mọi điều kiện; còn thiếu: {missing}.",
-    "da_chuyen_tham_dinh": "Hồ sơ đã được chuyển thẩm định với căn cứ này.",
+    "chua_du_dieu_kien_chuyen": "Cần đáp ứng đủ điều kiện trước khi bàn giao thẩm định; còn thiếu: {missing}.",
+    "da_chuyen_tham_dinh": "Hồ sơ đã được bàn giao theo kết quả rà soát này.",
     "ket_qua_cua_ho_so_khac": "Kết quả tính toán thuộc hồ sơ {other}, không phải {case}.",
     "du_bao_sai_so_tuan": "Dự báo có {weeks} tuần, không phải 26.",
-    "bang_chung_lech": "Bằng chứng thuộc bộ quy tắc hoặc hồ sơ khác.",
+    "bang_chung_lech": "Căn cứ thuộc phiên bản quy tắc hoặc hồ sơ khác.",
     "thieu_thong_tin_mo_hinh": "Bản ghi mô hình thiếu {missing}.",
     "chi_van_ban_mau": "Sau {attempts} bản nháp không đạt, chỉ văn bản mẫu được soạn.",
     "van_ban_mau_qua_som": "Văn bản mẫu chỉ được dùng sau {attempts} bản nháp không đạt.",
     "khong_co_gi_de_duyet": "Không có nội dung để duyệt.",
     "noi_dung_duyet_khong_dat": "Nội dung duyệt không đạt kiểm tra: {failed}.",
-    "bang_so_da_doi": "Hồ sơ chỉ có bảng số liệu, không còn theo kế hoạch chính (H03); trả lại hồ sơ để soạn lại.",
-    "phuong_an_da_doi": "Bản tư vấn đã duyệt không còn theo kế hoạch chính (H03); mở lại hồ sơ để soạn lại.",
-    "tra_lai_thieu_nhan_xet": "Trả lại hồ sơ cần nhận xét cho lần soạn lại.",
+    "bang_so_da_doi": "Hồ sơ chỉ có bảng số liệu và không còn khớp phương án đề xuất hiện tại. Trả bản nháp để soạn lại.",
+    "phuong_an_da_doi": "Bản tư vấn đã duyệt không còn khớp phương án đề xuất hiện tại. Mở lại hồ sơ để soạn lại.",
+    "tra_lai_thieu_nhan_xet": "Cần nhập nhận xét khi trả bản nháp để soạn lại.",
     "dong_thieu_ly_do": "Đóng hồ sơ cần lý do.",
     "mo_lai_thieu_ly_do": "Mở lại hồ sơ cần lý do.",
     "y_kien_khong_hop_le": "Ý kiến phải là một trong {allowed}, không phải {value}.",
@@ -481,14 +716,14 @@
     "tu_choi_kich_ban": "Không chạy được kịch bản: {why}",
     "cau_hoi_trong": "Câu hỏi không được để trống.",
     "khong_co_kich_ban": "Hồ sơ không có kịch bản {numbers}.",
-    "khong_co_hoi_thoai": "Hồ sơ không có cuộc trò chuyện {thread}; cuộc mới tiếp theo là {next}.",
-    "bang_chung_la": "Hồ sơ không có bằng chứng {ids}.",
+    "khong_co_hoi_thoai": "Hồ sơ không có cuộc trao đổi {thread}; cuộc mới tiếp theo là {next}.",
+    "bang_chung_la": "Hồ sơ không có căn cứ {ids}.",
     "chi_ban_da_gui": "Khách hàng chỉ xem bản tư vấn đã gửi; hồ sơ này đang ở trạng thái “{state}”.",
     "kich_ban_khong_phai_so": "{name} phải là số, không phải {value}.",
     "kich_ban_ngoai_khoang": "{name} phải từ {low} đến {high}, không phải {value}.",
-    "kich_ban_khong_phai_ngay_nguyen": "extension_days phải là số ngày nguyên, không phải {value}.",
+    "kich_ban_khong_phai_ngay_nguyen": "Số ngày gia hạn phải là số nguyên, không phải {value}.",
     "kich_ban_sai_luat": "Kịch bản giả định chỉ chạy lại {rules}, không phải {rule}.",
-    "kich_ban_khong_co_bien_phap": "Engine không đề xuất biện pháp {rule} cho hồ sơ này, nên không có chứng từ để chạy lại.",
+    "kich_ban_khong_co_bien_phap": "Hồ sơ này không có biện pháp {rule}, nên không có chứng từ để tính kịch bản.",
     "chiet_khau_chi_n02": "discount_annual_pct chỉ áp dụng cho N02.",
     "gia_han_chi_n01": "extension_days chỉ áp dụng cho N01.",
     "kich_ban_khong_chay_lai": "{rule} không chạy lại được trên {document}."

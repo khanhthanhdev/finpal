@@ -96,9 +96,9 @@ export function SelectionAsk({
       <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
         <path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4L8 1.5z" />
       </svg>
-      Hỏi trợ lý về đoạn này
+      Hỏi về đoạn này
       {picked.evidenceIds.length > 0 && (
-        <span className="font-mono text-[10px] opacity-70">· {picked.evidenceIds.length} bằng chứng</span>
+        <span className="text-[10px] opacity-70">· {picked.evidenceIds.length} căn cứ</span>
       )}
     </button>
   );

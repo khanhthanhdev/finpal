@@ -83,17 +83,19 @@ Bảng dưới đây chép từ `TRANSITIONS` trong `packages/engine/engine/work
 
 ### 4.2 Trạng thái hồ sơ
 
-| Trạng thái | Tên hiển thị | Nghĩa |
-|---|---|---|
-| `moi_tao` | Mới tạo | Chưa có đồng ý; chưa đọc dữ liệu nào |
-| `da_dong_y` | Đã đồng ý | Đủ hai đồng ý; engine sắp chạy |
-| `da_tinh` | Đã tính | Engine đã có kết quả và bằng chứng |
-| `da_soan` | Đã soạn | Có bản nháp, chưa kiểm |
-| `cho_duyet` | Chờ duyệt | Bản nháp qua mọi luật O của bản nháp, hoặc chỉ còn bảng số; chờ RM |
-| `da_duyet` | Đã duyệt, chưa gửi | RM đã duyệt nội dung; khách hàng chưa thấy gì |
-| `da_gui` | Đã gửi khách hàng | RM đã gửi bản đã duyệt; khách hàng đọc bản đó, có số phiên bản |
-| `da_dong` | Đã đóng | RM đóng hồ sơ kèm lý do |
-| `da_thu_hoi` | Khách đã thu hồi đồng ý | Hồ sơ dừng; kết quả, bản nháp và bản đã duyệt bị bỏ khỏi hồ sơ, khách thôi thấy khuyến nghị; nhật ký giữ nguyên. Đồng ý lại thì engine chạy lại và dữ kiện của vòng trước hết hiệu lực (DQ-13) |
+Khách hàng đọc tên riêng ở cột thứ ba. Cả hai bộ tên nằm trong `terms.vi.json` (`trang_thai_ho_so`, `trang_thai_ho_so_cho_khach_hang`).
+
+| Trạng thái | RM và thẩm định thấy | Khách hàng thấy | Nghĩa |
+|---|---|---|---|
+| `moi_tao` | Hồ sơ mới | Chưa cho phép sử dụng dữ liệu | Chưa có đồng ý; chưa đọc dữ liệu nào |
+| `da_dong_y` | Đã ghi nhận chấp thuận | Đang phân tích dòng tiền | Đủ hai đồng ý; engine sắp chạy |
+| `da_tinh` | Đã lập dự báo dòng tiền | Đang chuẩn bị bản tư vấn | Engine đã có kết quả và bằng chứng |
+| `da_soan` | Bản tư vấn nháp | Đang chuẩn bị bản tư vấn | Có bản nháp, chưa kiểm |
+| `cho_duyet` | Bản tư vấn chờ duyệt | Chuyên viên đang rà soát | Bản nháp qua mọi luật O của bản nháp, hoặc chỉ còn bảng số; chờ RM |
+| `da_duyet` | Bản tư vấn chờ gửi | Bản tư vấn đang chờ gửi | RM đã duyệt nội dung; khách hàng chưa thấy gì |
+| `da_gui` | Đã gửi bản tư vấn | Đã có bản tư vấn | RM đã gửi bản đã duyệt; khách hàng đọc bản đó, có số phiên bản |
+| `da_dong` | Hồ sơ đã đóng | Hồ sơ tư vấn đã kết thúc | RM đóng hồ sơ kèm lý do |
+| `da_thu_hoi` | Khách đã rút chấp thuận | Đã rút chấp thuận sử dụng dữ liệu | Hồ sơ dừng; kết quả, bản nháp và bản đã duyệt bị bỏ khỏi hồ sơ, khách thôi thấy khuyến nghị; nhật ký giữ nguyên. Đồng ý lại thì engine chạy lại và dữ kiện của vòng trước hết hiệu lực (DQ-13) |
 
 ### 4.3 Sự kiện
 
@@ -408,19 +410,19 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 |---|---|---|---|---|---|
 | Trang mở đầu giới thiệu hành trình 5 bước, và bước 1 tạo tài khoản bằng mã số thuế và mã xác minh; header có nút "Tôi là RM" và "Tôi là chuyên viên thẩm định" vào thẳng không gian của vai đó (cần mã truy cập thì sang trang đăng nhập chỉ hiện người dùng đó) | `pages/WelcomePage.tsx`, `pages/LoginPage.tsx` | Chưa đăng nhập | SU-09 | | |
 | Đăng nhập demo | `pages/LoginPage.tsx` | Mọi vai | | | |
-| Hồ sơ cần xử lý, trang chính của RM: ô đếm việc theo loại và ô Chưa đề xuất cho vay (số hồ sơ có kết luận D02), thẻ mở hồ sơ mới theo mã SME rồi ghi đồng ý, lọc mọi hồ sơ theo phạm vi và trạng thái, bảng hồ sơ cần xử lý (kết luận của D, trạng thái, việc tiếp theo, hạn xử lý), danh sách mọi hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | D, H01 |
+| Hồ sơ doanh nghiệp, trang chính của RM: ô đếm việc theo loại và ô Hồ sơ chưa đề xuất vay (số hồ sơ có kết luận D02), thẻ mở hồ sơ mới theo mã SME rồi ghi đồng ý, lọc mọi hồ sơ theo phạm vi và trạng thái, bảng hồ sơ cần xử lý (kết luận của D, trạng thái, việc tiếp theo, hạn xử lý), danh sách mọi hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | D, H01 |
 | Hồ sơ và Dashboard chung: ghi đồng ý kèm kênh; thẻ Tiến độ hồ sơ có nhu cầu khách tự ước tính, ghi là tham khảo | `pages/CasePage.tsx`, `pages/CaseListPage.tsx` | `rm` | UC-01 | `record_consent` | |
-| Hồ sơ: header có điều hướng và việc tiếp theo; Tổng quan (kết luận, việc cần làm, KPI, các lần tính lại; cột phải: tiến độ chứng từ, điều kiện chuyển thẩm định và hạn xử lý, diễn biến hồ sơ; header có ngày chốt dữ liệu và số ngày còn lại tới hạn thanh toán của H01). Mã luật và mã bằng chứng mở qua liên kết "Căn cứ" | `pages/CasePage.tsx`, `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-10, UC-12 | | D, H01, H02 |
-| Hồ sơ: Phân tích › Dòng tiền (đánh dấu tuần thấp nhất, đường số dư nếu nhà cung cấp gia hạn của N01, thẻ kết quả tại hạn chi kèm nghĩa vụ trọng yếu của H01; cột phải: dòng tiền theo giai đoạn 4 tuần của DR-10 đọc từ bằng chứng D, điểm cần xác minh ghép từ giấy tờ, H01 và H02) | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04, D, N01 |
+| Hồ sơ: header có điều hướng và việc tiếp theo; Tổng quan (kết luận, việc cần làm, KPI, các lần tính lại; cột phải: tiến độ chứng từ, điều kiện chuyển thẩm định và hạn xử lý, diễn biến hồ sơ; header có ngày chốt dữ liệu và số ngày còn lại tới hạn thanh toán của H01). Mã luật và mã bằng chứng mở qua liên kết "Xem căn cứ" | `pages/CasePage.tsx`, `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-10, UC-12 | | D, H01, H02 |
+| Hồ sơ: Phân tích › Dự báo dòng tiền (đánh dấu tuần thấp nhất, đường số dư nếu nhà cung cấp gia hạn của N01, thẻ kết quả tại hạn chi kèm nghĩa vụ trọng yếu của H01; cột phải: dòng tiền theo giai đoạn 4 tuần của DR-10 đọc từ bằng chứng D, điểm cần xác minh ghép từ giấy tờ, H01 và H02) | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-02 | | C01 đến C04, D, N01 |
 | Hồ sơ: Phân tích › Phương án vốn, phần so hai phương án đầu và bảng đủ mọi phương án; cột phải: mục đích sử dụng vốn vay DR-14 (hóa đơn được thanh toán từ H01, dư nợ hiện hữu) | `components/Evaluation.tsx`, `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-03, UC-04 | | E, P, D, V01, H01 |
 | Hồ sơ: Phân tích › Phương án vốn, phần biện pháp không cần vay (câu trả lời của đối tác và nút ghi; luật N không áp dụng kèm lý do); cột phải: phương án đang đề xuất (H03), hạn mức hiện hữu và nút ghi kết quả xác minh | `components/Evaluation.tsx`, `components/CaseWork.tsx`, `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-03 | `record_partner_response`, `record_verification` | N01 đến N03, H02, H03 |
-| Hồ sơ: Tài liệu hồ sơ (khách đánh dấu, RM yêu cầu bổ sung theo từng dòng hoặc nhiều dòng và xác minh (ô lý do chỉ hiện khi không đạt), nhóm giấy tờ theo phương án hay hồ sơ chung; cột phải: thông tin doanh nghiệp và quan hệ ngân hàng theo ngày chốt dữ liệu) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-03, UC-13 | `request_documents`, `record_verification` | P09, H02 |
-| Hồ sơ: Xử lý và chuyển thẩm định › Hạn thanh toán (cách đọc thời điểm của H01, các mốc trên một trục, ô nhập ngày dd/mm/yyyy; cột phải: giấy tờ chưa xác minh), Chuyển thẩm định (trạng thái từng điều kiện, lý do khi đủ điều kiện mà vẫn khóa; cột phải: hồ sơ chuyển gồm gì, khách đã nhận gì) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-14, UC-15 | `record_eta`, `record_verification`, `hand_off` | H01, H02 |
-| Hồ sơ: Nhật ký | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-06, UC-09 | | |
+| Hồ sơ: Giấy tờ (khách đánh dấu, RM yêu cầu bổ sung theo từng dòng hoặc nhiều dòng và xác minh (ô lý do chỉ hiện khi không đạt), nhóm giấy tờ theo phương án hay hồ sơ chung; cột phải: thông tin doanh nghiệp và quan hệ ngân hàng theo ngày chốt dữ liệu) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-03, UC-13 | `request_documents`, `record_verification` | P09, H02 |
+| Hồ sơ: Theo dõi và bàn giao › Hạn thanh toán (cách đọc thời điểm của H01, dòng nhắc khi ngày ước tính có vốn P02 đã qua, các mốc trên một trục, ô nhập ngày dd/mm/yyyy; cột phải: giấy tờ chưa xác minh), Điều kiện bàn giao (trạng thái từng điều kiện, lý do khi đủ điều kiện mà vẫn khóa; cột phải: hồ sơ chuyển gồm gì, khách đã nhận gì) | `components/CaseWork.tsx` | `rm`, `tham_dinh` | UC-14, UC-15 | `record_eta`, `record_verification`, `hand_off` | H01, H02 |
+| Hồ sơ: Nhật ký hồ sơ | `pages/CasePage.tsx` | `rm`, `tham_dinh` | UC-06, UC-09 | | |
 | Hồ sơ: Bản tư vấn, tab riêng (bản nháp chia mục theo tiêu đề của O10, kèm số lần soạn lại tự động, và băng báo bản đã lỗi thời khi câu trả lời của đối tác đổi kế hoạch chính sau khi soạn, lúc đó nút Duyệt, Gửi bị khóa kèm các bước cần làm tiếp (DQ-12); cột phải: thẻ Duyệt và gửi với 3 bước, kiểm tra O, nhật ký) | `components/ReviewPanel.tsx`, `components/Figures.tsx` | `rm`, `tham_dinh` | UC-05, UC-06, UC-09 | `approve`, `send`, `return`, `close`, `reopen`, `record_opinion` | O01 đến O08, O10, O11 |
 | Trợ lý hỏi đáp | `components/AssistantPanel.tsx` | `rm` | UC-07 | `ask`, `run_scenario` | N01, N02 của what-if |
 | Ngăn bằng chứng | `components/EvidenceDrawer.tsx` | `rm`, `tham_dinh` | UC-09 | | Mọi luật |
-| Màn khách hàng (phần diễn giải chia mục theo tiêu đề của O10): thanh 5 bước, đồng ý có mô tả từng mục, thẻ tự ước tính nhu cầu vốn ở bước 2 và 3, nộp hồ sơ theo từng giấy tờ kèm số giấy tờ theo trạng thái, bổ sung theo yêu cầu của RM, mốc tiến độ không kèm người làm, khuyến nghị kèm người và lúc duyệt, số tiền (P01) và ngày tiền dùng được (P02), việc cần làm và tiến độ, đánh dấu giấy tờ, khuyến nghị đã gửi, mốc cập nhật, thu hồi | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-02, SU-03, SU-05 đến SU-07, SU-10, SU-11 | `give_consent`, `state_need`, `mark_document`, `withdraw_consent` | H01 (mốc cập nhật), P01, P02 |
+| Màn khách hàng (phần diễn giải chia mục theo tiêu đề của O10): thanh 5 bước, đồng ý có mô tả từng mục, thẻ tự ước tính nhu cầu vốn ở bước 2 và 3, nộp hồ sơ theo từng giấy tờ kèm số giấy tờ theo trạng thái, bổ sung theo yêu cầu của RM, mốc tiến độ không kèm người làm, bản tư vấn đã gửi kèm người duyệt, lúc duyệt và số bản, số tiền (P01), ngày dự kiến có vốn (P02) và dòng nhắc khi ngày đó đã qua, việc cần làm và tiến độ, đánh dấu giấy tờ, ngày cập nhật tiếp theo, rút chấp thuận. Màn này gọi RM là "chuyên viên" và gọi kết quả là "bản tư vấn" | `components/CustomerView.tsx` | `khach_hang` | UC-08, SU-02, SU-03, SU-05 đến SU-07, SU-10, SU-11 | `give_consent`, `state_need`, `mark_document`, `withdraw_consent` | H01 (mốc cập nhật), P01, P02 |
 
 ### 8.2 Màn hình trong ref chưa có trong app
 

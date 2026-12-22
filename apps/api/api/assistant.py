@@ -376,12 +376,12 @@ def _step(tool: str, args: Any) -> str:
             args = {}
     args = args if isinstance(args, dict) else {}
     if tool == "run_scenario":
-        return f"Engine đang tính kịch bản {args.get('rule', '')}".strip()
+        return "Đang tính kịch bản tham khảo"
     if tool == "get_evidence" and isinstance(args.get("evidence_id"), str):
-        return f"Đang đọc bằng chứng {args['evidence_id']}"
+        return f"Đang đọc căn cứ {args['evidence_id']}"
     if tool == "find_evidence":
         about = " ".join(v for v in (args.get("rule"), args.get("subject")) if isinstance(v, str) and v)
-        return f"Đang tìm bằng chứng {about}".strip()
+        return f"Đang tìm căn cứ {about}".strip()
     return "Đang tra cứu hồ sơ"
 
 
@@ -449,7 +449,7 @@ async def stream_answer(deps: AskDeps, question: str, model: Model | None = None
                     yield {"type": "step", "text": _step(e.part.tool_name, e.part.args)}
                 elif isinstance(e, PartStartEvent) and isinstance(e.part, ThinkingPart):
                     # A reasoning model thinks for many seconds first; what it thinks is never sent.
-                    yield {"type": "step", "text": "Trợ lý đang suy luận"}
+                    yield {"type": "step", "text": "Đang phân tích câu hỏi"}
                 elif isinstance(e, PartStartEvent) and (
                     getattr(e.part, "tool_kind", None) == "output" if writing else isinstance(e.part, TextPart)
                 ):
