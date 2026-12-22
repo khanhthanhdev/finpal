@@ -36,6 +36,7 @@ from engine import CaseResult
 from engine.evidence import Ledger
 from engine.output_check import CASE_ID, PLACEHOLDER, _strip, check_answer
 from engine.scenarios import Scenario, ScenarioRefused, run_scenario
+from engine.terms import TERMS
 from pydantic import BaseModel, Field, ValidationError
 from pydantic_ai import (
     Agent,
@@ -497,15 +498,7 @@ _TOPICS = (
 )
 
 
-OUTCOME_WORDS = {
-    "khong_can_von": "chưa cần thêm vốn",
-    "khong_nen_vay_thieu_hut_co_cau": "tạm dừng khuyến nghị vay vì thiếu hụt có tính cơ cấu",
-    "xu_ly_truoc_khi_vay": "xử lý điều kiện trước khi lập hồ sơ vay",
-    "khong_nen_vay_khong_nguon_tra_no": "không nên vay vì chưa có nguồn trả nợ",
-    "tai_tro_thieu_hut": "nên tài trợ phần thiếu hụt",
-    "tai_tro_mot_phan_va_von_chu": "tài trợ một phần, phần còn lại bằng vốn chủ",
-    "chua_du_nguon_tin_dung": "chưa có phương án tín dụng phủ đủ nhu cầu",
-}
+OUTCOME_WORDS = TERMS["ket_luan_tro_ly_ai"]
 
 
 _NUMBER = r"(\d+(?:[.,]\d+)?)"

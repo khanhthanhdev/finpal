@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from . import params
 from .actions import Action, _early_collection, _supplier_deferral
 from .evidence import Ledger
+from .terms import refusal
 
 if TYPE_CHECKING:
     from . import CaseResult
@@ -53,9 +54,10 @@ def _pct(name: str, value: Any, default: Decimal, bounds: tuple[Decimal, Decimal
     except InvalidOperation:
         d = None
     if d is None or not d.is_finite():
-        raise ScenarioRefused(f"{name} must be a number, not {value!r}")
+        raise ScenarioRefused(refusal("kich_ban_khong_phai_so", name=name, value=value))
     if not bounds[0] <= d <= bounds[1]:
-        raise ScenarioRefused(f"{name} must be between {_text(bounds[0])} and {_text(bounds[1])}, not {_text(d)}")
+        low, high = map(_text, bounds)
+        raise ScenarioRefused(refusal("kich_ban_ngoai_khoang", name=name, low=low, high=high, value=_text(d)))
     return d
 
 
@@ -70,14 +72,14 @@ def run_scenario(
 ) -> Scenario:
     """Reruns rule_id with the given assumptions; one left out keeps the method's value."""
     if rule_id not in RULES:
-        raise ScenarioRefused(f"what-if scenarios rerun {' or '.join(RULES)}, not {rule_id}")
+        raise ScenarioRefused(refusal("kich_ban_sai_luat", rules=", ".join(RULES), rule=rule_id))
     base = next((a for a in result.actions if a.rule_id == rule_id), None)
     if base is None:
-        raise ScenarioRefused(f"the engine proposed no {rule_id} action in this case, so there is no document to rerun")
+        raise ScenarioRefused(refusal("kich_ban_khong_co_bien_phap", rule=rule_id))
     if rule_id == "N01" and discount_annual_pct is not None:
-        raise ScenarioRefused("discount_annual_pct applies to N02 only")
+        raise ScenarioRefused(refusal("chiet_khau_chi_n02"))
     if rule_id == "N02" and extension_days is not None:
-        raise ScenarioRefused("extension_days applies to N01 only")
+        raise ScenarioRefused(refusal("gia_han_chi_n01"))
     share = _pct("share_pct", share_pct, Decimal(100), params.SCENARIO_SHARE_PCT)
     ledger = Ledger(result.data.case_id, result.ledger.data_date, scope=f"S{number}")
     data, cash = result.data, result.cash
@@ -85,9 +87,11 @@ def run_scenario(
         days = params.SUPPLIER_EXTENSION_DAYS if extension_days is None else extension_days
         low, high = params.SCENARIO_EXTENSION_DAYS
         if not isinstance(days, int) or isinstance(days, bool):
-            raise ScenarioRefused(f"extension_days must be a whole number of days, not {days!r}")
+            raise ScenarioRefused(refusal("kich_ban_khong_phai_ngay_nguyen", value=days))
         if not low <= days <= high:
-            raise ScenarioRefused(f"extension_days must be between {low} and {high}, not {days}")
+            raise ScenarioRefused(
+                refusal("kich_ban_ngoai_khoang", name="extension_days", low=low, high=high, value=days)
+            )
         assumptions = {"extension_days": days, "share_pct": _text(share)}
         action = _supplier_deferral(data, cash, ledger, days=days, share=share / 100, assumed=assumptions)
     else:
@@ -101,5 +105,5 @@ def run_scenario(
         action = _early_collection(data, cash, ledger, share=share / 100, rate=rate / 100, assumed=assumptions)
     # The same data picks the same document; anything else would be a different action.
     if action is None or action.document != base.document:
-        raise ScenarioRefused(f"{rule_id} did not rerun on {base.document}")
+        raise ScenarioRefused(refusal("kich_ban_khong_chay_lai", rule=rule_id, document=base.document))
     return Scenario(number, rule_id, assumptions, base, action, ledger)

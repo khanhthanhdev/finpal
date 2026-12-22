@@ -55,14 +55,14 @@ def submit(case, draft):
 def test_approved_advice_reaches_the_customer_only_once_the_rm_sends_it(sme1091):
     case = computed_case(sme1091)
     assert submit(case, SME1091_DRAFT) == IN_REVIEW
-    with pytest.raises(Rejected, match="not allowed in state cho_duyet"):
+    with pytest.raises(Rejected, match="trạng thái “Chờ RM duyệt”"):
         case.fire("send", "rm-01", "rm")
     assert case.fire("approve", "rm-01", "rm") == APPROVED
     # Approved is not sent: the customer reads nothing yet, and only the RM sends.
-    with pytest.raises(Rejected, match="sent advice only"):
+    with pytest.raises(Rejected, match="chỉ xem bản tư vấn đã gửi"):
         case.customer_view()
     for role in ("tham_dinh", "khach_hang", "agent", "system"):
-        with pytest.raises(Rejected, match="needs role rm"):
+        with pytest.raises(Rejected, match="cần vai trò Quản lý quan hệ khách hàng"):
             case.fire("send", "someone", role)
     assert case.fire("send", "rm-01", "rm") == SENT
     view = case.customer_view()
@@ -135,13 +135,13 @@ def submit_template(case, draft):
 
 def test_two_failed_drafts_hand_over_to_the_template(sme1091):
     case = computed_case(sme1091)
-    with pytest.raises(Rejected, match="template drafts only after"):
+    with pytest.raises(Rejected, match="Văn bản mẫu chỉ được dùng sau"):
         submit_template(case, SME1091_DRAFT)
     assert submit(case, BAD_DRAFT) == COMPUTED
     assert case.log[-1].detail["failed"] == ["O04"]
     assert submit(case, BAD_DRAFT) == COMPUTED
     # The model has used its drafts.
-    with pytest.raises(Rejected, match="only the template"):
+    with pytest.raises(Rejected, match="chỉ văn bản mẫu được soạn"):
         submit(case, SME1091_DRAFT)
     assert submit_template(case, SME1091_DRAFT) == IN_REVIEW
     assert not case.tables_only and case.draft == SME1091_DRAFT
@@ -284,10 +284,10 @@ def test_the_rm_asks_without_moving_the_case_and_the_replay_rechecks_the_logged_
     # The draft and its checks are untouched by a question.
     assert case.draft == SME1091_DRAFT and all(c.passed for c in case.checks)
     for role in ("tham_dinh", "khach_hang", "agent"):
-        with pytest.raises(Rejected, match="needs role rm"):
+        with pytest.raises(Rejected, match="cần vai trò Quản lý quan hệ khách hàng"):
             case.fire("ask", "someone", role, question="?", answer=good, model=ASSISTANT)
     name = sme1091.data.case["ten_doanh_nghiep"]
-    with pytest.raises(Rejected, match="business name"):
+    with pytest.raises(Rejected, match="tên doanh nghiệp"):
         case.fire("ask", "rm-01", "rm", question=f"{name} cần bao nhiêu?", answer=good, model=ASSISTANT)
     case.fire("approve", "rm-01", "rm")
     case.fire("ask", "rm-01", "rm", question="Tóm tắt lại?", answer=good, model=ASSISTANT)
@@ -321,11 +321,11 @@ def test_a_scenario_is_logged_before_its_ask_and_the_replay_recomputes_it(sme109
     # The draft, its checks and what the customer reads are untouched.
     assert case.draft == SME1091_DRAFT and all(c.passed for c in case.checks)
     for role in ("tham_dinh", "khach_hang", "agent"):
-        with pytest.raises(Rejected, match="needs role rm"):
+        with pytest.raises(Rejected, match="cần vai trò Quản lý quan hệ khách hàng"):
             case.fire("run_scenario", "someone", role, rule="N01", extension_days=60)
-    with pytest.raises(Rejected, match="between 1 and 90"):
+    with pytest.raises(Rejected, match="từ 1 đến 90"):
         case.fire("run_scenario", "rm-01", "rm", rule="N01", extension_days=120)
-    with pytest.raises(Rejected, match="no scenarios"):
+    with pytest.raises(Rejected, match="không có kịch bản"):
         case.fire("ask", "rm-01", "rm", question="?", answer=answer, model=ASSISTANT, scenarios=[2])
     case.fire("approve", "rm-01", "rm")
     case.fire("send", "rm-01", "rm")
@@ -342,7 +342,7 @@ def test_a_scenario_is_logged_before_its_ask_and_the_replay_recomputes_it(sme109
         AdvisoryCase.replay("SME1091", log, lambda: sme1091)
     # Without its run_scenario entry, the ask names a scenario the case does not hold.
     log = [e for e in stored(case.log) if e.event != "run_scenario"]
-    with pytest.raises(Rejected, match="no scenarios"):
+    with pytest.raises(Rejected, match="không có kịch bản"):
         AdvisoryCase.replay("SME1091", log, lambda: sme1091)
 
 
@@ -384,17 +384,17 @@ def test_asks_keep_their_chat_and_passages_and_an_older_ask_replays_under_its_ow
     assert "thread" not in old and "context" not in old and old["passed"] and len(old["checks"]) == 4
     assert case.next_thread == 2  # it counts as chat 1
     ask(thread=1, context=[passage])
-    with pytest.raises(Rejected, match="no chat 4"):
+    with pytest.raises(Rejected, match="không có cuộc trò chuyện 4"):
         ask(thread=4)
     ask(thread=2, context=[])
     ask(thread=1)
     asks = [e.detail for e in case.log if e.event == "ask" and e.accepted]
     assert [d.get("thread") for d in asks] == [None, 1, 2, 1] and case.next_thread == 3
     assert asks[1]["context"] == [passage] and asks[1]["passed"] and len(asks[1]["checks"]) == 6
-    with pytest.raises(Rejected, match="no evidence"):
+    with pytest.raises(Rejected, match="không có bằng chứng"):
         ask(thread=1, context=[{"text": "x", "evidence_ids": ["EV-SME1091-C09"]}])
     name = sme1091.data.case["ten_doanh_nghiep"]
-    with pytest.raises(Rejected, match="selected passage holds business name"):
+    with pytest.raises(Rejected, match="Đoạn được chọn còn chứa tên doanh nghiệp"):
         ask(thread=1, context=[{"text": f"{name} thiếu vốn", "evidence_ids": []}])
 
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
@@ -403,26 +403,26 @@ def test_asks_keep_their_chat_and_passages_and_an_older_ask_replays_under_its_ow
 
 def test_the_appraiser_records_an_opinion_only_while_the_draft_waits_for_the_rm(sme1091):
     case = computed_case(sme1091)
-    with pytest.raises(Rejected, match="not allowed in state da_tinh"):
+    with pytest.raises(Rejected, match="trạng thái “Đã tính toán”"):
         case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="")
     submit(case, SME1091_DRAFT)
     assert case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="") == IN_REVIEW
     for role in ("rm", "khach_hang", "agent"):
-        with pytest.raises(Rejected, match="needs role tham_dinh"):
+        with pytest.raises(Rejected, match="cần vai trò Thẩm định"):
             case.fire("record_opinion", "someone", role, stance="dong_y", note="")
-    with pytest.raises(Rejected, match="needs a note"):
+    with pytest.raises(Rejected, match="cần ghi chú"):
         case.fire("record_opinion", "td-01", "tham_dinh", stance="luu_y", note=" ")
-    with pytest.raises(Rejected, match="stance must be"):
+    with pytest.raises(Rejected, match="Ý kiến phải là một trong"):
         case.fire("record_opinion", "td-01", "tham_dinh", stance="duyet", note="x")
     name = sme1091.data.case["ten_doanh_nghiep"]
-    with pytest.raises(Rejected, match="business name"):
+    with pytest.raises(Rejected, match="tên doanh nghiệp"):
         case.fire("record_opinion", "td-01", "tham_dinh", stance="luu_y", note=f"{name} trả chậm.")
     case.fire("record_opinion", "td-01", "tham_dinh", stance="luu_y", note=" Cần xác minh hóa đơn tuần 6. ")
     assert case.log[-1].detail == {"stance": "luu_y", "note": "Cần xác minh hóa đơn tuần 6."}
     # An opinion changes nothing the RM approves or the customer reads.
     assert case.draft == SME1091_DRAFT and all(c.passed for c in case.checks)
     case.fire("approve", "rm-01", "rm")
-    with pytest.raises(Rejected, match="not allowed in state da_duyet"):
+    with pytest.raises(Rejected, match="trạng thái “Đã duyệt, chưa gửi”"):
         case.fire("record_opinion", "td-01", "tham_dinh", stance="dong_y", note="")
     case.fire("send", "rm-01", "rm")
     assert "xác minh" not in json.dumps(case.customer_view(), ensure_ascii=False)
@@ -433,18 +433,18 @@ def test_the_appraiser_records_an_opinion_only_while_the_draft_waits_for_the_rm(
     log = stored(case.log)
     i = next(n for n, e in enumerate(log) if e.event == "record_opinion" and e.accepted)
     log[i] = replace(log[i], detail={"stance": "khong_dong_y", "note": ""})
-    with pytest.raises(Rejected, match="needs a note"):
+    with pytest.raises(Rejected, match="cần ghi chú"):
         AdvisoryCase.replay("SME1091", log, lambda: sme1091)
 
 
 def test_no_question_is_asked_before_the_engine_ran_or_after_closing(sme1091):
     case = AdvisoryCase("SME1091")
-    with pytest.raises(Rejected, match="not allowed"):
+    with pytest.raises(Rejected, match="Không thể thực hiện"):
         case.fire("ask", "rm-01", "rm", question="?", answer="", model=ASSISTANT)
     case = computed_case(sme1091)
     submit(case, SME1091_DRAFT)
     case.fire("close", "rm-01", "rm", reason="Khách hàng rút yêu cầu.")
-    with pytest.raises(Rejected, match="not allowed"):
+    with pytest.raises(Rejected, match="Không thể thực hiện"):
         case.fire("ask", "rm-01", "rm", question="?", answer="", model=ASSISTANT)
 
 
@@ -458,9 +458,9 @@ def sent_case(result) -> AdvisoryCase:
 
 def test_the_customer_consents_on_their_own_the_rm_names_the_channel_and_withdrawing_stops_the_case(sme1091):
     case = AdvisoryCase("SME1091")
-    with pytest.raises(Rejected, match="needs its channel"):
+    with pytest.raises(Rejected, match="phải nêu kênh"):
         case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="email")
-    with pytest.raises(Rejected, match="needs role khach_hang"):
+    with pytest.raises(Rejected, match="cần vai trò Khách hàng"):
         case.fire("give_consent", "rm-01", "rm", cic=True, customer_data=True)
     assert case.fire("give_consent", "kh-sme1091", "khach_hang", cic=True, customer_data=True) == CONSENTED
     assert case.log[-1].detail == {"cic": True, "customer_data": True, "tax_invoice": False}
@@ -470,7 +470,7 @@ def test_the_customer_consents_on_their_own_the_rm_names_the_channel_and_withdra
     case.fire("send", "rm-01", "rm")
     assert case.tasks("khach_hang")[0] == {"kind": "dong_y", "item": None, "status": "xong", "due": None}
     # Only the customer withdraws; the case stops, the customer stops seeing the advice, the log stays.
-    with pytest.raises(Rejected, match="needs role khach_hang"):
+    with pytest.raises(Rejected, match="cần vai trò Khách hàng"):
         case.fire("withdraw_consent", "rm-01", "rm", reason="")
     logged = len(case.log)
     assert case.fire("withdraw_consent", "kh-sme1091", "khach_hang", reason="Không muốn chia sẻ dữ liệu") == WITHDRAWN
@@ -497,13 +497,13 @@ def test_documents_are_promised_marked_asked_for_and_verified_without_uploads(sm
     p09 = [d["code"] for d in sme1091.decision.chosen.documents]
     assert [d["code"] for d in case.checklist()][: len(p09)] == p09
     assert status("dk_kd") == "thieu" and status("bctc") == "co_san" and status("hoa_don_ban_hang") == "chua_kiem"
-    with pytest.raises(Rejected, match="needs the date"):
+    with pytest.raises(Rejected, match="cần ngày sẽ nộp"):
         case.fire("mark_document", "kh-sme1091", "khach_hang", code="dk_kd", status="hen_nop")
-    with pytest.raises(Rejected, match="before the evaluation date"):
+    with pytest.raises(Rejected, match="trước ngày chốt dữ liệu"):
         case.fire("mark_document", "kh-sme1091", "khach_hang", code="dk_kd", status="hen_nop", due="2026-12-02")
-    with pytest.raises(Rejected, match="not on this case's document list"):
+    with pytest.raises(Rejected, match="không có trong danh sách giấy tờ"):
         case.fire("mark_document", "kh-sme1091", "khach_hang", code="ho_so_tsbd", status="da_co")
-    with pytest.raises(Rejected, match="needs role khach_hang"):
+    with pytest.raises(Rejected, match="cần vai trò Khách hàng"):
         case.fire("mark_document", "rm-01", "rm", code="dk_kd", status="da_co")
     case.fire("mark_document", "kh-sme1091", "khach_hang", code="dk_kd", status="hen_nop", due="2026-12-08")
     assert status("dk_kd") == "hen_nop"
@@ -511,7 +511,7 @@ def test_documents_are_promised_marked_asked_for_and_verified_without_uploads(sm
     assert status("dk_kd") == "cho_xac_minh"
     assert {"kind": "xac_minh", "item": "dk_kd", "status": "can_lam", "due": None} in case.tasks("rm")
     # Found wanting, the document goes back to the customer; every submission stays in its history.
-    with pytest.raises(Rejected, match="needs a note"):
+    with pytest.raises(Rejected, match="cần ghi chú"):
         case.fire("record_verification", "rm-01", "rm", item="dk_kd", result="khong_dat")
     case.fire("record_verification", "rm-01", "rm", item="dk_kd", result="khong_dat", note="Hết hạn")
     assert status("dk_kd") == "can_bo_sung"
@@ -524,7 +524,7 @@ def test_documents_are_promised_marked_asked_for_and_verified_without_uploads(sm
     ]
     case.fire("request_documents", "rm-01", "rm", codes=["sao_ke", "to_khai_thue"], note="Bản 12 tháng")
     assert status("sao_ke") == "can_bo_sung"
-    with pytest.raises(Rejected, match="no documents"):
+    with pytest.raises(Rejected, match="Danh sách giấy tờ của hồ sơ không có"):
         case.fire("request_documents", "rm-01", "rm", codes=["ho_so_tsbd"])
     # The customer's list: consent done, dk_kd done, the rest to do, and the advice not sent yet.
     tasks = case.tasks("khach_hang")
@@ -570,7 +570,7 @@ def test_h01_compares_the_response_eta_with_the_latest_response_that_still_pays_
     assert (h01["deadline"], h01["latest_response"], h01["timing"]) == ("2026-12-19", "2026-12-22", "chua_xac_dinh")
     assert h01["processing_deadline"] == "2026-12-22" and h01["funds_eta"] == "2026-12-07"
     assert {"kind": "nhap_eta", "item": None, "status": "can_lam", "due": None} in case.tasks("rm")
-    with pytest.raises(Rejected, match="needs a note"):
+    with pytest.raises(Rejected, match="cần ghi chú"):
         case.fire("record_eta", "rm-01", "rm")
     case.fire("record_eta", "rm-01", "rm", next_update="2026-12-05", note="Đầu mối chưa nhận hồ sơ")
     assert case.output("H01")["timing"] == "chua_xac_dinh" and case.output("H01")["next_update"] == "2026-12-05"
@@ -589,7 +589,7 @@ def test_h01_compares_the_response_eta_with_the_latest_response_that_still_pays_
         ("EV-SME1091-F2-H01", "xac_minh_truoc", "du_phong_song_song"),
     ]
     assert sme1091.ledger[sme1091.eta].output["timing"] == "chua_xac_dinh"
-    with pytest.raises(Rejected, match="needs role rm"):
+    with pytest.raises(Rejected, match="cần vai trò Quản lý quan hệ khách hàng"):
         case.fire("record_eta", "td-01", "tham_dinh", response_eta="2026-12-10")
 
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
@@ -625,13 +625,13 @@ def test_the_handoff_needs_all_three_h02_conditions_and_a_later_change_sends_it_
     handed = case.log[-1]
     assert handed.detail == {"level": 3, "h01": sme1091.eta, "h02": case.current("H02")[1]}
     assert not any(t["kind"] in ("ban_giao", "ra_lai") for t in case.tasks("rm"))
-    with pytest.raises(Rejected, match="already handed off"):
+    with pytest.raises(Rejected, match="đã được chuyển thẩm định"):
         case.fire("hand_off", "rm-01", "rm")
     # The repayment source falls through after the handoff: back to level 2, and the RM reviews again.
     case.fire("record_verification", "rm-01", "rm", item="nguon_tra_no", result="khong_dat", note="Bên mua hủy đơn")
     assert case.level == 2 and {"kind": "ra_lai", "item": None, "status": "can_lam", "due": None} in case.tasks("rm")
     assert case.rereviews()[-1] | {"before": 3, "after": 2} == case.rereviews()[-1]
-    with pytest.raises(Rejected, match=r"not met: \['nguon_tra_no'\]"):
+    with pytest.raises(Rejected, match="còn thiếu: nguồn trả nợ"):
         case.fire("hand_off", "rm-01", "rm")
 
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
@@ -648,7 +648,7 @@ def test_each_h02_condition_alone_keeps_the_case_at_level_2(sme1091, left_out):
     out = case.output("H02")
     assert case.level == 2 and not out["ready"]
     assert (out["chung_tu"], out["nguon_tra_no"]) == (left_out != "documents", left_out != "repayment source")
-    with pytest.raises(Rejected, match="not met"):
+    with pytest.raises(Rejected, match="còn thiếu"):
         case.fire("hand_off", "rm-01", "rm")
 
 
@@ -667,11 +667,11 @@ def test_an_agreed_action_that_covers_the_need_becomes_the_main_plan(store, sme1
     assert case.output("H03") | {"main_plan": "khoan_vay", "pending": ["N01"]} == case.output("H03")
     task = {"kind": "xac_nhan_gia_han", "item": "AP-SME0026-0037", "status": "can_lam", "due": "2026-12-19"}
     assert task in case.tasks("rm")
-    with pytest.raises(Rejected, match="needs a note"):
+    with pytest.raises(Rejected, match="cần ghi chú"):
         case.fire("record_partner_response", "rm-01", "rm", action="N01", response="tu_choi")
-    with pytest.raises(Rejected, match="no N02 action"):
+    with pytest.raises(Rejected, match="không có biện pháp N02"):
         case.fire("record_partner_response", "rm-01", "rm", action="N02", response="dong_y")
-    with pytest.raises(Rejected, match="needs role rm"):
+    with pytest.raises(Rejected, match="cần vai trò Quản lý quan hệ khách hàng"):
         case.fire("record_partner_response", "kh", "khach_hang", action="N01", response="dong_y")
     case.fire("record_partner_response", "rm-01", "rm", action="N01", response="dong_y")
     out = case.output("H03")
@@ -706,11 +706,11 @@ def test_the_customer_states_their_own_need_for_reference_only(sme1091):
     case.fire(
         "state_need", "kh", "khach_hang", amount=3_000_000_000, purpose="tra_nha_cung_cap", needed_by="2026-12-18"
     )
-    with pytest.raises(Rejected, match="needs role khach_hang"):
+    with pytest.raises(Rejected, match="cần vai trò Khách hàng"):
         case.fire("state_need", "rm-01", "rm", amount=1, purpose="khac")
-    with pytest.raises(Rejected, match="purpose must be one of"):
+    with pytest.raises(Rejected, match="Mục đích phải là một trong"):
         case.fire("state_need", "kh", "khach_hang", amount=1, purpose="mua nhà")
-    with pytest.raises(Rejected, match="above 0"):
+    with pytest.raises(Rejected, match="lớn hơn 0"):
         case.fire("state_need", "kh", "khach_hang", amount=0, purpose="khac")
     case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="giay")
     case.fire("run_engine", "engine", "system", result=sme1091)
@@ -732,7 +732,7 @@ def test_an_existing_line_found_short_takes_the_product_condition_away(store):
     case.fire("record_verification", "rm-01", "rm", item="han_muc_hien_huu", result="dat")
     assert case.output("H02")["san_pham"]
     # A case offered no existing line has no such item to verify: SME0003 needs no money, so no offer.
-    with pytest.raises(Rejected, match="not on this case's document list"):
+    with pytest.raises(Rejected, match="không có trong danh sách giấy tờ"):
         consented(evaluate_case(store, "SME0003")).fire(
             "record_verification", "rm-01", "rm", item="han_muc_hien_huu", result="dat"
         )

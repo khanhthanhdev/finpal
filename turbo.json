@@ -11,10 +11,12 @@
       "outputs": ["src/client/**"]
     },
     "typecheck": {
-      "dependsOn": ["^gen", "gen"]
+      "dependsOn": ["^gen", "gen"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/engine/engine/terms.vi.json"]
     },
     "build": {
       "dependsOn": ["^gen", "^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/engine/engine/terms.vi.json"],
       "outputs": ["dist/**"]
     },
     "test": {

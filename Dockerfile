@@ -15,6 +15,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile
 COPY packages/api-client packages/api-client
 COPY apps/web apps/web
+COPY packages/engine/engine/terms.vi.json packages/engine/engine/
 RUN cd apps/web && bunx --bun vite build
 
 # --- Python environment. uv and its cache stay in this stage.

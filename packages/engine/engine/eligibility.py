@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from .data import CaseData, num
 from .evidence import Ledger
+from .terms import TERMS
 
 HOUSEHOLD = "Hộ kinh doanh"
 HARD_COLLATERAL = {"bat_dong_san", "may_moc", "so_tiet_kiem"}
@@ -162,32 +163,32 @@ def _e10(c, p):
     }
 
 
+_HINTS = TERMS["cach_xu_ly_dieu_kien"]
+
 RULES = (
     Rule("E01b", _e01b),
-    Rule("E02a", _e02a, "Tất toán khoản nợ quá hạn rồi xét lại."),
-    Rule("E09b", _e09b, "Dùng sản phẩm ứng doanh thu sàn cho khoản tiền sàn đang giữ."),
+    Rule("E02a", _e02a, _HINTS["E02a"]),
+    Rule("E09b", _e09b, _HINTS["E09b"]),
     Rule("E02b", _e02b),
     Rule("E03", _e03),
     Rule("E04", _e04),
     Rule("E05", _e05),
-    Rule("E06a", _e06a, "Đăng ký dùng hóa đơn điện tử."),
+    Rule("E06a", _e06a, _HINTS["E06a"]),
     Rule("E06b", _e06b),
-    Rule("E07", _e07, "Đề nghị bên mua lớn mở chương trình tài trợ chuỗi."),
-    Rule("E08a", _collateral("cung", HARD_COLLATERAL), "Bổ sung bất động sản, máy móc hoặc sổ tiết kiệm làm bảo đảm."),
+    Rule("E07", _e07, _HINTS["E07"]),
+    Rule("E08a", _collateral("cung", HARD_COLLATERAL), _HINTS["E08a"]),
     Rule(
         "E08b",
         _collateral("hang_ton", HARD_COLLATERAL | {INVENTORY}),
-        "Bổ sung hàng tồn kho hoặc tài sản cứng làm bảo đảm.",
+        _HINTS["E08b"],
     ),
-    Rule(
-        "E08c", _collateral("dat_nong_nghiep", AGRICULTURAL), "Bổ sung đất nông nghiệp hoặc kho nông sản làm bảo đảm."
-    ),
+    Rule("E08c", _collateral("dat_nong_nghiep", AGRICULTURAL), _HINTS["E08c"]),
     Rule(
         "E09a",
         _e09a,
-        "Bổ sung nguồn sản phẩm nhận: công nợ được bên mua xác nhận, đơn hàng đã ký, bộ chứng từ xuất hoặc tài sản.",
+        _HINTS["E09a"],
     ),
-    Rule("E10", _e10, "Bổ sung tài sản bảo đảm hoặc hàng tồn kho."),
+    Rule("E10", _e10, _HINTS["E10"]),
 )
 
 

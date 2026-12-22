@@ -2,6 +2,7 @@ import { getQueueOptions, listCasesOptions, type QueueItem } from '@h4b/api-clie
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText } from '../caseCache';
 import { formatDate, OUTCOME_LABELS, SCOPE_LABELS, STATE_LABELS, TASK_LABELS } from '../format';
 import { OUTCOME_TONES } from '../tokens';
@@ -182,18 +183,10 @@ export function CaseListPage({ q }: { q: string }) {
 }
 
 // The queue's counts as the RM reads them: what waits on the RM, and where to go for it.
-const COUNT_LABELS: Record<string, readonly [string, string]> = {
-  duyet: ['Chờ duyệt', 'Bản tư vấn cần RM duyệt'],
-  gui: ['Chờ gửi khách', 'Bản đã duyệt, chưa gửi'],
-  xac_minh: ['Giấy tờ chờ xác minh', 'Khách đã báo có, RM chưa ghi kết quả'],
-  nhap_eta: ['Cần ngày phản hồi', 'Chưa có ngày bộ phận tín dụng dự kiến phản hồi'],
-  xac_nhan_gia_han: ['Chờ nhà cung cấp', 'Chưa ghi phản hồi của nhà cung cấp về gia hạn'],
-  xac_nhan_thu_som: ['Chờ người mua', 'Chưa ghi phản hồi của người mua về trả sớm'],
-  ban_giao: ['Sẵn sàng chuyển thẩm định', 'Đủ ba điều kiện chuyển'],
-  ra_lai: ['Cần rà soát lại', 'Thông tin đổi sau khi chuyển thẩm định'],
-  soan: ['Cần soạn lại', 'Yêu cầu trợ lý AI soạn bản tư vấn'],
-  soan_lai: ['Soạn lại theo phương án mới', 'Đối tác đồng ý sau khi đã soạn'],
-};
+const COUNT_LABELS: Record<string, readonly [string, string]> = terms.hang_doi_cua_rm as unknown as Record<
+  string,
+  readonly [string, string]
+>;
 
 /** UC-01: the RM opens a case for a customer who consented on paper or by phone, by its SME id. */
 function OpenCase() {

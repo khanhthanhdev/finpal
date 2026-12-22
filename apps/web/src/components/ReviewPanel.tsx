@@ -12,28 +12,18 @@ import {
 } from '@h4b/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText, refreshCase } from '../caseCache';
 import { formatDateTime, OPINION_LABELS } from '../format';
 import { BADGE_TONES, DOT_TONES, OPINION_TONES } from '../tokens';
-import { StatusText } from '../ui/Badge';
+import { Badge, StatusText } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { cx } from '../ui/cx';
 import { Textarea } from '../ui/Input';
 import { Figures, Sectioned, Segments } from './Figures';
 
-export const CHECK_LABELS: Record<string, string> = {
-  O01: 'Mọi con số có bằng chứng',
-  O02: 'Đúng kết luận và phạm vi',
-  O03: 'Khoản vay nêu nguồn trả nợ',
-  O04: 'Không ngụ ý đã duyệt vay',
-  O05: 'Nêu phương án VPBank khi cần',
-  O06: 'Đã che dữ liệu cá nhân',
-  O07: 'Nêu hành động không vay',
-  O08: 'Không dùng tiền vay trả nợ cũ',
-  O10: 'Chia đúng các mục theo kết luận',
-  O11: 'Kế hoạch chính nêu biện pháp đã đồng ý',
-};
+export const CHECK_LABELS: Record<string, string> = terms.kiem_tra_ban_nhap;
 
 // The review events that need the RM to write something first.
 const NOTE_FORMS = {
@@ -440,9 +430,9 @@ export function CheckList({ checks }: { checks: CheckView[] }) {
           <span className={cx('min-w-0 flex-1', c.passed ? 'text-ink-soft' : 'font-medium text-rose-ink')}>
             {CHECK_LABELS[c.rule_id] ?? ''}
           </span>
-          <span className={cx('shrink-0 text-caption', c.passed ? 'text-ink-muted' : 'font-medium text-rose-ink')}>
-            {c.passed ? 'Đạt' : 'Không đạt'}
-          </span>
+          <Badge size="sm" tone={c.passed ? 'ok' : 'danger'} className="shrink-0">
+            {c.passed ? '✓ Đạt' : '✗ Không đạt'}
+          </Badge>
         </li>
       ))}
     </ul>
@@ -459,7 +449,7 @@ export function CheckList({ checks }: { checks: CheckView[] }) {
   }
   return (
     <details>
-      <summary className="cursor-pointer text-label text-ink-soft hover:text-ink">
+      <summary className="cursor-pointer text-label font-medium text-mint-ink">
         Đạt {checks.length}/{checks.length} kiểm tra
       </summary>
       {list}

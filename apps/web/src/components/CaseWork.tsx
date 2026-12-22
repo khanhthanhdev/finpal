@@ -12,6 +12,7 @@ import {
 } from '@h4b/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText, refreshCase } from '../caseCache';
 import {
   AUTO_ACTOR_LABELS,
@@ -115,14 +116,19 @@ export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view
       {tasks.length === 0 ? (
         <p className="text-label text-ink-muted">Hồ sơ không còn việc cần xử lý.</p>
       ) : (
-        // Rows ruled off by hairlines, each with a link to where it is done: the list reads as one list, not as
-        // a stack of tiles.
-        <ul className="divide-y divide-line border-t border-line">
-          {tasks.map((t) => {
+        // One oat block per task, set apart by space rather than lines, each with a link to where it is done.
+        <ol className="space-y-2">
+          {tasks.map((t, i) => {
             const view = TASK_VIEWS[t.kind];
             return (
-              <li key={`${t.kind}-${t.item ?? ''}`} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3">
-                <span className="min-w-0 flex-1">
+              <li
+                key={`${t.kind}-${t.item ?? ''}`}
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-control bg-paper-sunken px-3.5 py-3"
+              >
+                <span aria-hidden="true" className="text-caption font-medium text-ink-muted tabular-nums">
+                  {i + 1}
+                </span>
+                <span className="min-w-0 flex-1 basis-60">
                   <span className="block text-sm text-ink">{t.text ?? TASK_LABELS[t.kind] ?? t.kind}</span>
                   {!t.text && t.item_name && <span className="block text-caption text-ink-muted">{t.item_name}</span>}
                 </span>
@@ -131,7 +137,7 @@ export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view
                   <button
                     type="button"
                     onClick={() => onOpen(view)}
-                    className="shrink-0 whitespace-nowrap text-label font-medium text-brand underline-offset-4 hover:underline"
+                    className="ml-auto shrink-0 whitespace-nowrap text-label font-medium text-brand underline-offset-4 hover:underline"
                   >
                     {VIEW_LABELS[view]} →
                   </button>
@@ -139,22 +145,13 @@ export function TaskList({ detail, onOpen }: { detail: CaseDetail; onOpen: (view
               </li>
             );
           })}
-        </ul>
+        </ol>
       )}
     </Section>
   );
 }
 
-export const VIEW_LABELS: Record<CaseView, string> = {
-  dashboard: 'Tổng quan',
-  cash: 'Dòng tiền',
-  offers: 'Phương án vốn',
-  draft: 'Bản tư vấn',
-  documents: 'Tài liệu hồ sơ',
-  eta: 'Hạn thanh toán',
-  handoff: 'Chuyển thẩm định',
-  audit: 'Nhật ký',
-};
+export const VIEW_LABELS: Record<CaseView, string> = terms.muc_tren_thanh_tab;
 
 /** The case's state changes, newest first, for the right-hand column. */
 export function CaseLog({ detail }: { detail: CaseDetail }) {
@@ -176,11 +173,7 @@ export function CaseLog({ detail }: { detail: CaseDetail }) {
 }
 
 // What each rerun rule decides, in the RM's words.
-const RERUN_LABELS: Record<string, string> = {
-  H01: 'Khả năng kịp hạn thanh toán',
-  H02: 'Bước tiếp nhận',
-  H03: 'Phương án đề xuất',
-};
+const RERUN_LABELS: Record<string, string> = terms.quy_tac_tinh_lai;
 
 /** What changed since the advice: each rerun rule, before and after. */
 export function Rereviews({ detail }: { detail: CaseDetail }) {
@@ -336,9 +329,8 @@ function DocumentRow({
     </>
   );
   // On a screen with a pointer the row's buttons show when the row is hovered or holds focus, so seven rows are not
-  // fourteen buttons. The verify row folds to no height rather than hiding, so a keyboard still tabs into it and
+  // fourteen buttons. The button row folds to no height rather than hiding, so a keyboard still tabs into it and
   // opens it. Touch screens always show them.
-  const quiet = '[@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';
   const folding =
     '[@media(hover:hover)]:max-h-0 [@media(hover:hover)]:overflow-hidden group-hover:max-h-24 group-focus-within:max-h-24';
   return (
@@ -362,23 +354,30 @@ function DocumentRow({
         {tone === 'neutral' || tone === 'ok' ? (
           <span className="text-caption text-ink-muted">{status}</span>
         ) : (
-          <Badge tone={tone}>{status}</Badge>
-        )}
-        {onRequest && (
-          <Button size="sm" variant="ghost" disabled={requesting} onClick={onRequest} className={quiet}>
-            Yêu cầu
-          </Button>
+          <Badge tone={tone} dot className="ring-1 ring-current/30">
+            {status}
+          </Badge>
         )}
       </div>
-      {canVerify && !failing && (
+      {(onRequest || canVerify) && !failing && (
         <div className={folding}>
-          <div className="flex flex-wrap items-center gap-2 pt-2 pl-7">
-            <Button size="sm" variant="outline" disabled={verify.isPending} onClick={() => record('dat')}>
-              Xác minh đạt
-            </Button>
-            <Button size="sm" variant="ghost" disabled={verify.isPending} onClick={() => setFailing(true)}>
-              Không đạt…
-            </Button>
+          {/* The bottom padding keeps the outline button's ring inside the folding box, which clips. */}
+          <div className="flex flex-wrap items-center gap-2 pt-2 pb-1 pl-7">
+            {onRequest && (
+              <Button size="sm" variant="primary" disabled={requesting} onClick={onRequest}>
+                Yêu cầu
+              </Button>
+            )}
+            {canVerify && (
+              <>
+                <Button size="sm" variant="outline" disabled={verify.isPending} onClick={() => record('dat')}>
+                  Xác minh đạt
+                </Button>
+                <Button size="sm" variant="ghost" disabled={verify.isPending} onClick={() => setFailing(true)}>
+                  Không đạt…
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -411,13 +410,7 @@ function DocumentRow({
   );
 }
 
-const HISTORY_LABELS: Record<string, string> = {
-  da_co: 'Khách báo đã có',
-  hen_nop: 'Khách hẹn nộp',
-  dat: 'RM xác minh: đạt',
-  khong_dat: 'RM xác minh: không đạt',
-  request_documents: 'RM yêu cầu bổ sung',
-};
+const HISTORY_LABELS: Record<string, string> = terms.lich_su_giay_to;
 
 function History({ doc }: { doc: DocumentStatus }) {
   return (
@@ -567,10 +560,18 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
     ['Lần cập nhật tiếp theo', day(eta.next_update)],
   ];
   return (
-    <Section title="Khả năng kịp hạn thanh toán" aside={<EvidenceChip id={eta.evidence_id} />}>
-      <Badge tone={TIMING_TONES[eta.timing] ?? 'neutral'} dot>
-        {TIMING_LABELS[eta.timing] ?? eta.timing}
-      </Badge>
+    <Section
+      title="Khả năng kịp hạn thanh toán"
+      aside={
+        // The reading sits on the title's line, where it is seen first; a narrow screen wraps it under the title.
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge tone={TIMING_TONES[eta.timing] ?? 'neutral'} dot>
+            {TIMING_LABELS[eta.timing] ?? eta.timing}
+          </Badge>
+          <EvidenceChip id={eta.evidence_id} />
+        </div>
+      }
+    >
       {eta.note && <p className="text-caption text-ink-muted">Lý do chưa có ngày phản hồi: {eta.note}</p>}
       <Milestones eta={eta} />
       {eta.latest_response && eta.bridge_days != null && eta.disburse_days != null && (
@@ -579,11 +580,11 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
           giải ngân. Tiền về sau hạn thanh toán vẫn kịp nếu nằm trong số ngày khách tự xoay được.
         </p>
       )}
-      <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-3 border-b border-line py-1.5">
-            <dt className="text-ink-muted">{label}</dt>
-            <dd className="whitespace-nowrap font-medium text-ink tabular-nums">{value}</dd>
+          <div key={label}>
+            <dt className="text-caption text-ink-muted">{label}</dt>
+            <dd className="mt-0.5 whitespace-nowrap text-label font-medium text-ink tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
@@ -626,8 +627,8 @@ export function EtaSection({ smeId, eta, canRecord }: { smeId: string; eta: EtaV
 
 /** The dates H01 reasons about on one line, in the order they fall: today, the expected response, the latest
  * response that still lands the money in time, and the payment deadline. The engine's reading of them is the
- * badge above, so the line carries no verdict of its own; a date not known yet is named under it. Points are
- * evenly spaced, so close dates never overlap. */
+ * badge beside the section's title, so the line carries no verdict of its own; a date not known yet is named
+ * under it. Points are evenly spaced, so close dates never overlap. */
 function Milestones({ eta }: { eta: EtaView }) {
   const all = [
     ['Hôm nay', new Date().toISOString().slice(0, 10)],

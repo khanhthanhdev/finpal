@@ -14,6 +14,7 @@ import {
 } from '@h4b/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText, refreshCase } from '../caseCache';
 import { useUi } from '../store';
 import { BADGE_TONES } from '../tokens';
@@ -370,10 +371,7 @@ function Answer({ answer }: { answer: AnswerView }) {
   );
 }
 
-const SCENARIO_RULES: Record<string, string> = {
-  N01: 'Nhà cung cấp gia hạn',
-  N02: 'Người mua trả sớm',
-};
+const SCENARIO_RULES: Record<string, string> = terms.kich_ban_gia_dinh;
 
 /** A what-if the engine computed for the question; every figure is an evidence chip from the API. */
 function ScenarioCard({ scenario: s }: { scenario: ScenarioView }) {
