@@ -523,13 +523,11 @@ Lợi ích định tính cho ngân hàng: đề xuất nhất quán và giải t
 
 **Cho khách hàng SME**: biết sớm có thiếu tiền không, bao nhiêu, khi nào; thấy chi phí thật và nguồn trả nợ; được nêu phương án rẻ hơn vay khi có (N01, N02); được khuyên không vay khi khoản vay chỉ lấp lỗ. Lợi ích này không quy ra tiền trong mô hình.
 
-## 9. Câu hỏi mở cho đội và ban tổ chức
+## 9. Bước tiếp theo
 
-1. Xác nhận bảng giấy tờ theo nguồn tài trợ (P09) với ban tổ chức qua kênh Q&A.
-2. Dán URL của trang VPBank "Vay tín chấp cho doanh nghiệp vừa và nhỏ", trang Techcombank BusinessOne và trang C2FO vào `params.py` (hiện chỉ có tên trang và ngày đọc); lần này đội chưa kiểm lại ba trang đó.
-3. Giờ RM As-Is 8 giờ và tiết kiệm 3 giờ mỗi hồ sơ là giả định; nên hỏi một RM SME thật để có số đối chiếu.
-4. Có muốn thêm thu nhập bổ sung (khoản vay tăng thêm) vào mô hình không; nếu có cần nguồn có ngày cho tỷ lệ chuyển đổi và biên lãi.
-5. Chọn có hay không nêu tỷ trọng GDP của SME trên slide; đội chưa có nguồn chính thức gần đây.
+1. Xác nhận bảng giấy tờ theo nguồn tài trợ (P09, giả định A4) với khối sản phẩm của ngân hàng trước khi thí điểm.
+2. Đo giờ RM thật trên mỗi hồ sơ, trước và sau khi dùng Finpal, để thay giả định A6 (8 giờ mỗi hồ sơ, tiết kiệm 3 giờ ở kịch bản Cơ sở). Đây là số quyết định NPV nên cần đo đầu tiên.
+3. Đọc lại ba nguồn M13–M15 và bổ sung đường dẫn, rồi hiệu chỉnh các tham số dựa vào chúng (hạn mức tín chấp, chiết khấu trả sớm) theo biểu sản phẩm của ngân hàng.
 
 ## Phụ lục — Nguồn thị trường dùng trong BRD
 
