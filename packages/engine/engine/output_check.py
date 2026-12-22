@@ -155,6 +155,8 @@ def _format(value: Any) -> str:
 # Rates the ledger keeps as fractions ("0.1370") and people read as percent ("13,7%"), by rule and
 # field (None for the whole output).
 RATES = {
+    ("P01", "coverage"),
+    ("N03", "share_of_operating_cost"),
     ("P03", None),
     ("P03", "financing_products.lai_suat_nam_toi_thieu"),
     ("P03", "financing_products.lai_suat_nam_toi_da"),
@@ -170,16 +172,33 @@ def _percent(value: Any) -> str:
     return f"{pct:f}".replace(".", ",") + "%"
 
 
+# Words that already say an amount is negative: "thiếu -242.739.000 đồng" would say it twice.
+SHORTFALL_BEFORE = re.compile(r"\b(?:thiếu|hụt|âm)(?: (?:thêm|khoảng|tới|đến))?\s*$", re.IGNORECASE)
+
+
+def filled(m: re.Match[str], ledger: Ledger) -> str:
+    """The value one PLACEHOLDER match stands for, as the reader sees it at that place in the text."""
+    value = resolve(ledger, m.group(1), m.group(2))
+    if (ledger[m.group(1)].rule_id, m.group(2)) in RATES:
+        return _percent(value)
+    before = unicodedata.normalize("NFC", m.string[: m.start()])
+    if isinstance(value, int) and not isinstance(value, bool) and value < 0 and SHORTFALL_BEFORE.search(before):
+        value = -value
+    return _format(value)
+
+
 def render(text: str, ledger: Ledger) -> str:
     """Fills each placeholder with its value. Call only on drafts that passed O01."""
+    return PLACEHOLDER.sub(lambda m: filled(m, ledger), text)
 
-    def fill(m: re.Match[str]) -> str:
-        value = resolve(ledger, m.group(1), m.group(2))
-        if (ledger[m.group(1)].rule_id, m.group(2)) in RATES:
-            return _percent(value)
-        return _format(value)
 
-    return PLACEHOLDER.sub(fill, text)
+def name_products(text: str, r: CaseResult) -> str:
+    """Rendered text with each product of the case by its name and bank, as the customer knows it, for its code."""
+    names = {}
+    for e in r.eligibility:
+        name, bank = e.product["ten_san_pham"], e.product["nha_cung_cap"]
+        names[e.product_id] = f"“{name}”" if bank in name else f"“{name}” ({bank})"
+    return PRODUCT_ID.sub(lambda m: names.get(m.group(0), m.group(0)), text)
 
 
 def _documents(ledgers: Sequence[Ledger]) -> set[str]:
@@ -422,10 +441,101 @@ _PLAN_RULES = (_o10, _o11)
 O_RULE_IDS = {f.__name__[1:].upper() for f in (*RULES, _o09)}
 
 
-def check_draft(draft: Draft, result: CaseResult, plan: Mapping[str, Any] | None = None) -> list[CheckResult]:
-    """Every O rule a draft must pass. plan is H03's latest output; None reads the engine's own run of H03."""
+# What edition 2 of the draft checks adds to O02, O03 and O07. A stored draft is replayed under the edition it
+# was checked with (workflow._run_checks), so a later edition never keeps an old case from opening.
+CHECK_EDITION = 2
+
+# Wording that calls a shortage structural, which is D02's reason not to lend. "Thiếu hụt kéo dài" is left
+# to the RM: with a number of weeks after it, it states a fact.
+STRUCTURAL_CLAIM = re.compile(
+    _strip(
+        r"\b(?:tính(?: chất)?|yếu tố|vấn đề|theo|do|thiếu hụt)\s+(?:cơ cấu|cấu trúc)\b(?! chi phí| lại)"
+        r"|\bkhông (?:phải )?(?:chỉ|đơn thuần|chỉ đơn thuần) (?:do|là|vì|đến từ)\s+"
+        r"(?:(?!giải pháp|biện pháp|phương án|cách)\w+\s+){0,3}?"
+        r"(?:cao điểm|nhất thời|tạm thời|chậm thu|lệch|đợt|lần|tuần)\b"
+    )
+)
+_SECURE = r"(?:bảo đảm|đảm bảo)"
+# "Đảm bảo" also means "make sure" ("giảm tồn kho để đảm bảo dòng tiền"), so it needs an asset or the loan beside it.
+COLLATERAL = re.compile(
+    _strip(
+        rf"\btài sản (?:(?!để\b)\w+ ){{0,3}}?{_SECURE}\b|\btsbđ\b|\blàm {_SECURE}\b|\bthế chấp\b|\bcầm cố\b"
+        rf"|\b{_SECURE} (?:bằng|bởi|là|gồm) (?:\w+ ){{0,3}}?"
+        r"(?:tài sản|hàng|tồn kho|đất|bất động sản|nhà|máy móc|xe|sổ tiết kiệm|kho|nông sản)\b"
+        rf"|\bđể {_SECURE}(?: (?:cho )?(?:khoản )?vay\b|\s*(?:[.,;\n]|$))"
+    )
+)
+RAISES_MARGIN = re.compile(
+    _strip(
+        r"\bbiên (?:lợi nhuận|lãi|gộp)\b|\btăng biên\b|\b(?:tỷ|tỉ) suất lợi nhuận\b|\b(?:lợi nhuận|lãi) gộp\b"
+        r"|\bgiá vốn\b|\btăng giá\b|(?<!đánh )\bgiá bán\b"
+    )
+)
+# A denial reaches three words ahead, or to the end of its clause when it opens with one of these verbs ("chưa có
+# dấu hiệu cho thấy thiếu hụt mang tính cơ cấu"); a reason or a consequence after it is a new statement.
+# "Không chỉ" adds to a claim, it does not deny it.
+DENIED_BEFORE = re.compile(
+    _strip(
+        r"\b(?:không|chưa|tránh)\s+(?!chỉ\b|những\b)(?:(?:\S+\s+){0,3}"
+        r"|(?:phải(?: là| do| vì)?|có|thấy|cho thấy|đòi hỏi|yêu cầu|bắt buộc|cần)\s+(?:(?!(?:vì|bởi|nên)\s)\S+\s+)*)$"
+    )
+)
+
+
+def _affirmed(claim: re.Pattern[str], text: str) -> list[str]:
+    """What the pattern finds in stripped text, leaving out a match its own clause denies."""
+    return [
+        m.group(0) for m in claim.finditer(text) if not DENIED_BEFORE.search(CLAUSE_BREAK.split(text[: m.start()])[-1])
+    ]
+
+
+def _calls_a_loan_case_structural(draft: Draft, r: CaseResult) -> list[str]:
+    """O02: a draft that recommends a loan never gives D02's reason for not lending, in words or in figures."""
+    if r.decision.chosen is None:
+        return []
+    found = _affirmed(STRUCTURAL_CLAIM, _strip(PLACEHOLDER.sub(" ", draft.text).lower()))
+    found += [
+        m.group(0) for m in PLACEHOLDER.finditer(draft.text) if re.match(r"(first|second)_block_", m.group(2) or "")
+    ]
+    return [f"calls the shortage structural while recommending a loan: {found}"] if found else []
+
+
+def _hides_the_loans_risks(draft: Draft, r: CaseResult) -> list[str]:
+    """O03: a draft that recommends a loan names its risks, and the collateral when P10 says it needs some."""
+    offer = r.decision.chosen
+    if offer is None:
+        return []
+    text = _strip(draft.text.lower())
+    problems = [] if "rui ro" in text else ["no risk of the loan is named (rủi ro)"]
+    if "can_tsbd" in offer.risk_flags and not _affirmed(COLLATERAL, text):
+        problems.append("the loan needs collateral (tài sản bảo đảm), which the text does not say")
+    return problems
+
+
+def _leaves_out_the_margin(draft: Draft, r: CaseResult) -> list[str]:
+    """O07: N03's gap closes by cutting cost or by raising the margin; a draft that shows it names the margin too."""
+    if not any(a.rule_id == "N03" for a in r.actions) or _affirmed(RAISES_MARGIN, _strip(draft.text.lower())):
+        return []
+    return ["N03 is shown without raising the margin (tăng biên lợi nhuận)"]
+
+
+_EDITION_2 = {"O02": _calls_a_loan_case_structural, "O03": _hides_the_loans_risks, "O07": _leaves_out_the_margin}
+
+
+def check_draft(
+    draft: Draft, result: CaseResult, plan: Mapping[str, Any] | None = None, edition: int = CHECK_EDITION
+) -> list[CheckResult]:
+    """Every O rule a draft must pass. plan is H03's latest output; None reads the engine's own run of H03.
+    edition: the edition of the checks a stored draft was logged with."""
     plan = plan or result.ledger[result.plan].output
-    return [rule(draft, result, plan) if rule in _PLAN_RULES else rule(draft, result) for rule in RULES]
+    checks = [rule(draft, result, plan) if rule in _PLAN_RULES else rule(draft, result) for rule in RULES]
+    if edition < 2:
+        return checks
+    out = []
+    for c in checks:
+        added = _EDITION_2[c.rule_id](draft, result) if c.rule_id in _EDITION_2 else []
+        out.append(CheckResult(c.rule_id, False, "; ".join(filter(None, [c.detail, *added]))) if added else c)
+    return out
 
 
 # An RM assistant answer explains one point; it is not the advice, so the rules about what the

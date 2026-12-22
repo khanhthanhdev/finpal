@@ -66,10 +66,10 @@ Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code của `main
 | `can_request_draft` | RM và hồ sơ ở `da_tinh` | |
 | `cash` | `CashView`: 26 tuần, số dư thấp nhất, đoạn âm, mức đệm, nhu cầu, mã bằng chứng | nhân viên |
 | `evaluation` | `EvaluationView`: quyết định D, phương án đã xếp hạng (chi phí, ngày giải ngân, nguồn trả nợ, giấy tờ P09, cờ rủi ro P10), sản phẩm và luật E trượt, hành động N, phương án VPBank, giấy tờ | nhân viên |
-| `draft` | `DraftView`: `text` có placeholder, `segments` đã điền số, `model` (tên, tham số, `prompt_version`, `rm_comment`, usage), `from_template`, `edited_by_rm` | nhân viên |
+| `draft` | `DraftView`: `text` có placeholder, `segments` đã điền số và ghi sản phẩm bằng tên như khách sẽ đọc, `model` (tên, tham số, `prompt_version`, `rm_comment`, usage), `from_template`, `edited_by_rm` | nhân viên |
 | `checks` | kết quả O01–O08, O10 và O11 của bản nháp gần nhất | nhân viên |
 | `tables_only` | bản nháp và template đều trượt; RM duyệt trên bảng engine | |
-| `customer_advice` | chỉ khi `da_gui`: `outcome`, `product_id`, `advice` (đã điền số, `null` nếu duyệt bảng engine), `missing_documents`, `notice`, `version` (số lần RM đã gửi), `next_update` (H01), `approved_at`, `approved_by`, `amount` (P01), `funds_date` (P02) | mọi vai |
+| `customer_advice` | chỉ khi `da_gui`: `outcome`, `product_id`, `product_name` và `provider` (tên sản phẩm và ngân hàng, `null` khi không có phương án được chọn), `advice` (đã điền số, sản phẩm ghi bằng tên thay cho mã; `null` nếu duyệt bảng engine), `missing_documents`, `notice`, `version` (số lần RM đã gửi), `next_update` (H01), `approved_at`, `approved_by`, `amount` (P01), `funds_date` (P02) | mọi vai |
 | `conversation` | `AnswerView[]` hỏi đáp của RM với trợ lý | nhân viên |
 
 ## 3. Sự kiện của hồ sơ

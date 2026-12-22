@@ -346,6 +346,28 @@ def test_a_scenario_is_logged_before_its_ask_and_the_replay_recomputes_it(sme109
         AdvisoryCase.replay("SME1091", log, lambda: sme1091)
 
 
+def test_a_draft_checked_under_the_first_edition_still_opens_and_can_be_approved(sme1091):
+    # Sent before the checks asked for the loan's risks: its log names no edition.
+    old = replace(SME1091_DRAFT, text=SME1091_DRAFT.text.replace(" Rủi ro: hóa đơn về chậm thì chi phí tăng.", ""))
+    case = computed_case(sme1091)
+    case.fire("submit_draft", "agent", "agent", draft=old, model=MODEL)
+    assert case.fire("run_checks", "engine", "system", edition=1) == IN_REVIEW
+    assert "edition" not in case.log[-1].detail
+
+    rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
+    assert stored(rebuilt.log) == stored(case.log) and not rebuilt.stale_advice
+    assert rebuilt.fire("approve", "rm-01", "rm") == APPROVED
+    rebuilt.fire("send", "rm-01", "rm")
+    again = AdvisoryCase.replay("SME1091", stored(rebuilt.log), lambda: sme1091)
+    assert again.state == SENT and not again.stale_advice
+    # A new draft of the same case is held to today's checks.
+    again.fire("reopen", "rm-01", "rm", reason="Khách đổi đơn hàng")
+    assert submit(again, old) == COMPUTED and again.log[-1].detail["failed"] == ["O03"]
+    assert submit(again, SME1091_DRAFT) == IN_REVIEW and again.log[-1].detail["edition"] == 2
+    final = AdvisoryCase.replay("SME1091", stored(again.log), lambda: sme1091)
+    assert stored(final.log) == stored(again.log)
+
+
 def test_asks_keep_their_chat_and_passages_and_an_older_ask_replays_under_its_own_rules(sme1091):
     case = computed_case(sme1091)
     c04 = sme1091.cash.evidence["C04"]

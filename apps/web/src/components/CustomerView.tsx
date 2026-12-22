@@ -327,7 +327,7 @@ function Advice({ detail }: { detail: CaseDetail }) {
           <dl className="grid divide-line sm:grid-cols-3 sm:divide-x">
             {(
               [
-                ['Sản phẩm được đề xuất', advice.product_id],
+                ['Sản phẩm được đề xuất', `${advice.product_name} · ${advice.provider}`],
                 ['Số tiền gợi ý', advice.amount ? formatVnd(Number(advice.amount.value)) : '—'],
                 ['Tiền dùng được từ', advice.funds_date ? formatDate(String(advice.funds_date.value)) : '—'],
               ] as const

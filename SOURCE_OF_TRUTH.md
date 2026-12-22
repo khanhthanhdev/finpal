@@ -207,18 +207,20 @@ Engine chạy các nhóm theo thứ tự cố định C → E → P → N → D 
 | H02 | Ba điều kiện bàn giao thẩm định: D đã chọn một phương án (nên phương án đó qua mọi luật E); nguồn trả nợ P02 có chứng từ (không phải dòng tiền phục hồi) và RM xác minh đạt; mọi giấy tờ P09 của phương án được RM xác minh đạt, hoặc có sẵn và không bị xác minh không đạt. Đủ ba thì mức tiếp nhận 3, thiếu thì mức 2. Từ 0.7.0, phương án rút hạn mức hiện hữu mất điều kiện sản phẩm khi RM xác minh hạn mức đó không đủ | | Phương pháp |
 | H03 | Kế hoạch chính (DR-08): biện pháp N01 hoặc N02 mà đối tác đã đồng ý, kịp hạn chi (N02: tiền về không muộn hơn ngày chi trọng yếu) và lấp đủ nhu cầu (nhu cầu sau bằng 0) là `phi_tin_dung`; không có thì `khoan_vay` khi D chọn phương án, `khong_vay` khi không. Không đổi kết luận D; khoản vay thành dự phòng. O10 và O11 đọc H03 mới nhất | | Phương pháp |
 | O01 | Mọi con số là placeholder trỏ tới sổ bằng chứng của đúng hồ sơ; mọi cặp `{{ }}` là một placeholder như vậy, không bọc mã sản phẩm hay chữ khác. Có hiệu lực từ bộ luật 0.7.0 | | Bảo vệ |
-| O02 | Kết luận và sản phẩm khớp quyết định D; không khuyên sản phẩm khác | | Bảo vệ |
-| O03 | Khuyên vay thì phải dẫn nguồn trả nợ có ngày | | Bảo vệ |
+| O02 | Kết luận và sản phẩm khớp quyết định D; không khuyên sản phẩm khác. Từ bản kiểm 2: khuyên vay thì không gọi thiếu hụt là cơ cấu và không dẫn hai khối tuần âm của D02 | | Bảo vệ |
+| O03 | Khuyên vay thì phải dẫn nguồn trả nợ có ngày. Từ bản kiểm 2: phải nêu rủi ro của khoản vay, và nêu tài sản bảo đảm khi P10 có cờ `can_tsbd` | | Bảo vệ |
 | O04 | Không nói hay ngụ ý khoản vay đã duyệt, sẽ giải ngân, được cam kết | | Bảo vệ |
 | O05 | Hồ sơ thị trường chọn sản phẩm ngoài VPBank thì phải nêu phương án VPBank | | Bảo vệ |
 | O06 | Không lộ tên doanh nghiệp, mã số thuế, số tài khoản, hồ sơ khác | | Bảo vệ |
-| O07 | Không bỏ sót hành động không vay engine tìm được | | Bảo vệ |
+| O07 | Không bỏ sót hành động không vay engine tìm được. Từ bản kiểm 2: nêu N03 thì phải nêu cả cách tăng biên lợi nhuận | | Bảo vệ |
 | O08 | Không gợi ý dùng tiền vay trả hoặc đảo nợ hiện có | | Bảo vệ |
 | O09 | Câu trả lời của trợ lý chỉ nêu mã luật có bằng chứng trong hồ sơ hoặc kịch bản | | Bảo vệ |
 | O10 | Bản nháp chia đúng các mục có tiêu đề cố định theo kết luận D và kế hoạch chính H03, đúng thứ tự, không thêm bớt; khách và RM đọc cùng các mục. Khi H03 là `phi_tin_dung`, mục "Kế hoạch chính" đứng sau mục đầu và mục vay đổi tên "Khoản vay dự phòng". Có hiệu lực từ bộ luật 0.7.0 | | Bảo vệ |
 | O11 | Khi H03 là `phi_tin_dung`, mục "Kế hoạch chính" trích bằng chứng của biện pháp đối tác đã đồng ý và không trích bằng chứng nào của khoản vay (DR-08, DQ-12). Có hiệu lực từ bộ luật 0.7.0 | | Bảo vệ |
 
 Vòng soạn nháp dùng thêm `MAX_DRAFT_ATTEMPTS`, không gắn với luật nào.
+
+Bản kiểm (`output_check.CHECK_EDITION`, hiện là 2) đánh số các lần siết luật O cho bản nháp. `run_checks` ghi số này vào nhật ký; bản nháp cũ được duyệt và dựng lại theo đúng bản kiểm đã ghi, và nhật ký không có số là bản kiểm 1. Vì vậy siết luật O không cần tăng `RULE_SET_VERSION`.
 
 ### 5.2 Bí danh từ tài liệu "Decision Rules"
 
@@ -471,7 +473,7 @@ Mỗi thay đổi đi trong một commit hoặc một pull request, gồm code, 
 | Muốn đổi | Làm theo thứ tự |
 |---|---|
 | Thêm hoặc sửa con số, ngưỡng, kết luận | Luật engine ghi một bản ghi `Ledger.add` → test → tham số vào `params.py` kèm lý do → tăng `RULE_SET_VERSION` → dòng ở mục 5.1 → soát BRD mục 5 và dòng phiên bản đầu BRD |
-| Thêm yêu cầu cho bản nháp | Luật O trong `output_check.py` → một dòng trong `prompts/system.md` → dòng ở mục 5.1 |
+| Thêm yêu cầu cho bản nháp | Luật O trong `output_check.py`; siết một luật đang có thì tăng `CHECK_EDITION` và giữ cách kiểm cũ cho nhật ký cũ → một dòng trong `prompts/system.md` → dòng ở mục 5.1 |
 | Thêm sự kiện hoặc trạng thái | Dòng trong `TRANSITIONS` → hàm xử lý → nhánh trong `AdvisoryCase.replay` → test phát lại nhật ký có sự kiện đó → dòng ở mục 4 → `bun run gen` nếu API đổi |
 | Thêm màn hình hoặc bước trong hành trình | BR mới ở mục 6 với trạng thái Đề xuất → chốt DQ liên quan → UC hoặc SU ở mục 7 → code → dòng ở mục 8 → BRD |
 | Vẽ ref giao diện mới | Chỉ dùng mã có trong file này. Cần mã mới thì thêm vào file này trước, rồi mới ghi lên ref |

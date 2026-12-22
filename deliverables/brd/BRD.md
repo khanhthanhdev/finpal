@@ -252,12 +252,12 @@ Mọi bản nháp chạy đủ mười luật O01–O08, O10 và O11; trượt m
 | Luật | Bản nháp trượt khi |
 |---|---|
 | O01 | Có chữ số không phải placeholder, placeholder không trỏ tới một giá trị đơn trong sổ bằng chứng của hồ sơ này, hoặc `{{ }}` bọc thứ không phải mã bằng chứng |
-| O02 | Kết luận hoặc sản phẩm khác quyết định D; nêu sản phẩm ngoài phạm vi; nêu sản phẩm không đủ điều kiện mà không dẫn luật E chặn nó; câu chữ khuyến nghị ("nên vay", "khuyến nghị", "đề xuất"…) một sản phẩm khác sản phẩm D chọn, hoặc bất kỳ sản phẩm nào khi D không cho vay |
-| O03 | Khuyến nghị vay mà không dẫn nguồn trả nợ có ngày của phương án được chọn |
+| O02 | Kết luận hoặc sản phẩm khác quyết định D; nêu sản phẩm ngoài phạm vi; nêu sản phẩm không đủ điều kiện mà không dẫn luật E chặn nó; câu chữ khuyến nghị ("nên vay", "khuyến nghị", "đề xuất"…) một sản phẩm khác sản phẩm D chọn, hoặc bất kỳ sản phẩm nào khi D không cho vay; hoặc khuyến nghị vay mà gọi thiếu hụt là cơ cấu hay dẫn hai khối tuần âm của D02 |
+| O03 | Khuyến nghị vay mà không dẫn nguồn trả nợ có ngày của phương án được chọn; không nêu rủi ro của khoản vay; hoặc không nói khoản vay cần tài sản bảo đảm khi engine ghi cờ `can_tsbd` |
 | O04 | Nói hoặc ngụ ý khoản vay đã được duyệt, sẽ giải ngân hay được cam kết |
 | O05 | Hồ sơ thị trường chọn sản phẩm không phải VPBank mà không nêu phương án VPBank (và luật chặn nó, nếu có) |
 | O06 | Lộ tên doanh nghiệp, mã số thuế, số tài khoản, hoặc nhắc hồ sơ khác |
-| O07 | Bỏ sót một hành động không vay mà engine tìm được |
+| O07 | Bỏ sót một hành động không vay mà engine tìm được; hoặc nêu khoảng chi vượt thu (N03) mà không nhắc cách tăng biên lợi nhuận |
 | O08 | Gợi ý dùng tiền vay trả hoặc đảo nợ hiện có, kể cả khi gõ không dấu |
 | O10 | Không chia đúng các mục theo kết luận: mỗi tiêu đề `## <tiêu đề>` một dòng, đúng thứ tự, không thêm bớt (`SECTIONS` trong `output_check.py`). Cho vay: Vì sao doanh nghiệp thiếu tiền, Cách vay được khuyến nghị, Chi phí và nguồn trả nợ, Việc nên làm; không cần vốn: Dòng tiền của doanh nghiệp, Việc nên làm; chưa nên vay: Vì sao doanh nghiệp thiếu tiền, Vì sao chưa nên vay, Việc nên làm. Khi đối tác đã đồng ý và H03 chọn biện pháp đó làm kế hoạch chính, mục "Kế hoạch chính" đứng sau mục đầu và "Cách vay được khuyến nghị" đổi thành "Khoản vay dự phòng" (`sections()`) |
 | O11 | Khi H03 chọn biện pháp đối tác đã đồng ý làm kế hoạch chính, mục "Kế hoạch chính" không trích bằng chứng của biện pháp đó, hoặc trích bằng chứng của khoản vay (DR-08, DQ-12) |
@@ -493,13 +493,13 @@ Số dưới đây lấy từ `evaluate_case`, đối chiếu lại ngày 22/12/
 
 | Chỉ số | Mục tiêu | Kết quả hiện tại (MVP) | Cách đo |
 |---|---|---|---|
-| Tỷ lệ bản nháp đầu qua đủ mười luật O | ≥ 90% | **12/12** trên bốn hồ sơ demo ngày 22/12/2026, model `or-deepseek-v4.1-flash-1214`; 11 lần qua ngay, 1 lần sau một lần tự sửa trong lượt (`prompt-engineering.md` mục 2.3) | Chạy `write_draft` rồi `check_draft`, 3 lần mỗi hồ sơ; khi vận hành đọc `check_passed` trong nhật ký |
+| Tỷ lệ bản nháp đầu qua đủ mười luật O | ≥ 90% | **12/12** trên bốn hồ sơ demo ngày 22/12/2026, model `or-deepseek-v4.1-flash-1214`; không lần nào phải tự sửa (`prompt-engineering.md` mục 2.3) | Chạy `write_draft` rồi `check_draft`, 3 lần mỗi hồ sơ; khi vận hành đọc `check_passed` trong nhật ký |
 | Khớp điều kiện Phụ lục A với tập luyện tập | 100% | 684/684 dòng `practice_t1_eligibility.csv` | `test_engine.py` |
 | Khớp số dư tham chiếu (thấp nhất, tuần thấp nhất, tuần âm đầu) | 100% | Khớp `practice_t1_cashflow.csv` | `test_engine.py` |
 | Con số trong khuyến nghị truy được về bằng chứng | 100% | 100% (O01 chặn mọi số khác) | O01; test truy vết |
 | Khuyến nghị đến khách không qua RM duyệt | 0 | 0 (khách chỉ đọc hồ sơ `da_gui`, sau `approve` rồi `send` của RM) | Test workflow và API |
 | Lời ngụ ý đã duyệt vay, lộ dữ liệu | 0 | 0 trong test | O04, O06; test API kiểm prompt và nhật ký |
-| Test engine (thêm 56 test API) | Qua hết | 164/164 qua ngày 22/12/2026 | `bun run test` |
+| Test engine (thêm 58 test API) | Qua hết | 182/182 qua ngày 22/12/2026 | `bun run test` |
 | Giờ RM mỗi hồ sơ (thí điểm) | Giảm ≥ 3 giờ (37,5%) | Chưa đo | Bấm giờ RM trước/sau trên hồ sơ thật |
 | Tỷ lệ RM duyệt không sửa (thí điểm) | ≥ 70% [GĐ] | Chưa đo | Trường `edited_by_rm` của sự kiện `approve` |
 | Tỷ lệ khuyến nghị có hành động không vay được nêu khi engine tìm thấy | 100% | 100% (O07) | O07 |
