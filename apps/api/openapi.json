@@ -215,7 +215,7 @@
           "cases"
         ],
         "summary": "List Cases",
-        "description": "Cases matching the search text, and the advisory scope and workflow state when given. A case with\nnothing logged is moi_tao.",
+        "description": "Cases matching the search text, and the advisory scope and workflow state when given. A case with\nnothing logged is moi_tao. Sorted before the limit cuts, with cases lacking the sorted value last.",
         "operationId": "list_cases",
         "parameters": [
           {
@@ -246,6 +246,31 @@
               "type": "string",
               "default": "",
               "title": "State"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "sme_id",
+                "ten_doanh_nghiep",
+                "ngay_chi_trong_yeu"
+              ],
+              "type": "string",
+              "default": "sme_id",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Descending"
             }
           },
           {
@@ -4256,6 +4281,13 @@
             "type": "object",
             "title": "Outcomes"
           },
+          "urgencies": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Urgencies"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/QueueItem"
@@ -4275,6 +4307,7 @@
         "required": [
           "counts",
           "outcomes",
+          "urgencies",
           "items",
           "unreadable"
         ],
@@ -4332,6 +4365,34 @@
             ],
             "title": "Processing Deadline"
           },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "urgency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "qua_han",
+                  "hom_nay",
+                  "gan_han",
+                  "binh_thuong"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgency"
+          },
           "evidence_id": {
             "anyOf": [
               {
@@ -4375,6 +4436,8 @@
           "item",
           "text",
           "processing_deadline",
+          "days_left",
+          "urgency",
           "evidence_id",
           "outcome",
           "outcome_evidence_id"

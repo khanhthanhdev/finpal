@@ -1607,6 +1607,12 @@ export type Queue = {
     [key: string]: number;
   };
   /**
+   * Urgencies
+   */
+  urgencies: {
+    [key: string]: number;
+  };
+  /**
    * Items
    */
   items: Array<QueueItem>;
@@ -1648,6 +1654,14 @@ export type QueueItem = {
    * Processing Deadline
    */
   processing_deadline: string | null;
+  /**
+   * Days Left
+   */
+  days_left: number | null;
+  /**
+   * Urgency
+   */
+  urgency: 'qua_han' | 'hom_nay' | 'gan_han' | 'binh_thuong' | null;
   /**
    * Evidence Id
    */
@@ -2295,6 +2309,14 @@ export type ListCasesData = {
      * State
      */
     state?: string;
+    /**
+     * Sort
+     */
+    sort?: 'sme_id' | 'ten_doanh_nghiep' | 'ngay_chi_trong_yeu';
+    /**
+     * Descending
+     */
+    descending?: boolean;
     /**
      * Limit
      */

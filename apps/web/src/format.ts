@@ -79,3 +79,6 @@ export const SCOPE_LABELS: Record<string, string> = terms.pham_vi_tu_van;
 export const AUTO_ACTOR_LABELS: Record<string, string> = terms.tac_nhan_tu_dong;
 
 export const ROLE_LABELS: Record<string, string> = terms.vai_tro;
+
+// How close a case's processing deadline is to today, as the queue API reads it.
+export const URGENCY_LABELS: Record<string, string> = terms.muc_do_gap;

@@ -2,6 +2,7 @@ import json
 import sqlite3
 import threading
 from contextlib import closing
+from datetime import date
 from xml.etree import ElementTree
 
 import pytest
@@ -1172,6 +1173,40 @@ def test_a_wrong_code_five_times_voids_it(client):
         )
     r = client.post("/api/accounts/verify", json={"challenge_id": sent["challenge_id"], "code": sent["demo_code"]})
     assert r.status_code == 401 and "expired" in r.json()["detail"]
+
+
+def test_the_queue_says_how_close_each_deadline_is_to_today(client, monkeypatch):
+    sign_in(client, "rm-01")
+    client.post("/api/cases/SME1091/consent", json=CONSENT)
+    client.post("/api/cases/SME0071/consent", json=CONSENT)
+    # SME0071 is due on 14/12 and SME1091 on 22/12; each day below sits on one side of a boundary.
+    for today, expected in (
+        (date(2026, 12, 14), {"SME0071": (0, "hom_nay"), "SME1091": (8, "binh_thuong")}),
+        (date(2026, 12, 15), {"SME0071": (-1, "qua_han"), "SME1091": (7, "gan_han")}),
+    ):
+        monkeypatch.setattr(cases, "_today", lambda today=today: today)
+        queue = client.get("/api/cases/queue").json()
+        assert {i["sme_id"]: (i["days_left"], i["urgency"]) for i in queue["items"]} == expected
+        assert queue["urgencies"] == {urgency: 1 for _, urgency in expected.values()}  # cases, not tasks
+
+
+def test_the_case_list_sorts_every_case_before_it_cuts_to_the_limit(client):
+    sign_in(client, "rm-01")
+    every = client.get("/api/cases", params={"limit": 10_000}).json()
+
+    def first(sort, descending):
+        params = {"sort": sort, "descending": descending, "limit": 50}
+        return client.get("/api/cases", params=params).json()
+
+    latest = sorted((c["ngay_chi_trong_yeu"] for c in every), reverse=True)[:50]
+    assert [c["ngay_chi_trong_yeu"] for c in first("ngay_chi_trong_yeu", True)] == latest
+    earliest = sorted(c["ngay_chi_trong_yeu"] for c in every if c["ngay_chi_trong_yeu"])[:50]
+    assert [c["ngay_chi_trong_yeu"] for c in first("ngay_chi_trong_yeu", False)] == earliest
+    assert first("sme_id", True)[0]["sme_id"] == max(c["sme_id"] for c in every)
+    # Đ sorts with D, so the last name is not one that merely starts a word with Đ.
+    names = [c["ten_doanh_nghiep"] for c in first("ten_doanh_nghiep", False)]
+    assert names == sorted(names, key=cases._sort_key)
+    assert cases._sort_key("Công ty Đông") < cases._sort_key("Công ty Em")
 
 
 def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restart(client):
