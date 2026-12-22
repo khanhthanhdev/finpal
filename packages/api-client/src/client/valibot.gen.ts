@@ -500,6 +500,13 @@ export const vQueueItem = v.object({
   item: v.nullable(v.string()),
   text: v.nullable(v.string()),
   processing_deadline: v.nullable(v.string()),
+  days_left: v.nullable(v.pipe(v.number(), v.integer())),
+  urgency: v.nullable(v.picklist([
+    'qua_han',
+    'hom_nay',
+    'gan_han',
+    'binh_thuong'
+  ])),
   evidence_id: v.nullable(v.string()),
   outcome: v.nullable(v.string()),
   outcome_evidence_id: v.nullable(v.string())
@@ -513,6 +520,7 @@ export const vQueueItem = v.object({
 export const vQueue = v.object({
   counts: v.record(v.string(), v.pipe(v.number(), v.integer())),
   outcomes: v.record(v.string(), v.pipe(v.number(), v.integer())),
+  urgencies: v.record(v.string(), v.pipe(v.number(), v.integer())),
   items: v.array(vQueueItem),
   unreadable: v.array(v.string())
 });
@@ -992,6 +1000,12 @@ export const vListCasesQuery = v.object({
   q: v.optional(v.string(), ''),
   scope: v.optional(v.string(), ''),
   state: v.optional(v.string(), ''),
+  sort: v.optional(v.picklist([
+    'sme_id',
+    'ten_doanh_nghiep',
+    'ngay_chi_trong_yeu'
+  ]), 'sme_id'),
+  descending: v.optional(v.boolean(), false),
   limit: v.optional(v.pipe(v.number(), v.integer()), 50)
 });
 

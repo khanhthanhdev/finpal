@@ -140,7 +140,7 @@ export const verifyCode = <ThrowOnError extends boolean = false>(options: Option
  * List Cases
  *
  * Cases matching the search text, and the advisory scope and workflow state when given. A case with
- * nothing logged is moi_tao.
+ * nothing logged is moi_tao. Sorted before the limit cuts, with cases lacking the sorted value last.
  */
 export const listCases = <ThrowOnError extends boolean = false>(options?: Options<ListCasesData, ThrowOnError>): RequestResult<ListCasesResponses, ListCasesErrors, ThrowOnError> => (options?.client ?? client).get<ListCasesResponses, ListCasesErrors, ThrowOnError>({
   requestValidator: async (data) => await v.parseAsync(v.object({

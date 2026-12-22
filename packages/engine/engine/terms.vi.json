@@ -427,6 +427,12 @@
       "ten": "Bắt đầu thiếu tiền"
     }
   },
+  "muc_do_gap": {
+    "qua_han": "Quá hạn",
+    "hom_nay": "Hôm nay",
+    "gan_han": "Gần đến hạn",
+    "binh_thuong": "Bình thường"
+  },
   "du_lieu_can_che": {
     "business name": "tên doanh nghiệp",
     "tax code": "mã số thuế",

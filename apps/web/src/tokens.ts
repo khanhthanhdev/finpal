@@ -82,6 +82,14 @@ export const STATE_TONES: Record<string, SemanticTone> = {
   da_thu_hoi: 'danger', // the customer withdrew consent: nothing of the case is readable
 };
 
+// Red once the processing deadline is here or gone, amber while it is close.
+export const URGENCY_TONES: Record<string, SemanticTone> = {
+  qua_han: 'danger',
+  hom_nay: 'danger',
+  gan_han: 'warn',
+  binh_thuong: 'neutral',
+};
+
 export const STATE_DOTS: Record<string, string> = Object.fromEntries(
   Object.entries(STATE_TONES).map(([state, tone]) => [state, DOT_TONES[tone]]),
 );

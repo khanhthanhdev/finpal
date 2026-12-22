@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import threading
+import unicodedata
 from collections.abc import AsyncIterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from functools import cache
 from typing import Annotated, Any, Literal
@@ -606,6 +607,25 @@ class EtaRecord(BaseModel):
     note: str = Field("", max_length=1000)
 
 
+# How close a processing deadline is to today, for the RM's list. It reads the calendar, so it is worked out on
+# each request and never logged; H01's own day count stays counted from the data date.
+Urgency = Literal["qua_han", "hom_nay", "gan_han", "binh_thuong"]
+DUE_SOON_DAYS = 7
+VIETNAM = timezone(timedelta(hours=7))
+
+
+def _today() -> date:
+    return datetime.now(VIETNAM).date()
+
+
+def _urgency(days_left: int) -> Urgency:
+    if days_left < 0:
+        return "qua_han"
+    if days_left == 0:
+        return "hom_nay"
+    return "gan_han" if days_left <= DUE_SOON_DAYS else "binh_thuong"
+
+
 class QueueItem(BaseModel):
     sme_id: str
     ten_doanh_nghiep: str
@@ -614,6 +634,8 @@ class QueueItem(BaseModel):
     item: str | None
     text: str | None  # the task as one sentence, as TaskView.text
     processing_deadline: str | None  # H01; None when the case needs no money
+    days_left: int | None  # from today to the processing deadline; negative once it has passed
+    urgency: Urgency | None
     evidence_id: str | None  # the H01 run the deadline comes from
     outcome: str | None  # the D rules' conclusion; None before the engine has run
     outcome_evidence_id: str | None  # the D record the conclusion comes from
@@ -624,6 +646,7 @@ class Queue(BaseModel):
 
     counts: dict[str, int]  # tasks by kind
     outcomes: dict[str, int]  # computed cases by the D rules' conclusion, whether or not they have tasks
+    urgencies: dict[str, int]  # cases with tasks, by how close their processing deadline is
     items: list[QueueItem]
     unreadable: list[str]  # cases logged under another rule set, which refuse to replay
 
@@ -1304,9 +1327,17 @@ def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
 
 
 @router.get("")
-def list_cases(user: User, q: str = "", scope: str = "", state: str = "", limit: int = 50) -> list[CaseSummary]:
+def list_cases(
+    user: User,
+    q: str = "",
+    scope: str = "",
+    state: str = "",
+    sort: Literal["sme_id", "ten_doanh_nghiep", "ngay_chi_trong_yeu"] = "sme_id",
+    descending: bool = False,
+    limit: int = 50,
+) -> list[CaseSummary]:
     """Cases matching the search text, and the advisory scope and workflow state when given. A case with
-    nothing logged is moi_tao."""
+    nothing logged is moi_tao. Sorted before the limit cuts, with cases lacking the sorted value last."""
     rows = _summaries().values()
     if user.role == "khach_hang":
         rows = [r for r in rows if r.sme_id == user.sme_id]
@@ -1317,7 +1348,15 @@ def list_cases(user: User, q: str = "", scope: str = "", state: str = "", limit:
     if state:
         states = {sme_id: s for sme_id, s, _ in case_store().latest()}
         rows = [r for r in rows if states.get(r.sme_id, "moi_tao") == state]
+    rows = sorted(rows, key=lambda r: _sort_key(getattr(r, sort)), reverse=descending)
+    rows.sort(key=lambda r: not getattr(r, sort))  # stable: a blank stays last in either direction
     return rows[:limit]
+
+
+def _sort_key(text: str) -> tuple[str, str]:
+    """Vietnamese order near enough: letters first without their marks, so Đ sits with D and not after Z."""
+    decomposed = unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
+    return "".join(c for c in decomposed if not unicodedata.combining(c)), text
 
 
 @router.get("/recent")
@@ -1341,6 +1380,7 @@ def get_queue(user: User) -> Queue:
     deadline first; a case without one, which needs no money, goes last."""
     _staff_only(user)
     names, items, unreadable, outcomes = _summaries(), [], [], {}
+    urgencies, today = {}, _today()
     for sme_id, _, _ in case_store().latest():
         if sme_id not in names:
             continue
@@ -1354,6 +1394,11 @@ def get_queue(user: User) -> Queue:
         decision = case.result.decision if case.result else None
         if decision:
             outcomes[decision.outcome] = outcomes.get(decision.outcome, 0) + 1
+        days_left = (date.fromisoformat(deadline) - today).days if deadline else None
+        urgency = None if days_left is None else _urgency(days_left)
+        tasks = _tasks(case, user.role)
+        if tasks and urgency:
+            urgencies[urgency] = urgencies.get(urgency, 0) + 1
         items += [
             QueueItem(
                 sme_id=sme_id,
@@ -1363,17 +1408,19 @@ def get_queue(user: User) -> Queue:
                 item=t.item,
                 text=t.text,
                 processing_deadline=deadline,
+                days_left=days_left,
+                urgency=urgency,
                 evidence_id=h01 if deadline else None,
                 outcome=decision.outcome if decision else None,
                 outcome_evidence_id=decision.evidence if decision else None,
             )
-            for t in _tasks(case, user.role)
+            for t in tasks
         ]
     items.sort(key=lambda i: (i.processing_deadline is None, i.processing_deadline or "", i.sme_id))
     counts: dict[str, int] = {}
     for i in items:
         counts[i.kind] = counts.get(i.kind, 0) + 1
-    return Queue(counts=counts, outcomes=outcomes, items=items, unreadable=sorted(unreadable))
+    return Queue(counts=counts, outcomes=outcomes, urgencies=urgencies, items=items, unreadable=sorted(unreadable))
 
 
 @router.get("/{sme_id}")

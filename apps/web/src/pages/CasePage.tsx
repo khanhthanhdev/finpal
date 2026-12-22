@@ -63,7 +63,7 @@ import {
   TASK_LABELS,
 } from '../format';
 import { useUi } from '../store';
-import { CHART_COLORS, STATE_DOTS } from '../tokens';
+import { CHART_COLORS, STATE_TONES } from '../tokens';
 import { Badge, StatusText } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, cardClass } from '../ui/Card';
@@ -154,7 +154,9 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-soft 2xl:shrink-0 2xl:flex-nowrap">
             {staff ? (
               <>
-                <StatusText dot={STATE_DOTS[state] ?? 'bg-ink-faint'}>{STATE_LABELS[state] ?? state}</StatusText>
+                <Badge tone={STATE_TONES[state] ?? 'neutral'} dot>
+                  {STATE_LABELS[state] ?? state}
+                </Badge>
                 {detail.data.eta?.deadline && (
                   <>
                     <span aria-hidden="true" className="text-ink-faint max-sm:hidden">
