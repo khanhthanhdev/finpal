@@ -1,6 +1,6 @@
 # Finpal — Trợ lý tư vấn vốn lưu động cho RM
 
-Finpal là tên sản phẩm; H4B là tên repo và tiền tố của biến môi trường. MVP cho Vòng 2, Chủ đề 1 (AI Working Capital Financing Agent). Đề bài nằm trong `Problem.md`.
+Finpal là tên sản phẩm; H4B là tên repo và tiền tố của biến môi trường. MVP cho Vòng 2, Chủ đề 1 (AI Working Capital Financing Agent). Đề bài nằm trong `Problem.md`. Bản chạy chính thức: <https://timmi.io.vn>.
 
 Code sản phẩm chốt ngày 22/12/2026 ở commit `f8d47650db603afb9689a6663e8ee0645acdb9c4`; các commit sau đó chỉ sửa tài liệu nộp. Bản nộp là commit mang tag `round2-submission`: `git rev-parse "round2-submission^{commit}"` in ra mã của nó.
 
