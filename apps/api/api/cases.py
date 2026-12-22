@@ -1561,7 +1561,7 @@ def send_advice(sme_id: str, user: User) -> CaseDetail:
 def return_draft(sme_id: str, body: Return, user: User) -> CaseDetail:
     """The RM sends the draft back with a comment; the case waits for a new draft."""
     with _changing(sme_id, user) as case:
-        case.fire("return", actor=user.id, role=user.role, comment=body.comment)
+        case.fire("return", actor=user.id, role=user.role, comment=_masked(case, body.comment))
         return _detail(case, user)
 
 
@@ -1569,7 +1569,7 @@ def return_draft(sme_id: str, body: Return, user: User) -> CaseDetail:
 def close_case(sme_id: str, body: Closure, user: User) -> CaseDetail:
     """The RM closes the case with a reason; nothing reaches the customer."""
     with _changing(sme_id, user) as case:
-        case.fire("close", actor=user.id, role=user.role, reason=body.reason)
+        case.fire("close", actor=user.id, role=user.role, reason=_masked(case, body.reason))
         return _detail(case, user)
 
 
@@ -1578,7 +1578,7 @@ def reopen_case(sme_id: str, body: Reopening, user: User) -> CaseDetail:
     """The RM reopens an approved, sent or closed case with a reason; the customer stops seeing the advice
     and the case waits for a new draft."""
     with _changing(sme_id, user) as case:
-        case.fire("reopen", actor=user.id, role=user.role, reason=body.reason)
+        case.fire("reopen", actor=user.id, role=user.role, reason=_masked(case, body.reason))
         return _detail(case, user)
 
 
