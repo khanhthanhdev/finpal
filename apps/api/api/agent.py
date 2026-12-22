@@ -31,6 +31,7 @@ from engine.output_check import (
     check_draft,
     sections,
 )
+from engine.terms import TERMS
 from engine.workflow import TEMPLATE_WRITER
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_ai import (
@@ -296,14 +297,7 @@ def _http_client() -> httpx2.AsyncClient:
 # --- Template: deterministic text from the same brief a real model gets. The mock model writes it
 # through the output tool, and the workflow falls back to it once the model's drafts keep failing. ---
 
-SOURCE_WORDS = {
-    "khoan_phai_thu": "khoản phải thu",
-    "chung_tu_xuat": "bộ chứng từ xuất khẩu",
-    "san_tmdt": "doanh thu chờ về từ sàn thương mại điện tử",
-    "don_hang": "tiền thu từ đơn hàng",
-    "nong_san": "tiền bán nông sản sau thu hoạch",
-    "dong_tien_hoi_phuc": "dòng tiền hồi phục của doanh nghiệp",
-}
+SOURCE_WORDS = TERMS["nguon_tra_no_trong_ban_nhap"]
 
 
 # What the loan takes as collateral, by the product's yeu_cau_tsbd.
@@ -363,20 +357,14 @@ def template_text(b: dict[str, Any]) -> str:
             "có thể kéo dài tình trạng thiếu hụt; cần xử lý vận hành và rà lại."
         )
     elif rule == "D03":
-        advice.append(
-            "Hiện chưa có sản phẩm nào trong phạm vi tư vấn đủ điều kiện, nên cần xử lý các điều kiện trước khi lập hồ sơ vay."
-        )
+        advice.append(TERMS["cau_ket_luan_trong_ban_nhap"]["chua_du_dieu_kien"])
         advice += [
             f"{p['product']} chưa đủ điều kiện theo {', '.join(p['failed_rules'])}." for p in b["ineligible"][:3]
         ]
     elif rule == "D04":
-        advice.append(
-            "Không nên vay lúc này: không sản phẩm đủ điều kiện nào gắn được với khoản phải thu, đơn hàng hay vụ thu hoạch có ngày cụ thể để trả nợ, và dòng tiền không trở lại mức đệm."
-        )
+        advice.append(TERMS["cau_ket_luan_trong_ban_nhap"]["khong_nguon_tra_no"])
     elif rule == "D07":
-        advice.append(
-            "Các sản phẩm đủ điều kiện chưa phủ được phần lớn nhu cầu, nên chưa có phương án tín dụng phù hợp; nên ưu tiên vốn chủ sở hữu và các hành động dưới đây."
-        )
+        advice.append(TERMS["cau_ket_luan_trong_ban_nhap"]["chua_du_nguon_tin_dung"])
     elif rule in ("D05", "D06"):
         offer = b["chosen_offer"]
         p01, p02, p04 = (offer["evidence"][k] for k in ("P01", "P02", "P04"))
@@ -385,7 +373,7 @@ def template_text(b: dict[str, Any]) -> str:
             f"{_ph(p02, 'days_of_use')} ngày."
         )
         if rule == "D06":
-            advice.append("Khoản này chỉ phủ một phần nhu cầu; phần còn lại cần vốn chủ sở hữu bổ sung.")
+            advice.append(TERMS["cau_ket_luan_trong_ban_nhap"]["chi_phu_mot_phan"])
         cost.append(f"Chi phí vốn ước tính {_ph(p04)} đồng.")
         source = ev[p02]["output"]["repayment_source"]
         named = f" {_ph(p02, 'repayment_source.id')}" if "id" in source else ""
@@ -404,7 +392,7 @@ def template_text(b: dict[str, Any]) -> str:
         cost.append(f"Rủi ro cần cân nhắc: {'; '.join(risks)}.")
 
     if lead and advice and d["product"]:
-        advice.insert(0, "Chỉ cần đến khoản vay dưới đây khi thỏa thuận ở kế hoạch chính không thực hiện được.")
+        advice.insert(0, TERMS["cau_ket_luan_trong_ban_nhap"]["khoan_vay_du_phong"])
 
     alt = b["vpbank_alternative"]
     if alt:
@@ -445,7 +433,7 @@ def template_text(b: dict[str, Any]) -> str:
                 f"với chiết khấu {_ph(e, 'cost')} đồng"
             )
             main.append(f"{agreed}, nên doanh nghiệp đủ tiền chi trả đúng hạn mà không cần vay.")
-            todo.insert(0, "Ghi nhận thỏa thuận này bằng văn bản với đối tác trước ngày chi.")
+            todo.insert(0, TERMS["cau_ket_luan_trong_ban_nhap"]["ghi_nhan_thoa_thuan"])
         elif a["rule"] == "N01":
             todo.append(
                 f"Rẻ hơn vay: nếu nhà cung cấp đồng ý gia hạn hóa đơn {_ph(e, 'document')} đến {_ph(e, 'to_date')}, {after(e)}."
@@ -465,7 +453,7 @@ def template_text(b: dict[str, Any]) -> str:
             field = next(k for k, v in ev[e]["output"].items() if not isinstance(v, (dict, list)))
             todo.append(f"Hành động khác cần xem: {_ph(e, field)}.")
 
-    todo.append("Đây là khuyến nghị tư vấn để doanh nghiệp tham khảo, chưa phải quyết định cấp tín dụng.")
+    todo.append(TERMS["cau_ket_luan_trong_ban_nhap"]["luu_y_tu_van"])
     heads = b["sections"]
     if len(heads) == 2:  # no heading of its own for the advice
         why += advice
@@ -478,6 +466,9 @@ def template_text(b: dict[str, Any]) -> str:
 TEMPLATE_VERSION = (
     "template@"
     + hashlib.sha256(
-        (inspect.getsource(template_text) + repr(SOURCE_WORDS) + repr(COLLATERAL_WORDS)).encode()
+        (
+            inspect.getsource(template_text)
+            + repr((SOURCE_WORDS, COLLATERAL_WORDS, TERMS["cau_ket_luan_trong_ban_nhap"]))
+        ).encode()
     ).hexdigest()[:12]
 )

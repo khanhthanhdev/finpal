@@ -8,6 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText } from '../caseCache';
 import { SideCard, STEPS, Stepper } from '../components/CustomerView';
 import { BADGE_TONES } from '../tokens';
@@ -39,8 +40,7 @@ const PREPARE = [
   'Xác nhận của nhà cung cấp hoặc người mua',
 ];
 
-const NOTICE =
-  'Đây là dịch vụ tư vấn. Tạo tài khoản và nộp hồ sơ không phải đăng ký vay và không đồng nghĩa ngân hàng sẽ cho vay.';
+const NOTICE = terms.loi_nhac_khi_tao_tai_khoan;
 
 // The staff a visitor can enter as, by the role the API gives each demo user: the label, then a shorter one for
 // a phone, where the two share a row.

@@ -23,6 +23,7 @@ from engine.evidence import Ledger
 from engine.handoff import EXISTING_LIMIT, REPAYMENT_SOURCE
 from engine.output_check import PLACEHOLDER, CheckResult, Draft, filled, name_products, render
 from engine.scenarios import Scenario
+from engine.terms import TERMS
 from engine.workflow import COMPUTED, SENT, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase, Rejected
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.sse import EventSourceResponse
@@ -865,20 +866,20 @@ def _uncertainties(case: AdvisoryCase, documents: list[DocumentStatus]) -> list[
     for a in case.result.actions:
         if a.rule_id in case.output("H03")["pending"]:
             who = (
-                "Nhà cung cấp chưa trả lời đề nghị gia hạn"
+                TERMS["diem_can_xac_minh"]["nha_cung_cap_chua_tra_loi"]
                 if a.rule_id == "N01"
-                else "Người mua chưa trả lời đề nghị trả sớm"
+                else TERMS["diem_can_xac_minh"]["nguoi_mua_chua_tra_loi"]
             )
             out.append(Uncertainty(kind="doi_tac", text=f"{who} hóa đơn {a.document}"))
     if case.output("H01")["timing"] == "chua_xac_dinh":
         out.append(
             Uncertainty(
                 kind="eta",
-                text="Bộ phận tín dụng chưa cho ngày phản hồi dự kiến, nên chưa biết có kịp hạn thanh toán",
+                text=TERMS["diem_can_xac_minh"]["chua_co_ngay_phan_hoi"],
             )
         )
     h02 = case.output("H02")
-    unmet = {"san_pham": "điều kiện sản phẩm", "nguon_tra_no": "nguồn trả nợ", "chung_tu": "chứng từ tối thiểu"}
+    unmet = TERMS["dieu_kien_chuyen_tham_dinh"]
     out += [
         Uncertainty(kind="ban_giao", text=f"Chưa đủ điều kiện chuyển thẩm định: {label}")
         for k, label in unmet.items()
@@ -938,20 +939,7 @@ def _documents(case: AdvisoryCase) -> list[DocumentStatus]:
 
 
 # What each staff task asks, as one sentence; {item} is the document's name. Fixed text, no model.
-TASK_TEXTS = {
-    "soan": "Yêu cầu trợ lý AI soạn lại bản tư vấn",
-    "duyet": "Duyệt bản tư vấn",
-    "gui": "Gửi bản tư vấn đã duyệt cho khách hàng",
-    "soan_lai": "Đối tác đồng ý sau khi đã soạn: trả lại hoặc mở lại hồ sơ để soạn theo phương án mới",
-    "y_kien": "Ghi ý kiến thẩm định cho bản tư vấn đang chờ RM duyệt",
-    "xac_minh": "Xác minh {item} khách đã báo có",
-    "xac_nhan_gia_han": "Hỏi nhà cung cấp có đồng ý gia hạn hóa đơn {item} và ghi kết quả",
-    "xac_nhan_thu_som": "Hỏi người mua có đồng ý trả sớm hóa đơn {item} và ghi kết quả",
-    "nhap_eta": "Hỏi bộ phận tín dụng ngày phản hồi dự kiến và ghi lại",
-    "ban_giao": "Chuyển hồ sơ sang thẩm định",
-    "ra_lai": "Rà soát lại hồ sơ: thông tin đổi sau khi chuyển thẩm định, điều kiện chuyển không còn đủ",
-    "thu_hoi": "Khách đã thu hồi đồng ý: hồ sơ dừng, không xử lý thêm",
-}
+TASK_TEXTS = TERMS["mo_ta_viec_can_lam"]
 
 
 def _checks(case: AdvisoryCase) -> list[CheckResult]:

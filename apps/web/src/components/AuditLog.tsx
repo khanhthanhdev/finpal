@@ -1,6 +1,7 @@
 import { type AuditEntry, getAuditOptions } from '@h4b/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
 import {
   AUTO_ACTOR_LABELS,
   CHANNEL_LABELS,
@@ -24,29 +25,7 @@ import { RawJson, Value } from './Values';
 // The case's append-only log as a timeline people can follow: what happened, who did it, how the state moved,
 // and the few details that matter for each kind of event. The record as logged stays one click away.
 
-const EVENT_LABELS: Record<string, string> = {
-  record_consent: 'Ghi nhận đồng ý của khách hàng',
-  run_engine: 'Hệ thống tính toán hồ sơ',
-  submit_draft: 'Trợ lý AI nộp bản nháp',
-  run_checks: 'Kiểm tra bản nháp',
-  check_passed: 'Bản nháp đạt mọi kiểm tra',
-  check_failed: 'Bản nháp không đạt kiểm tra',
-  approve: 'RM duyệt nội dung',
-  send: 'RM gửi khách hàng',
-  return: 'RM trả lại để soạn lại',
-  close: 'Đóng hồ sơ',
-  reopen: 'Mở lại hồ sơ',
-  ask: 'RM hỏi trợ lý AI',
-  run_scenario: 'Chạy kịch bản giả định',
-  record_opinion: 'Ý kiến thẩm định',
-  give_consent: 'Khách hàng tự đồng ý dữ liệu',
-  withdraw_consent: 'Khách hàng thu hồi đồng ý',
-  mark_document: 'Khách hàng đánh dấu giấy tờ',
-  request_documents: 'RM yêu cầu bổ sung giấy tờ',
-  record_verification: 'RM ghi kết quả xác minh',
-  record_eta: 'RM ghi ngày phản hồi dự kiến',
-  hand_off: 'Chuyển thẩm định',
-};
+const EVENT_LABELS: Record<string, string> = terms.su_kien_nhat_ky;
 
 const ACTOR_LABELS: Record<string, string> = { ...ROLE_LABELS, system: 'Hệ thống', agent: 'Trợ lý AI' };
 const PEOPLE = new Set(['rm', 'tham_dinh', 'khach_hang']);
@@ -108,28 +87,40 @@ export function AuditLog({ smeId }: { smeId: string }) {
   );
 }
 
+// The events that are a result, so the timeline shows how they went. Every other event is marked by who did it.
+const RESULT_MARKS: Record<string, readonly [string, string]> = {
+  check_passed: ['✓', BADGE_TONES.ok],
+  check_failed: ['✗', BADGE_TONES.danger],
+  approve: ['✓', BADGE_TONES.ok],
+  send: ['✓', BADGE_TONES.ok],
+  return: ['↺', BADGE_TONES.warn],
+  withdraw_consent: ['✗', BADGE_TONES.danger],
+};
+
+function marker(e: AuditEntry): readonly [string, string] {
+  if (!e.accepted) return ['✗', BADGE_TONES.danger];
+  const result = RESULT_MARKS[e.event];
+  if (result) return result;
+  if (PEOPLE.has(e.role)) return [e.actor.slice(0, 2).toUpperCase(), 'bg-ink text-paper'];
+  return e.role === 'agent' ? ['AI', BADGE_TONES.info] : ['⚙', 'bg-sand text-ink-soft'];
+}
+
 function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
   const open = useUi((s) => s.openEvidence);
   const person = PEOPLE.has(e.role);
   const moved = e.from_state !== e.to_state;
+  const [mark, markTone] = marker(e);
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
       {!last && <span aria-hidden="true" className="absolute top-9 bottom-0 left-4 w-px bg-line" />}
-      {/* People get their initial, the engine and the agents a mark; a refused event turns rose. */}
       <span
         aria-hidden="true"
         className={cx(
           'relative grid size-8 shrink-0 place-items-center rounded-control font-mono text-[11px] font-medium',
-          !e.accepted
-            ? 'bg-rose text-rose-ink'
-            : person
-              ? 'bg-ink text-paper'
-              : e.role === 'agent'
-                ? 'bg-sand text-ink'
-                : 'bg-sand text-ink-soft',
+          markTone,
         )}
       >
-        {!e.accepted ? '✗' : person ? e.actor.slice(0, 2).toUpperCase() : e.role === 'agent' ? 'AI' : '⚙'}
+        {mark}
       </span>
 
       <div className="min-w-0 flex-1">
@@ -158,7 +149,9 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
           {moved ? (
             <>
               <span aria-hidden="true">→</span>
-              <StateBadge state={e.to_state} />
+              <span className="font-medium text-ink">
+                <StateBadge state={e.to_state} />
+              </span>
             </>
           ) : (
             <span>giữ nguyên trạng thái</span>
@@ -228,19 +221,24 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
     case 'record_consent':
     case 'give_consent':
       return (
-        // What the customer agreed to, as one sentence rather than a chip per consent.
-        <p className="text-caption text-ink-soft">
-          {text(d.channel) && <>Kênh {(CHANNEL_LABELS[text(d.channel)] ?? text(d.channel)).toLowerCase()} · </>}
+        // One line per consent, so a refused one stands out and a long list never runs off a narrow screen.
+        <ul className="space-y-1 text-caption text-ink-soft">
+          {text(d.channel) && <li>Kênh {(CHANNEL_LABELS[text(d.channel)] ?? text(d.channel)).toLowerCase()}</li>}
           {(
             [
               [d.cic, 'tra cứu CIC'],
               [d.customer_data, 'dữ liệu tài khoản, công nợ, hoá đơn'],
               [d.tax_invoice, 'tờ khai thuế và hóa đơn điện tử'],
             ] as const
-          )
-            .map(([given, label]) => (given ? `Đồng ý ${label}` : `Không đồng ý ${label}`))
-            .join(' · ')}
-        </p>
+          ).map(([given, label]) => (
+            <li key={label} className="flex gap-1.5">
+              <span aria-hidden="true" className={given ? 'text-mint-ink' : 'text-rose-ink'}>
+                {given ? '✓' : '✗'}
+              </span>
+              {given ? 'Đồng ý' : 'Không đồng ý'} {label}
+            </li>
+          ))}
+        </ul>
       );
     case 'run_engine':
       return (
@@ -264,7 +262,7 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
       );
     }
     case 'check_passed':
-      return <p className="text-caption text-ink-soft">Đạt mọi kiểm tra của bản nháp</p>;
+      return null; // the title and the green mark already say it
     case 'check_failed': {
       const details = record(d.details);
       return (

@@ -485,13 +485,13 @@ def test_a_scenario_reruns_n02_with_a_share_and_a_discount(results):
 @pytest.mark.parametrize(
     ("sme_id", "rule", "assumptions", "reason"),
     [
-        ("SME0009", "N01", {"extension_days": 91}, "between 1 and 90"),
-        ("SME0009", "N01", {"extension_days": 0}, "between 1 and 90"),
-        ("SME0009", "N01", {"share_pct": 5}, "between 10 and 100"),
-        ("SME1091", "N02", {"discount_annual_pct": 40}, "between 0 and 36"),
-        ("SME1091", "N02", {"extension_days": 60}, "N01 only"),
-        ("SME0009", "N02", {}, "no N02 action"),
-        ("SME0009", "D05", {}, "N01 or N02"),
+        ("SME0009", "N01", {"extension_days": 91}, "từ 1 đến 90"),
+        ("SME0009", "N01", {"extension_days": 0}, "từ 1 đến 90"),
+        ("SME0009", "N01", {"share_pct": 5}, "từ 10 đến 100"),
+        ("SME1091", "N02", {"discount_annual_pct": 40}, "từ 0 đến 36"),
+        ("SME1091", "N02", {"extension_days": 60}, "chỉ áp dụng cho N01"),
+        ("SME0009", "N02", {}, "không đề xuất biện pháp N02"),
+        ("SME0009", "D05", {}, "chỉ chạy lại N01, N02"),
     ],
 )
 def test_a_scenario_out_of_range_or_without_its_action_is_refused(results, sme_id, rule, assumptions, reason):

@@ -9,6 +9,7 @@ import type {
   VpbankAlternative,
 } from '@h4b/api-client';
 import type { ReactNode } from 'react';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
 import {
   COLLATERAL_LABELS,
   formatAmount,
@@ -67,14 +68,7 @@ const ruleText = (rule: string) => RULE_LABELS[rule] ?? rule;
 const sentence = (s = '') => s.charAt(0).toUpperCase() + s.slice(1);
 
 // P10 flags as the engine names them.
-const RISK_FLAG_LABELS: Record<string, string> = {
-  khong_chung_tu_tra_no: 'Không chứng từ trả nợ',
-  phu_mot_phan: 'Chỉ phủ một phần nhu cầu',
-  tre_han_chi: 'Tiền về sau hạn chi',
-  vuot_ky_han: 'Dùng vốn vượt kỳ hạn tối đa',
-  can_tsbd: 'Cần tài sản bảo đảm',
-  lai_suat_minh_hoa: 'Lãi suất minh họa',
-};
+const RISK_FLAG_LABELS: Record<string, string> = terms.co_rui_ro;
 const RISK_FLAG_TONES: Record<string, SemanticTone> = {
   khong_chung_tu_tra_no: 'neutral',
   phu_mot_phan: 'neutral',
@@ -670,11 +664,7 @@ function BlockedProducts({ products }: { products: ProductView[] }) {
   );
 }
 
-const ACTION_TITLES: Record<string, string> = {
-  N01: 'Xin nhà cung cấp gia hạn hóa đơn',
-  N02: 'Đề nghị người mua trả sớm hóa đơn',
-  N03: 'Thu hẹp khoản chi vượt thu hằng tháng',
-};
+const ACTION_TITLES: Record<string, string> = terms.bien_phap_khong_vay;
 
 const RESPONSE_TONES: Record<string, SemanticTone> = { chua_xac_nhan: 'warn', dong_y: 'ok', tu_choi: 'neutral' };
 

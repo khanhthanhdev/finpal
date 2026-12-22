@@ -22,6 +22,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText, refreshCase } from '../caseCache';
 import { AssistantPanel } from '../components/AssistantPanel';
 import { AuditLog } from '../components/AuditLog';
@@ -304,7 +305,7 @@ export function CasePage({ smeId, me }: { smeId: string; me: DemoUser }) {
                   Tại hạn thanh toán {formatDate(summary.ngay_chi_trong_yeu)}: chờ xác minh
                 </h3>
                 {d.eta.critical_bill && d.eta.critical_bill_amount != null && (
-                  <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-y border-line py-2.5 text-label">
+                  <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-control bg-paper-sunken px-3.5 py-3 text-label">
                     <span className="text-ink-muted">Khoản phải trả lớn nhất</span>
                     <span className="whitespace-nowrap text-ink">{d.eta.critical_bill}</span>
                     <span className="whitespace-nowrap text-ink-muted">{d.eta.critical_bill_supplier}</span>
@@ -634,10 +635,10 @@ function StructureCard({ structure: s }: { structure: StructureView }) {
       </ul>
       <p className="mt-3 text-label text-ink-soft">
         {!s.triggered
-          ? 'Không có hai giai đoạn thiếu tiền liền nhau.'
+          ? terms.nhan_xet_dong_tien.khong_co_hai_giai_doan
           : s.repayment_source_proven
-            ? 'Có hai giai đoạn thiếu tiền liền nhau, nhưng đã có nguồn trả nợ nên vẫn có thể đề xuất vay.'
-            : 'Hai giai đoạn thiếu tiền liền nhau và chưa có nguồn trả nợ, nên chưa đề xuất cho vay.'}
+            ? terms.nhan_xet_dong_tien.co_nguon_tra_no
+            : terms.nhan_xet_dong_tien.chua_co_nguon_tra_no}
       </p>
       <div className="mt-3">
         <EvidenceChip id={s.evidence_id} />
@@ -654,10 +655,10 @@ function PlanCard({ detail: { plan } }: { detail: CaseDetail }) {
       <p className="text-title text-ink">{PLAN_LABELS[plan.main_plan] ?? plan.main_plan}</p>
       <p className="mt-1 text-label text-ink-soft">
         {plan.main_plan === 'phi_tin_dung'
-          ? 'Đối tác đã đồng ý, biện pháp kịp hạn thanh toán và đủ bù thiếu hụt; khoản vay thành phương án dự phòng.'
+          ? terms.nhan_xet_ke_hoach.doi_tac_da_dong_y
           : plan.responses.length > 0
-            ? 'Biện pháp không cần vay sẽ thay khoản vay khi đối tác đồng ý, kịp hạn thanh toán và đủ bù thiếu hụt.'
-            : 'Hồ sơ không có biện pháp nào cần đối tác đồng ý.'}
+            ? terms.nhan_xet_ke_hoach.cho_doi_tac
+            : terms.nhan_xet_ke_hoach.khong_can_doi_tac}
       </p>
       <div className="mt-3">
         <EvidenceChip id={plan.evidence_id} />
@@ -986,28 +987,28 @@ function KpiCards({ cash }: { cash: CashView }) {
   const open = useUi((s) => s.openEvidence);
   const kpis = [
     {
-      label: 'Thiếu hụt vốn lớn nhất',
+      label: terms.chi_so_dong_tien.thieu_hut_lon_nhat.ten,
       figure: <Vnd value={cash.factual_deficit} />,
-      note: 'Số dư thấp nhất trong 26 tuần tới, nếu dưới 0',
+      note: terms.chi_so_dong_tien.thieu_hut_lon_nhat.mo_ta,
       ev: cash.evidence.C02,
       alert: cash.factual_deficit > 0,
     },
     {
-      label: 'Mức dự phòng',
+      label: terms.chi_so_dong_tien.muc_du_phong.ten,
       figure: <Vnd value={cash.buffer} />,
-      note: 'Khoản giữ lại cho chi phí phát sinh',
+      note: terms.chi_so_dong_tien.muc_du_phong.mo_ta,
       ev: cash.evidence.C03,
       alert: false,
     },
     {
-      label: 'Nhu cầu vốn',
+      label: terms.chi_so_dong_tien.nhu_cau_von.ten,
       figure: <Vnd value={cash.need} />,
-      note: 'Để số dư thấp nhất không dưới mức dự phòng',
+      note: terms.chi_so_dong_tien.nhu_cau_von.mo_ta,
       ev: cash.evidence.C04,
       alert: false,
     },
     {
-      label: 'Bắt đầu thiếu tiền',
+      label: terms.chi_so_dong_tien.bat_dau_thieu_tien.ten,
       figure: cash.first_negative_week ? `Tuần ${cash.first_negative_week}` : 'Không thiếu',
       note: `${cash.negative_weeks} tuần thiếu tiền, thấp nhất ở tuần ${cash.lowest_week}`,
       ev: cash.evidence.C02,
@@ -1175,7 +1176,9 @@ function NegativeStretches({ cash }: { cash: CashView }) {
   return (
     <div className="mt-6">
       <div className="flex items-center gap-3">
-        <h3 className="section-title flex-1">Giai đoạn thiếu tiền ({cash.negative_stretches.length})</h3>
+        <h3 className="flex-1 text-label font-medium text-ink">
+          Giai đoạn thiếu tiền ({cash.negative_stretches.length})
+        </h3>
         <button
           type="button"
           title={cash.evidence.C02}
@@ -1185,12 +1188,15 @@ function NegativeStretches({ cash }: { cash: CashView }) {
           Căn cứ ↗
         </button>
       </div>
-      <ul className="mt-3 divide-y divide-line border-y border-line text-sm">
+      <ul className="mt-3 space-y-2 text-sm">
         {cash.negative_stretches.map((s) => {
           const from = weekOf(s.from_week);
           const to = weekOf(s.to_week);
           return (
-            <li key={s.from_week} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+            <li
+              key={s.from_week}
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-control bg-paper-sunken px-3.5 py-3"
+            >
               <span className="tabular-nums text-ink-soft">
                 Từ <span className="fig">tuần {s.from_week}</span>
                 {from && <span className="text-ink-muted"> ({formatDate(from.start)})</span>} đến{' '}

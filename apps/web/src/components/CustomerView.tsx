@@ -10,6 +10,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
+import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText, refreshCase } from '../caseCache';
 import {
   DOCUMENT_STATUS_LABELS,
@@ -31,43 +32,13 @@ import { Input } from '../ui/Input';
 import { Figures, Sectioned } from './Figures';
 
 // Shown until the API returns the advice the RM sent, which carries the same notice.
-const NOTICE =
-  'Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào.';
+const NOTICE = terms.loi_nhac_phap_ly;
 
 // What each engine outcome means for the customer, and the next step it asks of them. Plain words only:
 // every figure stays in the RM-approved text below, which the engine filled in.
-const OUTCOME_GUIDE: Record<string, { meaning: string; next: string }> = {
-  khong_can_von: {
-    meaning: 'Dòng tiền dự báo đủ cho các khoản chi sắp tới. Doanh nghiệp chưa cần vay thêm.',
-    next: 'Tiếp tục theo dõi dòng tiền và báo RM khi kế hoạch thu chi thay đổi.',
-  },
-  tai_tro_thieu_hut: {
-    meaning: 'Doanh nghiệp sẽ thiếu tiền trong một giai đoạn ngắn. Một khoản tài trợ phù hợp có thể bù phần thiếu này.',
-    next: 'Trao đổi với RM về sản phẩm được nêu để bắt đầu lập hồ sơ.',
-  },
-  tai_tro_mot_phan_va_von_chu: {
-    meaning: 'Khoản tài trợ phù hợp chỉ bù được một phần thiếu hụt. Phần còn lại cần đến từ vốn của doanh nghiệp.',
-    next: 'Chuẩn bị nguồn vốn tự có cho phần còn lại, rồi trao đổi với RM về sản phẩm được nêu.',
-  },
-  xu_ly_truoc_khi_vay: {
-    meaning: 'Doanh nghiệp cần xử lý một số điều kiện trước khi có thể lập hồ sơ vay.',
-    next: 'Hoàn thiện các điều kiện và giấy tờ bên dưới, rồi liên hệ RM để xem xét lại.',
-  },
-  khong_nen_vay_khong_nguon_tra_no: {
-    meaning: 'Chưa xác định được nguồn tiền để trả khoản vay, nên vay lúc này có rủi ro cho doanh nghiệp.',
-    next: 'Trao đổi với RM về các cách giảm nhu cầu vốn không cần vay, như giãn hạn thanh toán hay thu tiền sớm.',
-  },
-  khong_nen_vay_thieu_hut_co_cau: {
-    meaning: 'Thiếu hụt kéo dài, không chỉ là chênh lệch thời điểm thu chi. Vay ngắn hạn không giải quyết được.',
-    next: 'Trao đổi với RM về việc cân đối lại chi phí, vốn chủ sở hữu hoặc kế hoạch kinh doanh.',
-  },
-  chua_du_nguon_tin_dung: {
-    meaning: 'Chưa có sản phẩm tín dụng nào phủ đủ nhu cầu của doanh nghiệp vào lúc này.',
-    next: 'Trao đổi với RM về các phương án thay thế và các hành động không cần vay.',
-  },
-};
+const OUTCOME_GUIDE: Record<string, { meaning: string; next: string }> = terms.ket_luan_cho_khach_hang;
 
-export const STEPS = ['Tạo tài khoản', 'Đồng ý dữ liệu', 'Nộp hồ sơ', 'RM xem và duyệt', 'Nhận khuyến nghị'] as const;
+export const STEPS = terms.cac_buoc_cua_khach_hang;
 
 /** What the customer reads and does, as the five steps of their journey: consent first; then the conclusion once
  * the RM sent it, or the to-do list with its documents, each in the main column with what to do next beside it. */

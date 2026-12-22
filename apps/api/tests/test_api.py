@@ -83,7 +83,7 @@ def test_customer_opens_only_their_own_case_and_sees_no_figures(client):
 def test_only_the_rm_records_consent_and_a_refusal_is_logged(client):
     sign_in(client, "td-01")
     r = client.post("/api/cases/SME0009/consent", json=CONSENT)
-    assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
+    assert r.status_code == 409 and "cần vai trò Quản lý quan hệ khách hàng" in r.json()["detail"]
     case = client.get("/api/cases/SME0009").json()
     assert case["state"] == "moi_tao" and case["allowed_events"] == []
     log = client.get("/api/cases/SME0009/audit").json()
@@ -102,7 +102,7 @@ def test_without_consent_the_engine_and_the_agent_never_run(client, consent, mon
     monkeypatch.setattr(cases, "write_draft", lambda r, **_: drafted.append(r))
     sign_in(client, "rm-01")
     r = client.post("/api/cases/SME0009/consent", json=consent)
-    assert r.status_code == 409 and "consent" in r.json()["detail"]
+    assert r.status_code == 409 and "đồng ý" in r.json()["detail"]
     case = client.get("/api/cases/SME0009").json()
     assert case["state"] == "moi_tao" and case["allowed_events"] == ["record_consent"]
     assert case["cash"] is None and case["evaluation"] is None and case["draft"] is None and case["checks"] == []
@@ -414,7 +414,7 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves_and_sends_it(c
     waiting = client.get("/api/cases/SME0009").json()
     assert waiting["customer_advice"] is None and waiting["evaluation"] is None
     r = client.post("/api/cases/SME0009/approve", json={})
-    assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
+    assert r.status_code == 409 and "cần vai trò Quản lý quan hệ khách hàng" in r.json()["detail"]
 
     sign_in(client, "td-01")
     assert client.post("/api/cases/SME0009/approve", json={}).status_code == 409
@@ -429,7 +429,7 @@ def test_the_customer_reads_the_advice_only_after_the_rm_approves_and_sends_it(c
     sign_in(client, "kh-sme0009")
     assert client.get("/api/cases/SME0009").json()["customer_advice"] is None
     r = client.post("/api/cases/SME0009/send")
-    assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
+    assert r.status_code == 409 and "cần vai trò Quản lý quan hệ khách hàng" in r.json()["detail"]
     sign_in(client, "rm-01")
     sent = client.post("/api/cases/SME0009/send").json()
     assert sent["state"] == "da_gui" and sent["allowed_events"] == ["reopen", "ask", "run_scenario", *FACTS, "hand_off"]
@@ -808,13 +808,13 @@ def test_only_the_rm_asks_and_the_customer_never_sees_the_conversation(client, m
     monkeypatch.setattr(cases, "answer_question", recording)
     sign_in(client, "rm-01")
     r = client.post("/api/cases/SME0009/ask", json={"question": "Trước khi đồng ý?"})
-    assert r.status_code == 409 and "not allowed in state moi_tao" in r.json()["detail"]
+    assert r.status_code == 409 and "trạng thái “Mới tạo”" in r.json()["detail"]
     client.post("/api/cases/SME0009/consent", json=CONSENT)
     client.post("/api/cases/SME0009/ask", json={"question": "Vì sao cần vay?"})
     for user in ("td-01", "kh-sme0009"):
         sign_in(client, user)
         r = client.post("/api/cases/SME0009/ask", json={"question": "Vì sao cần vay?"})
-        assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
+        assert r.status_code == 409 and "cần vai trò Quản lý quan hệ khách hàng" in r.json()["detail"]
     assert asked == ["Vì sao cần vay?"]  # no refused question reached the model
     assert client.get("/api/cases/SME0009").json()["conversation"] == []
     sign_in(client, "td-01")
@@ -1136,7 +1136,7 @@ def test_a_customer_signs_up_with_a_code_consents_alone_and_withdrawing_stops_th
     assert [t["kind"] for t in staff["tasks"]] == ["thu_hoi"]
     # The RM records new consent only with its channel.
     r = client.post("/api/cases/SME0042/consent", json={"cic": True, "customer_data": True})
-    assert r.status_code == 409 and "channel" in r.json()["detail"]
+    assert r.status_code == 409 and "phải nêu kênh" in r.json()["detail"]
     restart()
     assert client.get("/api/cases/SME0042").json()["state"] == "da_thu_hoi"
 
@@ -1184,7 +1184,7 @@ def test_documents_eta_and_handoff_run_through_the_rm_queue_and_survive_a_restar
     case = client.post("/api/cases/SME1091/documents/dk_kd", json={"status": "da_co", "note": "Bản sao"}).json()
     assert next(d for d in case["documents"] if d["code"] == "dk_kd")["status"] == "cho_xac_minh"
     r = client.post("/api/cases/SME1091/verifications", json={"item": "dk_kd", "result": "dat"})
-    assert r.status_code == 409 and "needs role rm" in r.json()["detail"]
+    assert r.status_code == 409 and "cần vai trò Quản lý quan hệ khách hàng" in r.json()["detail"]
     sign_in(client, "rm-01")
     assert {
         "kind": "xac_minh",

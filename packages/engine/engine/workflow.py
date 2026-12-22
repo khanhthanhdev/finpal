@@ -45,6 +45,7 @@ from .output_check import (
     render,
 )
 from .scenarios import Scenario, ScenarioRefused, run_scenario
+from .terms import TERMS, refusal
 
 CREATED, CONSENTED, COMPUTED, DRAFTED, IN_REVIEW, APPROVED, SENT, CLOSED, WITHDRAWN = (
     "moi_tao",
@@ -135,14 +136,16 @@ OPINION_STANCES = (AGREE, "luu_y", "khong_dong_y")
 # once after the model's drafts fail the O rules MAX_DRAFT_ATTEMPTS times.
 TEMPLATE_WRITER = "template"
 
-CUSTOMER_NOTICE = (
-    "Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. "
-    "Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào."
-)
+CUSTOMER_NOTICE = TERMS["loi_nhac_phap_ly"]
 
 
 class Rejected(Exception):
     pass
+
+
+def _unmasked(detail: str) -> str:
+    """O06 names what it found in English, as check results are logged and replayed; say it in Vietnamese."""
+    return ", ".join(TERMS["du_lieu_can_che"].get(d, d) for d in detail.split("; "))
 
 
 def _comparable(e: LogEntry) -> str:
@@ -402,10 +405,15 @@ class AdvisoryCase:
         try:
             allowed = TRANSITIONS.get((self.state, event))
             if allowed is None:
-                raise Rejected(f"{event} is not allowed in state {self.state}")
+                name = TERMS["su_kien_nhat_ky"].get(event, event)
+                state = TERMS["trang_thai_ho_so"][self.state]
+                raise Rejected(refusal("sai_trang_thai", event=name, state=state))
             allowed_role, target = allowed
             if role != allowed_role:
-                raise Rejected(f"{event} needs role {allowed_role}, not {role}")
+                roles = TERMS["vai_tro"]
+                name = TERMS["su_kien_nhat_ky"].get(event, event)
+                needed, got = roles.get(allowed_role, allowed_role), roles.get(role, role)
+                raise Rejected(refusal("sai_vai_tro", event=name, needed=needed, role=got))
             logged_event, target, detail, evidence = getattr(self, f"_{event}")(target, **payload)
         except Rejected as e:
             self._append(event, actor, role, self.state, False, {"reason": str(e)}, ())
@@ -508,7 +516,7 @@ class AdvisoryCase:
 
     def customer_view(self) -> dict:
         if self.state != SENT:
-            raise Rejected(f"the customer sees sent advice only; this case is {self.state}")
+            raise Rejected(refusal("chi_ban_da_gui", state=TERMS["trang_thai_ho_so"][self.state]))
         r = self.result
         return {
             "case_id": self.case_id,
@@ -543,7 +551,7 @@ class AdvisoryCase:
         """Free text is logged as it comes, so it must arrive masked, as a question does."""
         unmasked = check_answer(text, self.result, rules=["O06"])[0]
         if not unmasked.passed:
-            raise Rejected(f"the {what} holds {unmasked.detail}; mask it before recording")
+            raise Rejected(refusal("chua_che_du_lieu", what=what, found=_unmasked(unmasked.detail)))
         return text.strip()
 
     def _date(self, value: str | None, what: str) -> date | None:
@@ -553,29 +561,30 @@ class AdvisoryCase:
         try:
             day = date.fromisoformat(value)
         except ValueError as e:
-            raise Rejected(f"the {what} {value!r} is not a date") from e
+            raise Rejected(refusal("ngay_khong_hop_le", what=what, value=value)) from e
         if day < self.result.data.evaluation_date:
-            raise Rejected(f"the {what} {value} is before the evaluation date {self.result.data.evaluation_date}")
+            evaluated = self.result.data.evaluation_date
+            raise Rejected(refusal("ngay_truoc_ngay_chot", what=what, value=value, date=evaluated))
         return day
 
     def _consent(self, cic: bool, customer_data: bool, tax_invoice: bool) -> dict:
         # The third item, tax returns and e-invoices, is recorded only: no data waits on it yet (DQ-10).
         if not (cic and customer_data):
-            raise Rejected("consent to the CIC check and to customer data use is required")
+            raise Rejected(refusal("thieu_dong_y"))
         return {"cic": cic, "customer_data": customer_data, "tax_invoice": tax_invoice}
 
     def _record_consent(self, target, *, cic: bool, customer_data: bool, channel: str, tax_invoice: bool = False):
         """Consent the customer gave the RM outside the system; the RM names the channel (DQ-10)."""
         detail = self._consent(cic, customer_data, tax_invoice)
         if channel not in CONSENT_CHANNELS:
-            raise Rejected(f"consent the RM records needs its channel, one of {list(CONSENT_CHANNELS)}")
+            raise Rejected(refusal("thieu_kenh_dong_y", channels=", ".join(CONSENT_CHANNELS)))
         return "record_consent", target, {**detail, "channel": channel}, ()
 
     def _give_consent(self, target, *, cic: bool, customer_data: bool, tax_invoice: bool = False):
         return "give_consent", target, self._consent(cic, customer_data, tax_invoice), ()
 
     def _withdraw_consent(self, target, *, reason: str = ""):
-        reason = self._require_masked(reason, "reason")
+        reason = self._require_masked(reason, "Lý do")
         # The case stops: nothing computed from the customer's data stays readable, and the customer
         # no longer sees the advice. The log keeps every earlier entry.
         self.result, self.draft, self.approved_draft, self.checks = None, None, None, []
@@ -584,23 +593,21 @@ class AdvisoryCase:
 
     def _mark_document(self, target, *, code: str, status: str, due: str | None = None, note: str = ""):
         if code not in {d["code"] for d in self.checklist()}:
-            raise Rejected(f"{code} is not on this case's document list")
+            raise Rejected(refusal("giay_to_ngoai_danh_sach", code=code))
         if status not in DOCUMENT_MARKS:
-            raise Rejected(f"status must be one of {list(DOCUMENT_MARKS)}, not {status!r}")
+            raise Rejected(refusal("trang_thai_khong_hop_le", allowed=", ".join(DOCUMENT_MARKS), value=status))
         if status == PROMISED and due is None:
-            raise Rejected("a document promised for later needs the date it will come")
-        day = self._date(due, "promised date") if status == PROMISED else None
+            raise Rejected(refusal("hen_nop_thieu_ngay"))
+        day = self._date(due, "Ngày hẹn nộp") if status == PROMISED else None
         detail = {"code": code, "status": status, "due": day.isoformat() if day else None}
-        return "mark_document", target, {**detail, "note": self._require_masked(note, "note")}, ()
+        return "mark_document", target, {**detail, "note": self._require_masked(note, "Ghi chú")}, ()
 
     def _request_documents(self, target, *, codes: Sequence[str], note: str = ""):
         codes = list(dict.fromkeys(codes))
         unknown = sorted(set(codes) - {d["code"] for d in self.checklist()})
         if not codes or unknown:
-            raise Rejected(
-                f"no documents {unknown} on this case's list" if unknown else "name the documents to ask for"
-            )
-        return "request_documents", target, {"codes": codes, "note": self._require_masked(note, "note")}, ()
+            raise Rejected(refusal("giay_to_la", codes=", ".join(unknown)) if unknown else refusal("chua_chon_giay_to"))
+        return "request_documents", target, {"codes": codes, "note": self._require_masked(note, "Ghi chú")}, ()
 
     def _rerun(self, check, **facts) -> tuple[str, dict]:
         """Runs one H rule again in a ledger of its own, F<n>; returns its evidence id and output."""
@@ -622,14 +629,12 @@ class AdvisoryCase:
         if any(o.product["nguon_tai_san"] == EXISTING_LIMIT for o in self.result.offers):
             items.add(EXISTING_LIMIT)
         if item not in items:
-            raise Rejected(
-                f"{item} is not on this case's document list, nor {REPAYMENT_SOURCE} or an offered existing line"
-            )
+            raise Rejected(refusal("muc_xac_minh_la", item=item, source=REPAYMENT_SOURCE))
         if result not in (VERIFIED, NOT_VERIFIED):
-            raise Rejected(f"result must be {VERIFIED} or {NOT_VERIFIED}, not {result!r}")
-        note = self._require_masked(note, "note")
+            raise Rejected(refusal("ket_qua_khong_hop_le", verified=VERIFIED, not_verified=NOT_VERIFIED, value=result))
+        note = self._require_masked(note, "Ghi chú")
         if result == NOT_VERIFIED and not note:
-            raise Rejected("a document found wanting needs a note saying what is wrong")
+            raise Rejected(refusal("khong_dat_thieu_ghi_chu"))
         evidence_id, output = self._rerun(check_handoff, verifications={**self.verifications, item: result})
         detail = {"item": item, "result": result, "note": note, "rule": "H02"}
         return "record_verification", target, {**detail, "evidence_id": evidence_id, "output": output}, (evidence_id,)
@@ -637,10 +642,13 @@ class AdvisoryCase:
     def _record_eta(self, target, *, response_eta: str | None = None, next_update: str | None = None, note: str = ""):
         """The response ETA the credit contact gave and the next update; H01 reruns on them (DR-03).
         An ETA nobody can give yet is recorded as unknown, with the reason."""
-        eta, update = self._date(response_eta, "response ETA"), self._date(next_update, "next update")
-        note = self._require_masked(note, "note")
+        eta, update = (
+            self._date(response_eta, "Ngày phản hồi dự kiến"),
+            self._date(next_update, "Ngày cập nhật tiếp theo"),
+        )
+        note = self._require_masked(note, "Ghi chú")
         if eta is None and not note:
-            raise Rejected("an ETA not known yet needs a note saying why")
+            raise Rejected(refusal("eta_thieu_ghi_chu"))
         evidence_id, output = self._rerun(check_eta, response_eta=eta, next_update=update)
         detail = {"response_eta": eta and eta.isoformat(), "next_update": update and update.isoformat(), "note": note}
         detail["rule"] = "H01"
@@ -650,27 +658,27 @@ class AdvisoryCase:
         """The customer's estimate: how much, for what and by when (DR-01). It stays theirs, shown beside
         the engine's need for reference; no rule reads it, so it changes no figure or conclusion."""
         if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
-            raise Rejected(f"the amount must be a whole number of dong above 0, not {amount!r}")
+            raise Rejected(refusal("so_tien_khong_hop_le", value=amount))
         if purpose not in NEED_PURPOSES:
-            raise Rejected(f"purpose must be one of {list(NEED_PURPOSES)}, not {purpose!r}")
+            raise Rejected(refusal("muc_dich_khong_hop_le", allowed=", ".join(NEED_PURPOSES), value=purpose))
         day = None
         if needed_by is not None:
             try:
                 day = date.fromisoformat(needed_by)
             except ValueError as e:
-                raise Rejected(f"the date needed {needed_by!r} is not a date") from e
+                raise Rejected(refusal("ngay_khong_hop_le", what="Ngày cần vốn", value=needed_by)) from e
         detail = {"amount": amount, "purpose": purpose, "needed_by": day.isoformat() if day else None}
         return "state_need", target, detail, ()
 
     def _record_partner_response(self, target, *, action: str, response: str, note: str = ""):
         """What the supplier or buyer answered to a non-credit action (DR-08); H03 reruns on it."""
         if action not in {a.rule_id for a in self.result.actions if a.counterparty}:
-            raise Rejected(f"the engine proposed no {action} action with a counterparty in this case")
+            raise Rejected(refusal("khong_co_bien_phap", action=action))
         if response not in PARTNER_RESPONSES:
-            raise Rejected(f"response must be one of {list(PARTNER_RESPONSES)}, not {response!r}")
-        note = self._require_masked(note, "note")
+            raise Rejected(refusal("phan_hoi_khong_hop_le", allowed=", ".join(PARTNER_RESPONSES), value=response))
+        note = self._require_masked(note, "Ghi chú")
         if response == PARTNER_DECLINED and not note:
-            raise Rejected("a declined action needs a note saying why")
+            raise Rejected(refusal("tu_choi_thieu_ghi_chu"))
         evidence_id, output = self._rerun(check_plan, responses={**self.partner_responses, action: response})
         detail = {"action": action, "response": response, "note": note, "rule": "H03"}
         return (
@@ -685,22 +693,23 @@ class AdvisoryCase:
         h02 = self.current("H02")[1]
         output = self.output("H02")
         if not output["ready"]:
-            missing = [k for k in ("san_pham", "nguon_tra_no", "chung_tu") if not output[k]]
-            raise Rejected(f"the handoff needs every H02 condition; not met: {missing}")
+            labels = TERMS["dieu_kien_chuyen_tham_dinh"]
+            missing = ", ".join(labels[k] for k in ("san_pham", "nguon_tra_no", "chung_tu") if not output[k])
+            raise Rejected(refusal("chua_du_dieu_kien_chuyen", missing=missing))
         if self.handed_off and self.handed_off.detail["h02"] == h02:
-            raise Rejected("the case was already handed off on this evidence")
+            raise Rejected(refusal("da_chuyen_tham_dinh"))
         h01 = self.current("H01")[1]
         detail = {"level": output["level"], "h01": h01, "h02": h02}
         return "hand_off", target, detail, (h02, h01, self.result.decision.evidence)
 
     def _run_engine(self, target, *, result: CaseResult):
         if result.data.case_id != self.case_id:
-            raise Rejected(f"result is for {result.data.case_id}, not {self.case_id}")
+            raise Rejected(refusal("ket_qua_cua_ho_so_khac", other=result.data.case_id, case=self.case_id))
         if len(result.data.weeks) != 26:
-            raise Rejected(f"forecast has {len(result.data.weeks)} weeks, not 26")
+            raise Rejected(refusal("du_bao_sai_so_tuan", weeks=len(result.data.weeks)))
         records = result.ledger.records()
         if any(e.rule_set_version != self.rule_set_version or e.case_id != self.case_id for e in records):
-            raise Rejected("evidence from another rule set version or case")
+            raise Rejected(refusal("bang_chung_lech"))
         self.result = result
         detail = {"outcome": result.decision.outcome, "rule_set_version": self.rule_set_version}
         return "run_engine", target, detail, (result.decision.evidence,)
@@ -708,13 +717,10 @@ class AdvisoryCase:
     def _submit_draft(self, target, *, draft: Draft, model: dict):
         missing = {"name", "parameters", "prompt_version"} - model.keys()
         if missing:
-            raise Rejected(f"model record lacks {sorted(missing)}")
+            raise Rejected(refusal("thieu_thong_tin_mo_hinh", missing=", ".join(sorted(missing))))
         if (model["name"] == TEMPLATE_WRITER) != self.template_due:
-            raise Rejected(
-                f"only the template drafts after {params.MAX_DRAFT_ATTEMPTS} failed drafts"
-                if self.template_due
-                else f"the template drafts only after {params.MAX_DRAFT_ATTEMPTS} failed drafts"
-            )
+            key = "chi_van_ban_mau" if self.template_due else "van_ban_mau_qua_som"
+            raise Rejected(refusal(key, attempts=params.MAX_DRAFT_ATTEMPTS))
         self.draft = draft
         detail = {"model": model, "outcome": draft.outcome, "product": draft.product_id, "text": draft.text}
         return "submit_draft", target, detail, ()
@@ -739,36 +745,38 @@ class AdvisoryCase:
         final = draft or self.draft
         if final is None:
             if not self.tables_only:
-                raise Rejected("nothing to approve")
+                raise Rejected(refusal("khong_co_gi_de_duyet"))
         else:
             failed = [c for c in self._check(final) if not c.passed]
             if failed:
-                raise Rejected("approved text fails " + ", ".join(f"{c.rule_id} ({c.detail})" for c in failed))
+                labels = TERMS["kiem_tra_ban_nhap"]
+                named = ", ".join(f"{c.rule_id} {labels.get(c.rule_id, '')} ({c.detail})" for c in failed)
+                raise Rejected(refusal("noi_dung_duyet_khong_dat", failed=named))
         self.approved_draft = final
         detail = {"edited_by_rm": draft is not None, "text": final.text if final else None}
         return "approve", target, detail, (self.result.decision.evidence,)
 
     def _send(self, target):
         if self.stale_advice:
-            raise Rejected("the approved advice no longer follows the main plan (H03); reopen the case to redraft it")
+            raise Rejected(refusal("phuong_an_da_doi"))
         # What goes out is the approved advice as it stands; the log numbers each sending.
         return "send", target, {"version": self.version + 1}, (self.result.decision.evidence,)
 
     def _return(self, target, *, comment: str):
         if not comment.strip():
-            raise Rejected("a returned case needs a comment for the redraft")
+            raise Rejected(refusal("tra_lai_thieu_nhan_xet"))
         # The checks belonged to the draft that is now gone.
         self.draft, self.checks, self.tables_only, self.failed_attempts = None, [], False, 0
         return "return", target, {"comment": comment}, ()
 
     def _close(self, target, *, reason: str):
         if not reason.strip():
-            raise Rejected("closing a case needs a reason")
+            raise Rejected(refusal("dong_thieu_ly_do"))
         return "close", target, {"reason": reason}, ()
 
     def _reopen(self, target, *, reason: str):
         if not reason.strip():
-            raise Rejected("reopening a case needs a reason")
+            raise Rejected(refusal("mo_lai_thieu_ly_do"))
         # The customer stops seeing the advice that was sent; the case waits for a new draft.
         self.draft, self.checks, self.tables_only, self.failed_attempts = None, [], False, 0
         self.approved_draft = None
@@ -776,13 +784,13 @@ class AdvisoryCase:
 
     def _record_opinion(self, target, *, stance: str, note: str):
         if stance not in OPINION_STANCES:
-            raise Rejected(f"stance must be one of {list(OPINION_STANCES)}, not {stance!r}")
+            raise Rejected(refusal("y_kien_khong_hop_le", allowed=", ".join(OPINION_STANCES), value=stance))
         if stance != AGREE and not note.strip():
-            raise Rejected("an opinion that does not agree needs a note")
+            raise Rejected(refusal("y_kien_thieu_ghi_chu"))
         # The note is logged as it comes, so it must arrive masked, as a question does.
         unmasked = next(c for c in check_answer(note, self.result) if c.rule_id == "O06")
         if not unmasked.passed:
-            raise Rejected(f"the note holds {unmasked.detail}; mask it before recording")
+            raise Rejected(refusal("chua_che_du_lieu", what="Ghi chú", found=_unmasked(unmasked.detail)))
         return "record_opinion", target, {"stance": stance, "note": note.strip()}, ()
 
     def _run_scenario(self, target, *, rule: str, **assumptions: Any):
@@ -790,7 +798,7 @@ class AdvisoryCase:
         try:
             scenario = run_scenario(self.result, number, rule, **assumptions)
         except ScenarioRefused as e:
-            raise Rejected(f"scenario refused: {e}") from e
+            raise Rejected(refusal("tu_choi_kich_ban", why=e)) from e
         self.scenarios.append(scenario)
         detail = {
             "scenario": number,
@@ -821,23 +829,23 @@ class AdvisoryCase:
         them all."""
         missing = {"name", "parameters", "prompt_version"} - model.keys()
         if missing:
-            raise Rejected(f"model record lacks {sorted(missing)}")
+            raise Rejected(refusal("thieu_thong_tin_mo_hinh", missing=", ".join(sorted(missing))))
         if not question.strip():
-            raise Rejected("a question needs text")
+            raise Rejected(refusal("cau_hoi_trong"))
         unknown = [n for n in scenarios if not 1 <= n <= len(self.scenarios)]
         if unknown:
-            raise Rejected(f"no scenarios {unknown} in this case")
+            raise Rejected(refusal("khong_co_kich_ban", numbers=", ".join(map(str, unknown))))
         if thread is not None and not 1 <= thread <= self.next_thread:
-            raise Rejected(f"no chat {thread} in this case; the next new chat is {self.next_thread}")
+            raise Rejected(refusal("khong_co_hoi_thoai", thread=thread, next=self.next_thread))
         # The question and the selected passages are logged as they come, so they must arrive masked.
         ledgers = [self.result.ledger, *(s.ledger for s in self.scenarios)]
-        for text, what in [(question, "question"), *((q["text"], "selected passage") for q in context or ())]:
+        for text, what in [(question, "Câu hỏi"), *((q["text"], "Đoạn được chọn") for q in context or ())]:
             unmasked = check_answer(text, self.result, rules=["O06"])[0]
             if not unmasked.passed:
-                raise Rejected(f"the {what} holds {unmasked.detail}; mask it before asking")
+                raise Rejected(refusal("chua_che_truoc_khi_hoi", what=what, found=_unmasked(unmasked.detail)))
         strays = [i for q in context or () for i in q["evidence_ids"] if not any(i in ledger for ledger in ledgers)]
         if strays:
-            raise Rejected(f"no evidence {strays} in this case")
+            raise Rejected(refusal("bang_chung_la", ids=", ".join(strays)))
         # The answer is logged whole for the audit; the RM reads it only when every check passed.
         # Its figures may come from the case's ledger or from any of the RM's scenarios.
         checks = check_answer(answer, self.result, ledgers[1:], rules)

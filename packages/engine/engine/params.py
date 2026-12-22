@@ -8,6 +8,8 @@ rationale for each one.
 
 from decimal import Decimal
 
+from .terms import TERMS
+
 RULE_SET_VERSION = "0.7.0"
 
 # C03: safety buffer = max(BUFFER_DAYS/30 of monthly operating cost, BUFFER_FLOOR_VND).
@@ -62,28 +64,7 @@ PRODUCT_DOCUMENTS = {
     "nong_san": (*_CREDIT_FILE, "ho_so_dat_kho_nong_san", "ke_hoach_mua_vu"),
 }
 # Name of every code; a code found in the case's credit_file_items keeps its ten_ho_so.
-DOCUMENT_NAMES = {
-    "dk_kd": "Giấy chứng nhận đăng ký doanh nghiệp",
-    "dk_hkd": "Giấy chứng nhận đăng ký hộ kinh doanh",
-    "uy_quyen_cic": "Giấy ủy quyền tra cứu CIC",
-    "bctc": "Báo cáo tài chính năm gần nhất và số liệu tạm",
-    "to_khai_thue": "Tờ khai thuế 12 tháng gần nhất",
-    "sao_ke": "Sao kê tài khoản thanh toán 12 tháng",
-    "phuong_an_su_dung_von": "Phương án sử dụng vốn",
-    "de_nghi_giai_ngan": "Giấy đề nghị giải ngân",
-    "chung_tu_muc_dich_su_dung": "Chứng từ chứng minh mục đích sử dụng vốn",
-    "ho_so_tsbd": "Giấy tờ sở hữu và định giá tài sản bảo đảm",
-    "hoa_don_ban_hang": "Hóa đơn bán hàng của khoản phải thu",
-    "xac_nhan_cong_no": "Biên bản xác nhận công nợ của người mua",
-    "xac_nhan_chuong_trinh_scf": "Xác nhận tham gia chương trình tài trợ chuỗi của người mua",
-    "hop_dong_mua_ban": "Hợp đồng hoặc đơn đặt hàng đã ký",
-    "du_toan_chi_phi_don_hang": "Dự toán chi phí thực hiện đơn hàng",
-    "hop_dong_xuat_khau": "Hợp đồng xuất khẩu",
-    "bo_chung_tu_xuat": "Bộ chứng từ xuất khẩu",
-    "doi_soat_doanh_thu_san": "Bảng đối soát doanh thu chờ thanh toán của sàn",
-    "ho_so_dat_kho_nong_san": "Giấy tờ đất hoặc kho nông sản",
-    "ke_hoach_mua_vu": "Kế hoạch mùa vụ và thu hoạch",
-}
+DOCUMENT_NAMES = TERMS["ten_giay_to"]
 
 # D rules.
 FULL_COVERAGE = Decimal("0.70")
