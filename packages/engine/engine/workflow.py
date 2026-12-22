@@ -187,7 +187,7 @@ class AdvisoryCase:
     scenarios: list[Scenario] = field(default_factory=list)
     # Reruns of H01 or H02 on a fact the RM recorded, F1 first, one rule each (BR-38).
     followups: list[Ledger] = field(default_factory=list)
-    # How many of them a withdrawal expired: kept for the audit log and the numbering, read by no rule.
+    # How many of them new consent after a withdrawal expired: kept for the audit log and the numbering, read by no rule.
     expired_followups: int = 0
     _log: list[LogEntry] = field(default_factory=list)
 
@@ -215,9 +215,9 @@ class AdvisoryCase:
         return [e for e in self._log if e.accepted and e.event in events]
 
     def facts(self, *events: str) -> list[LogEntry]:
-        """The accepted events that still count: those since the customer last withdrew consent (DQ-13)."""
-        withdrawals = self._accepted("withdraw_consent")
-        start = max((e.seq for e in withdrawals if e.detail.get("facts_expired")), default=0)
+        """The accepted events that still count: those since consent was last given again (DQ-13)."""
+        consents = self._accepted("give_consent", "record_consent")
+        start = max((e.seq for e in consents if e.detail.get("facts_expired")), default=0)
         return [e for e in self._accepted(*events) if e.seq > start]
 
     @property
@@ -457,10 +457,11 @@ class AdvisoryCase:
             d = e.detail
             if e.event in ("record_consent", "give_consent"):
                 fields = ("cic", "customer_data", "tax_invoice", *(("channel",) if e.event == "record_consent" else ()))
-                case.fire(e.event, e.actor, e.role, **{k: d[k] for k in fields})
+                # New consent logged before DQ-13 expired no fact, and later entries were computed on them.
+                expire = d.get("facts_expired", False)
+                case.fire(e.event, e.actor, e.role, expire=expire, **{k: d[k] for k in fields})
             elif e.event == "withdraw_consent":
-                # A withdrawal logged before DQ-13 expired no fact, and later entries were computed on them.
-                case.fire(e.event, e.actor, e.role, reason=d["reason"], expire=d.get("facts_expired", False))
+                case.fire(e.event, e.actor, e.role, reason=d["reason"])
             elif e.event == "mark_document":
                 case.fire(e.event, e.actor, e.role, code=d["code"], status=d["status"], due=d["due"], note=d["note"])
             elif e.event == "request_documents":
@@ -580,33 +581,44 @@ class AdvisoryCase:
             raise Rejected(refusal("ngay_truoc_ngay_chot", what=what, value=value, date=evaluated))
         return day
 
-    def _consent(self, cic: bool, customer_data: bool, tax_invoice: bool) -> dict:
+    def _consent(self, cic: bool, customer_data: bool, tax_invoice: bool, expire: bool) -> dict:
         # The third item, tax returns and e-invoices, is recorded only: no data waits on it yet (DQ-10).
         if not (cic and customer_data):
             raise Rejected(refusal("thieu_dong_y"))
-        return {"cic": cic, "customer_data": customer_data, "tax_invoice": tax_invoice}
+        detail = {"cic": cic, "customer_data": customer_data, "tax_invoice": tax_invoice}
+        if self.state != WITHDRAWN or not expire:
+            return detail
+        # What was recorded under the withdrawn consent stops counting, so the case starts over (DQ-13).
+        self.expired_followups = len(self.followups)
+        return {**detail, "facts_expired": True}
 
-    def _record_consent(self, target, *, cic: bool, customer_data: bool, channel: str, tax_invoice: bool = False):
+    def _record_consent(
+        self,
+        target,
+        *,
+        cic: bool,
+        customer_data: bool,
+        channel: str,
+        tax_invoice: bool = False,
+        expire: bool = True,
+    ):
         """Consent the customer gave the RM outside the system; the RM names the channel (DQ-10)."""
-        detail = self._consent(cic, customer_data, tax_invoice)
-        if channel not in CONSENT_CHANNELS:
+        # Checked first: _consent expires the earlier facts, and a refused event must change nothing.
+        if cic and customer_data and channel not in CONSENT_CHANNELS:
             raise Rejected(refusal("thieu_kenh_dong_y", channels=", ".join(CONSENT_CHANNELS)))
+        detail = self._consent(cic, customer_data, tax_invoice, expire)
         return "record_consent", target, {**detail, "channel": channel}, ()
 
-    def _give_consent(self, target, *, cic: bool, customer_data: bool, tax_invoice: bool = False):
-        return "give_consent", target, self._consent(cic, customer_data, tax_invoice), ()
+    def _give_consent(self, target, *, cic: bool, customer_data: bool, tax_invoice: bool = False, expire: bool = True):
+        return "give_consent", target, self._consent(cic, customer_data, tax_invoice, expire), ()
 
-    def _withdraw_consent(self, target, *, reason: str = "", expire: bool = True):
+    def _withdraw_consent(self, target, *, reason: str = ""):
         reason = self._require_masked(reason, "Lý do")
         # The case stops: nothing computed from the customer's data stays readable, and the customer
         # no longer sees the advice. The log keeps every earlier entry.
         self.result, self.draft, self.approved_draft, self.checks = None, None, None, []
         self.tables_only, self.failed_attempts = False, 0
-        if not expire:
-            return "withdraw_consent", target, {"reason": reason}, ()
-        # What was recorded under this consent stops counting too, so new consent starts over (DQ-13).
-        self.expired_followups = len(self.followups)
-        return "withdraw_consent", target, {"reason": reason, "facts_expired": True}, ()
+        return "withdraw_consent", target, {"reason": reason}, ()
 
     def _mark_document(self, target, *, code: str, status: str, due: str | None = None, note: str = ""):
         if code not in {d["code"] for d in self.checklist()}:

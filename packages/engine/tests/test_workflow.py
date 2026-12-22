@@ -483,7 +483,8 @@ def test_the_customer_consents_on_their_own_the_rm_names_the_channel_and_withdra
         assert (WITHDRAWN, event) not in TRANSITIONS
     # Consent given again, here on paper through the RM, runs the engine again from the start.
     assert case.fire("record_consent", "rm-01", "rm", cic=True, customer_data=True, channel="giay", tax_invoice=True)
-    assert case.log[-1].detail == {"cic": True, "customer_data": True, "tax_invoice": True, "channel": "giay"}
+    given = {"cic": True, "customer_data": True, "tax_invoice": True, "channel": "giay"}
+    assert case.log[-1].detail == given | {"facts_expired": True}
     assert case.fire("run_engine", "engine", "system", result=sme1091) == COMPUTED
 
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
@@ -774,6 +775,9 @@ def test_new_consent_after_a_withdrawal_starts_over_without_the_earlier_facts(sm
     earlier = {e.detail["evidence_id"] for e in case.log if "evidence_id" in e.detail}
 
     case.fire("withdraw_consent", "kh-sme1091", "khach_hang", reason="")
+    # The withdrawal is logged as before DQ-13, so a case withdrawn back then starts over as well.
+    assert case.log[-1].detail == {"reason": ""}
+    case = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
     case.fire("give_consent", "kh-sme1091", "khach_hang", cic=True, customer_data=True)
     case.fire("run_engine", "engine", "system", result=sme1091)
     # As the engine left it: no answer, verification, ETA, document history or handoff counts.
@@ -796,12 +800,12 @@ def test_new_consent_after_a_withdrawal_starts_over_without_the_earlier_facts(sm
     assert stored(rebuilt.log) == stored(case.log) and rebuilt.level == 3
 
 
-def test_a_withdrawal_logged_before_facts_expired_replays_with_them(sme1091):
+def test_new_consent_logged_before_facts_expired_replays_with_them(sme1091):
     case = computed_case(sme1091)
     case.fire("record_partner_response", "rm-01", "rm", action="N02", response="dong_y")
-    case.fire("withdraw_consent", "kh-sme1091", "khach_hang", reason="", expire=False)
-    assert case.log[-1].detail == {"reason": ""}  # as those logs have it
-    case.fire("give_consent", "kh-sme1091", "khach_hang", cic=True, customer_data=True)
+    case.fire("withdraw_consent", "kh-sme1091", "khach_hang", reason="")
+    case.fire("give_consent", "kh-sme1091", "khach_hang", cic=True, customer_data=True, expire=False)
+    assert "facts_expired" not in case.log[-1].detail  # as those logs have it
     case.fire("run_engine", "engine", "system", result=sme1091)
     case.fire("record_partner_response", "rm-01", "rm", action="N01", response="tu_choi", note="NCC từ chối")
     assert case.log[-1].detail["output"]["agreed"] == ["N02"]
