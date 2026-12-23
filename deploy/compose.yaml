@@ -5,7 +5,7 @@ name: h4b
 
 services:
   app:
-    image: ghcr.io/khanhthanhdev/h4b:${H4B_TAG:-latest}
+    image: ghcr.io/khanhthanhdev/finpal:${H4B_TAG:-latest}
     build: ..
     env_file: .env
     environment:

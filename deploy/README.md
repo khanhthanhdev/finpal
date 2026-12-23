@@ -1,6 +1,6 @@
 # Deploying to an Ubuntu server
 
-Every push to `main` that passes CI builds `ghcr.io/khanhthanhdev/h4b:<commit>`. When the repository variable `DEPLOY_HOST` is set, CI then copies `compose.yaml` and `Caddyfile` to the server over SSH, pulls that image and restarts the stack, waiting until the app's health check passes.
+Every push to `main` that passes CI builds `ghcr.io/khanhthanhdev/finpal:<commit>`. When the repository variable `DEPLOY_HOST` is set, CI then copies `compose.yaml` and `Caddyfile` to the server over SSH, pulls that image and restarts the stack, waiting until the app's health check passes.
 
 The stack is the app (API plus built web app, cases in the `app-data` volume) behind Caddy on ports 80 and 443. Phoenix tracing is optional; see [Traces for admins](#traces-for-admins).
 
