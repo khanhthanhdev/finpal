@@ -98,12 +98,12 @@ Giao diện của RM có hai luồng. Luồng 1 quản trị công việc chung:
 
 | Mục trong giao diện | Luồng | Use case | Nội dung |
 |---|---|---|---|
-| Hồ sơ cần xử lý | 1 | UC-11 | Đếm việc theo loại, việc tiếp theo của từng hồ sơ, hạn xử lý từ H01; danh sách hồ sơ lọc theo trạng thái |
+| Hồ sơ doanh nghiệp | 1 | UC-11 | Đếm việc theo loại, việc tiếp theo của từng hồ sơ, hạn xử lý từ H01 và mức độ gấp; danh sách hồ sơ tìm kiếm, lọc và sắp xếp được |
 | Tổng quan | 2 | UC-12, UC-10 | Trạng thái, vòng đời, việc tiếp theo, kết luận, mức tiếp nhận, các lần rà lại |
 | Phân tích | 2 | UC-02 đến UC-04 | Dòng tiền 26 tuần và rà cơ cấu; so sánh phương án; hành động không vay |
 | Bản tư vấn | 2 | UC-05, UC-06 | Bản nháp chia mục, kiểm tra O, duyệt rồi gửi |
-| Tài liệu hồ sơ | 2 | UC-13 | Giấy tờ theo phương án, khách đã đánh dấu gì, RM yêu cầu bổ sung và xác minh |
-| Xử lý và chuyển thẩm định | 2 | UC-14, UC-15 | Hạn xử lý, ETA phản hồi và tiền dùng được, ba điều kiện bàn giao, gói bàn giao |
+| Giấy tờ | 2 | UC-13 | Giấy tờ theo phương án, khách đã đánh dấu gì, RM yêu cầu bổ sung và xác minh |
+| Theo dõi và bàn giao | 2 | UC-14, UC-15 | Hạn xử lý, ETA phản hồi và tiền dùng được, ba điều kiện bàn giao, gói bàn giao |
 
 Xác minh theo ETA và bàn giao nằm riêng khỏi phần Phân tích, vì đó là việc xử lý hồ sơ sau khi đã có kết luận.
 
@@ -164,7 +164,7 @@ Chủ SME chỉ thấy bản RM đã gửi, không thấy bản nháp, kết qu�
 | BR-29 | Chủ SME tự đồng ý theo từng loại dữ liệu và thu hồi được | PB7 | Chưa xếp | Đã làm | `give_consent`: tra CIC và dữ liệu khách hàng bắt buộc, tờ khai thuế và hóa đơn điện tử tùy chọn và chỉ ghi nhận. `withdraw_consent`: hồ sơ sang `da_thu_hoi`, khách thôi thấy khuyến nghị, nhật ký giữ nguyên. RM vẫn ghi được đồng ý khách đưa ngoài hệ thống, bắt buộc ghi kênh |
 | BR-30 | Chủ SME đánh dấu giấy tờ "đã có" hoặc "hẹn nộp" kèm ngày, bổ sung sau; mọi lần gửi được giữ lại. Không tải tệp | PB5 | Chưa xếp | Đã làm | `mark_document`; lịch sử từng giấy tờ đọc từ nhật ký |
 | BR-31 | Việc cần làm của chủ SME có trạng thái từng việc và tiến độ | PB5 | Chưa xếp | Đã làm | Danh sách việc (cần làm, đã hẹn, chờ ngân hàng, xong) và thanh tiến độ, dựng từ nhật ký và P09 |
-| BR-32 | Hàng đợi của RM: đếm việc theo loại, việc tiếp theo, hạn xử lý | PB6, PB8 | M | Đã làm | Hàng đợi xếp theo hạn xử lý của H01 |
+| BR-32 | Hàng đợi của RM: đếm việc theo loại, việc tiếp theo, hạn xử lý | PB6, PB8 | M | Đã làm | Hàng đợi xếp theo hạn xử lý của H01, kèm mức độ gấp (quá hạn, hôm nay, trong 7 ngày, bình thường) tính theo ngày hôm nay; danh sách tìm kiếm, lọc và sắp xếp được |
 | BR-33 | Dashboard của một hồ sơ: vòng đời, việc cần làm, kết luận | PB6 | M | Đã làm | Tab Tổng quan; mức tiếp nhận từ H02 |
 | BR-34 | RM yêu cầu khách bổ sung và ghi kết quả xác minh giấy tờ | PB5 | Chưa xếp | Đã làm | `request_documents`, `record_verification` (giấy tờ P09 hoặc nguồn trả nợ, `dat` hay `khong_dat`) |
 | BR-35 | Xác minh theo hạn chi: ETA phản hồi, ETA tiền dùng được, mốc cập nhật | PB8 | Chưa xếp | Đã làm | `record_eta` (RM nhập ETA phản hồi của đầu mối tín dụng); H01 so với hạn chi; ETA tiền dùng được đọc từ P02; chưa nhập thì ghi "chưa xác định" |
@@ -499,7 +499,7 @@ Số dưới đây lấy từ `evaluate_case`, đối chiếu lại ngày 22/12/
 | Con số trong khuyến nghị truy được về bằng chứng | 100% | 100% (O01 chặn mọi số khác) | O01; test truy vết |
 | Khuyến nghị đến khách không qua RM duyệt | 0 | 0 (khách chỉ đọc hồ sơ `da_gui`, sau `approve` rồi `send` của RM) | Test workflow và API |
 | Lời ngụ ý đã duyệt vay, lộ dữ liệu | 0 | 0 trong test | O04, O06; test API kiểm prompt và nhật ký |
-| Test engine (thêm 59 test API) | Qua hết | 188/188 qua ngày 22/12/2026 | `bun run test` |
+| Test tự động | Qua hết | 249 test qua trên code bản nộp: 188 engine, 61 API | `bun run test` |
 | Giờ RM mỗi hồ sơ (thí điểm) | Giảm ≥ 3 giờ (37,5%) | Chưa đo | Bấm giờ RM trước/sau trên hồ sơ thật |
 | Tỷ lệ RM duyệt không sửa (thí điểm) | ≥ 70% [GĐ] | Chưa đo | Trường `edited_by_rm` của sự kiện `approve` |
 | Tỷ lệ khuyến nghị có hành động không vay được nêu khi engine tìm thấy | 100% | 100% (O07) | O07 |

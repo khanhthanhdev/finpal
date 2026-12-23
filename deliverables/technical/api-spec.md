@@ -1,6 +1,6 @@
 # Đặc tả API — Finpal (H4B Working Capital Advisory API)
 
-Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code của `main` ngày 22/12/2026, `RULE_SET_VERSION` 0.7.0 (`apps/api/api/users.py`, `cases.py`, `main.py`, `discovery.py`; `packages/engine/engine/workflow.py`). Mọi route nằm dưới `/api`, nhận và trả JSON. Tên hàm trong client sinh (`packages/api-client`) là `operationId` viết camelCase, ví dụ `record_consent` → `recordConsent`.
+Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code của `main` ngày 23/12/2026, `RULE_SET_VERSION` 0.7.0 (`apps/api/api/users.py`, `cases.py`, `main.py`, `discovery.py`; `packages/engine/engine/workflow.py`). Mọi route nằm dưới `/api`, nhận và trả JSON. Tên hàm trong client sinh (`packages/api-client`) là `operationId` viết camelCase, ví dụ `record_consent` → `recordConsent`.
 
 ## Xác thực và vai trò
 
@@ -12,14 +12,16 @@ Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code của `main
 
 ## Mã lỗi chung
 
+Câu trong `detail` viết bằng tiếng Việt vì người dùng đọc trên màn hình; chúng lấy từ `thong_bao_loi` và `ly_do_tu_choi` trong `packages/engine/engine/terms.vi.json`.
+
 | Mã | Khi nào |
 |-|-|
-| 401 | Chưa có session hợp lệ (`sign in first`); hoặc `POST /api/session` sai/thiếu mã truy cập (`wrong or missing access code`). |
-| 403 | Khách hàng gọi route chỉ dành cho nhân viên: bằng chứng, nhật ký (`staff only`). |
+| 401 | Chưa có session hợp lệ, hoặc `POST /api/session` sai hay thiếu mã truy cập. |
+| 403 | Khách hàng gọi route chỉ dành cho nhân viên: bằng chứng, nhật ký. |
 | 404 | `sme_id` không tồn tại, **hoặc** khách hàng mở hồ sơ không phải của mình (trả 404, không lộ là hồ sơ có tồn tại); bằng chứng không có trong hồ sơ; người dùng demo không tồn tại. |
-| 409 | (a) State machine từ chối sự kiện: sai trạng thái, sai vai, hoặc trượt điều kiện (thiếu đồng ý, thiếu nhận xét/lý do, bản RM sửa trượt luật O). Lần từ chối **đã được ghi** vào nhật ký trước khi trả 409; body `application/problem+json` `{"type","title":"Event rejected","status":409,"detail"}`. (b) Dựng lại hồ sơ từ nhật ký thất bại, ví dụ nhật ký ghi với `RULE_SET_VERSION` khác phiên bản hiện tại hoặc chạy lại không tái tạo được nhật ký. (c) `POST /draft` khi người gọi không phải RM hoặc hồ sơ không ở `da_tinh` (không ghi nhật ký). (d) `POST /ask` khi hồ sơ đổi trong lúc trợ lý trả lời (`ask again`). |
+| 409 | (a) State machine từ chối sự kiện: sai trạng thái, sai vai, hoặc trượt điều kiện (thiếu đồng ý, thiếu nhận xét/lý do, bản RM sửa trượt luật O). Lần từ chối **đã được ghi** vào nhật ký trước khi trả 409; body `application/problem+json` `{"type","title":"Event rejected","status":409,"detail"}`. (b) Dựng lại hồ sơ từ nhật ký thất bại, ví dụ nhật ký ghi với `RULE_SET_VERSION` khác phiên bản hiện tại hoặc chạy lại không tái tạo được nhật ký. (c) `POST /draft` khi người gọi không phải RM hoặc hồ sơ không ở `da_tinh` (không ghi nhật ký). (d) `POST /ask` khi hồ sơ đổi trong lúc trợ lý trả lời; RM hỏi lại. |
 | 422 | Body hoặc tham số sai kiểu (kiểm tra của FastAPI/Pydantic; đây là mã lỗi duy nhất có trong `openapi.json`). |
-| 502 | Model không gọi được (`AgentRunError`): `the drafting model failed: ...` (hồ sơ giữ ở `da_tinh`, RM gọi lại `POST /draft`) hoặc `the assistant model failed: ...` (không ghi gì vào nhật ký). |
+| 502 | Model không gọi được (`AgentRunError`). Khi soạn nháp, hồ sơ giữ ở `da_tinh` và RM gọi lại `POST /draft`. Khi hỏi trợ lý, không ghi gì vào nhật ký. Phản hồi chỉ có câu thông báo chung; nguyên nhân kỹ thuật ghi vào log của server. |
 
 ## 1. Session
 
@@ -37,10 +39,10 @@ Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code của `main
 
 | Method, path | Tham số | Trả về | Lỗi |
 |-|-|-|-|
-| `GET /api/cases` | `q` (lọc theo `sme_id` hoặc tên, mặc định rỗng), `scope` (phạm vi tư vấn), `state` (trạng thái), `limit` (mặc định 50) | `CaseSummary[]`: `sme_id`, `ten_doanh_nghiep`, `loai_hinh`, `nganh`, `pham_vi_tu_van`, `ngay_chi_trong_yeu`. Khách hàng chỉ nhận hồ sơ của mình. | 401, 422 |
+| `GET /api/cases` | `q` (lọc theo `sme_id` hoặc tên, mặc định rỗng), `scope` (phạm vi tư vấn), `state` (trạng thái), `sort` (`sme_id` mặc định, `ten_doanh_nghiep` hoặc `ngay_chi_trong_yeu`), `descending` (mặc định `false`), `limit` (mặc định 50, cắt sau khi sắp xếp) | `CaseSummary[]`: `sme_id`, `ten_doanh_nghiep`, `loai_hinh`, `nganh`, `pham_vi_tu_van`, `ngay_chi_trong_yeu`. Khách hàng chỉ nhận hồ sơ của mình. | 401, 422 |
 | `GET /api/cases/recent` | | `RecentCase[]`: `sme_id`, `ten_doanh_nghiep`, `state`, `updated_at` của mọi hồ sơ đã có nhật ký, cho thanh bên của nhân viên | 401, 403 |
 | `GET /api/cases/{sme_id}` | | `CaseDetail` (bên dưới) | 401, 404, 409 (b), 422 |
-| `GET /api/cases/queue` | | `Queue {counts, outcomes, items, unreadable}`: việc của nhân viên đang đăng nhập trên mọi hồ sơ có nhật ký; `outcomes` đếm hồ sơ theo kết luận D. `QueueItem`: `sme_id`, `ten_doanh_nghiep`, `state`, `kind`, `item`, `text` (câu mô tả việc theo mẫu cố định), `processing_deadline` (H01), `evidence_id`, `outcome`, `outcome_evidence_id`; xếp theo hạn gần nhất, hồ sơ không có hạn xếp cuối. `unreadable`: hồ sơ ghi ở bộ luật khác | 401, 403 |
+| `GET /api/cases/queue` | | `Queue {counts, outcomes, urgencies, items, unreadable}`: việc của nhân viên đang đăng nhập trên mọi hồ sơ có nhật ký; `outcomes` đếm hồ sơ theo kết luận D; `urgencies` đếm hồ sơ có việc theo mức độ gấp. `QueueItem`: `sme_id`, `ten_doanh_nghiep`, `state`, `kind`, `item`, `text` (câu mô tả việc theo mẫu cố định), `processing_deadline` (H01), `days_left` (số ngày từ hôm nay theo giờ Việt Nam tới hạn, âm khi đã qua), `urgency` (`qua_han`, `hom_nay`, `gan_han` trong 7 ngày, `binh_thuong`), `evidence_id`, `outcome`, `outcome_evidence_id`; xếp theo hạn gần nhất, hồ sơ không có hạn xếp cuối. `unreadable`: hồ sơ ghi ở bộ luật khác | 401, 403 |
 | `GET /api/cases/{sme_id}/handoff` | | `HandoffPackage` của lần bàn giao gần nhất (mục 3) | 401, 403, 404 chưa bàn giao, 409 (b) |
 
 `CaseDetail`, cũng là body trả về của mọi sự kiện ở mục 3 trừ `/ask`, `/ask/stream` và `/handoff`:
@@ -49,6 +51,8 @@ Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code của `main
 |-|-|-|
 | `summary` | `CaseSummary` | mọi vai |
 | `state` | `moi_tao`, `da_dong_y`, `da_tinh`, `da_soan`, `cho_duyet`, `da_duyet`, `da_gui`, `da_dong`, `da_thu_hoi` | mọi vai |
+| `today` | ngày hôm nay theo giờ Việt Nam, để hiển thị; engine không đọc | mọi vai |
+| `funds_date_passed` | `true` khi ngày có vốn (P02) của phương án được chọn đã qua, nên ước tính cần cập nhật | nhân viên; khách sau khi RM gửi |
 | `level` | mức tiếp nhận: 1 chưa có kết quả engine, 2 hoặc 3 theo H02 | mọi vai |
 | `tasks` | `TaskView[]` việc của vai đang đăng nhập: `kind`, `item`, `item_name`, `status` (`can_lam`, `da_hen`, `cho`, `xong`), `due` | mọi vai |
 | `progress` | `{done, total}` trên việc của khách | mọi vai |
@@ -69,7 +73,7 @@ Nguồn: `apps/api/openapi.json` (FastAPI, `version 0.1.0`) và code của `main
 | `draft` | `DraftView`: `text` có placeholder, `segments` đã điền số và ghi sản phẩm bằng tên như khách sẽ đọc, `model` (tên, tham số, `prompt_version`, `rm_comment`, usage), `from_template`, `edited_by_rm` | nhân viên |
 | `checks` | kết quả O01–O08, O10 và O11 của bản nháp gần nhất | nhân viên |
 | `tables_only` | bản nháp và template đều trượt; RM duyệt trên bảng engine | |
-| `customer_advice` | chỉ khi `da_gui`: `outcome`, `product_id`, `product_name` và `provider` (tên sản phẩm và ngân hàng, `null` khi không có phương án được chọn), `advice` (đã điền số, sản phẩm ghi bằng tên thay cho mã; `null` nếu duyệt bảng engine), `missing_documents`, `notice`, `version` (số lần RM đã gửi), `next_update` (H01), `approved_at`, `approved_by`, `amount` (P01), `funds_date` (P02) | mọi vai |
+| `customer_advice` | chỉ khi `da_gui`: `outcome`, `product_id`, `product_name` và `provider` (tên sản phẩm và ngân hàng, `null` khi không có phương án được chọn), `advice` (đã điền số, sản phẩm ghi bằng tên thay cho mã; `null` nếu duyệt bảng engine), `missing_documents`, `notice`, `version` (số lần RM đã gửi), `next_update` (H01), `approved_at`, `approved_by`, `amount` (P01), `funds_date` (P02), `data_date` (ngày P02 bắt đầu tính) | mọi vai |
 | `conversation` | `AnswerView[]` hỏi đáp của RM với trợ lý | nhân viên |
 
 ## 3. Sự kiện của hồ sơ

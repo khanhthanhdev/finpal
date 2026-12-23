@@ -1,6 +1,6 @@
 # Sơ đồ tuần tự — Finpal, trợ lý tư vấn vốn lưu động
 
-Hai sơ đồ dưới đây mô tả tương tác giữa người dùng, ứng dụng, AI, rule engine, dữ liệu giả lập và nhật ký đúng như code của `main` ngày 22/12/2026, `RULE_SET_VERSION` 0.7.0 (`apps/api/api/cases.py`, `agent.py`, `assistant.py`; `packages/engine/engine/workflow.py`, `output_check.py`, `scenarios.py`). Mã nguồn Mermaid nằm ngay trong tài liệu và trong `seq-a-advice.mmd`, `seq-b-assistant.mmd`; ảnh được render bằng `@mermaid-js/mermaid-cli` ra SVG và PNG.
+Hai sơ đồ dưới đây mô tả tương tác giữa người dùng, ứng dụng, AI, rule engine, dữ liệu giả lập và nhật ký đúng như code của `main` ngày 23/12/2026, `RULE_SET_VERSION` 0.7.0 (`apps/api/api/cases.py`, `agent.py`, `assistant.py`; `packages/engine/engine/workflow.py`, `output_check.py`, `scenarios.py`). Mã nguồn Mermaid nằm ngay trong tài liệu và trong `seq-a-advice.mmd`, `seq-b-assistant.mmd`; ảnh được render bằng `@mermaid-js/mermaid-cli` ra SVG và PNG.
 
 Người tham gia: RM, Khách hàng, Web (React), API (FastAPI), Rule engine (`packages/engine`), Agent soạn nháp, Trợ lý RM, Model (endpoint tương thích OpenAI, hoặc model giả lập khi `H4B_LLM=mock`), Bộ kiểm O (`output_check.py`), Nhật ký (bảng `audit_log` SQLite chỉ-thêm), Dữ liệu giả lập (`data/working_capital.sqlite`).
 
