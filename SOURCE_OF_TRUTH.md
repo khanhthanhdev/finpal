@@ -224,7 +224,7 @@ Vòng soạn nháp dùng thêm `MAX_DRAFT_ATTEMPTS`, không gắn với luật n
 
 Bản nháp và câu trả lời của trợ lý viết bằng tiếng Việt hoặc tiếng Anh, theo ngôn ngữ giao diện của người làm nó được soạn hoặc được hỏi (header `X-Lang`). `submit_draft`, `approve` và `ask` ghi `lang` vào nhật ký chỉ khi là `en`; RM sửa bản nháp thì bản sửa giữ ngôn ngữ của bản nháp. Điều luật O cấm (đã duyệt, đảo nợ, khuyên sản phẩm khác, thiếu hụt cơ cấu): được tìm bằng cả hai thứ tiếng (mẫu tiếng Anh chạy trên bản tiếng Việt từ bản kiểm 3); điều luật đòi (tiêu đề mục, rủi ro, tài sản bảo đảm, biên lợi nhuận) phải nói bằng ngôn ngữ của bản đó.
 
-Bản kiểm (`output_check.CHECK_EDITION`, hiện là 3) đánh số các lần siết luật O cho bản nháp và câu trả lời. `run_checks` và `ask` ghi số này vào nhật ký; câu trả lời không có số là bản kiểm 2; bản nháp cũ được duyệt và dựng lại theo đúng bản kiểm đã ghi, và nhật ký không có số là bản kiểm 1. Vì vậy siết luật O không cần tăng `RULE_SET_VERSION`.
+Bản kiểm (`output_check.CHECK_EDITION`, hiện là 4) đánh số các lần siết luật O cho bản nháp và câu trả lời. `run_checks` và `ask` ghi số này vào nhật ký; câu trả lời không có số là bản kiểm 2; bản nháp cũ được duyệt và dựng lại theo đúng bản kiểm đã ghi, và nhật ký không có số là bản kiểm 1. Vì vậy siết luật O không cần tăng `RULE_SET_VERSION`.
 
 ### 5.2 Bí danh từ tài liệu "Decision Rules"
 

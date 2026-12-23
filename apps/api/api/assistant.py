@@ -523,7 +523,9 @@ def mock_whatif(question: str) -> dict[str, Any] | None:
     pcts = [(m.start(), m.group(1).replace(",", ".")) for m in re.finditer(_NUMBER + r"\s*%", q)]
     if any(words in q for words in ("tra som", "chiet khau", "early", "discount")):
         args: dict[str, Any] = {"rule": "N02"}
-        discount = re.search(r"(?:chiet khau|discount)\D{0,20}?" + _NUMBER + r"\s*%", q)
+        # "a 20% annual discount" puts the rate first; "discount of 20%" after.
+        rate_first = _NUMBER + r"\s*%\s*(?:(?:annual|yearly|a year|per year)\s+)?discount"
+        discount = re.search(rate_first, q) or re.search(r"(?:chiet khau|discount)\D{0,20}?" + _NUMBER + r"\s*%", q)
         if discount:
             args["discount_annual_pct"] = discount.group(1).replace(",", ".")
         share = next((v for at, v in pcts if not discount or at != discount.start(1)), None)

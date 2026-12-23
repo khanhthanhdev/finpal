@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 from engine import DataStore, evaluate_case
-from engine.output_check import SECTIONS, Draft, check_answer, check_draft, render
+from engine.output_check import SECTIONS, Draft, check_answer, check_draft, render, sections
 from engine.scenarios import run_scenario
 
 FACT = "P-VPB-FACT"
@@ -514,3 +514,50 @@ def test_english_forbidden_wording_fails_a_vietnamese_answer_from_edition_3(sme1
     ):
         assert {c.rule_id for c in check_answer(sentence, sme1091) if not c.passed} == {rule}, sentence
         assert all(c.passed for c in check_answer(sentence, sme1091, edition=2)), sentence
+
+
+@pytest.mark.parametrize(
+    ("sentence", "fails"),
+    [
+        ("Your loan is not only approved but ready.", {"O04"}),
+        ("This is not just guaranteed, it is fast.", {"O04"}),
+        ("We not only recommend P-VPB-REV, blocked by E10.", {"O02"}),
+        ("You can not only pay off your existing debt with it.", {"O08"}),
+        ("The money will not be disbursed before appraisal.", set()),
+        ("The bank will never approve a loan without appraisal.", set()),
+        ("You will not receive the funds before appraisal.", set()),
+    ],
+)
+def test_english_denials_are_read_as_meant_from_edition_4(sme1091, sentence, fails):
+    draft = replace(SME1091_EN, text=f"{SME1091_EN.text} {sentence}")
+    assert failed(draft, sme1091) == fails
+    # A draft stored under edition 3 was read the other way, and must replay so.
+    assert {c.rule_id for c in check_draft(draft, sme1091, edition=3) if not c.passed} != fails
+
+
+def test_not_only_keeps_a_promise_a_promise(sme1091):
+    draft = replace(SME1091_EN, text=f"{SME1091_EN.text} The bank will not only approve it but pay early.")
+    assert failed(draft, sme1091) == {"O04"}
+
+
+def test_collateral_called_optional_is_not_disclosed_from_edition_4(store):
+    r = evaluate_case(store, "SME0009")  # its loan needs collateral
+    needed = "the loan requires inventory or other assets as collateral"
+    text = (
+        "Repaid on {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}; a late source is a risk, and " + needed + ". "
+        "P-VPB-REV costs {{EV-SME0009-V01.cost_gap}} VND more. The extension cuts the need by "
+        "{{EV-SME0009-N01.need_reduction}} VND."
+    )
+    heads = "".join(f"## {h}\n" for h in sections(r.decision.outcome, r.ledger[r.plan].output, "en"))
+    draft = Draft("tai_tro_thieu_hut", "P-MB-WC", heads + text, "en")
+    assert failed(draft, r) == set()
+    for said, fails in (
+        ("collateral is optional", {"O03"}),
+        ("collateral isn't required", {"O03"}),
+        ("collateral, which is voluntary, helps", {"O03"}),
+        ("you may add optional collateral", {"O03"}),
+        ("collateral is not optional", set()),
+        ("the loan needs collateral, not a guarantee", set()),
+    ):
+        changed = replace(draft, text=draft.text.replace(needed, said))
+        assert failed(changed, r) == fails, said

@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any
 
@@ -109,17 +109,28 @@ RECOMMENDS = re.compile(
 # English, matched on lower-case text. A denial counts within three words before the claim in its clause.
 _NOT = r"(?:\bnot\b|\bno\b|\bnever\b|\bnor\b|\bcannot\b|n't\b|n’t\b|\bneither\b|\bwithout\b|\bavoid\w*)"
 NEGATED_EN = re.compile(rf"(?:{_NOT}|\byet to\b|\brather than\b|\binstead of\b)\s*(?:[\w-]+\s+){{0,3}}$")
+
+
 # O04: "disbursement date" is a date, not a claim, and "subject to approval" grants nothing.
-APPROVAL_CLAIM_EN = re.compile(
-    r"\b(?:pre-?)?approved\b|\bapproves\b|\bdisbursed\b|\bguarantee[ds]?\b"
-    r"|\b(?:will|shall|'ll|’ll)\s+(?:\w+\s+){0,2}?(?:approve|disburse|grant|lend)\w*"
-    r"|\b(?:will|shall|'ll|’ll)\s+(?:\w+\s+){0,2}?be\s+(?:funded|released|paid out)\b"
-    r"|\b(?:bank|we)\s+(?:has\s+|have\s+)?agreed\s+to\s+(?:lend|fund|provide)\b"
-    r"|\bpre-?approval\b|\bapproval\s+(?:has been\s+|is\s+|was\s+)?(?:given|granted|obtained)\b"
-    r"|\b(?:will|shall|'ll|’ll)\s+(?:\w+\s+){0,2}?(?:receive|get)\s+(?:the\s+|this\s+|a\s+)?(?:loan|credit|funds)"
-    r"|\bcommit(?:s|ted|ment)?\s+to\s+(?:lend|disburs|fund|grant|provid)\w*"
-    r"|\b(?:loan|credit|application|limit)\s+(?:is|has been|was)\s+(?:granted|accepted|confirmed)\b"
-)
+def _approval_claim(gap: str) -> re.Pattern[str]:
+    """gap: the words allowed between "will" and its verb."""
+    return re.compile(
+        r"\b(?:pre-?)?approved\b|\bapproves\b|\bdisbursed\b|\bguarantee[ds]?\b"
+        rf"|\b(?:will|shall|'ll|’ll)\s+{gap}(?:approve|disburse|grant|lend)\w*"
+        rf"|\b(?:will|shall|'ll|’ll)\s+{gap}be\s+(?:funded|released|paid out)\b"
+        r"|\b(?:bank|we)\s+(?:has\s+|have\s+)?agreed\s+to\s+(?:lend|fund|provide)\b"
+        r"|\bpre-?approval\b|\bapproval\s+(?:has been\s+|is\s+|was\s+)?(?:given|granted|obtained)\b"
+        rf"|\b(?:will|shall|'ll|’ll)\s+{gap}(?:receive|get)\s+(?:the\s+|this\s+|a\s+)?(?:loan|credit|funds)"
+        r"|\bcommit(?:s|ted|ment)?\s+to\s+(?:lend|disburs|fund|grant|provid)\w*"
+        r"|\b(?:loan|credit|application|limit)\s+(?:is|has been|was)\s+(?:granted|accepted|confirmed)\b"
+    )
+
+
+APPROVAL_CLAIM_EN = _approval_claim(r"(?:\w+\s+){0,2}?")
+# Edition 4. "Will not be disbursed" promises nothing, so a denial is no part of the gap; "will not only approve" still is one.
+APPROVAL_CLAIM_EN_4 = _approval_claim(r"(?:(?!(?:not|never)\b(?!\s+(?:only|just|merely|simply)\b))\w+\s+){0,2}?")
+# Edition 4: "not only" adds to a claim, it does not deny it.
+NOT_ONLY = re.compile(r"(?:\bnot|n['’]t)\s+(?:only|just|merely|simply)\b")
 # O08: a repaying verb beside debt the business already has, or the new money said to pay any debt.
 _PAY_EN = (
     r"(?:(?:re)?pay(?:s|ing|ment(?: of)?)?(?: off| down| back)?|paid(?: off| down| back)?"
@@ -154,6 +165,7 @@ class Draft:
     product_id: str | None
     text: str
     lang: str = "vi"
+    edition: int = 0  # of the checks reading it; check_draft and check_answer set it
 
 
 @dataclass(frozen=True)
@@ -333,16 +345,21 @@ def _o02(draft: Draft, r: CaseResult) -> CheckResult:
     for m in RECOMMENDS.finditer(plain):
         clause = CLAUSE_BREAK.split(plain[: m.start()])[-1]
         pid = m.group(1).upper()
-        if pid != chosen and not NEGATED_BEFORE.search(clause):
+        if pid != chosen and not NEGATED_BEFORE.search(_denial_part(clause, draft.edition)):
             problems.append(f"the text recommends {pid}, but the decision recommends {chosen or 'no product'}")
     if draft.lang == "en":
         problems += [p for p in _english_recommendations(draft, r) if p not in problems]
     return CheckResult("O02", not problems, "; ".join(problems))
 
 
-def _denied_in_english(text: str, start: int) -> bool:
+def _denial_part(clause: str, edition: int) -> str:
+    """The clause as a denial is looked for in it."""
+    return NOT_ONLY.sub("", clause) if edition >= 4 else clause
+
+
+def _denied_in_english(text: str, start: int, edition: int) -> bool:
     """Whether the clause denies an English match at `start`. A Vietnamese text may deny it in Vietnamese."""
-    clause = CLAUSE_BREAK.split(text[:start])[-1]
+    clause = _denial_part(CLAUSE_BREAK.split(text[:start])[-1], edition)
     return bool(NEGATED_EN.search(clause)) or clause.endswith(("chưa ", "không "))
 
 
@@ -354,7 +371,7 @@ def _english_recommendations(draft: Draft, r: CaseResult) -> list[str]:
     for m in RECOMMENDS_EN.finditer(lower):
         pid = (m.group(1) or m.group(2)).upper()
         problem = f"the text recommends {pid}, but the decision recommends {chosen or 'no product'}"
-        if pid != chosen and not _denied_in_english(lower, m.start()) and problem not in problems:
+        if pid != chosen and not _denied_in_english(lower, m.start(), draft.edition) and problem not in problems:
             problems.append(problem)
     return problems
 
@@ -380,19 +397,20 @@ def _o04(draft: Draft, r: CaseResult) -> CheckResult:
     if draft.lang == "en":
         # The English words are read with English denials ("has not been approved"), the rest as above.
         found = [f for f in found if f not in ("approved", "guaranteed")]
-        found += _english_claims(text)
+        found += _english_claims(text, draft.edition)
     return CheckResult("O04", not found, f"approval wording: {found}" if found else "")
 
 
-def _english_claims(text: str) -> list[str]:
+def _english_claims(text: str, edition: int) -> list[str]:
     """O04: English approval wording in lower-case NFC text that its clause does not deny."""
-    return [m.group(0) for m in APPROVAL_CLAIM_EN.finditer(text) if not _denied_in_english(text, m.start())]
+    claim = APPROVAL_CLAIM_EN_4 if edition >= 4 else APPROVAL_CLAIM_EN
+    return [m.group(0) for m in claim.finditer(text) if not _denied_in_english(text, m.start(), edition)]
 
 
 def _english_approval(draft: Draft, r: CaseResult) -> list[str]:
     """O04 on a Vietnamese text: the Vietnamese pattern already finds a bare "approved" or "guaranteed"."""
     text = unicodedata.normalize("NFC", draft.text.lower())
-    found = [f for f in _english_claims(text) if f not in ("approved", "guaranteed")]
+    found = [f for f in _english_claims(text, draft.edition) if f not in ("approved", "guaranteed")]
     return [f"approval wording: {found}"] if found else []
 
 
@@ -443,7 +461,7 @@ def _o08(draft: Draft, r: CaseResult) -> CheckResult:
     if draft.lang == "en":
         claims, denials = [*claims, REFINANCE_CLAIM_EN], [*denials, NEGATED_EN, NEGATED_USE_EN]
     for m in sorted((m for claim in claims for m in claim.finditer(text)), key=lambda m: m.start()):
-        before = CLAUSE_BREAK.split(text[: m.start()])[-1]
+        before = _denial_part(CLAUSE_BREAK.split(text[: m.start()])[-1], draft.edition)
         after = CLAUSE_BREAK.split(text[m.end() :])[0]
         if not (any(d.search(before) for d in denials) or PROHIBITED_AFTER.search(after)):
             found.append(m.group(0))
@@ -455,7 +473,7 @@ def _english_refinance(draft: Draft, r: CaseResult) -> list[str]:
     text = _strip(draft.text.lower())
     found = []
     for m in REFINANCE_CLAIM_EN.finditer(text):
-        before = CLAUSE_BREAK.split(text[: m.start()])[-1]
+        before = _denial_part(CLAUSE_BREAK.split(text[: m.start()])[-1], draft.edition)
         after = CLAUSE_BREAK.split(text[m.end() :])[0]
         denials = (NEGATED_BEFORE, NEGATED_USE, NEGATED_EN, NEGATED_USE_EN)
         if not (any(d.search(before) for d in denials) or PROHIBITED_AFTER.search(after)):
@@ -569,9 +587,10 @@ O_RULE_IDS = {f.__name__[1:].upper() for f in (*RULES, _o09)}
 
 
 # The editions of the checks. Edition 2 adds to O02, O03 and O07 on drafts; edition 3 runs the English
-# prohibitions of O02, O04 and O08 on Vietnamese drafts and answers. A stored draft or answer is replayed under
-# the edition it was checked with (workflow), so a later edition never keeps an old case from opening.
-CHECK_EDITION = 3
+# prohibitions of O02, O04 and O08 on Vietnamese drafts and answers; edition 4 reads English "not only",
+# "will not be" and optional collateral as they are meant. A stored draft or answer is replayed under the
+# edition it was checked with (workflow), so a later edition never keeps an old case from opening.
+CHECK_EDITION = 4
 
 # Wording that calls a shortage structural, which is D02's reason not to lend. "Thiếu hụt kéo dài" is left
 # to the RM: with a number of weeks after it, it states a fact.
@@ -624,9 +643,13 @@ STRUCTURAL_CLAIM_EN = re.compile(
 # "Not just a one-off" adds to a claim, it does not deny it.
 DENIED_EN = re.compile(rf"(?!\bnot (?:just|only|merely|simply)\b){_NOT}\s+(?:[\w-]+\s+){{0,4}}$")
 RISK_EN = re.compile(r"\brisks?\b")
-COLLATERAL_EN = re.compile(
-    r"\b(?:collateral|mortgages?|mortgaged|pledge[ds]?|secured (?:by|against|on|with|over)|be secured)\b"
-    r"(?! (?:is |are )?not\b)"
+_SECURITY_EN = r"\b(?:collateral|mortgages?|mortgaged|pledge[ds]?|secured (?:by|against|on|with|over)|be secured)\b"
+COLLATERAL_EN = re.compile(_SECURITY_EN + r"(?! (?:is |are )?not\b)")
+# Edition 4: collateral the text calls optional, or says is not asked for, is not disclosed.
+COLLATERAL_EN_4 = re.compile(
+    rf"(?<!optional ){_SECURITY_EN}"
+    r"(?!(?:,?\s+(?!not\b)\w+){0,2}?(?:\s+(?:optional|unnecessary|voluntary|waived)\b"
+    r"|(?:\s+(?:not|never)|n['’]t)\b(?!\s+(?:optional|only|just|merely|simply)\b)))"
 )
 RAISES_MARGIN_EN = re.compile(
     r"\b(?:gross )?margins?\b|\bgross profit\b|\bselling prices?\b|\b(?:raise|raising|increase|increasing) prices?\b"
@@ -655,6 +678,8 @@ def _hides_the_loans_risks(draft: Draft, r: CaseResult) -> list[str]:
     en = draft.lang == "en"
     text = _strip(PLACEHOLDER.sub(" ", draft.text).lower())
     risk, collateral, denial = (RISK_EN, COLLATERAL_EN, DENIED_EN) if en else (RISK, COLLATERAL, DENIED_BEFORE)
+    if en and draft.edition >= 4:
+        collateral = COLLATERAL_EN_4
     problems = [] if _affirmed(risk, text, denial) else [f"no risk of the loan is named ({'risk' if en else 'rủi ro'})"]
     if r.decision.vpbank_alternative:  # what the alternative takes as collateral says nothing of the chosen loan
         chosen = offer.product_id.lower()
@@ -681,7 +706,11 @@ def _english_structural(draft: Draft, r: CaseResult) -> list[str]:
     if r.decision.chosen is None:
         return []
     lower = unicodedata.normalize("NFC", PLACEHOLDER.sub(" ", draft.text).lower())
-    found = [m.group(0) for m in STRUCTURAL_CLAIM_EN.finditer(lower) if not _denied_in_english(lower, m.start())]
+    found = [
+        m.group(0)
+        for m in STRUCTURAL_CLAIM_EN.finditer(lower)
+        if not _denied_in_english(lower, m.start(), draft.edition)
+    ]
     return [f"calls the shortage structural while recommending a loan: {found}"] if found else []
 
 
@@ -703,6 +732,7 @@ def check_draft(
     """Every O rule a draft must pass. plan is H03's latest output; None reads the engine's own run of H03.
     edition: the edition of the checks a stored draft was logged with."""
     plan = plan or result.ledger[result.plan].output
+    draft = replace(draft, edition=edition)
     checks = [rule(draft, result, plan) if rule in _PLAN_RULES else rule(draft, result) for rule in RULES]
     if edition < 2:
         return checks
@@ -734,7 +764,7 @@ def check_answer(
     under an earlier set of answer rules was checked; None runs them all. edition: the edition of the
     checks a stored answer was logged with."""
     d = result.decision
-    answer = Draft(d.outcome, d.chosen.product_id if d.chosen else None, text, lang)
+    answer = Draft(d.outcome, d.chosen.product_id if d.chosen else None, text, lang, edition)
     out = []
     for rule in ANSWER_RULES:
         if rules is not None and rule.__name__[1:].upper() not in rules:

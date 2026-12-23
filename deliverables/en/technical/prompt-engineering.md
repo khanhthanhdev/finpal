@@ -635,7 +635,7 @@ The engine also refuses when the case has no matching N01 or N02 action, when `d
 
 O03, O05, O07, O10 and O11 do not apply to answers because an answer explains one point and is not complete advice. O09 does not apply to drafts.
 
-The check edition (`CHECK_EDITION = 3`) numbers each tightening of the O rules. The conditions marked "Edition 2" above were added after the team read real drafts of the four demo cases: some advised a loan and called the shortfall structural, some omitted risks and collateral, and the SME0007 draft advised only cutting costs. `run_checks` writes the edition number to the log; a draft is approved and rebuilt under the number recorded, and a log without a number means edition 1. Older cases can therefore still be opened. Edition 3 runs the English patterns on Vietnamese text (section 5.8).
+The check edition (`CHECK_EDITION = 4`) numbers each tightening of the O rules. The conditions marked "Edition 2" above were added after the team read real drafts of the four demo cases: some advised a loan and called the shortfall structural, some omitted risks and collateral, and the SME0007 draft advised only cutting costs. `run_checks` writes the edition number to the log; a draft is approved and rebuilt under the number recorded, and a log without a number means edition 1. Older cases can therefore still be opened. Edition 3 runs the English patterns on Vietnamese text (section 5.8). Edition 4 reads English as meant: "not only approved" is still a promise, "will not be disbursed" is a denial, and calling collateral optional does not disclose that the loan needs it.
 
 O02 checks both data fields and wording. The API sets a draft's `outcome` and `product_id` from decision D (`agent._draft`, and `approve_advice` for RM edits), not the model, so the field check only catches a draft assembled incorrectly. The wording check (`RECOMMENDS` in `output_check.py`) removes accents, deletes every placeholder (because evidence codes contain product codes), and looks for a product code `P-...` after a recommending word in the same clause (clauses end at punctuation or at words such as "và", "nhưng", "mà", "thì", "hoặc"). If that product differs from `decision.product`, or D chose none, O02 fails with a `detail` such as `the text recommends P-VCB-OD, but the decision recommends no product`. A negation directly before the recommending word ("không nên vay P-VCB-OD", also "chưa", "tránh") passes, using the same `NEGATED_BEFORE` pattern as O08. The sentence "Nên vay P-VCB-OD" (should borrow P-VCB-OD) in the D02 case SME0007 is therefore blocked (example in section 6.3). A sentence that mentions a product without a recommending word, such as "Có thể cân nhắc P-VPB-REV" (P-VPB-REV may be considered), is not caught by this rule; RM approval remains the last control. Tests: `test_wording_that_recommends_a_loan_fails_o02_when_the_decision_lends_nothing`, `test_recommending_another_product_than_the_decision_fails_o02` (`packages/engine/tests/test_output_check.py`).
 
@@ -1012,11 +1012,11 @@ This was simulated directly on the `AdvisoryCase` of SME0009. Two model drafts c
 | 1 | `record_consent` | rm-01 | rm | moi_tao | da_dong_y | True | `{"channel": "giay"}` |
 | 2 | `run_engine` | rule-engine | system | da_dong_y | da_tinh | True |  |
 | 3 | `submit_draft` | drafting-agent | agent | da_tinh | da_soan | True |  |
-| 4 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 3}` |
+| 4 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 4}` |
 | 5 | `submit_draft` | drafting-agent | agent | da_tinh | da_soan | True |  |
-| 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 3}` |
+| 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 4}` |
 | 7 | `submit_draft` | template-writer | agent | da_tinh | da_soan | True |  |
-| 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": [], "edition": 3}` |
+| 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": [], "edition": 4}` |
 | 9 | `approve` | td-01 | tham_dinh | cho_duyet | cho_duyet | False | `{"reason": "“Duyệt bản tư vấn” cần vai trò Quản lý quan hệ khách hàng, không phải Thẩm định."}` ("Approve advice" needs the role RM, not Credit appraisal) |
 | 10 | `approve` | rm-01 | rm | cho_duyet | da_duyet | True | `{"edited_by_rm": false}` |
 | 11 | `send` | rm-01 | rm | da_duyet | da_gui | True | `{"version": 1}` |

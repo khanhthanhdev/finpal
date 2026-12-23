@@ -543,7 +543,7 @@ Engine cũng từ chối khi hồ sơ không có hành động N01/N02 tương �
 
 O03, O05, O07, O10 và O11 không áp cho câu trả lời vì câu trả lời giải thích một điểm, không phải lời khuyên đầy đủ. O09 không áp cho bản nháp.
 
-Bản kiểm (`CHECK_EDITION = 3`) đánh số các lần siết luật O. Các điều kiện ghi "Bản kiểm 2" ở bảng trên được thêm sau khi đội đọc bản nháp thật của bốn hồ sơ demo: có bản khuyên vay nhưng gọi thiếu hụt là cơ cấu, có bản không nêu rủi ro và tài sản bảo đảm, và bản SME0007 chỉ khuyên cắt chi phí. `run_checks` ghi số bản kiểm vào nhật ký; bản nháp được duyệt và dựng lại theo đúng số đã ghi, nhật ký không có số là bản kiểm 1. Vì vậy hồ sơ cũ vẫn mở được. Bản kiểm 3 cho mẫu tiếng Anh chạy trên văn bản tiếng Việt (mục 5.8).
+Bản kiểm (`CHECK_EDITION = 4`) đánh số các lần siết luật O. Các điều kiện ghi "Bản kiểm 2" ở bảng trên được thêm sau khi đội đọc bản nháp thật của bốn hồ sơ demo: có bản khuyên vay nhưng gọi thiếu hụt là cơ cấu, có bản không nêu rủi ro và tài sản bảo đảm, và bản SME0007 chỉ khuyên cắt chi phí. `run_checks` ghi số bản kiểm vào nhật ký; bản nháp được duyệt và dựng lại theo đúng số đã ghi, nhật ký không có số là bản kiểm 1. Vì vậy hồ sơ cũ vẫn mở được. Bản kiểm 3 cho mẫu tiếng Anh chạy trên văn bản tiếng Việt (mục 5.8). Bản kiểm 4 đọc đúng câu tiếng Anh: "not only approved" vẫn là lời hứa, "will not be disbursed" là phủ định, và nói tài sản bảo đảm là tùy chọn thì chưa phải đã nêu yêu cầu bảo đảm.
 
 O02 kiểm tra cả trường dữ liệu lẫn câu chữ. `outcome` và `product_id` của một bản nháp do API đặt từ quyết định D (`agent._draft`, và `approve_advice` cho bản RM sửa), không do model viết, nên phần kiểm tra trường chỉ bắt bản nháp dựng sai. Phần kiểm tra câu chữ (`RECOMMENDS` trong `output_check.py`) bỏ dấu văn bản, xóa mọi placeholder (vì mã bằng chứng chứa mã sản phẩm), rồi tìm một mã sản phẩm `P-...` đứng sau từ khuyến nghị trong cùng một vế câu (vế câu ngắt bởi dấu câu hoặc "và", "nhưng", "mà", "thì", "hoặc"...). Sản phẩm đó khác `decision.product`, hoặc D không chọn sản phẩm nào, thì O02 trượt với `detail` dạng `the text recommends P-VCB-OD, but the decision recommends no product`. Lời phủ định ngay trước từ khuyến nghị ("không nên vay P-VCB-OD", cũng như "chưa", "tránh") thì qua, theo cùng mẫu `NEGATED_BEFORE` mà O08 dùng. Vì vậy câu "Nên vay P-VCB-OD" trong hồ sơ D02 SME0007 giờ bị chặn (ví dụ ở mục 6.3). Câu nhắc sản phẩm mà không dùng từ khuyến nghị (ví dụ "Có thể cân nhắc P-VPB-REV") vẫn không bị luật này bắt; bước RM duyệt vẫn là lớp kiểm soát cuối. Test: `test_wording_that_recommends_a_loan_fails_o02_when_the_decision_lends_nothing`, `test_recommending_another_product_than_the_decision_fails_o02` (`packages/engine/tests/test_output_check.py`).
 
@@ -900,11 +900,11 @@ Mô phỏng trực tiếp trên `AdvisoryCase` của SME0009: hai bản nháp c�
 | 1 | `record_consent` | rm-01 | rm | moi_tao | da_dong_y | True | `{"channel": "giay"}` |
 | 2 | `run_engine` | rule-engine | system | da_dong_y | da_tinh | True |  |
 | 3 | `submit_draft` | drafting-agent | agent | da_tinh | da_soan | True |  |
-| 4 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 3}` |
+| 4 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 4}` |
 | 5 | `submit_draft` | drafting-agent | agent | da_tinh | da_soan | True |  |
-| 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 3}` |
+| 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 4}` |
 | 7 | `submit_draft` | template-writer | agent | da_tinh | da_soan | True |  |
-| 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": [], "edition": 3}` |
+| 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": [], "edition": 4}` |
 | 9 | `approve` | td-01 | tham_dinh | cho_duyet | cho_duyet | False | `{"reason": "“Duyệt bản tư vấn” cần vai trò Quản lý quan hệ khách hàng, không phải Thẩm định."}` |
 | 10 | `approve` | rm-01 | rm | cho_duyet | da_duyet | True | `{"edited_by_rm": false}` |
 | 11 | `send` | rm-01 | rm | da_duyet | da_gui | True | `{"version": 1}` |

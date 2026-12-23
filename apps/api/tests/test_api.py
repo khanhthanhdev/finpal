@@ -1335,6 +1335,16 @@ def test_seed_logs_each_sample_once_and_resets_only_a_stale_log(client, tmp_path
     assert not old.exists() and seed.stale_versions(backup) == {"0.6.0"}
 
 
+def test_the_mock_reads_an_english_discount_rate_wherever_it_stands():
+    for question, share in (
+        ("What if the buyer pays early at a 20% annual discount?", None),
+        ("What if the buyer pays 50% early for a discount of 20%?", "50"),
+        ("What if a 20% discount gets 50% of the invoice paid early?", "50"),
+    ):
+        args = assistant.mock_whatif(question.lower())
+        assert (args["discount_annual_pct"], args.get("share_pct")) == ("20", share), question
+
+
 def test_a_reader_in_english_gets_an_english_draft_and_answer_that_survive_a_restart(client):
     english = {"X-Lang": "en"}
     sign_in(client, "rm-01")
