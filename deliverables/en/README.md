@@ -1,16 +1,16 @@
 # Finpal: a working-capital advisory assistant for RMs
 
-Finpal is the product name; H4B is the name of the repository and the prefix of its environment variables. This is an MVP for Round 2, Topic 1 (AI Working Capital Financing Agent). The brief is in `Problem.md`. The live version runs at <https://timmi.io.vn>.
+Finpal is the product name; H4B is the prefix of its environment variables. This is an MVP for Round 2, Topic 1 (AI Working Capital Financing Agent). The brief is in `Problem.md`. The live version runs at <https://timmi.io.vn>.
 
-This is the English edition of the `README.md` at the repository root. It describes the product code at commit `e41e437a6a1da6ca16b2b3a6096406c8d431b1fa` (23/12/2026). The submitted version is the commit tagged `round2-submission`: `git rev-parse "round2-submission^{commit}"` prints its hash. File paths and commands below are relative to the repository root.
+This is the English edition of the `README.md` at the repository root. It describes the product code at commit `d7d28e8be0b30856363e2b36125de39c2558c52b` (23/12/2026). The submitted version is the commit tagged `round2-submission`: `git rev-parse "round2-submission^{commit}"` prints its hash. File paths and commands below are relative to the repository root.
 
 Terms used below: **RM** is the bank's relationship manager; **CIC** is Vietnam's Credit Information Center; **SME** is a small or medium-sized enterprise; **ETA** is an expected date. Codes, state names and field names stay in Vietnamese without accents, as they appear in the code.
 
 | English document | Content |
 |-|-|
 | [BRD](brd/BRD.md) ([Word](brd/BRD.docx)) | Business requirements, rules and parameters, use cases, user stories, scope, metrics |
-| [Business flow](brd/business-flow.md) | As-Is and To-Be diagrams |
-| [Financial model](brd/financial-model.md) ([Excel](brd/financial-model.xlsx)), [market sources](brd/market-sources.md) | Three scenarios, and the source of each market figure |
+| [Business flow](brd/business-flow.md) ([Word](brd/business-flow.docx)) | As-Is and To-Be diagrams |
+| [Financial model](brd/financial-model.md) ([Word](brd/financial-model.docx), [Excel](brd/financial-model.xlsx)), [market sources](brd/market-sources.md) ([Word](brd/market-sources.docx)) | Three scenarios, and the source of each market figure |
 | [Wireframes](wireframes/README.md) ([PDF](wireframes/wireframes.pdf)) | 23 screens captured from the running product |
 | [Sequence diagrams](technical/sequence-diagram.md) | The advice flow and the RM assistant |
 | [API specification](technical/api-spec.md) | Inputs, outputs and errors |
@@ -40,6 +40,10 @@ A rule engine computes every figure and every conclusion: how much cash is missi
 
 The `TRANSITIONS` table in `packages/engine/engine/workflow.py` states who may do what in each state. Every event, including a refused one, is written to an append-only audit log.
 
+### Languages
+
+The interface has a Vietnamese and an English version, and each reader switches between them on the page. A draft or an assistant answer is written in the language of the person who asks for it, and an RM edit keeps the draft's language. A text already written is not translated. The O rules check both languages, and look for forbidden wording in both. Product names stay in Vietnamese because they come from the organisers' catalogue.
+
 ### When the model fails
 
 There are three levels:
@@ -62,7 +66,7 @@ The RM can ask "what if the supplier extends by 60 days?" or "what if the buyer 
 
 - **Limits**: a scenario runs only on the document the engine selected for N01 or N02 of the case; a case without that action has no scenario. Assumptions must stay within the ranges in `params.py` (extension of 1–90 days, 10–100% of the document, discount of 0–36% a year). Outside them the engine refuses and the assistant gives the reason. One question can run at most three scenarios.
 - **Separate evidence ledger**: each scenario writes to its own ledger, with codes such as `EV-SME0009-S1-N01`. The case's ledger, its N actions and its D decision do not change. An answer may cite placeholders from the case ledger and the scenario ledger; a draft for the customer may not cite a scenario (it fails O01).
-- **RM only**: the scenario card appears under the answer with the label "Kịch bản tham khảo · Kết luận hồ sơ giữ nguyên" (reference scenario, the case conclusion is unchanged). Scenarios do not enter the draft, the decision or the customer's screen.
+- **RM only**: the scenario card appears under the answer with the label "What-if scenario · The case conclusion is unchanged". Scenarios do not enter the draft, the decision or the customer's screen.
 - **Event**: each scenario is a `run_scenario` event by the RM that does not change the state. It records the assumptions and the result, and stands immediately before the `ask` event that uses it (`ask` records the scenario number). When a case is rebuilt, the engine recomputes the scenario from the logged assumptions, and the result must match the stored one exactly.
 
 ### Demo sign-in
@@ -145,7 +149,7 @@ The agent uses PydanticAI. It writes wording only: the engine decides the conclu
 | `DEMO_ACCESS_CODE` | empty | Shared access code required before demo sign-in |
 | `H4B_HIDE_NAMES` | empty | `true`: every business is shown as "Doanh nghiệp <sme_id>", for screen recordings |
 
-Test run on 22/12/2026: `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) through UnoRouter, with `LLM_OUTPUT_MODE=tool`, passed all ten rules O01–O08, O10 and O11 on the first draft in 12 of 12 runs over the four demo cases, with no self-correction.
+Test run on 23/12/2026: `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) through UnoRouter, with `LLM_OUTPUT_MODE=tool`, passed all ten rules O01–O08, O10 and O11 on the first draft in 24 of 24 runs with no self-correction: the four demo cases, three times each in Vietnamese and in English.
 
 ```bash
 H4B_LLM=openai LLM_BASE_URL=https://api.unorouter.com/v1 LLM_API_KEY=... \
@@ -160,7 +164,7 @@ LLM_MODEL=or-deepseek-v4.1-flash-1214 bun run dev
 bun run test
 ```
 
-This command runs pytest for the engine (`packages/engine/tests`, 188 tests) and then for the API (`apps/api/tests`, 61 tests). Every test uses `H4B_LLM=mock`, needs no key and calls no real model.
+This command runs pytest for the engine (`packages/engine/tests`, 239 tests) and then for the API (`apps/api/tests`, 64 tests). Every test uses `H4B_LLM=mock`, needs no key and calls no real model.
 
 ### Test suites
 
@@ -183,8 +187,8 @@ The ten draft rules, O01–O08, O10 and O11:
 | O06 | It reveals a business name, tax code or account number, or mentions another case |
 | O07 | It omits an action without a loan that the engine found, or states the excess of costs over income (N03) without mentioning how to raise the margin |
 | O08 | It suggests using the loan to repay or roll over existing debt, also when typed without accents |
-| O10 | It is not divided into the sections set for the conclusion: one `## <heading>` per line, in the right order, nothing added or removed (`SECTIONS` in `output_check.py`). Loan: Vì sao doanh nghiệp thiếu tiền (why the business is short of cash), Cách vay được khuyến nghị (recommended loan), Chi phí và nguồn trả nợ (cost and repayment source), Việc nên làm (what to do). No funding needed: Dòng tiền của doanh nghiệp (the business's cash flow), Việc nên làm. Should not borrow: Vì sao doanh nghiệp thiếu tiền, Vì sao chưa nên vay (why not to borrow now), Việc nên làm. When the partner has agreed and H03 selects that action as the main plan, the section "Kế hoạch chính" (main plan) follows the first section and "Cách vay được khuyến nghị" becomes "Khoản vay dự phòng" (fallback loan) (`sections()`) |
-| O11 | H03 selects an action the partner agreed to as the main plan, and the "Kế hoạch chính" section does not cite the evidence of that action, or cites the evidence of the loan (DR-08, DQ-12) |
+| O10 | It is not divided into the sections set for the conclusion: one `## <heading>` per line, in the right order, nothing added or removed (`SECTIONS` in `output_check.py`). Each heading has a Vietnamese and an English form. Loan: "Why your business is short of cash", "Recommended way to borrow", "Cost and repayment source", "What to do". No funding needed: "Your business's cash flow", "What to do". Should not borrow: "Why your business is short of cash", "Why not borrow yet", "What to do". When the partner has agreed and H03 selects that action as the main plan, the section "Main plan" follows the first section and "Recommended way to borrow" becomes "Fallback loan" (`sections()`) |
+| O11 | H03 selects an action the partner agreed to as the main plan, and the "Main plan" section does not cite the evidence of that action, or cites the evidence of the loan (DR-08, DQ-12) |
 
 ### Four demo cases
 

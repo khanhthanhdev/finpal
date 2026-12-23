@@ -12,9 +12,15 @@ State names, roles and field values are Vietnamese without accents, as in the co
 - **Customer accounts** (`apps/api/api/accounts.py`): customers whose case is not in `DEMO_USERS` create an account with a tax code and a one-time verification code (section 1). The session records `account_sme_id`; the user is `kh-<sme_id>` with role `khach_hang`.
 - **Permissions**: the `TRANSITIONS` table alone decides who may fire which event in which state (end of this page). `rm` records consent on the customer's behalf (with its channel), approves, sends, verifies, records the ETA and hands off; `tham_dinh` reads, and records an opinion while the case awaits approval; `khach_hang` opens only their own case, gives and withdraws consent, marks documents, and sees `customer_advice` only after the RM sends it.
 
+## Language
+
+The header `X-Lang` (`vi` or `en`) carries the language the reader chose in the interface; without it, the language is `vi`. It decides the language of the text written by that request: the draft made by `/consent` and `/draft`, and the answer of `/ask` and `/ask/stream`. An RM edit sent to `/approve` keeps the draft's language. `draft`, `customer_advice` and each `AnswerView` state theirs in `lang`. A text already written is not translated when the reader switches language.
+
+Everything else the API returns, such as task sentences and error messages, is in Vietnamese; the web app translates it for a reader who chose English.
+
 ## Common error codes
 
-Messages in `detail` are in Vietnamese because users read them on screen. They come from `thong_bao_loi` and `ly_do_tu_choi` in `packages/engine/engine/terms.vi.json`.
+Messages in `detail` are in Vietnamese, and the web app shows them in the reader's language. They come from `thong_bao_loi` and `ly_do_tu_choi` in `packages/engine/engine/terms.vi.json`.
 
 | Code | When |
 |-|-|
@@ -72,10 +78,10 @@ Messages in `detail` are in Vietnamese because users read them on screen. They c
 | `can_request_draft` | the user is an RM and the case is in `da_tinh` | |
 | `cash` | `CashView`: 26 weeks, lowest balance, negative stretches, buffer, need, evidence codes | staff |
 | `evaluation` | `EvaluationView`: decision D, ranked options (cost, disbursement date, repayment source, P09 documents, P10 risk flags), products with failed E rules, N actions, VPBank alternative, documents | staff |
-| `draft` | `DraftView`: `text` with placeholders, `segments` with figures filled in and products named as the customer will read them, `model` (name, parameters, `prompt_version`, `rm_comment`, usage), `from_template`, `edited_by_rm` | staff |
+| `draft` | `DraftView`: `text` with placeholders, `lang`, `segments` with figures filled in and products named as the customer will read them, `model` (name, parameters, `prompt_version`, `rm_comment`, usage), `from_template`, `edited_by_rm` | staff |
 | `checks` | O01–O08, O10 and O11 results of the latest draft | staff |
 | `tables_only` | both the drafts and the template failed; the RM approves on the engine tables | |
-| `customer_advice` | only in `da_gui`: `outcome`, `product_id`, `product_name` and `provider` (product and bank name, `null` when no option was chosen), `advice` (figures filled in, products by name; `null` when engine tables were approved), `missing_documents`, `notice`, `version` (number of sends by the RM), `next_update` (H01), `approved_at`, `approved_by`, `amount` (P01), `funds_date` (P02), `data_date` (the day P02 counts from) | all roles |
+| `customer_advice` | only in `da_gui`: `outcome`, `product_id`, `product_name` and `provider` (product and bank name, `null` when no option was chosen), `advice` (figures filled in, products by name; `null` when engine tables were approved), `missing_documents`, `notice`, `version` (number of sends by the RM), `next_update` (H01), `approved_at`, `approved_by`, `amount` (P01), `funds_date` (P02), `data_date` (the day P02 counts from), `lang` | all roles |
 | `conversation` | `AnswerView[]`, the RM's Q&A with the assistant | staff |
 
 ## 3. Case events
@@ -100,7 +106,7 @@ Every route has the form `POST /api/cases/{sme_id}/<event>`. Common errors: 401,
 | `/return` | `Return {comment}` | `return` | `CaseDetail` in `da_tinh`, draft removed; `comment` goes to the redraft (`POST /draft`) | 409 when `comment` is empty |
 | `/close` | `Closure {reason}` | `close` | `CaseDetail` in `da_dong` | 409 when `reason` is empty |
 | `/reopen` | `Reopening {reason}` | `reopen` | `CaseDetail` in `da_tinh`; the customer no longer sees the advice; `reason` goes to the redraft (`POST /draft`) | 409 when `reason` is empty |
-| `/ask` | `Question {question, thread, context}`: a question of 1–2000 characters that is not only spaces; `thread` is an existing chat, empty to start a new one; `context` holds at most 5 `Passage {text, evidence_ids}` selected by the RM (evidence codes the case does not hold are dropped) | `run_scenario` (0–3, one event per what-if scenario) then `ask`; the state does not change | `AskResult {answer, conversation}`. `AnswerView`: `seq`, `thread`, `asked_by`, `asked_at`, `question` (masked), `context` (masked), `passed`, `text` and `segments` (empty when withheld), `checks` (O01, O02, O04, O06, O08, O09; an older question keeps the rules it was logged with), `model`, `scenarios` (`ScenarioView`: `number`, `rule_id`, `evidence_id`, `document`, assumptions, `need_before`, `need_after`, `cost`) | 409 when not an RM or the state does not allow questions (logged, before the model is called), 404 when `thread` does not exist, 409 (d); 502 model failure (nothing logged) |
+| `/ask` | `Question {question, thread, context}`: a question of 1–2000 characters that is not only spaces; `thread` is an existing chat, empty to start a new one; `context` holds at most 5 `Passage {text, evidence_ids}` selected by the RM (evidence codes the case does not hold are dropped) | `run_scenario` (0–3, one event per what-if scenario) then `ask`; the state does not change | `AskResult {answer, conversation}`. `AnswerView`: `seq`, `thread`, `asked_by`, `asked_at`, `question` (masked), `lang` (of the answer), `context` (masked), `passed`, `text` and `segments` (empty when withheld), `checks` (O01, O02, O04, O06, O08, O09; an older question keeps the rules it was logged with), `model`, `scenarios` (`ScenarioView`: `number`, `rule_id`, `evidence_id`, `document`, assumptions, `need_before`, `need_after`, `cost`) | 409 when not an RM or the state does not allow questions (logged, before the model is called), 404 when `thread` does not exist, 409 (d); 502 model failure (nothing logged) |
 | `/ask/stream` | as `/ask` | as `/ask` | Server-sent events: `AskStep` (current step), `AskSentence` (each sentence that passed the O rules), `AskRestart` (the whole answer failed and is being rewritten), and finally `AskDone` with the `AskResult` | 401 and 422 are returned as ordinary HTTP; other errors (404, 409, 502) arrive as an `AskFailed {status, detail}` event because the stream is already open |
 
 An answer that still fails the O rules after one self-correction returns 200 with `passed: false`, `text: null` and the list of failed rules.

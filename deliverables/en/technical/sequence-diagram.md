@@ -9,6 +9,7 @@ Conventions for both diagrams:
 - Each arrow to the **Audit log** is one `audit_log` row (event, actor, role, state before and after, `accepted`, detail). Refused events are also written, with `accepted=false`, before the API returns 409. SQLite triggers block UPDATE and DELETE.
 - **`_lock`** is the API's lock around every case change. Model calls always happen **outside** the lock; after the model replies, the API takes the lock again and checks the case before writing.
 - The model receives only data masked by `agent._mask` (business name, tax code, account number), and only for one `sme_id`.
+- The browser sends the interface language in the header `X-Lang`. The draft and the assistant's answer are written in that language, Vietnamese or English, and an RM edit keeps the draft's language. The log records `lang` only when it is `en`.
 
 State names used in the diagrams: `moi_tao` new, `da_dong_y` consent recorded, `da_tinh` computed, `da_soan` drafted, `cho_duyet` awaiting approval, `da_duyet` approved but not sent, `da_gui` sent, `da_dong` closed, `da_thu_hoi` consent withdrawn.
 

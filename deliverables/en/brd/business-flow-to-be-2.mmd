@@ -1,0 +1,33 @@
+---
+config:
+  flowchart:
+    wrappingWidth: 420
+    nodeSpacing: 40
+    rankSpacing: 34
+---
+flowchart TB
+    classDef ai fill:#efe3fb,stroke:#7d3c98,stroke-width:2px,color:#000
+    classDef human fill:#fff4e0,stroke:#e67e22,stroke-width:3px,color:#000
+    classDef out fill:#f4f4f4,stroke:#999,stroke-dasharray:5 5,color:#555
+    classDef cust fill:#ffffff,stroke:#555,stroke-width:1px,color:#000
+    classDef link fill:#ffffff,stroke:#777,stroke-dasharray:4 4,color:#333
+
+    R2["<b>RM: human reviewer</b><br/>Reads the draft beside the tables and evidence"]:::human
+    QA["<b>AI agent: Q&A assistant</b><br/>explains and asks the engine for what-ifs;<br/>the conclusion does not change"]:::ai
+    T0["<b>Credit appraisal</b><br/>May record an opinion on the draft;<br/>it does not block approval"]:::human
+    R3["<b>RM decides</b>"]:::human
+    G1(["Back to part 1: a new draft"]):::link
+    X(["Case closed"]):::link
+    R4["<b>RM</b><br/>Sends the approved advice, with a version number"]:::human
+    K2["<b>Customer</b><br/>Reads the advice and marks documents.<br/>Notice: this is not a credit decision"]:::cust
+    R5["<b>RM</b><br/>Verifies documents, records the credit team's reply date<br/>and the partner's answer; H01–H03 run again"]:::human
+    T1["<b>RM to Credit appraisal</b><br/>All three H02 conditions met: hands the file over"]:::human
+    T2["<b>Credit appraisal: outside the MVP</b><br/>Appraisal, real CIC check, approval, disbursement"]:::out
+
+    QA <--> R2
+    R2 --> R3
+    T0 -. "opinion" .-> R3
+    R3 -- "return with a comment" --> G1
+    R3 -- "approve" --> R4 --> K2 --> R5 --> T1 -.-> T2
+    R3 -- "close with a reason" --> X
+    R5 -- "main plan changed" --> G1
