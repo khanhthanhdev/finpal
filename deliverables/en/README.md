@@ -2,19 +2,20 @@
 
 Finpal is the product name; H4B is the prefix of its environment variables. This is an MVP for Round 2, Topic 1 (AI Working Capital Financing Agent). The brief is in `Problem.md`. The live version runs at <https://timmi.io.vn>.
 
-This is the English edition of the `README.md` at the repository root. It describes the product code at commit `d7d28e8be0b30856363e2b36125de39c2558c52b` (23/12/2026). The submitted version is the commit tagged `round2-submission`: `git rev-parse "round2-submission^{commit}"` prints its hash. File paths and commands below are relative to the repository root.
+This is the English edition of the `README.md` at the repository root. It describes the product code at commit `b30960002a52094850b24ae4037408fcd14d6e55` (23/12/2026). The submitted version is the commit tagged `round2-submission`: `git rev-parse "round2-submission^{commit}"` prints its hash. File paths and commands below are relative to the repository root.
 
 Terms used below: **RM** is the bank's relationship manager; **CIC** is Vietnam's Credit Information Center; **SME** is a small or medium-sized enterprise; **ETA** is an expected date. Codes, state names and field names stay in Vietnamese without accents, as they appear in the code.
 
 | English document | Content |
 |-|-|
+| Project overview ([PowerPoint](../deck/project-overview.pptx), [PDF](../deck/project-overview.pdf)) | Ten slides on the problem, solution, demo cases and roadmap |
 | [BRD](brd/BRD.md) ([Word](brd/BRD.docx)) | Business requirements, rules and parameters, use cases, user stories, scope, metrics |
 | [Business flow](brd/business-flow.md) ([Word](brd/business-flow.docx)) | As-Is and To-Be diagrams |
 | [Financial model](brd/financial-model.md) ([Word](brd/financial-model.docx), [Excel](brd/financial-model.xlsx)), [market sources](brd/market-sources.md) ([Word](brd/market-sources.docx)) | Three scenarios, and the source of each market figure |
 | [Wireframes](wireframes/README.md) ([PDF](wireframes/wireframes.pdf)) | 23 screens captured from the running product |
 | [Sequence diagrams](technical/sequence-diagram.md) | The advice flow and the RM assistant |
 | [API specification](technical/api-spec.md) | Inputs, outputs and errors |
-| [Prompt Engineering Document](technical/prompt-engineering.md) ([Word](technical/prompt-engineering.docx)) | Models, prompts, examples, guardrails, edge cases |
+| [Prompt Engineering Document](technical/prompt-engineering.md) ([Word](technical/prompt-engineering.docx)) | Model, parameters, system prompts, guardrails, edge cases, examples |
 
 ## Product
 
@@ -237,6 +238,31 @@ The ten draft rules, O01–O08, O10 and O11:
 - **Identity is for demonstration only**: no passwords and no real sign-in.
 - **One API process**: case state is rebuilt from the log inside one process; several API instances in parallel are not supported yet.
 - **Model**: the default `H4B_LLM=mock` needs no key. To run a real model, set `H4B_LLM=openai` with `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` and `LLM_OUTPUT_MODE` (see the test run above). Whatever the model, the engine decides the figures and the conclusion.
+
+## Simulated parts and third-party resources
+
+### Simulated parts
+
+- **Customers and figures**: all come from the organisers' simulated dataset. There are no real customers.
+- **Sign-in and verification codes**: demo users are predefined and have no passwords; the verification code appears on the screen instead of being sent by SMS or email.
+- **CIC check, partner replies and replies from the credit contact**: the RM or the customer records them on the screen. The system is not connected to CIC, a bank or a supplier.
+- **Documents and the handoff package**: only their status is recorded. No file is uploaded and nothing is sent to an appraisal system.
+- **Mock model**: `H4B_LLM=mock` serves the tests and runs without a key. The live version uses a real model.
+
+### Third-party resources
+
+| Resource | Used for | Licence |
+|-|-|-|
+| DeepSeek V4.1 Flash, through an OpenAI-compatible gateway | Drafts and answers for the RM | Service, under the provider's terms |
+| FastAPI, Pydantic, PydanticAI | API, type checks, agents | MIT |
+| Uvicorn, itsdangerous | Running the API, signing the session cookie | BSD-3-Clause |
+| OpenAI SDK, OpenTelemetry | Model calls, tracing | Apache-2.0 |
+| React, TanStack Query and Router, Recharts, Valibot, Zustand, Tailwind CSS, Vite | Web interface | MIT |
+| Be Vietnam Pro, JetBrains Mono | Fonts | OFL-1.1 |
+| Caddy | HTTPS and proxy on the server | Apache-2.0 |
+| Arize Phoenix | Viewing agent traces, optional | Elastic License 2.0 |
+
+The sources of the market figures are in [market sources](brd/market-sources.md). `bun.lock` and `uv.lock` hold the exact version of each package.
 
 ## The organisers' dataset
 
