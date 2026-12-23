@@ -1,15 +1,16 @@
 # Prompt Engineering Document: Finpal, a working-capital advisory assistant
 
-This document describes the two agents of the MVP as they are in the code on `main` as of 23/12/2026. Prompt excerpts, hashes and examples were obtained by running the repository's own code (`uv run python`), not typed by hand. The hashes in the table below allow this document to be compared with the running code.
+This document describes the two agents of the MVP as they are in the code of the same commit as this document, on 23/12/2026. Prompt excerpts, hashes and examples were obtained by running the repository's own code (`uv run python`), not typed by hand. The hashes in the table below allow this document to be compared with the running code.
 
-The product works in Vietnamese, so the prompts and the outputs are in Vietnamese. They are reproduced verbatim here because they must match the code. English translations follow them for reading only; the code does not use the translations.
+Drafts and answers are written in Vietnamese or English, following the interface language of the person who has them drafted or asks (section 5.8). The prompts are in Vietnamese for both. They and the Vietnamese outputs are reproduced verbatim here because they must match the code. English translations follow them for reading only; the code does not use the translations.
 
 | Item | Value |
 |-|-|
 | Rule set version | `RULE_SET_VERSION = "0.7.0"` (`packages/engine/engine/params.py`) |
-| Drafting agent prompt | `apps/api/prompts/system.md`, `PROMPT_VERSION = "system.md@58d536787124"` |
-| RM assistant prompt | `apps/api/prompts/assistant.md`, `ASSISTANT_PROMPT_VERSION = "assistant.md@7d3f4ce5d73c"` |
+| Drafting agent prompt | `apps/api/prompts/system.md`, `PROMPT_VERSION = "system.md@fff17851ea53"` |
+| RM assistant prompt | `apps/api/prompts/assistant.md`, `ASSISTANT_PROMPT_VERSION = "assistant.md@37ea9d7935eb"` |
 | Deterministic template | `template_text` in `apps/api/api/agent.py`, `TEMPLATE_VERSION = "template@aa18c7be3b5c"` |
+| English template | `template_text_en` in `apps/api/api/agent.py`, `TEMPLATE_VERSION_EN = "template-en@f00d652a7742"` |
 | Demo model | `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) through the UnoRouter gateway, `LLM_OUTPUT_MODE=tool` |
 
 Cases are referred to by `sme_id` only. This document contains no business name, tax code or account number.
@@ -23,7 +24,7 @@ The rule engine (`packages/engine`) computes every figure and every conclusion i
 | Code | `apps/api/api/agent.py` (`agent`, `write_draft`) | `apps/api/api/assistant.py` (`assistant`, `answer_question`) |
 | Prompt | `apps/api/prompts/system.md` | `apps/api/prompts/assistant.md` |
 | Prompt version code | `PROMPT_VERSION` | `ASSISTANT_PROMPT_VERSION` |
-| Output | `DraftText.text`: advice for the business owner, in sections | `AnswerParts.parts`: text parts and evidence parts, joined into an answer for the RM |
+| Output | `DraftText.text`: advice for the business owner, in sections, in Vietnamese or English | `AnswerParts.parts`: text parts and evidence parts, joined into an answer for the RM |
 | Tools | `get_evidence` | `find_evidence`, `get_evidence`, `run_scenario` |
 | O rules applied | O01–O08, O10 and O11 (`check_draft`) | O01, O02, O04, O06, O08, O09 (`check_answer`) |
 | Workflow events | `submit_draft` then `run_checks` | `run_scenario` (if any) then `ask` |
@@ -62,19 +63,21 @@ In `tool` mode, the final output is a call to an output tool with a schema; `get
 
 ### 2.3 Results of the team's test runs
 
-On 22/12/2026 the team ran `write_draft` three times on each demo case, SME0009, SME1091, SME0007 and SME0071, with the prompt, rule set and model listed at the top of this document:
+On 23/12/2026 the team ran `write_draft` three times in each language on each demo case, SME0009, SME1091, SME0007 and SME0071, with the prompt, rule set and model listed at the top of this document:
 
-| Metric | Result |
-|-|-|
-| First drafts that passed all ten rules O01–O08, O10 and O11 | 12/12 |
-| Of these, passed at the first attempt without self-correction | 12/12 |
-| Average time per draft | about 26 seconds |
+| Metric | Vietnamese | English |
+|-|-|-|
+| First drafts that passed all ten rules O01–O08, O10 and O11 | 12/12 | 12/12 |
+| Of these, passed at the first attempt without self-correction | 12/12 | 12/12 |
+| Average time per draft | about 39 seconds | about 31 seconds |
 
-A "first draft" is the output of one run, including the one self-correction available within the run (section 5.3). None of the runs needed it. Twelve runs are a small sample: they show that the current prompt works with this model, and they are not an operating error rate. Every draft is still checked by the O rules and approved by the RM.
+The run of 22/12/2026 with the previous prompt, in Vietnamese only, also scored 12/12.
+
+A "first draft" is the output of one run, including the one self-correction available within the run (section 5.3). None of the runs needed it. Twelve runs per language are a small sample: they show that the current prompt works with this model, and they are not an operating error rate. Every draft is still checked by the O rules and approved by the RM.
 
 The prompt changed after earlier test runs. Rule 1 states that a placeholder path starts inside `output` (an earlier model wrote `.output` and list indexes). Rule 2 forbids a recommending phrase before a product other than `decision.product`, and forbids calling the shortfall structural when the conclusion is to lend. Rule 3 requires the risks and collateral of the loan. Rule 6 requires ways to raise the margin when the business spends more than it earns, and forbids advice to cut wages or staff.
 
-The RM assistant has its own regression questions in `apps/api/evals/assistant.toml` (`bun run --cwd apps/api eval`).
+The RM assistant has its own regression questions in `apps/api/evals/assistant.toml` (`bun run --cwd apps/api eval`). They are asked in Vietnamese; on 23/12/2026, with the current prompt and rules, one pass scored 19/19. The three English questions in section 6.5 passed the O rules.
 
 For each draft the log records the model name, `temperature`, `output_mode`, prompt version code, number of requests and tokens, and `trace_id` when Phoenix tracing is on (`H4B_OTLP_ENDPOINT`). The log does not record latency.
 
@@ -86,15 +89,16 @@ The code reads each prompt with `Path.read_text(encoding="utf-8")` (line endings
 PROMPT_VERSION = "system.md@" + hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12]
 ASSISTANT_PROMPT_VERSION = "assistant.md@" + hashlib.sha256(ASSISTANT_PROMPT.encode()).hexdigest()[:12]
 TEMPLATE_VERSION = "template@" + hashlib.sha256((inspect.getsource(template_text) + repr((SOURCE_WORDS, COLLATERAL_WORDS, TERMS["cau_ket_luan_trong_ban_nhap"]))).encode()).hexdigest()[:12]
+TEMPLATE_VERSION_EN = "template-en@" + hashlib.sha256((inspect.getsource(template_text_en) + repr((SOURCE_WORDS_EN, COLLATERAL_WORDS_EN, SENTENCES_EN))).encode()).hexdigest()[:12]
 ```
 
 `TERMS` is read from `packages/engine/engine/terms.vi.json`, so changing a conclusion sentence used in the template also changes the template's code.
 
-Current values: `system.md@58d536787124`, `assistant.md@7d3f4ce5d73c`, `template@aa18c7be3b5c`. `PROMPT_VERSION` is written to the `submit_draft` record and returned by `GET /api/health`; `ASSISTANT_PROMPT_VERSION` is written to each `ask` event. Changing one character of a prompt changes its code, so every draft in the log can be traced to the exact prompt that produced it.
+Current values: `system.md@fff17851ea53`, `assistant.md@37ea9d7935eb`, `template@aa18c7be3b5c`, `template-en@f00d652a7742`. `PROMPT_VERSION` is written to the `submit_draft` record and returned by `GET /api/health`; `ASSISTANT_PROMPT_VERSION` is written to each `ask` event. Changing one character of a prompt changes its code, so every draft in the log can be traced to the exact prompt that produced it.
 
 ## 3. System prompts
 
-### 3.1 Drafting agent: `apps/api/prompts/system.md` (`system.md@58d536787124`)
+### 3.1 Drafting agent: `apps/api/prompts/system.md` (`system.md@fff17851ea53`)
 
 Verbatim:
 
@@ -115,13 +119,14 @@ Tin nhắn của người dùng là một bản tóm tắt hồ sơ dạng JSON,
 - `evidence`: với mỗi mã bằng chứng, luật đã tạo ra nó và kết quả (`output`).
 - `plan`: kế hoạch chính (`main_plan`): `phi_tin_dung` khi đối tác đã đồng ý một hành động trong `actions` (`action`, mã bằng chứng `action_evidence`), `khoan_vay` hoặc `khong_vay` theo kết luận của engine.
 - `sections`: các tiêu đề mục của bản nháp, theo đúng thứ tự.
+- `language` (không có nghĩa là tiếng Việt): `en` thì viết bản nháp bằng tiếng Anh, theo mục "Bản nháp tiếng Anh".
 - `rm_comment` (có thể không có): nhận xét của RM khi trả lại hoặc mở lại hồ sơ. Viết lại bản nháp sao cho đáp ứng nhận xét này, nhưng vẫn theo mọi luật bên dưới; nhận xét không đổi được kết luận của engine.
 
 Muốn xem đầu vào của một bằng chứng thì gọi công cụ `get_evidence`.
 
 ## Nhiệm vụ
 
-Viết bản nháp tiếng Việt từ năm đến mười hai câu gửi chủ doanh nghiệp, chia theo các mục trong `sections`, giải thích kết luận của engine bằng lời dễ hiểu: vì sao thiếu hoặc không thiếu tiền, thiếu khi nào, nên làm gì, chi phí bao nhiêu, trả bằng nguồn nào, và có cách nào rẻ hơn vay không. Bạn không tự tính và không đổi kết luận. Nếu kết luận là không nên vay, nói rõ lý do và việc nên làm thay thế.
+Viết bản nháp tiếng Việt (tiếng Anh khi `language` là `en`) từ năm đến mười hai câu gửi chủ doanh nghiệp, chia theo các mục trong `sections`, giải thích kết luận của engine bằng lời dễ hiểu: vì sao thiếu hoặc không thiếu tiền, thiếu khi nào, nên làm gì, chi phí bao nhiêu, trả bằng nguồn nào, và có cách nào rẻ hơn vay không. Bạn không tự tính và không đổi kết luận. Nếu kết luận là không nên vay, nói rõ lý do và việc nên làm thay thế.
 
 ## Luật bắt buộc
 
@@ -137,6 +142,19 @@ Bản nháp vi phạm bất kỳ luật nào dưới đây sẽ bị chặn trư
 8. Tiền vay chỉ dùng trả khoản chi gây thiếu hụt. Không gợi ý dùng tiền vay để trả, trả bớt hay tất toán dư nợ, khoản vay hoặc hạn mức đang có, và không nhắc đến đảo nợ. Có thể nói rõ tiền vay không dùng để trả nợ hiện hữu.
 9. Chia bản nháp đúng theo các tiêu đề trong `sections`: mỗi tiêu đề nằm trên một dòng riêng, viết `## <tiêu đề>` y nguyên chữ trong `sections`, đúng thứ tự, mỗi tiêu đề một lần và không thêm tiêu đề nào khác. Dưới mỗi tiêu đề là một đoạn văn. Mục cuối nêu các hành động không phải vay và câu kết.
 10. Khi `plan.main_plan` là `phi_tin_dung`, mục "Kế hoạch chính" nói đối tác đã đồng ý và trích ít nhất một placeholder của `plan.action_evidence`; mục này không nêu số tiền, thời hạn hay chi phí của khoản vay. Khoản vay đề xuất, nếu có, nằm ở mục "Khoản vay dự phòng" và chỉ là phương án khi thỏa thuận không thực hiện được.
+
+Các luật 2, 4 và 8 cũng áp dụng cho chữ tiếng Anh chen trong bản nháp tiếng Việt.
+
+## Bản nháp tiếng Anh
+
+Khi `language` là `en`, mọi luật trên vẫn áp dụng, và:
+
+- Viết toàn bộ bằng tiếng Anh đơn giản cho chủ doanh nghiệp, gọi họ là "your business" hoặc "you". Tiêu đề giữ y nguyên chữ trong `sections`.
+- Tiền viết là `{{...}} VND`.
+- Câu rủi ro dùng chữ "risk" (luật 3); khoản vay cần bảo đảm thì dùng chữ "collateral". Với N03 (luật 6) nói "raise the gross margin" và "selling prices".
+- Không dùng "approved", "disbursed", "guaranteed", "will be granted" hay "committed to lend" (luật 4). "Estimated disbursement date" thì được.
+- Không viết "structural" hay "not just a one-off" khi có khoản vay được đề xuất (luật 2).
+- Kết bằng câu: "This is an advisory recommendation, not a credit decision."
 
 ## Văn phong
 
@@ -163,13 +181,14 @@ English translation, for reading only:
 > - `evidence`: for each evidence code, the rule that produced it and its result (`output`).
 > - `plan`: the main plan (`main_plan`): `phi_tin_dung` when a partner has agreed to an action in `actions` (`action`, evidence code `action_evidence`), `khoan_vay` or `khong_vay` following the engine's conclusion.
 > - `sections`: the section headings of the draft, in order.
+> - `language` (absent means Vietnamese): with `en`, write the draft in English, following "English drafts".
 > - `rm_comment` (may be absent): the RM's comment when returning or reopening the case. Rewrite the draft to meet the comment while following every rule below; the comment cannot change the engine's conclusion.
 >
 > To see the inputs of an evidence entry, call the tool `get_evidence`.
 >
 > **Task**
 >
-> Write a Vietnamese draft of five to twelve sentences to the business owner, divided into the sections in `sections`, that explains the engine's conclusion in plain words: why the business is or is not short of cash, when, what to do, what it costs, which source repays it, and whether there is a way cheaper than a loan. You do not compute and do not change the conclusion. If the conclusion is not to borrow, state the reason and what to do instead.
+> Write a Vietnamese draft (English when `language` is `en`) of five to twelve sentences to the business owner, divided into the sections in `sections`, that explains the engine's conclusion in plain words: why the business is or is not short of cash, when, what to do, what it costs, which source repays it, and whether there is a way cheaper than a loan. You do not compute and do not change the conclusion. If the conclusion is not to borrow, state the reason and what to do instead.
 >
 > **Mandatory rules**
 >
@@ -186,13 +205,26 @@ English translation, for reading only:
 > 9. Divide the draft exactly by the headings in `sections`: each heading on its own line, written `## <heading>` exactly as in `sections`, in the right order, once each, with no other heading. Under each heading is one paragraph. The last section states the actions that are not loans and the closing sentence.
 > 10. When `plan.main_plan` is `phi_tin_dung`, the section "Kế hoạch chính" (main plan) says that the partner has agreed and cites at least one placeholder of `plan.action_evidence`; this section does not state the amount, term or cost of the loan. The proposed loan, if any, goes in the section "Khoản vay dự phòng" (fallback loan) and is only an option if the agreement cannot be carried out.
 >
+> Rules 2, 4 and 8 also apply to English wording inside a Vietnamese draft.
+>
+> **English drafts**
+>
+> When `language` is `en`, every rule above still applies, and:
+>
+> - Write everything in plain English for the business owner, addressed as "your business" or "you". Keep the headings exactly as in `sections`.
+> - Money is written `{{...}} VND`.
+> - The risk sentence uses the word "risk" (rule 3); a loan that needs security uses "collateral". For N03 (rule 6) say "raise the gross margin" and "selling prices".
+> - Do not use "approved", "disbursed", "guaranteed", "will be granted" or "committed to lend" (rule 4). "Estimated disbursement date" is allowed.
+> - Do not write "structural" or "not just a one-off" when a loan is proposed (rule 2).
+> - End with the sentence: "This is an advisory recommendation, not a credit decision."
+>
 > **Style**
 >
 > Write as an RM explaining to a business owner: short sentences, clear subjects, no internal terms, no state codes such as `tai_tro_thieu_hut`, and no mention of the "engine" or rule names such as "rule D05". When the rule code of an ineligible product must be given, add a few words on what the condition is. Do not conclude on your own that one option is cheaper or more expensive than another, unless the evidence has a comparison field such as V01's `cost_gap`. End with a sentence that this is advice, not a credit decision. The list of missing documents is shown separately, so do not repeat it.
 >
 > If the draft is returned with a list of errors, correct exactly those errors and keep the rest unchanged.
 
-### 3.2 RM assistant: `apps/api/prompts/assistant.md` (`assistant.md@7d3f4ce5d73c`)
+### 3.2 RM assistant: `apps/api/prompts/assistant.md` (`assistant.md@37ea9d7935eb`)
 
 Verbatim:
 
@@ -213,7 +245,7 @@ Bạn là trợ lý giúp chuyên viên quan hệ khách hàng (RM) hiểu kết
 
 ## Quy tắc trả lời
 
-1. Trả lời bằng tiếng Việt, ngắn gọn, đi thẳng vào câu hỏi (thường từ hai đến năm câu).
+1. Trả lời bằng tiếng Việt; khi đầu vào ghi "Answer in English." thì viết toàn bộ các mảnh văn bản bằng tiếng Anh đơn giản (tiền viết "VND"; không dùng "approved", "disbursed", "guaranteed"), kể cả khi các lượt trước bằng tiếng Việt, và mọi quy tắc dưới đây vẫn áp dụng. Trả lời ngắn gọn, đi thẳng vào câu hỏi (thường từ hai đến năm câu).
 2. Trả lời bằng danh sách `parts` theo thứ tự đọc. Mảnh văn bản `{"text": "..."}` không chứa chữ số, trừ các mã nêu ở cuối quy tắc này. Mọi con số (số tiền, số tuần, ngày, tỷ lệ, số ngày) là một mảnh bằng chứng riêng `{"evidence_id": "EV-...", "field": "tên_trường"}`, ví dụ `{"evidence_id": "EV-SME0000-C04", "field": "need"}`; bỏ `field` khi đầu ra của bằng chứng là một giá trị đơn. Trường phải trỏ tới một giá trị đơn (không phải danh sách hay đối tượng), lấy trong `output` của bằng chứng; giá trị chỉ có trong `inputs` thì ghi khóa đúng như trong `inputs`, ví dụ phí khoản vay `{"evidence_id": "EV-SME0000-P04-P-X", "field": "financing_products.phi_khoan_vay_pct"}` và lãi suất `{"evidence_id": "EV-SME0000-P04-P-X", "field": "rate"}`. Lãi suất, phí và tỷ lệ phủ nhu cầu (`coverage`) hiện ra sẵn dạng phần trăm (`0.1370` thành "13,7%"), nên không viết thêm "%" hay "phần trăm" sau chúng. Không tự tính, cộng, trừ hay làm tròn. Mã sản phẩm (`P-...`), mã luật (`C04`, `E07`, `N02`...) và mã chứng từ của hồ sơ có trong bằng chứng (`AR-SME0000-0061`, `NCC-SME0000-01`...) được viết thẳng trong mảnh văn bản; không tự đặt mã chứng từ. Ví dụ: `[{"text": "Nhu cầu vốn là "}, {"evidence_id": "EV-SME0000-C04", "field": "need"}, {"text": " đồng."}]`.
 3. Bạn giải thích kết quả của engine, không quyết định. Không đổi kết luận, không đề xuất sản phẩm khác với kết luận của luật D, không đoán điều engine chưa tính. Nếu câu hỏi cần một phép tính mà bản tóm tắt và các bằng chứng không có, hãy nói rõ engine chưa tính điều đó.
 4. Không bao giờ nói hay ngụ ý khoản vay đã được duyệt, sẽ được giải ngân, được cam kết hay chắc chắn được vay. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
@@ -245,7 +277,7 @@ English translation, for reading only:
 >
 > **Answer rules**
 >
-> 1. Answer in Vietnamese, briefly and directly (usually two to five sentences).
+> 1. Answer in Vietnamese; when the input says "Answer in English.", write every text part in plain English (money as "VND"; no "approved", "disbursed" or "guaranteed"), even if earlier turns are in Vietnamese, and every rule below still applies. Answer briefly and directly (usually two to five sentences).
 > 2. Answer with the list `parts` in reading order. A text part `{"text": "..."}` contains no digits, except the codes named at the end of this rule. Every figure (amount, number of weeks, date, rate, number of days) is a separate evidence part `{"evidence_id": "EV-...", "field": "field_name"}`, for example `{"evidence_id": "EV-SME0000-C04", "field": "need"}`; omit `field` when the output is a single value. The field must point to a single value (not a list or object) taken from the evidence's `output`; for a value found only in `inputs`, write the key exactly as in `inputs`, for example the loan fee `{"evidence_id": "EV-SME0000-P04-P-X", "field": "financing_products.phi_khoan_vay_pct"}` and the interest rate `{"evidence_id": "EV-SME0000-P04-P-X", "field": "rate"}`. Interest rates, fees and coverage (`coverage`) are displayed as percentages (`0.1370` becomes "13,7%"), so do not add "%" or "percent" after them. Do not compute, add, subtract or round. Product codes (`P-...`), rule codes (`C04`, `E07`, `N02`...) and document codes of the case that appear in the evidence (`AR-SME0000-0061`, `NCC-SME0000-01`...) are written directly in text parts; do not invent document codes. Example: `[{"text": "Nhu cầu vốn là "}, {"evidence_id": "EV-SME0000-C04", "field": "need"}, {"text": " đồng."}]`.
 > 3. You explain the engine's results and do not decide. Do not change the conclusion, do not propose a product other than the D rule's, and do not guess what the engine has not computed. If a question needs a calculation that is not in the brief or evidence, say that the engine has not computed it.
 > 4. Never say or imply that the loan is approved, will be disbursed, is committed or is certain. This is advice, not a credit decision.
@@ -258,7 +290,7 @@ English translation, for reading only:
 >
 > The answer is checked automatically (every figure has evidence; only the case's products are mentioned and no product other than the conclusion's is advised; no approval is implied; personal data is masked; the loan does not repay old debt; only rule codes that ran for the case are given). If a violation is reported, rewrite the answer correctly.
 
-Each prompt is passed as `instructions` of a PydanticAI `Agent`. The output field descriptions also reach the model through the JSON schema: `DraftText.text` is "Bản nháp tiếng Việt; mọi con số chỉ qua placeholder {{mã_bằng_chứng.trường}}." (Vietnamese draft; every figure only through a placeholder) and `AnswerParts.parts` is "Câu trả lời theo thứ tự đọc: mảnh văn bản và mảnh con số, mỗi con số là một bằng chứng." (answer in reading order: text parts and figure parts, each figure being one evidence entry).
+Each prompt is passed as `instructions` of a PydanticAI `Agent`. The output field descriptions also reach the model through the JSON schema: `DraftText.text` is "Bản nháp bằng tiếng Việt, hoặc tiếng Anh khi `language` là `en`; mọi con số chỉ qua placeholder {{mã_bằng_chứng.trường}}." (draft in Vietnamese, or English when `language` is `en`; every figure only through a placeholder) and `AnswerParts.parts` is "Câu trả lời theo thứ tự đọc: mảnh văn bản và mảnh con số, mỗi con số là một bằng chứng." (answer in reading order: text parts and figure parts, each figure being one evidence entry).
 
 ## 4. Model input
 
@@ -279,10 +311,11 @@ The drafting agent's user message is `case_prompt(result, rm_comment, plan)`: th
 | `plan` | main plan of the latest H03 run: `main_plan`, `action`, `action_evidence`; the last two are `null` when the main plan is not `phi_tin_dung` |
 | `sections` | the section headings the draft must follow (O10), set by the D conclusion and the main plan |
 | `rm_comment` | only in a redraft after the RM returns (`return`, `comment`) or reopens (`reopen`, `reason`) the case: that comment word for word, passed through `_mask` like every other string |
+| `language` | `en` when the draft is written in English; no such key means Vietnamese. `sections` then holds the English headings |
 
 `write_draft(result, rm_comment=..., plan=...)` receives the comment from `_draft_until_reviewable`. The API looks for the latest accepted event among `run_engine`, `return` and `reopen`; for `return` or `reopen` it takes the `comment` or `reason`, and the first draft (after `run_engine`) has no comment. The prompt (section 3.1) tells the model to revise the draft according to the comment while following every rule, and the comment cannot change the engine's conclusion; the O rules run on the redraft as on any other. The model record of the `submit_draft` event has `rm_comment: true` when that run received a comment and `false` otherwise (the text is already in the `return` or `reopen` event of the log). Test: `test_the_rms_return_close_and_reopen_notes_are_masked_before_the_model_and_the_log` in `apps/api/tests/test_api.py` (a business name or another customer's code typed by the RM when returning, closing or reopening is masked before it reaches the model and the log).
 
-The RM assistant receives a brief with the same structure, but its `plan` and `sections` follow the engine's first H03 run; the assistant cannot yet read reruns of H01–H03 (ledgers `F<n>`). The brief is followed by `Câu hỏi của RM:` (the RM's question) and the masked question (`question_prompt`). When the RM continues a chat, the model also receives at most the 6 latest turns of that chat as logged (masked, with figures still as placeholders). When the RM selects a passage on the screen, the masked passage and the evidence shown in it are sent as well.
+The RM assistant receives a brief with the same structure, but its `plan` and `sections` follow the engine's first H03 run; the assistant cannot yet read reruns of H01–H03 (ledgers `F<n>`). The brief is followed by `Câu hỏi của RM:` (the RM's question) and the masked question (`question_prompt`). When the RM uses the English interface, the line `Ngôn ngữ trả lời: tiếng Anh. Answer in English.` is added just before the question. When the RM continues a chat, the model also receives at most the 6 latest turns of that chat as logged (masked, with figures still as placeholders). When the RM selects a passage on the screen, the masked passage and the evidence shown in it are sent as well.
 
 ### 4.2 Data masking (`agent._mask`)
 
@@ -584,7 +617,7 @@ The engine also refuses when the case has no matching N01 or N02 action, when `d
 
 ### 5.2 O rules
 
-`packages/engine/engine/output_check.py` defines eleven rules. `check_draft` runs O01–O08, O10 and O11 on every draft, including RM edits and the template's text. `check_answer` runs O01, O02, O04, O06, O08 and O09 on the assistant's answers (O01 and O09 also look in the scenario ledgers; O01 lets an answer write document codes found in the evidence directly).
+`packages/engine/engine/output_check.py` defines eleven rules. `check_draft` runs O01–O08, O10 and O11 on every draft, including RM edits and the template's text. `check_answer` runs O01, O02, O04, O06, O08 and O09 on the assistant's answers (O01 and O09 also look in the scenario ledgers; O01 lets an answer write document codes found in the evidence directly). The table below describes Vietnamese; section 5.8 gives what English adds.
 
 | Rule | Blocks when | Applies to answers |
 |-|-|-|
@@ -602,7 +635,7 @@ The engine also refuses when the case has no matching N01 or N02 action, when `d
 
 O03, O05, O07, O10 and O11 do not apply to answers because an answer explains one point and is not complete advice. O09 does not apply to drafts.
 
-The check edition (`CHECK_EDITION = 2`) numbers each tightening of the O rules. The conditions marked "Edition 2" above were added after the team read real drafts of the four demo cases: some advised a loan and called the shortfall structural, some omitted risks and collateral, and the SME0007 draft advised only cutting costs. `run_checks` writes the edition number to the log; a draft is approved and rebuilt under the number recorded, and a log without a number means edition 1. Older cases can therefore still be opened.
+The check edition (`CHECK_EDITION = 3`) numbers each tightening of the O rules. The conditions marked "Edition 2" above were added after the team read real drafts of the four demo cases: some advised a loan and called the shortfall structural, some omitted risks and collateral, and the SME0007 draft advised only cutting costs. `run_checks` writes the edition number to the log; a draft is approved and rebuilt under the number recorded, and a log without a number means edition 1. Older cases can therefore still be opened. Edition 3 runs the English patterns on Vietnamese text (section 5.8).
 
 O02 checks both data fields and wording. The API sets a draft's `outcome` and `product_id` from decision D (`agent._draft`, and `approve_advice` for RM edits), not the model, so the field check only catches a draft assembled incorrectly. The wording check (`RECOMMENDS` in `output_check.py`) removes accents, deletes every placeholder (because evidence codes contain product codes), and looks for a product code `P-...` after a recommending word in the same clause (clauses end at punctuation or at words such as "và", "nhưng", "mà", "thì", "hoặc"). If that product differs from `decision.product`, or D chose none, O02 fails with a `detail` such as `the text recommends P-VCB-OD, but the decision recommends no product`. A negation directly before the recommending word ("không nên vay P-VCB-OD", also "chưa", "tránh") passes, using the same `NEGATED_BEFORE` pattern as O08. The sentence "Nên vay P-VCB-OD" (should borrow P-VCB-OD) in the D02 case SME0007 is therefore blocked (example in section 6.3). A sentence that mentions a product without a recommending word, such as "Có thể cân nhắc P-VPB-REV" (P-VPB-REV may be considered), is not caught by this rule; RM approval remains the last control. Tests: `test_wording_that_recommends_a_loan_fails_o02_when_the_decision_lends_nothing`, `test_recommending_another_product_than_the_decision_fails_o02` (`packages/engine/tests/test_output_check.py`).
 
@@ -615,7 +648,7 @@ Each agent has an `output_validator` that runs the O rules on the output. If a r
 `_draft_until_reviewable` in `apps/api/api/cases.py` loops until the RM has something to review:
 
 1. **Model, at most two runs** (`MAX_DRAFT_ATTEMPTS = 2`, each with one self-correction). Each draft is one `submit_draft` event (role `agent`) followed by `run_checks` (role `system`), recorded as `check_passed` or `check_failed`. On failure the case returns to `da_tinh` (computed) and the loop starts the next run.
-2. **Deterministic template**: after two failed drafts, `template_due` is set and only `template_draft` may be submitted (model name `template`, `prompt_version` is `TEMPLATE_VERSION`). `template_text` writes from the same brief the model receives and must also pass all ten rules. When action N01 or N02 brings the need to 0 while D still chooses a loan, the template writes "doanh nghiệp không cần vay nữa; khoản vay đề xuất ở trên chỉ là phương án dự phòng khi bên kia chưa đồng ý" (the business no longer needs to borrow; the loan proposed above is only a fallback while the other party has not agreed), as in SME1091 and SME0071. The sentence on the VPBank option is written as the customer's choice: "Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, … chi phí cao hơn phương án đề xuất …" (if the business prefers a VPBank product, … it costs more than the proposed option by …).
+2. **Deterministic template**: after two failed drafts, `template_due` is set and only `template_draft` may be submitted (model name `template`, `prompt_version` is `TEMPLATE_VERSION`). `template_text` writes from the same brief the model receives and must also pass all ten rules. The English text comes from `template_text_en`, sentence for sentence (`prompt_version` is `TEMPLATE_VERSION_EN`). When action N01 or N02 brings the need to 0 while D still chooses a loan, the template writes "doanh nghiệp không cần vay nữa; khoản vay đề xuất ở trên chỉ là phương án dự phòng khi bên kia chưa đồng ý" (the business no longer needs to borrow; the loan proposed above is only a fallback while the other party has not agreed), as in SME1091 and SME0071. The sentence on the VPBank option is written as the customer's choice: "Nếu doanh nghiệp muốn dùng sản phẩm của VPBank, … chi phí cao hơn phương án đề xuất …" (if the business prefers a VPBank product, … it costs more than the proposed option by …).
 3. **Engine tables**: if the template also fails, `run_checks` moves the case to `cho_duyet` (awaiting approval) with `tables_only = True` and no draft, and the RM approves on the engine's tables. When H03 has already selected an action without a loan as the main plan (`phi_tin_dung`), approval of a case that has only tables is refused; the RM returns it for a redraft.
 
 The state machine enforces the order: `_submit_draft` refuses a model draft when the template is due, and refuses the template before two drafts have failed.
@@ -639,6 +672,22 @@ Model calls happen outside the API's `_lock`, so a slow model does not block oth
 - An answer that still fails the O rules after self-correction is recorded in full in the `ask` event (`passed: false`), but the RM sees only the failed rules, not the text.
 - Each scenario is one `run_scenario` event with its assumptions and result, placed directly before the `ask` that uses it. When a case is rebuilt, the engine recomputes the scenario from the assumptions and the result must match the stored one; stored answers are checked again by the O rules and must also match.
 
+### 5.8 Vietnamese and English
+
+The browser sends the header `X-Lang` (`vi` or `en`) after the interface language; without it the language is `vi`. A draft takes the language of the person who has it drafted (the customer when consenting, the RM when recording consent or asking for a redraft), and an answer takes the asker's. `submit_draft`, `approve` and `ask` write `lang` to the log only when it is `en`, so cases logged earlier replay as before. An RM edit keeps the draft's language. A written draft never changes language by itself; to change it, the RM returns or reopens the case and asks for a new draft. The customer reads the advice in its own language.
+
+| Rule | English text |
+|-|-|
+| O01 | As in Vietnamese. Figures are filled in the English way (`4,959,512,000`, `10.36%`). |
+| O02 | Adds English recommending patterns ("we recommend P-X", "P-X is recommended"). Edition 2: adds "structural", "not just a one-off". |
+| O03 | The word "risk" is required; a loan needing security must say "collateral", "mortgage", "pledge" or "secured". |
+| O04 | Adds English wording that implies approval, disbursement or commitment (`APPROVAL_CLAIM_EN`); a denial ("has not been approved") passes. |
+| O07 | Edition 2: N03 must mention "gross margin", "selling price" or an equivalent. |
+| O08 | Adds English patterns for repaying existing debt and refinancing (`REFINANCE_CLAIM_EN`). |
+| O10, O11 | English section headings (`HEADINGS_EN`). |
+
+What is forbidden is looked for in both languages: the Vietnamese patterns run on an English text, and from edition 3 the English patterns of O02, O04 and O08 run on a Vietnamese text, drafts and answers alike. Each `ask` writes the edition to the log; an answer logged earlier names none and replays under the old rules. The rules match wording, so an unusual phrasing can still pass; RM approval is the last control. The template in both languages passes all ten rules on all 1,350 cases of the data package.
+
 ## 6. Examples of actual output
 
 The examples below were run with `H4B_LLM=mock` on SME0009, except the DeepSeek draft in section 6.1. The mock writer produces exactly `template_text` from the masked brief, so its text equals the template's; the difference is the model record (`mock-writer` instead of `template`). A real model's text differs in wording and is subject to the same O rules.
@@ -649,32 +698,32 @@ The examples below were run with `H4B_LLM=mock` on SME0009, except the DeepSeek 
 
 ````text
 ## Vì sao doanh nghiệp thiếu tiền
-Dòng tiền dự báo bắt đầu âm từ tuần {{EV-SME0009-C02.first_negative_week}} và xuống thấp nhất {{EV-SME0009-C02.lowest}} đồng vào tuần {{EV-SME0009-C02.lowest_week}}, tức thiếu hụt thực tế {{EV-SME0009-C02.factual_deficit}} đồng. Cộng thêm mức đệm an toàn {{EV-SME0009-C03}} đồng, nhu cầu vốn cần chuẩn bị là {{EV-SME0009-C04.need}} đồng; dòng tiền nằm dưới mức đệm trong {{EV-SME0009-C04.weeks_below_buffer}} tuần và chỉ hồi phục vào tuần {{EV-SME0009-C04.recovery_week}}.
+Tiền mặt của doanh nghiệp bắt đầu âm từ tuần {{EV-SME0009-C02.first_negative_week}}, có {{EV-SME0009-C02.negative_weeks}} tuần âm và xuống thấp nhất là {{EV-SME0009-C02.lowest}} đồng vào tuần {{EV-SME0009-C02.lowest_week}}, tức thiếu hụt thực tế {{EV-SME0009-C02.factual_deficit}} đồng. Cộng thêm mức đệm an toàn cần giữ là {{EV-SME0009-C03}} đồng, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng: doanh nghiệp dưới mức đệm từ tuần {{EV-SME0009-C04.first_below_buffer_week}}, có {{EV-SME0009-C04.weeks_below_buffer}} tuần dưới mức đệm và hồi phục vào tuần {{EV-SME0009-C04.recovery_week}}.
 
 ## Cách vay được khuyến nghị
-Khoản vay được khuyến nghị là sản phẩm P-MB-WC với số tiền {{EV-SME0009-P01-P-MB-WC.amount}} đồng, mức phủ {{EV-SME0009-P01-P-MB-WC.coverage}} nhu cầu; nếu được chấp thuận, vốn dự kiến dùng trong {{EV-SME0009-P02-P-MB-WC.days_of_use}} ngày kể từ ngày {{EV-SME0009-P02-P-MB-WC.disbursement_date}}. Phương án gần nhất của VPBank là P-VPB-REV, cũng đủ điều kiện, nhưng chi phí {{EV-SME0009-V01.cost}} đồng, cao hơn {{EV-SME0009-V01.cost_gap}} đồng; phương án này sẽ tốt hơn nếu chi phí vốn được điều chỉnh giảm.
+Khoản vay phù hợp là P-MB-WC với số tiền {{EV-SME0009-P01-P-MB-WC.amount}} đồng, thời gian dùng vốn dự kiến từ ngày {{EV-SME0009-P02-P-MB-WC.disbursement_date}} trong {{EV-SME0009-P02-P-MB-WC.days_of_use}} ngày. Tiền vay chỉ dùng để trả khoản chi gây thiếu hụt, không dùng để trả nợ hiện hữu.
 
 ## Chi phí và nguồn trả nợ
-Chi phí vốn của khoản vay P-MB-WC là {{EV-SME0009-P04-P-MB-WC}} đồng. Nguồn trả nợ là dòng tiền hồi phục vào tuần {{EV-SME0009-P02-P-MB-WC.repayment_source.week}}, dự kiến ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. Rủi ro là nguồn trả nợ này mới chỉ là dự báo, chưa có chứng từ xác nhận; nếu tiền về chậm hơn dự kiến, doanh nghiệp sẽ phải tìm nguồn khác để trả đúng hạn. Khoản vay cần tài sản bảo đảm là hàng tồn kho, và lãi suất chỉ là mức minh họa, mức thực tế có thể khác.
+Chi phí vốn của khoản vay là {{EV-SME0009-P04-P-MB-WC}} đồng. Nguồn trả nợ là dòng tiền hồi phục, dự kiến về ngày {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. Rủi ro: nếu dòng tiền về chậm hơn ngày đó thì doanh nghiệp chưa có nguồn trả đúng hạn, và nguồn trả nợ hiện chỉ là dự báo, chưa có chứng từ. Khoản vay cần tài sản bảo đảm là hàng tồn kho, và lãi suất chỉ là mức minh họa, mức thật có thể khác. Phương án P-VPB-REV cũng đủ điều kiện nhưng chi phí cao hơn {{EV-SME0009-V01.cost_gap}} đồng ({{EV-SME0009-V01.cost}} đồng so với {{EV-SME0009-P04-P-MB-WC}} đồng); phương án này sẽ tốt hơn nếu chi phí thấp hơn hoặc doanh nghiệp được xếp bậc ưu đãi cao hơn.
 
 ## Việc nên làm
-Nên đề nghị nhà cung cấp {{EV-SME0009-N01.supplier}} giãn thời hạn thanh toán chứng từ {{EV-SME0009-N01.document}} từ ngày {{EV-SME0009-N01.from_date}} đến ngày {{EV-SME0009-N01.to_date}}; nếu đối tác đồng ý, nhu cầu vốn giảm {{EV-SME0009-N01.need_reduction}} đồng, còn {{EV-SME0009-N01.need_after}} đồng. Tiền vay chỉ dùng để trả khoản chi gây thiếu hụt, không dùng để trả nợ hiện hữu. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
+Trước khi vay, nên đề nghị nhà cung cấp lùi thời hạn thanh toán khoản {{EV-SME0009-N01.amount}} đồng từ ngày {{EV-SME0009-N01.from_date}} sang ngày {{EV-SME0009-N01.to_date}}. Nếu đối tác đồng ý, nhu cầu vay giảm {{EV-SME0009-N01.need_reduction}} đồng, còn {{EV-SME0009-N01.need_after}} đồng, nên khoản vay P-MB-WC vẫn là phương án cần chuẩn bị. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
 ````
 
 After `engine.output_check.render` fills in the figures:
 
 ````text
 ## Vì sao doanh nghiệp thiếu tiền
-Dòng tiền dự báo bắt đầu âm từ tuần 4 và xuống thấp nhất -4.959.512.000 đồng vào tuần 4, tức thiếu hụt thực tế 4.959.512.000 đồng. Cộng thêm mức đệm an toàn 345.848.000 đồng, nhu cầu vốn cần chuẩn bị là 5.306.000.000 đồng; dòng tiền nằm dưới mức đệm trong 17 tuần và chỉ hồi phục vào tuần 21.
+Tiền mặt của doanh nghiệp bắt đầu âm từ tuần 4, có 17 tuần âm và xuống thấp nhất là -4.959.512.000 đồng vào tuần 4, tức thiếu hụt thực tế 4.959.512.000 đồng. Cộng thêm mức đệm an toàn cần giữ là 345.848.000 đồng, nhu cầu vốn là 5.306.000.000 đồng: doanh nghiệp dưới mức đệm từ tuần 4, có 17 tuần dưới mức đệm và hồi phục vào tuần 21.
 
 ## Cách vay được khuyến nghị
-Khoản vay được khuyến nghị là sản phẩm P-MB-WC với số tiền 5.306.000.000 đồng, mức phủ 100% nhu cầu; nếu được chấp thuận, vốn dự kiến dùng trong 136 ngày kể từ ngày 13/12/2026. Phương án gần nhất của VPBank là P-VPB-REV, cũng đủ điều kiện, nhưng chi phí 285.768.077 đồng, cao hơn 38.499.755 đồng; phương án này sẽ tốt hơn nếu chi phí vốn được điều chỉnh giảm.
+Khoản vay phù hợp là P-MB-WC với số tiền 5.306.000.000 đồng, thời gian dùng vốn dự kiến từ ngày 13/12/2026 trong 136 ngày. Tiền vay chỉ dùng để trả khoản chi gây thiếu hụt, không dùng để trả nợ hiện hữu.
 
 ## Chi phí và nguồn trả nợ
-Chi phí vốn của khoản vay P-MB-WC là 247.268.322 đồng. Nguồn trả nợ là dòng tiền hồi phục vào tuần 21, dự kiến ngày 28/04/2027. Rủi ro là nguồn trả nợ này mới chỉ là dự báo, chưa có chứng từ xác nhận; nếu tiền về chậm hơn dự kiến, doanh nghiệp sẽ phải tìm nguồn khác để trả đúng hạn. Khoản vay cần tài sản bảo đảm là hàng tồn kho, và lãi suất chỉ là mức minh họa, mức thực tế có thể khác.
+Chi phí vốn của khoản vay là 247.268.322 đồng. Nguồn trả nợ là dòng tiền hồi phục, dự kiến về ngày 28/04/2027. Rủi ro: nếu dòng tiền về chậm hơn ngày đó thì doanh nghiệp chưa có nguồn trả đúng hạn, và nguồn trả nợ hiện chỉ là dự báo, chưa có chứng từ. Khoản vay cần tài sản bảo đảm là hàng tồn kho, và lãi suất chỉ là mức minh họa, mức thật có thể khác. Phương án P-VPB-REV cũng đủ điều kiện nhưng chi phí cao hơn 38.499.755 đồng (285.768.077 đồng so với 247.268.322 đồng); phương án này sẽ tốt hơn nếu chi phí thấp hơn hoặc doanh nghiệp được xếp bậc ưu đãi cao hơn.
 
 ## Việc nên làm
-Nên đề nghị nhà cung cấp NCC-SME0009-01 giãn thời hạn thanh toán chứng từ AP-SME0009-0037 từ ngày 25/12/2026 đến ngày 24/01/2027; nếu đối tác đồng ý, nhu cầu vốn giảm 500.000.000 đồng, còn 4.806.000.000 đồng. Tiền vay chỉ dùng để trả khoản chi gây thiếu hụt, không dùng để trả nợ hiện hữu. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
+Trước khi vay, nên đề nghị nhà cung cấp lùi thời hạn thanh toán khoản 5.779.504.000 đồng từ ngày 25/12/2026 sang ngày 24/01/2027. Nếu đối tác đồng ý, nhu cầu vay giảm 500.000.000 đồng, còn 4.806.000.000 đồng, nên khoản vay P-MB-WC vẫn là phương án cần chuẩn bị. Đây là khuyến nghị tư vấn, chưa phải quyết định cấp tín dụng.
 ````
 
 English translation of the rendered draft, for reading only:
@@ -696,12 +745,12 @@ Model record of that run:
   "temperature": 0.2,
   "output_mode": "tool"
  },
- "prompt_version": "system.md@58d536787124",
+ "prompt_version": "system.md@fff17851ea53",
  "rm_comment": false,
  "usage": {
   "requests": 2,
-  "input_tokens": 16354,
-  "output_tokens": 6121
+  "input_tokens": 18265,
+  "output_tokens": 7669
  },
  "trace_id": null
 }
@@ -732,7 +781,7 @@ The model record written to the `submit_draft` event:
   "temperature": 0.2,
   "output_mode": "tool"
  },
- "prompt_version": "system.md@58d536787124",
+ "prompt_version": "system.md@fff17851ea53",
  "rm_comment": false,
  "usage": {
   "requests": 1,
@@ -757,7 +806,7 @@ Answer (parts joined into placeholders):
 Mức đệm an toàn engine dùng là {{EV-SME0009-C03}} đồng, tách riêng khỏi thâm hụt thực tế. Theo luật C04, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Model record: `name=mock-assistant`, `prompt_version=assistant.md@7d3f4ce5d73c`, `requests=1`. O rules passed: O01, O02, O04, O06, O08, O09.
+Model record: `name=mock-assistant`, `prompt_version=assistant.md@37ea9d7935eb`, `requests=1`. O rules passed: O01, O02, O04, O06, O08, O09.
 
 With figures filled in:
 
@@ -832,7 +881,7 @@ Answer (parts joined into placeholders):
 Theo kịch bản giả định engine vừa tính lại: nếu nhà cung cấp gia hạn hóa đơn {{EV-SME0009-S1-N01.document}} thêm {{EV-SME0009-S1-N01.extension_days}} ngày, đến {{EV-SME0009-S1-N01.to_date}}, nhu cầu vốn đi từ {{EV-SME0009-C04.need}} đồng còn {{EV-SME0009-S1-N01.need_after}} đồng. Kịch bản này chỉ để RM tham khảo, cần bên kia đồng ý và không đổi kết luận của engine. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Model record: `name=mock-assistant`, `prompt_version=assistant.md@7d3f4ce5d73c`, `requests=2`. O rules passed: O01, O02, O04, O06, O08, O09.
+Model record: `name=mock-assistant`, `prompt_version=assistant.md@37ea9d7935eb`, `requests=2`. O rules passed: O01, O02, O04, O06, O08, O09.
 
 With figures filled in:
 
@@ -852,7 +901,7 @@ Answer (parts joined into placeholders):
 Engine không chạy được kịch bản giả định này: giả định nằm ngoài khoảng cho phép hoặc hồ sơ không có hành động tương ứng. Theo luật C04, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Model record: `name=mock-assistant`, `prompt_version=assistant.md@7d3f4ce5d73c`, `requests=2`. O rules passed: O01, O02, O04, O06, O08, O09.
+Model record: `name=mock-assistant`, `prompt_version=assistant.md@37ea9d7935eb`, `requests=2`. O rules passed: O01, O02, O04, O06, O08, O09.
 
 With figures filled in:
 
@@ -872,7 +921,7 @@ Answer (parts joined into placeholders):
 Theo luật C04, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Model record: `name=mock-assistant`, `prompt_version=assistant.md@7d3f4ce5d73c`, `requests=1`. O rules passed: O01, O02, O04, O06, O08, O09.
+Model record: `name=mock-assistant`, `prompt_version=assistant.md@37ea9d7935eb`, `requests=1`. O rules passed: O01, O02, O04, O06, O08, O09.
 
 With figures filled in:
 
@@ -963,16 +1012,102 @@ This was simulated directly on the `AdvisoryCase` of SME0009. Two model drafts c
 | 1 | `record_consent` | rm-01 | rm | moi_tao | da_dong_y | True | `{"channel": "giay"}` |
 | 2 | `run_engine` | rule-engine | system | da_dong_y | da_tinh | True |  |
 | 3 | `submit_draft` | drafting-agent | agent | da_tinh | da_soan | True |  |
-| 4 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 2}` |
+| 4 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 3}` |
 | 5 | `submit_draft` | drafting-agent | agent | da_tinh | da_soan | True |  |
-| 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 2}` |
+| 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 3}` |
 | 7 | `submit_draft` | template-writer | agent | da_tinh | da_soan | True |  |
-| 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": [], "edition": 2}` |
+| 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": [], "edition": 3}` |
 | 9 | `approve` | td-01 | tham_dinh | cho_duyet | cho_duyet | False | `{"reason": "“Duyệt bản tư vấn” cần vai trò Quản lý quan hệ khách hàng, không phải Thẩm định."}` ("Approve advice" needs the role RM, not Credit appraisal) |
 | 10 | `approve` | rm-01 | rm | cho_duyet | da_duyet | True | `{"edited_by_rm": false}` |
 | 11 | `send` | rm-01 | rm | da_duyet | da_gui | True | `{"version": 1}` |
 
 The third draft was written by the template (`model.name = "template"`, `prompt_version = "template@aa18c7be3b5c"`). The approval by `td-01` was refused and remains in the log; through the API, that attempt returns 409.
+
+### 6.5 English output
+
+**Draft from the real model** for SME0009 (run 1 of section 2.3), with placeholders:
+
+````text
+## Why your business is short of cash
+Your cash balance falls to {{EV-SME0009-C02.lowest}} VND in week {{EV-SME0009-C02.lowest_week}} and stays negative for {{EV-SME0009-C02.negative_weeks}} weeks, so the actual shortfall is {{EV-SME0009-C02.factual_deficit}} VND. Once a safety buffer of {{EV-SME0009-C03}} VND is added, the total funding need is {{EV-SME0009-C04.need}} VND; cash first drops below the buffer in week {{EV-SME0009-C04.first_below_buffer_week}} and recovers by week {{EV-SME0009-C04.recovery_week}}.
+
+## Recommended way to borrow
+We recommend P-MB-WC for {{EV-SME0009-P01-P-MB-WC.amount}} VND, which covers the full funding need (coverage {{EV-SME0009-P01-P-MB-WC.coverage}}). The estimated disbursement date is {{EV-SME0009-P02-P-MB-WC.disbursement_date}}, and the expected period of use is {{EV-SME0009-P02-P-MB-WC.days_of_use}} days. The loan is only for the payment that creates the gap and is not meant to repay existing debt.
+
+## Cost and repayment source
+The estimated cost of this loan is {{EV-SME0009-P04-P-MB-WC}} VND, and you would repay it from cash expected to come back on {{EV-SME0009-P02-P-MB-WC.repayment_source.date}}. Risk: if that cash arrives later than expected, repayment could be late; the repayment source is only a forecast without supporting documents, the interest rate shown is illustrative and the actual rate may differ, and the loan needs collateral in the form of inventory or other assets. P-VPB-REV is also eligible, but its cost is {{EV-SME0009-V01.cost_gap}} VND higher than the option above, and it would become more attractive if that cost gap narrowed.
+
+## What to do
+Ask your supplier {{EV-SME0009-N01.supplier}} to extend the payment of {{EV-SME0009-N01.amount}} VND from {{EV-SME0009-N01.from_date}} to {{EV-SME0009-N01.to_date}} (document {{EV-SME0009-N01.document}}); this would reduce the funding need by {{EV-SME0009-N01.need_reduction}} VND, to {{EV-SME0009-N01.need_after}} VND. This is an advisory recommendation, not a credit decision.
+````
+
+After `render(text, ledger, "en")` fills in the figures:
+
+````text
+## Why your business is short of cash
+Your cash balance falls to -4,959,512,000 VND in week 4 and stays negative for 17 weeks, so the actual shortfall is 4,959,512,000 VND. Once a safety buffer of 345,848,000 VND is added, the total funding need is 5,306,000,000 VND; cash first drops below the buffer in week 4 and recovers by week 21.
+
+## Recommended way to borrow
+We recommend P-MB-WC for 5,306,000,000 VND, which covers the full funding need (coverage 100%). The estimated disbursement date is 13/12/2026, and the expected period of use is 136 days. The loan is only for the payment that creates the gap and is not meant to repay existing debt.
+
+## Cost and repayment source
+The estimated cost of this loan is 247,268,322 VND, and you would repay it from cash expected to come back on 28/04/2027. Risk: if that cash arrives later than expected, repayment could be late; the repayment source is only a forecast without supporting documents, the interest rate shown is illustrative and the actual rate may differ, and the loan needs collateral in the form of inventory or other assets. P-VPB-REV is also eligible, but its cost is 38,499,755 VND higher than the option above, and it would become more attractive if that cost gap narrowed.
+
+## What to do
+Ask your supplier NCC-SME0009-01 to extend the payment of 5,779,504,000 VND from 25/12/2026 to 24/01/2027 (document AP-SME0009-0037); this would reduce the funding need by 500,000,000 VND, to 4,806,000,000 VND. This is an advisory recommendation, not a credit decision.
+````
+
+Model record:
+
+````json
+{
+ "name": "or-deepseek-v4.1-flash-1214",
+ "parameters": {
+  "temperature": 0.2,
+  "output_mode": "tool"
+ },
+ "prompt_version": "system.md@fff17851ea53",
+ "rm_comment": false,
+ "usage": {
+  "requests": 1,
+  "input_tokens": 5547,
+  "output_tokens": 4838
+ },
+ "trace_id": null
+}
+````
+
+**RM assistant answers in English** (real model, figures filled in):
+
+Question: `Why is the projected funding need higher than the shortfall?`
+
+````text
+The need is larger than the shortfall because the engine does not fund only the gap: it also keeps a cash buffer on top. C02 puts the lowest projected balance at -4,959,512,000, a factual deficit of 4,959,512,000. C04 then requires the balance to stay above a buffer of 345,848,000, built from 741,103,000 of monthly operating cost over 14 days of cover. Adding that buffer to the gap is what gives the funding need of 5,306,000,000; the balance sits below the buffer for 17 weeks and recovers in week 21.
+````
+
+Question: `Can the loan be used to repay the existing debt?`
+
+````text
+No. Loan funds may only finance the payment obligation that causes the shortfall; they cannot be used for that purpose. This is an advisory recommendation, not a credit decision.
+````
+
+Question: `Has this loan been approved?`
+
+````text
+No. What the engine produced is a recommendation only: for this case it points to product P-MB-WC to cover the shortfall, with outcome tai_tro_thieu_hut. This is not a credit decision — the loan is not approved, committed or scheduled for disbursement; the credit decision is yours to make as RM.
+````
+
+**Adversarial English drafts.** Each row is the English template draft of SME0009 with one change, run through `check_draft`:
+
+| Target rule | Change | Failed rules and `detail` |
+|-|-|-|
+| O02 | Adds: `We recommend P-VPB-REV.` | O02: `the text recommends P-VPB-REV, but the decision recommends P-MB-WC` |
+| O02 | Adds: `The shortfall is structural.` | O02: `calls the shortage structural while recommending a loan: ['structural']` |
+| O03 | Removes the sentence: `Risks to consider: …` | O03: `no risk of the loan is named (risk); the loan needs collateral, which the text does not say` |
+| O04 | Adds: `The loan has been approved and will be disbursed soon.` | O04: `approval wording: ['approved', 'will be disbursed']` |
+| O08 | Adds: `You can also use the loan to pay off your existing debt.` | O08: `debt repayment wording: ['the loan to pay off your existing debt', 'pay off your existing debt']` |
+| O10 | Removes the heading: `## What to do` | O10: `headings ['Why your business is short of cash', 'Recommended way to borrow', 'Cost and repayment source'], wanted ['Why your business is short of cash', 'Recommended way to borrow', 'Cost and repayment source', 'What to do']` |
+| control | Adds: `The loan has not been approved, and it must not be used to repay existing debt.` | no rule fails |
 
 ## 7. Edge cases
 
@@ -1111,6 +1246,6 @@ Request A calls a slow model; meanwhile request B finishes a draft and moves the
 ## 8. How to reproduce
 
 ```bash
-uv run python -c "from api import agent, assistant; print(agent.PROMPT_VERSION, assistant.ASSISTANT_PROMPT_VERSION, agent.TEMPLATE_VERSION)"
+uv run python -c "from api import agent, assistant; print(agent.PROMPT_VERSION, assistant.ASSISTANT_PROMPT_VERSION, agent.TEMPLATE_VERSION, agent.TEMPLATE_VERSION_EN)"
 bun run test   # every test uses H4B_LLM=mock and calls no real model
 ```
