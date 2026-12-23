@@ -24,6 +24,9 @@ type UiState = {
   addPassage: (smeId: string, p: Passage) => void;
   removePassage: (index: number) => void;
   clearPassages: () => void;
+  // The tax code typed on the welcome page, for the sign-up form. Only in memory: never in the URL or storage.
+  taxCode: string;
+  setTaxCode: (code: string) => void;
 };
 
 export const useUi = create<UiState>()((set) => ({
@@ -43,4 +46,6 @@ export const useUi = create<UiState>()((set) => ({
     }),
   removePassage: (index) => set((s) => ({ passages: s.passages.filter((_, i) => i !== index) })),
   clearPassages: () => set({ passages: [] }),
+  taxCode: '',
+  setTaxCode: (taxCode) => set({ taxCode }),
 }));

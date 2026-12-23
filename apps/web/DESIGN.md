@@ -26,16 +26,16 @@ Mọi token nằm ở **một chỗ**: [theme.css](src/theme.css), khối `@them
 
 ### 2.1. Màu
 
-| Vai trò                                | Giá trị                       | Dùng cho                                            |
-| :------------------------------------- | :---------------------------- | :-------------------------------------------------- |
-| `paper`, `paper-raised`                | `#ffffff`                     | Tile, panel, drawer                                 |
-| `paper-sunken`                         | oat-200 `#f3f2ed`             | Nền trang (canvas), tile oat lồng trong tile trắng  |
-| `sand` / `sand-strong`                 | oat-300 / oat-400             | Nút phụ, chip trung tính, tab đang chọn, hover      |
-| `line` / `line-strong`                 | `#e8e4dc` / oat-400           | Đường kẻ trong tile                                 |
-| `ink`                                  | oat-900 `#1b1a18`             | Chữ chính, nút chính                                |
-| `ink-soft` / `ink-muted` / `ink-faint` | oat-800 / `#6e6a63` / oat-600 | Chữ phụ / nhãn, eyebrow (đạt 4,5:1) / placeholder   |
-| `brand` (+`-hover`)                    | blueberry-700 `#0053b5`       | Link, viền focus, con số có bằng chứng, đường số dư |
-| `accent` (+`-strong`, `-soft`)         | lime `#cbd810`                | Chỉ logo                                            |
+| Vai trò                                | Giá trị                       | Dùng cho                                                   |
+| :------------------------------------- | :---------------------------- | :--------------------------------------------------------- |
+| `paper`, `paper-raised`                | `#ffffff`                     | Tile, panel, drawer                                        |
+| `paper-sunken`                         | oat-200 `#f3f2ed`             | Nền trang (canvas), tile oat lồng trong tile trắng         |
+| `sand` / `sand-strong`                 | oat-300 / oat-400             | Nút phụ, chip trung tính, tab đang chọn, hover             |
+| `line` / `line-strong`                 | `#e8e4dc` / oat-400           | Đường kẻ trong tile                                        |
+| `ink`                                  | oat-900 `#1b1a18`             | Chữ chính, nút chính                                       |
+| `ink-soft` / `ink-muted` / `ink-faint` | oat-800 / `#6e6a63` / oat-600 | Chữ phụ / nhãn, eyebrow (đạt 4,5:1) / placeholder          |
+| `brand` (+`-hover`)                    | blueberry-700 `#0053b5`       | Link, viền focus, con số có bằng chứng, đường số dư        |
+| `accent` (+`-strong`, `-soft`)         | lime `#cbd810`                | Logo; trên `/welcome`: nút tạo tài khoản, tiến độ, ý chính |
 
 Sản phẩm dùng trong ngân hàng nên màu được siết: mỗi màn chỉ một chỗ có màu nhấn, là thứ RM phải nhìn trước. Mọi thứ còn lại là trắng, xám ấm và đen; trạng thái bình thường không có màu. Màu trạng thái là nền nhạt cộng chữ đậm cùng họ, dùng qua `Badge` hoặc `BADGE_TONES` (`tokens.ts`):
 
@@ -57,17 +57,18 @@ Câu chữ dùng chung lấy từ `terms.vi.json`. Từ dùng thống nhất: b�
 
 Clay dùng Roobert, font trả phí và không có dấu tiếng Việt; app dùng **Be Vietnam Pro** (400/500/600) và **JetBrains Mono** thay Roobert Mono. Mỗi cỡ chữ mang sẵn line-height, tracking và weight, nên chỉ cần một class:
 
-| Token             | Cỡ / dòng / tracking             | Dùng cho                                  |
-| :---------------- | :------------------------------- | :---------------------------------------- |
-| `text-display-xl` | 48px / 1 / −0.045em, 500         | Tiêu đề trang đăng nhập                   |
-| `text-display-lg` | 32px / 1.05 / −0.04em, 500       | Tiêu đề trang, kết luận engine            |
-| `text-display-md` | 24px / 1.15 / −0.035em, 500      | Con số KPI, tiêu đề phụ lớn               |
-| `text-display-sm` | 20px / 1.25 / −0.03em, 500       | Tên hồ sơ trên thanh header, tiêu đề tile |
-| `text-title`      | 17px / 1.35 / −0.02em, 500       | Tiêu đề panel                             |
-| `text-body`       | 15px / 1.7                       | Bản nháp AI, đoạn văn đọc                 |
-| `text-label`      | 14px / 1.4                       | Nút cỡ `md`, input, bảng, điều hướng      |
-| `text-caption`    | 13px / 1.45                      | Ghi chú, nút cỡ `sm`, badge               |
-| `.eyebrow`        | 13px chữ thường, màu `ink-muted` | Nhãn nhóm, tiêu đề cột, nhãn KPI          |
+| Token              | Cỡ / dòng / tracking                          | Dùng cho                                  |
+| :----------------- | :-------------------------------------------- | :---------------------------------------- |
+| `text-display-2xl` | 36 đến 72px theo bề rộng / 1.1 / −0.05em, 500 | Tiêu đề trang giới thiệu `/welcome`       |
+| `text-display-xl`  | 48px / 1 / −0.045em, 500                      | Tiêu đề trang đăng nhập                   |
+| `text-display-lg`  | 32px / 1.05 / −0.04em, 500                    | Tiêu đề trang, kết luận engine            |
+| `text-display-md`  | 24px / 1.15 / −0.035em, 500                   | Con số KPI, tiêu đề phụ lớn               |
+| `text-display-sm`  | 20px / 1.25 / −0.03em, 500                    | Tên hồ sơ trên thanh header, tiêu đề tile |
+| `text-title`       | 17px / 1.35 / −0.02em, 500                    | Tiêu đề panel                             |
+| `text-body`        | 15px / 1.7                                    | Bản nháp AI, đoạn văn đọc                 |
+| `text-label`       | 14px / 1.4                                    | Nút cỡ `md`, input, bảng, điều hướng      |
+| `text-caption`     | 13px / 1.45                                   | Ghi chú, nút cỡ `sm`, badge               |
+| `.eyebrow`         | 13px chữ thường, màu `ink-muted`              | Nhãn nhóm, tiêu đề cột, nhãn KPI          |
 
 Mọi con số tiền dùng `formatVnd`/`shortVnd` và `tabular-nums` (hoặc `.amount`); cột số tiền căn phải.
 
@@ -116,14 +117,14 @@ Mỗi màn chỉ có một nút đen, dành cho hành động làm đổi hồ s
 
 Bốn primitive ở [src/ui](src/ui). Mỗi file xuất component và một hàm class cùng kiểu (`buttonClass`, `cardClass`, `badgeClass`), để một `Link` hay một nút đặc biệt mang đúng giao diện mà không bọc thêm. Không truyền `className` ghi đè thuộc tính mà primitive đã đặt (nền, bo góc, cỡ chữ); cần biến thể mới thì thêm vào primitive.
 
-| Primitive           | Prop                                                                                                                           | Ghi chú                                                                                                                                                              |
-| :------------------ | :----------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`            | `variant`: `primary` (đen), `secondary` (oat, mặc định), `accent` (lime), `outline`, `ghost`; `size`: `sm`, `md`, `lg`, `icon` | `type` mặc định `button`. Mỗi vùng hành động có một `primary`.                                                                                                       |
-| `Input`, `Textarea` | `size`: `sm`, `md`; `icon` cho icon bên trái                                                                                   | Giếng trắng `shadow-tile`, focus đổi sang `shadow-focus`. Bọc trong `<label>`.                                                                                       |
-| `DateInput`         | `value` và `onChange` dùng ngày ISO; `size` như `Input`                                                                        | Ô nhập ngày duy nhất của ứng dụng: gõ dd/mm/yyyy bất kể ngôn ngữ trình duyệt, hoặc chọn từ lịch. Ngày không có thật thì `onChange` nhận `null` và form khóa nút lưu. |
-| `Card`              | `tone`: `paper`, `oat`; `padding`: `none`, `sm`, `md`, `lg`; `radius`: `tile`, `panel`; `interactive`; `as`                    | Tile oat dùng để lồng trong tile trắng. Nút có dáng tile dùng `cardClass`.                                                                                           |
-| `Badge`             | `tone`: `ok`, `warn`, `danger`, `info`, `neutral`; `size`: `sm`, `md`; `mono`; `dot`                                           | `dot` là `true` (chấm theo tone) hoặc class chấm khác, như chấm trạng thái workflow. Badge xuống dòng khi ô hẹp; `mono` (mã) giữ một dòng.                           |
-| `StatusText`        | `tone` hoặc `dot`                                                                                                              | Trạng thái là chữ xám kèm chấm, không nền. Dùng ở header, câu trả lời của đối tác, trạng thái bản nháp; Badge giữ cho chỗ cần RM xử lý.                              |
+| Primitive           | Prop                                                                                                                                                       | Ghi chú                                                                                                                                                              |
+| :------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`            | `variant`: `primary` (đen), `secondary` (oat, mặc định), `accent` (lime), `outline`, `ghost`, `inverse` (trên nền `ink`); `size`: `sm`, `md`, `lg`, `icon` | `type` mặc định `button`. Mỗi vùng hành động có một `primary`.                                                                                                       |
+| `Input`, `Textarea` | `size`: `sm`, `md`, `lg`; `icon` cho icon bên trái                                                                                                         | Giếng trắng `shadow-tile`, focus đổi sang `shadow-focus`. Bọc trong `<label>`.                                                                                       |
+| `DateInput`         | `value` và `onChange` dùng ngày ISO; `size` như `Input`                                                                                                    | Ô nhập ngày duy nhất của ứng dụng: gõ dd/mm/yyyy bất kể ngôn ngữ trình duyệt, hoặc chọn từ lịch. Ngày không có thật thì `onChange` nhận `null` và form khóa nút lưu. |
+| `Card`              | `tone`: `paper`, `oat`; `padding`: `none`, `sm`, `md`, `lg`; `radius`: `tile`, `panel`; `interactive`; `as`                                                | Tile oat dùng để lồng trong tile trắng. Nút có dáng tile dùng `cardClass`.                                                                                           |
+| `Badge`             | `tone`: `ok`, `warn`, `danger`, `info`, `neutral`; `size`: `sm`, `md`; `mono`; `dot`                                                                       | `dot` là `true` (chấm theo tone) hoặc class chấm khác, như chấm trạng thái workflow. Badge xuống dòng khi ô hẹp; `mono` (mã) giữ một dòng.                           |
+| `StatusText`        | `tone` hoặc `dot`                                                                                                                                          | Trạng thái là chữ xám kèm chấm, không nền. Dùng ở header, câu trả lời của đối tác, trạng thái bản nháp; Badge giữ cho chỗ cần RM xử lý.                              |
 
 Các mẫu chữ không phải component (`.eyebrow`, `.section-title`, `.dot`, tab `.tabs-bar`/`.tab-item`, `.segmented`/`.segment`, `.amount`, `.ev`) ở [base.css](src/base.css) và chỉ đọc biến từ `theme.css`.
 
@@ -155,7 +156,7 @@ Bố cục theo ref giao diện RM: mỗi bước công việc là một màn ri
 
 ### 5.2. Customer Advisory View (`/cases/:smeId` — Role `khach_hang`)
 
-- Khách chưa đăng nhập vào `/welcome`: giới thiệu hành trình 5 bước, nút tạo tài khoản dẫn sang `/signup` (bước 1, mã số thuế và mã xác minh). Từ `lg`, góc phải header có hai nút ghost "Tôi là RM", "Tôi là chuyên viên thẩm định" cạnh "Đã có tài khoản?"; dưới `lg`, logo và "Đăng nhập" ở dòng đầu, hai nút nền sand chia đôi dòng dưới (trên điện thoại ghi "Tôi là thẩm định"); nút đăng nhập bằng người dùng demo của vai đó, hoặc mở `/login?as=<id>` khi bản demo cần mã truy cập.
+- Khách chưa đăng nhập vào `/welcome`: trang giới thiệu theo bố cục trang chủ của các startup fintech (Mercury, Ramp, Brex, Agicap). Từ trên xuống: thanh `ink` mảnh có hai nút `inverse` "Tôi là RM", "Tôi là chuyên viên thẩm định" (dưới `sm` ghi "Tôi là thẩm định"); header trắng dính với liên kết tới các phần của trang (từ `lg`), đổi ngôn ngữ, Đăng nhập và Tạo tài khoản (từ `sm`); khối đầu trang nền `brand`, tiêu đề `display-2xl` và ô nhập mã số thuế; hình dòng tiền đè lên mép dưới khối đó; câu nêu vấn đề; quy trình 5 bước trên nền `ink` ([Workflow.tsx](src/components/Workflow.tsx)); cách không cần vay và bảng so sánh; nguồn tiền trả nợ theo từng loại kinh doanh; ba kết luận có thể nhận, kể cả chưa đề xuất vay; ai tính, ai viết, ai duyệt và cách bảo vệ dữ liệu; câu hỏi thường gặp; khối `brand` lặp lại ô mã số thuế; chân trang `ink` có liên kết và lưu ý pháp lý. Đây là trang duy nhất tô `brand` hoặc `ink` cả khối, dùng lime ngoài logo (nút tạo tài khoản, tiến độ quy trình, ý chính của section) và có hiệu ứng khi cuộn. Mỗi section làm nổi ý chính bằng `Key` ([Key.tsx](src/components/Key.tsx)): `marker` (vệt lime dưới chữ) trên nền sáng, `lime` (chữ lime) trên nền `brand` hoặc `ink`, `strong` và `light` (chữ đậm) cho cụm từ chính trong đoạn văn. Kết quả từng kịch bản và ba kết luận dùng màu trạng thái như trong ứng dụng. Hai đoạn ghim theo vị trí cuộn (`useScrollStep`): hình dòng tiền lần lượt qua ba kịch bản, chỉ khi cửa sổ đủ cao để chứa hình (biến thể `tall`); và quy trình 5 bước, từ `lg` khung bên phải đứng yên và đổi màn hình theo bước, dưới `lg` mỗi bước kèm màn hình của nó. Các hiệu ứng còn lại (`rise`, `stand-up`, `light-words`, `marker`, `drift`, `fill-down` trong `base.css`) là CSS theo vị trí cuộn; trình duyệt chưa hỗ trợ hoặc người dùng giảm chuyển động thấy ngay trang hoàn chỉnh. Mã số thuế sang `/signup` (bước 1) qua bộ nhớ của trang, không đưa vào URL hay lưu trong trình duyệt. Hình dòng tiền ([CashFlowSketch.tsx](src/components/CashFlowSketch.tsx)) cho khách chọn Để nguyên, Lùi hạn chi hoặc Bổ sung vốn để xem đường số dư đổi theo. Mọi hình trên trang là minh họa nên không ghi số tiền; không đưa logo khách hàng, lời chứng thực hay số liệu tăng trưởng khi chưa có thật. Hai nút của nhân viên: nút đăng nhập bằng người dùng demo của vai đó, hoặc mở `/login?as=<id>` khi bản demo cần mã truy cập.
 - Thanh 5 bước ở đầu trang (Tạo tài khoản, Cho phép sử dụng dữ liệu, Cập nhật giấy tờ, Chuyên viên rà soát, Nhận bản tư vấn): bước đã qua nền mint có dấu ✓, bước hiện tại nền ink. Bước đọc từ dữ liệu API: còn quyền `give_consent` là bước 2, đã có `customer_advice` là bước 5, còn giấy tờ "Cần làm" và RM chưa duyệt là bước 3, còn lại là bước 4. Khi khách đã qua bước 3 mà vẫn còn giấy tờ "Cần làm" hoặc "Đã hẹn nộp", bước 3 không có dấu ✓: số 3 trên nền butter kèm "Còn n giấy tờ".
 - Cột chính và cột phải 20rem, nội dung rộng tối đa `6xl`. Bước 2 liệt kê từng loại dữ liệu kèm mô tả; cột phải bước 2 và 3 có thẻ tự ước tính nhu cầu vốn (số tiền, mục đích, ngày cần), ghi rõ chỉ để chuyên viên tham khảo. Bước 3 có một thẻ cho mỗi giấy tờ, cột phải có số giấy tờ theo trạng thái; cột phải các màn việc cần làm có thẻ Tiến độ hồ sơ (mốc và thời điểm, không có người làm). Phần diễn giải của khuyến nghị, và bản nháp RM đọc, chia theo các tiêu đề mục của O10, mỗi tiêu đề `text-title`. Khuyến nghị là thẻ trắng không viền màu, tiêu đề kết luận hồng đậm chỉ khi chưa đề xuất vay, ghi người duyệt và lúc duyệt, và ba ô chữ thường: phương án vốn đề xuất, số tiền đề xuất, ngày dự kiến có vốn; ngày đó đã qua thì có một dòng chữ nhắc phía dưới. Trong phần diễn giải, chỉ số tiền gợi ý và ngày tiền dùng được in đậm, các số khác đọc như chữ thường; giấy tờ RM yêu cầu bổ sung có badge "Chuyên viên yêu cầu" và băng thông báo ở đầu, lịch sử gửi gộp ở cột phải. Khi đã có khuyến nghị, cột chính là khuyến nghị, cột phải là "Việc cần làm tiếp theo" với nút "Xem việc cần làm"; màn việc cần làm có nút quay lại khuyến nghị. Lưu ý pháp lý luôn có ở cột phải.
 - Không hiển thị thuật ngữ nội bộ (`O01–O07`, `E04`, tên model, audit log).

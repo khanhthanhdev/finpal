@@ -56,6 +56,133 @@
   }
 }
 
+/* Uncovers a drawing from left to right once, when it first appears. The negative insets keep what hangs over
+   its edges visible. */
+@utility reveal-right {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: reveal-right 1.4s var(--ease-soft) backwards;
+  }
+}
+@keyframes reveal-right {
+  from {
+    clip-path: inset(-1rem 100% -1rem -1rem);
+  }
+  to {
+    clip-path: inset(-1rem);
+  }
+}
+
+/* Scroll effects of the public page. The scroll position drives them, so they need no script and run backwards on
+   the way up. A browser without scroll timelines, or a reader who asked for less motion, gets the finished page. */
+@utility rise {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 22%;
+    }
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 4rem;
+  }
+}
+
+/* Lies back at the top of the page and stands up as the page starts to scroll. */
+@utility stand-up {
+  transform-origin: 50% 0;
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: stand-up linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 22rem;
+    }
+  }
+}
+@keyframes stand-up {
+  from {
+    transform: perspective(75rem) rotateX(12deg) scale(0.96);
+  }
+}
+
+/* A marker stroke under the words to notice, low enough to clear the accents of the line above. It is drawn from
+   left to right as the words scroll in. */
+@utility marker {
+  color: var(--color-ink);
+  white-space: nowrap; /* one unbroken stroke, so mark a short phrase */
+  background: linear-gradient(var(--color-accent), var(--color-accent)) 0 92% / 100% 36% no-repeat;
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: marker linear both;
+      animation-timeline: view();
+      animation-range: cover 18% cover 42%;
+    }
+  }
+}
+@keyframes marker {
+  from {
+    background-size: 0 36%;
+  }
+}
+
+/* A line that fills down to the middle of the window. */
+@utility fill-down {
+  transform-origin: 0 0;
+  scale: 1 0;
+  @supports (animation-timeline: view()) {
+    animation: fill-down linear both;
+    animation-timeline: view();
+    animation-range: cover 50vh cover calc(100% - 50vh);
+  }
+}
+@keyframes fill-down {
+  to {
+    scale: 1 1;
+  }
+}
+
+/* Words of a .light-words paragraph that turn from grey to ink one after another; each sets its animation-range. */
+@utility light-words {
+  view-timeline: --words block;
+}
+@utility light-word {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: light-word linear both;
+      animation-timeline: --words;
+    }
+  }
+}
+@keyframes light-word {
+  from {
+    color: var(--color-line-strong);
+  }
+}
+
+/* One long line that slides sideways as it crosses the window; it wraps where it cannot slide. */
+@utility drift {
+  display: flex;
+  flex-wrap: wrap;
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      flex-wrap: nowrap;
+      width: max-content;
+      animation: drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+@keyframes drift {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: calc(100vw - 100%) 0;
+  }
+}
+
 @layer components {
   /* A small label above a figure or a group: sentence case in the body face, so a bank screen reads as text,
      not as code. Mono is kept for ids. */
