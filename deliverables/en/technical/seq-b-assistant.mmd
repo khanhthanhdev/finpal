@@ -1,0 +1,71 @@
+sequenceDiagram
+    autonumber
+    actor RM
+    participant Web
+    participant API
+    participant TL as RM assistant
+    participant MD as Model<br/>(OpenAI-compatible)
+    participant ENG as Rule engine
+    participant OC as O checker
+    participant LOG as Audit log<br/>(SQLite append-only)
+
+    RM->>Web: "What if the supplier extends by 60 days?"
+    Web->>API: POST /api/cases/{sme_id}/ask/stream {question, thread, context}
+    Note over API: hold _lock
+    alt not an RM, or the state does not allow ask
+        API->>LOG: ask (accepted=false, reason)
+        API-->>Web: AskFailed 409 (model not called)
+    else da_tinh, cho_duyet, da_duyet or da_gui
+        API->>API: mask_question: _mask + other SME codes → [MA_KHACH_HANG_KHAC]
+        API->>API: AskDeps(result, existing scenarios,<br/>earlier turns of the chat, masked selected passages)
+    end
+    Note over API: release _lock
+
+    API->>TL: stream_answer(deps, masked question), outside _lock
+    TL->>MD: assistant.md + masked brief + question
+    opt exact evidence codes and field names are needed
+        MD->>TL: find_evidence(rule, subject)
+        TL-->>MD: masked list of evidence
+    end
+    opt details of an evidence entry are needed
+        MD->>TL: get_evidence(evidence_id)
+        TL-->>MD: masked inputs/output (this case or its scenarios)
+    end
+    opt what-if question (at most 3 scenarios)
+        MD->>TL: run_scenario(rule=N01, extension_days=60)
+        TL->>ENG: run_scenario(result, n, rule, assumptions)
+        alt outside the params.py range, or the case has no N01/N02
+            ENG-->>TL: ScenarioRefused
+            TL-->>MD: ModelRetry with the engine's reason
+        else inside the range
+            Note over ENG: recompute N01/N02 on the same document,<br/>write a separate ledger EV-...-S1-N01.<br/>The case's ledger, N and D do not change
+            ENG-->>TL: Scenario
+            TL-->>MD: scenario_evidence, assumptions, output (masked)
+        end
+    end
+    MD-->>TL: AnswerParts (text parts and evidence parts)<br/>joined into placeholders {{EV-...}}
+    API-->>Web: AskStep, AskSentence (each sentence passed the O rules)
+    TL->>OC: check_answer: O01, O02, O04, O06, O08, O09
+    opt a rule fails
+        TL->>MD: ModelRetry with the violations (1 self-correction)
+        API-->>Web: AskRestart (drop the sentences already shown)
+        MD-->>TL: corrected answer
+    end
+    alt model error (AgentRunError)
+        TL-->>API: error
+        API-->>Web: AskFailed 502, nothing written to the audit log
+    else answer available
+        TL-->>API: text + model record (ASSISTANT_PROMPT_VERSION), new scenarios
+        Note over API: take _lock again
+        alt the case or the number of scenarios changed
+            API-->>Web: AskFailed 409: the case changed,<br/>ask again
+        else unchanged
+            loop each new scenario
+                API->>ENG: run_scenario: state machine recomputes from the assumptions
+                API->>LOG: run_scenario (assumptions, result, evidence_id), state unchanged
+            end
+            API->>OC: check_answer again inside the ask event
+            API->>LOG: ask (masked question, answer, checks, passed, scenario numbers)
+            API-->>Web: AskDone with AskResult (passed: text with figures + scenario cards<br/>for the RM's reference, failed: failed rules only)
+        end
+    end

@@ -1,6 +1,6 @@
 # Tài liệu Prompt Engineering — Finpal, trợ lý tư vấn vốn lưu động
 
-Tài liệu này mô tả hai agent của MVP đúng như code của `main` ngày 22/12/2026. Mọi đoạn trích prompt, mã hash và ví dụ dưới đây được lấy bằng cách chạy chính code của repo (`uv run python`), không gõ lại bằng tay. Mã hash ở bảng dưới cho phép đối chiếu tài liệu với code đang chạy.
+Tài liệu này mô tả hai agent của MVP đúng như code của `main` ngày 23/12/2026. Mọi đoạn trích prompt, mã hash và ví dụ dưới đây được lấy bằng cách chạy chính code của repo (`uv run python`), không gõ lại bằng tay. Mã hash ở bảng dưới cho phép đối chiếu tài liệu với code đang chạy.
 
 | Mục | Giá trị |
 |-|-|
@@ -549,7 +549,7 @@ Lời gọi model nằm ngoài `_lock` của API, nên một model chậm không
 - Chỉ vai `rm` được `approve`, `send`, `return`, `close`, `reopen` (bảng `TRANSITIONS`). `approve` đưa hồ sơ sang `da_duyet`, khách chưa thấy gì; `send` đưa sang `da_gui` và ghi số phiên bản, là số lần gửi của hồ sơ. `send` bị từ chối khi H03 đã đổi kế hoạch chính sau lúc soạn (đối tác đồng ý một biện pháp kịp hạn và lấp đủ nhu cầu); RM mở lại để soạn lại. Sự kiện sai vai hoặc sai trạng thái bị từ chối, vẫn được ghi vào nhật ký, và API trả 409.
 - RM sửa bản nháp thì bản sửa phải qua đủ O01–O08, O10 và O11 trước khi `approve` được chấp nhận; trượt thì bị từ chối với chi tiết luật trượt.
 - `return` cần nhận xét, `close` và `reopen` cần lý do. `return` và `reopen` xóa bản nháp, kết quả kiểm tra và số lần trượt, đưa hồ sơ về `da_tinh`; RM yêu cầu soạn lại bằng `POST /api/cases/{sme_id}/draft`. Lượt soạn lại nhận nhận xét hoặc lý do đó trong bản tóm tắt (`rm_comment`, đã che), và bản ghi model của bản nháp mới có `rm_comment: true` (mục 4.1).
-- Khách hàng chỉ thấy hồ sơ của mình và chỉ khi trạng thái là `da_gui` (`customer_view` ném `Rejected` ở mọi trạng thái khác, kể cả `da_duyet`). Họ thấy kết luận, sản phẩm, lời khuyên đã điền số từ sổ bằng chứng (`render`) và ghi sản phẩm bằng tên kèm ngân hàng thay cho mã (`name_products`), số phiên bản, giấy tờ còn thiếu, và `CUSTOMER_NOTICE`: "Đây là khuyến nghị tư vấn, không phải quyết định cấp tín dụng. Ngân hàng chưa thẩm định hay phê duyệt khoản vay nào."
+- Khách hàng chỉ thấy hồ sơ của mình và chỉ khi trạng thái là `da_gui` (`customer_view` ném `Rejected` ở mọi trạng thái khác, kể cả `da_duyet`). Họ thấy kết luận, sản phẩm, lời khuyên đã điền số từ sổ bằng chứng (`render`) và ghi sản phẩm bằng tên kèm ngân hàng thay cho mã (`name_products`), số phiên bản, giấy tờ còn thiếu, và `CUSTOMER_NOTICE`: "Đây là bản tư vấn, không phải quyết định cấp tín dụng. Ngân hàng quyết định việc cho vay sau khi thẩm định hồ sơ."
 - Khách hàng không thấy bảng số liệu, bằng chứng, nhật ký, cuộc hỏi đáp hay kịch bản giả định.
 
 ### 5.7 Lan can riêng của trợ lý RM
@@ -868,7 +868,7 @@ Mô phỏng trực tiếp trên `AdvisoryCase` của SME0009: hai bản nháp c�
 | 6 | `check_failed` | output-check | system | da_soan | da_tinh | True | `{"failed": ["O01", "O03", "O05", "O07", "O10"], "edition": 2}` |
 | 7 | `submit_draft` | template-writer | agent | da_tinh | da_soan | True |  |
 | 8 | `check_passed` | output-check | system | da_soan | cho_duyet | True | `{"failed": [], "edition": 2}` |
-| 9 | `approve` | td-01 | tham_dinh | cho_duyet | cho_duyet | False | `{"reason": "“RM duyệt nội dung” cần vai trò Quản lý quan hệ khách hàng, không phải Thẩm định."}` |
+| 9 | `approve` | td-01 | tham_dinh | cho_duyet | cho_duyet | False | `{"reason": "“Duyệt bản tư vấn” cần vai trò Quản lý quan hệ khách hàng, không phải Thẩm định."}` |
 | 10 | `approve` | rm-01 | rm | cho_duyet | da_duyet | True | `{"edited_by_rm": false}` |
 | 11 | `send` | rm-01 | rm | da_duyet | da_gui | True | `{"version": 1}` |
 

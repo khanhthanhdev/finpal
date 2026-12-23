@@ -1,6 +1,6 @@
 # Business Flow Diagram — As-Is và To-Be
 
-Sản phẩm: Finpal, trợ lý tư vấn vốn lưu động cho RM. Đây là Deliverable 3, được nhúng vào BRD (mục 3). Cập nhật: 22/12/2026. Bộ luật: `RULE_SET_VERSION 0.7.0`.
+Sản phẩm: Finpal, trợ lý tư vấn vốn lưu động cho RM. Đây là Deliverable 3, được nhúng vào BRD (mục 3). Cập nhật: 23/12/2026. Bộ luật: `RULE_SET_VERSION 0.7.0`.
 
 Mỗi bước ghi rõ làn (ai làm) ở dòng đầu và được tô màu theo làn: Khách hàng, RM, AI agent, Rule engine, Thẩm định. Màu cho biết chỗ AI làm việc và chỗ con người xem xét.
 

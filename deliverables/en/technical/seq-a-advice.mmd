@@ -1,0 +1,117 @@
+sequenceDiagram
+    autonumber
+    actor RM
+    actor KH as Customer
+    participant Web
+    participant API
+    participant ENG as Rule engine
+    participant AG as Drafting agent
+    participant MD as Model<br/>(OpenAI-compatible)
+    participant OC as O checker
+    participant LOG as Audit log<br/>(SQLite append-only)
+    participant DATA as Simulated data<br/>(working_capital.sqlite)
+
+    alt customer gives consent
+        KH->>Web: Consent to CIC check + data use
+    else customer consents outside the system
+        RM->>Web: Record consent with its channel
+    end
+    Web->>API: POST /api/cases/{sme_id}/consent {cic, customer_data, channel?}
+    Note over API: hold _lock
+    alt consent missing, RM gave no channel, or wrong role
+        API->>LOG: give_consent or record_consent (accepted=false)
+        API-->>Web: 409 Event rejected
+    else both consents given
+        API->>LOG: give_consent or record_consent: → da_dong_y
+        API->>ENG: evaluate_case(sme_id)
+        ENG->>DATA: read exactly one sme_id
+        DATA-->>ENG: case, 26-week forecast, receivables and payables, products
+        Note over ENG: C → E → P → N → D → V → H<br/>each rule makes one Ledger.add (EV-...)
+        ENG-->>API: CaseResult + evidence ledger
+        API->>LOG: run_engine: da_dong_y → da_tinh (rule_set_version)
+    end
+    Note over API: release _lock
+
+    loop at most 2 model drafts (MAX_DRAFT_ATTEMPTS)
+        API->>AG: write_draft(result, rm_comment), outside _lock
+        AG->>AG: brief() (+ rm_comment after return/reopen)<br/>+ _mask() (name, tax code, account no.)
+        AG->>MD: system.md + masked JSON brief
+        opt inputs of an evidence entry are needed
+            MD->>AG: get_evidence(evidence_id)
+            AG-->>MD: masked inputs/output (this case only)
+        end
+        MD-->>AG: DraftText (placeholders {{EV-...}})
+        AG->>OC: check_draft (output_validator)
+        opt an O rule fails
+            AG->>MD: ModelRetry with the violations (1 self-correction)
+            MD-->>AG: corrected draft
+        end
+        alt model error (AgentRunError)
+            AG-->>API: error
+            API-->>Web: 502, case stays in da_tinh (RM calls POST /draft)
+        else draft available
+            AG-->>API: Draft + model record (prompt_version, rm_comment)
+            Note over API: take _lock again, recheck state,<br/>failure count and log length
+            alt case changed while waiting
+                API-->>Web: discard the stale draft, return the current case
+            else unchanged
+                API->>LOG: submit_draft: da_tinh → da_soan
+                API->>OC: run_checks: check_draft O01–O08, O10, O11
+                OC-->>API: result of each rule
+                API->>LOG: check_passed → cho_duyet or check_failed → da_tinh
+            end
+        end
+    end
+    opt both model drafts fail
+        API->>API: template_draft (TEMPLATE_VERSION)
+        API->>LOG: submit_draft (template)
+        API->>OC: run_checks
+        API->>LOG: check_passed → cho_duyet, or check_failed + tables_only → cho_duyet
+    end
+    API-->>Web: CaseDetail (draft, checks, cash, evaluation, allowed_events)
+
+    RM->>Web: Read the draft beside the tables and evidence
+    Web->>API: GET /evidence/{evidence_id}, GET /audit
+    alt approve (optionally with edits)
+        Web->>API: POST /approve {text?}
+        API->>OC: the edit must pass O01–O08, O10, O11
+        API->>LOG: approve: cho_duyet → da_duyet (or refused → 409)
+        Note over RM,API: The customer sees no advice until the RM sends it
+        Web->>API: POST /send
+        API->>LOG: send: da_duyet → da_gui, record the version number<br/>(refused when the advice no longer follows the H03 main plan)
+    else return with a comment
+        Web->>API: POST /return {comment}
+        API->>LOG: return: cho_duyet → da_tinh, then redraft via POST /draft<br/>(comment enters the brief as rm_comment)
+    else close the case
+        Web->>API: POST /close {reason}
+        API->>LOG: close: cho_duyet → da_dong
+    else reopen an approved, sent or closed case
+        Web->>API: POST /reopen {reason}
+        API->>LOG: reopen: → da_tinh, customer no longer sees the advice<br/>(reason becomes rm_comment in the redraft)
+    end
+
+    KH->>Web: Open their own case
+    Web->>API: GET /api/cases/{sme_id} (role khach_hang)
+    alt state = da_gui
+        API->>API: customer_view(): render() fills figures from the evidence ledger
+        API-->>Web: customer_advice (with version) + CUSTOMER_NOTICE
+    else any other state
+        API-->>Web: customer_advice = null
+    end
+
+    opt follow-up after the engine has run
+        KH->>Web: Mark documents as available or to be submitted
+        Web->>API: POST /documents/{code}
+        API->>LOG: mark_document
+        RM->>Web: Record verification, ETA, partner replies
+        Web->>API: POST /verifications, /eta, /partner-responses
+        API->>ENG: rerun H02, H01 or H03
+        ENG-->>API: evidence in a separate ledger EV-...-F(n)-H..
+        API->>LOG: record_verification, record_eta, record_partner_response
+    end
+    opt da_gui and all three H02 conditions met
+        RM->>Web: Hand off to credit appraisal
+        Web->>API: POST /handoff
+        API->>LOG: hand_off
+        API-->>Web: HandoffPackage
+    end
