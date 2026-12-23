@@ -13,6 +13,7 @@ const FIELD = cx(
 const SIZES = {
   sm: 'h-control-sm px-3 text-caption',
   md: 'h-control px-3.5 text-label',
+  lg: 'h-control-lg px-4 text-body',
 } as const;
 
 type InputProps = Omit<ComponentProps<'input'>, 'size'> & {

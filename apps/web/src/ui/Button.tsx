@@ -8,6 +8,8 @@ const VARIANTS = {
   secondary: 'bg-sand text-ink hover:bg-sand-strong',
   outline: 'bg-paper text-ink shadow-tile hover:shadow-raised',
   ghost: 'text-ink-soft hover:bg-sand hover:text-ink',
+  // On an ink bar.
+  inverse: 'text-paper hover:bg-paper/15',
 } as const;
 
 const SIZES = {
