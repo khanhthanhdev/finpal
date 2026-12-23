@@ -2,9 +2,9 @@
 
 **English:** [README](deliverables/en/README.md), with links to every English submission document.
 
-Finpal là tên sản phẩm; H4B là tên repo và tiền tố của biến môi trường. MVP cho Vòng 2, Chủ đề 1 (AI Working Capital Financing Agent). Đề bài nằm trong `Problem.md`. Bản chạy chính thức: <https://timmi.io.vn>.
+Finpal là tên sản phẩm; H4B là tiền tố của biến môi trường. MVP cho Vòng 2, Chủ đề 1 (AI Working Capital Financing Agent). Đề bài nằm trong `Problem.md`. Bản chạy chính thức: <https://timmi.io.vn>.
 
-Tài liệu này mô tả code sản phẩm ở commit `e41e437a6a1da6ca16b2b3a6096406c8d431b1fa` (23/12/2026). Bản nộp là commit mang tag `round2-submission`: `git rev-parse "round2-submission^{commit}"` in ra mã của nó.
+Tài liệu này mô tả code sản phẩm ở commit `b30960002a52094850b24ae4037408fcd14d6e55` (23/12/2026). Bản nộp là commit mang tag `round2-submission`: `git rev-parse "round2-submission^{commit}"` in ra mã của nó.
 
 ## Sản phẩm
 
@@ -29,6 +29,10 @@ Một rule engine tính mọi con số và mọi kết luận: tiền thiếu ba
 7. **Giấy tờ và bàn giao**: khách đánh dấu từng giấy tờ là "đã có" hoặc "hẹn nộp" kèm ngày (không tải tệp). RM yêu cầu bổ sung, ghi kết quả xác minh và ETA phản hồi của đầu mối tín dụng; mỗi dữ kiện chạy lại đúng luật H đọc nó (H01 so ETA với hạn chi, H02 kiểm ba điều kiện bàn giao) trong sổ bằng chứng riêng. Đủ ba điều kiện thì RM xuất gói bàn giao cho thẩm định. RM cũng ghi nhà cung cấp hay người mua đồng ý hoặc từ chối; khi biện pháp được đồng ý kịp hạn chi và lấp đủ nhu cầu, H03 chọn nó làm kế hoạch chính, và bản nháp viết trước đó phải soạn lại. Hàng đợi của RM xếp các việc theo hạn xử lý của H01.
 
 Ai được làm gì ở trạng thái nào nằm trong bảng `TRANSITIONS` của `packages/engine/engine/workflow.py`. Mọi sự kiện, kể cả sự kiện bị từ chối, được ghi vào nhật ký kiểm toán chỉ-thêm.
+
+### Ngôn ngữ
+
+Giao diện có bản tiếng Việt và tiếng Anh, người đọc đổi ngay trên trang. Bản nháp và câu trả lời của trợ lý được viết bằng ngôn ngữ của người yêu cầu; bản RM sửa giữ ngôn ngữ của bản nháp. Văn bản đã viết không được dịch lại. Luật O kiểm tra cả hai ngôn ngữ và tìm lời bị cấm ở cả hai. Tên sản phẩm giữ tiếng Việt vì lấy từ danh mục của ban tổ chức.
 
 ### Khi model hỏng
 
@@ -133,7 +137,7 @@ Agent dùng PydanticAI. Nó chỉ viết lời: kết luận và sản phẩm do
 | `DEMO_ACCESS_CODE` | trống | Mã truy cập chung trước khi đăng nhập demo |
 | `H4B_HIDE_NAMES` | trống | `true`: mọi doanh nghiệp hiện là "Doanh nghiệp <sme_id>", dùng khi quay màn hình |
 
-Kết quả chạy thử ngày 22/12/2026: `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) qua UnoRouter, `LLM_OUTPUT_MODE=tool`, qua đủ mười luật O01–O08, O10 và O11 ở bản nháp đầu trong 12/12 lần chạy trên bốn hồ sơ demo, không lần nào phải tự sửa.
+Kết quả chạy thử ngày 23/12/2026: `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) qua UnoRouter, `LLM_OUTPUT_MODE=tool`, qua đủ mười luật O01–O08, O10 và O11 ở bản nháp đầu trong 24/24 lần chạy, không lần nào phải tự sửa: bốn hồ sơ demo, mỗi hồ sơ ba lần bằng tiếng Việt và ba lần bằng tiếng Anh.
 
 ```bash
 H4B_LLM=openai LLM_BASE_URL=https://api.unorouter.com/v1 LLM_API_KEY=... \
@@ -148,7 +152,7 @@ LLM_MODEL=or-deepseek-v4.1-flash-1214 bun run dev
 bun run test
 ```
 
-Lệnh này chạy pytest cho engine (`packages/engine/tests`) rồi cho API (`apps/api/tests`). Mọi test dùng `H4B_LLM=mock`, không cần key và không gọi model thật.
+Lệnh này chạy pytest cho engine (`packages/engine/tests`, 239 test) rồi cho API (`apps/api/tests`, 64 test). Mọi test dùng `H4B_LLM=mock`, không cần key và không gọi model thật.
 
 ### Các bộ test
 
@@ -221,6 +225,31 @@ Mười luật của bản nháp, O01–O08, O10 và O11:
 - **Danh tính chỉ là demo**: không mật khẩu, không đăng nhập thật.
 - **Một tiến trình API**: trạng thái hồ sơ dựng lại từ nhật ký trong một tiến trình; chưa chạy nhiều bản API song song.
 - **Model**: mặc định `H4B_LLM=mock`, không cần key. Chạy model thật bằng `H4B_LLM=openai` cùng `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_OUTPUT_MODE` (xem kết quả chạy thử ở trên). Dù model nào, con số và kết luận vẫn do engine quyết định.
+
+## Phần giả lập và tài nguyên bên thứ ba
+
+### Phần giả lập
+
+- **Khách hàng và số liệu**: toàn bộ là bộ dữ liệu giả lập của ban tổ chức, không có khách hàng thật.
+- **Đăng nhập và mã xác minh**: người dùng demo có sẵn, không mật khẩu; mã xác minh hiện trên màn hình thay cho SMS hay email.
+- **Tra CIC, phản hồi của đối tác và của đầu mối tín dụng**: RM hoặc khách ghi tay trên màn hình; hệ thống không kết nối CIC, ngân hàng hay nhà cung cấp nào.
+- **Giấy tờ và gói bàn giao**: chỉ ghi trạng thái, không tải tệp và không gửi sang hệ thống thẩm định.
+- **Model giả lập**: `H4B_LLM=mock` dùng cho test và chạy thử không cần key. Bản chạy chính thức dùng model thật.
+
+### Tài nguyên bên thứ ba
+
+| Tài nguyên | Dùng để | Giấy phép |
+|-|-|-|
+| DeepSeek V4.1 Flash, gọi qua cổng tương thích OpenAI | Soạn nháp và trả lời RM | Dịch vụ, theo điều khoản của nhà cung cấp |
+| FastAPI, Pydantic, PydanticAI | API, kiểm tra kiểu, agent | MIT |
+| Uvicorn, itsdangerous | Chạy API, ký session cookie | BSD-3-Clause |
+| OpenAI SDK, OpenTelemetry | Gọi model, truy vết | Apache-2.0 |
+| React, TanStack Query và Router, Recharts, Valibot, Zustand, Tailwind CSS, Vite | Giao diện web | MIT |
+| Be Vietnam Pro, JetBrains Mono | Phông chữ | OFL-1.1 |
+| Caddy | HTTPS và proxy trên server | Apache-2.0 |
+| Arize Phoenix | Xem trace của agent, không bắt buộc | Elastic License 2.0 |
+
+Nguồn của số liệu thị trường nằm trong `deliverables/en/brd/market-sources.md`. Phiên bản chính xác của từng package nằm trong `bun.lock` và `uv.lock`.
 
 ## Bộ dữ liệu của ban tổ chức
 
