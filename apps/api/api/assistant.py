@@ -36,7 +36,7 @@ from engine import CaseResult
 from engine.evidence import Ledger
 from engine.output_check import CASE_ID, PLACEHOLDER, _strip, check_answer
 from engine.scenarios import Scenario, ScenarioRefused, run_scenario
-from engine.terms import TERMS
+from engine.terms import TERMS, TERMS_EN
 from pydantic import BaseModel, Field, ValidationError
 from pydantic_ai import (
     Agent,
@@ -85,10 +85,15 @@ ASSISTANT_PROMPT = (Path(__file__).resolve().parents[1] / "prompts" / "assistant
 # Logged with every answer, as PROMPT_VERSION is with every draft.
 ASSISTANT_PROMPT_VERSION = "assistant.md@" + hashlib.sha256(ASSISTANT_PROMPT.encode()).hexdigest()[:12]
 QUESTION_HEADING = "Câu hỏi của RM:"
+# Said in the prompt only for English, so a Vietnamese question reads as it did before there was a choice.
+IN_ENGLISH = "Ngôn ngữ trả lời: tiếng Anh. Answer in English."
 
 
 class TextPiece(BaseModel):
-    text: str = Field(description="Văn bản tiếng Việt, không chứa chữ số ngoài mã sản phẩm, mã luật và mã chứng từ.")
+    text: str = Field(
+        description="Văn bản theo ngôn ngữ trả lời (mặc định tiếng Việt), không chứa chữ số ngoài mã sản phẩm, "
+        "mã luật và mã chứng từ."
+    )
 
 
 class EvidenceRef(BaseModel):
@@ -143,6 +148,7 @@ class AskDeps:
     scenarios: list[Scenario]
     history: list[Turn] = field(default_factory=list)
     context: list[Quote] = field(default_factory=list)
+    lang: str = "vi"  # the RM's language, "vi" or "en", which the answer is written and checked in
     held: int = field(init=False)
     # The O rules the last rejected answer failed, for stream_answer to report.
     rejected: list[str] = field(init=False, default_factory=list)
@@ -275,9 +281,9 @@ def run_scenario_tool(
 
 @assistant.output_validator
 def _passes_answer_checks(ctx: RunContext[AskDeps], out: AnswerParts) -> AnswerParts:
-    failed = [
-        c for c in check_answer(join_parts(out.parts), ctx.deps.result, ctx.deps.scenario_ledgers) if not c.passed
-    ]
+    deps = ctx.deps
+    checks = check_answer(join_parts(out.parts), deps.result, deps.scenario_ledgers, lang=deps.lang)
+    failed = [c for c in checks if not c.passed]
     # The last attempt goes through as it is: the ask event logs it as withheld, with why.
     if failed and ctx.retry < ctx.max_retries:
         ctx.deps.rejected = [c.rule_id for c in failed]
@@ -323,6 +329,8 @@ def question_prompt(deps: AskDeps, question: str) -> str:
                     "   Bằng chứng hiện trong đoạn: " + json.dumps(_mask(shown, deps.result), ensure_ascii=False)
                 )
         out.append("\n".join(lines))
+    if deps.lang == "en":
+        out.append(IN_ENGLISH)
     return "\n\n".join([*out, f"{QUESTION_HEADING}\n{question}"])
 
 
@@ -429,7 +437,7 @@ async def stream_answer(deps: AskDeps, question: str, model: Model | None = None
         for chunk in SENTENCE_END.split(text[sent:cut]):
             if not chunk.strip():
                 continue
-            if not all(c.passed for c in check_answer(chunk, deps.result, deps.scenario_ledgers)):
+            if not all(c.passed for c in check_answer(chunk, deps.result, deps.scenario_ledgers, lang=deps.lang)):
                 held_back = True
                 break
             out.append(chunk.strip())
@@ -494,7 +502,10 @@ async def stream_answer(deps: AskDeps, question: str, model: Model | None = None
 # Words in the question -> what the answer cites first.
 _TOPICS = (
     (("đệm", "dem", "mức dự phòng", "muc du phong", "buffer"), "buffer"),
-    (("thấp nhất", "thap nhat", "âm", "thâm hụt", "tham hut", "thiếu hụt", "thieu hut"), "lowest"),
+    (
+        ("thấp nhất", "thap nhat", "âm", "thâm hụt", "tham hut", "thiếu hụt", "thieu hut", "lowest", "shortfall"),
+        "lowest",
+    ),
 )
 
 
@@ -507,20 +518,20 @@ _NUMBER = r"(\d+(?:[.,]\d+)?)"
 def mock_whatif(question: str) -> dict[str, Any] | None:
     """run_scenario's arguments for a what-if question ("nếu ... gia hạn 60 ngày"), else None."""
     q = _strip(question.lower())
-    if "neu" not in q:
+    if "neu" not in q and not re.search(r"\bif\b", q):
         return None
     pcts = [(m.start(), m.group(1).replace(",", ".")) for m in re.finditer(_NUMBER + r"\s*%", q)]
-    if "tra som" in q or "chiet khau" in q:
+    if any(words in q for words in ("tra som", "chiet khau", "early", "discount")):
         args: dict[str, Any] = {"rule": "N02"}
-        discount = re.search(r"chiet khau\D{0,20}?" + _NUMBER + r"\s*%", q)
+        discount = re.search(r"(?:chiet khau|discount)\D{0,20}?" + _NUMBER + r"\s*%", q)
         if discount:
             args["discount_annual_pct"] = discount.group(1).replace(",", ".")
         share = next((v for at, v in pcts if not discount or at != discount.start(1)), None)
         if share:
             args["share_pct"] = share
         return args if len(args) > 1 else None
-    days = re.search(r"(\d+)\s*ngay", q)
-    if days and ("gia han" in q or "ngay" in q):
+    days = re.search(r"(\d+)\s*(?:ngay|days?)", q)
+    if days:
         args = {"rule": "N01", "extension_days": int(days.group(1))}
         if pcts:
             args["share_pct"] = pcts[0][1]
@@ -534,6 +545,7 @@ def mock_assistant(messages: list, info: AgentInfo) -> ModelResponse:
     b = json.loads(prompt.split("```json\n", 1)[1].split("\n```", 1)[0])
     before, question = prompt.rsplit(QUESTION_HEADING, 1)
     question = question.strip().lower()
+    lang = "en" if IN_ENGLISH in before else "vi"
     # A selected passage says what "this" in the question is about.
     selected = before.rsplit(CONTEXT_HEADING, 1)[1].lower() if CONTEXT_HEADING in before else ""
     # The engine's scenario comes back as a dict; a refusal as the retry message.
@@ -545,7 +557,8 @@ def mock_assistant(messages: list, info: AgentInfo) -> ModelResponse:
     whatif = mock_whatif(question)
     if whatif and not returned:
         return ModelResponse(parts=[ToolCallPart("run_scenario", whatif)])
-    out = {"parts": to_parts(mock_answer(b, f"{question}\n{selected}", ran, refused))}
+    answer = mock_answer_en if lang == "en" else mock_answer
+    out = {"parts": to_parts(answer(b, f"{question}\n{selected}", ran, refused))}
     if info.output_tools:
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
     return ModelResponse(parts=[TextPart(json.dumps(out, ensure_ascii=False))])
@@ -607,7 +620,7 @@ def _scenario_sentence(sc: dict[str, Any]) -> str:
 def mock_answer(b: dict[str, Any], question: str, scenario: dict[str, Any] | None = None, refused=False) -> str:
     """scenario: what run_scenario returned for this question; refused: the engine refused to run it."""
     cash, d = b["cash"], b["decision"]
-    topic = "scenario" if scenario else next((t for words, t in _TOPICS if any(w in question for w in words)), "need")
+    topic = _topic(question, scenario)
     s = []
     if refused:
         s.append(
@@ -630,4 +643,56 @@ def mock_answer(b: dict[str, Any], question: str, scenario: dict[str, Any] | Non
     product = f", với sản phẩm {_ph(d['evidence'], 'product')}" if d["product"] else ""
     s.append(f"Kết luận của engine theo luật {d['rule']} là {outcome}{product}.")
     s.append("Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.")
+    return " ".join(s)
+
+
+OUTCOME_WORDS_EN = TERMS_EN["ket_luan_tro_ly_ai"]
+
+
+def _topic(question: str, scenario: dict[str, Any] | None) -> str:
+    return "scenario" if scenario else next((t for words, t in _TOPICS if any(w in question for w in words)), "need")
+
+
+def mock_answer_en(b: dict[str, Any], question: str, scenario: dict[str, Any] | None = None, refused=False) -> str:
+    """mock_answer in English."""
+    cash, d = b["cash"], b["decision"]
+    topic = _topic(question, scenario)
+    s = []
+    if refused:
+        s.append(
+            "The engine could not run this what-if: the assumption is outside the allowed range or the case "
+            "has no matching action."
+        )
+    if topic == "scenario":
+        e, before = scenario["scenario_evidence"], _ph(scenario["need_before_evidence"], "need")
+        part = "" if scenario["assumptions"]["share_pct"] == "100" else f"{_ph(e, 'share_pct')}% of "
+        if scenario["rule"] == "N01":
+            change = (
+                f"the supplier extends {part}invoice {_ph(e, 'document')} by {_ph(e, 'extension_days')} days, "
+                f"to {_ph(e, 'to_date')}"
+            )
+        else:
+            change = (
+                f"the buyer pays {part}invoice {_ph(e, 'document')} early, on {_ph(e, 'to_date')}, for a discount "
+                f"of {_ph(e, 'discount_annual_pct')}% a year, costing {_ph(e, 'cost')} VND"
+            )
+        s.append(
+            f"In the what-if the engine has just worked out: if {change}, the funding need goes from {before} VND "
+            f"to {_ph(e, 'need_after')} VND. This is for the RM only, needs the other side to agree and does not "
+            "change the engine's conclusion."
+        )
+    elif topic == "buffer":
+        s.append(f"The cash buffer the engine uses is {_ph(cash['C03'])} VND, kept apart from the actual shortfall.")
+    elif topic == "lowest":
+        c02 = cash["C02"]
+        s.append(
+            f"The lowest balance is {_ph(c02, 'lowest')} VND in week {_ph(c02, 'lowest_week')}, an actual "
+            f"shortfall of {_ph(c02, 'factual_deficit')} VND."
+        )
+    if topic != "scenario":
+        s.append(f"Under rule C04, the funding need is {_ph(cash['C04'], 'need')} VND.")
+    outcome = OUTCOME_WORDS_EN.get(d["outcome"], "as in the conclusion table")
+    product = f", with product {_ph(d['evidence'], 'product')}" if d["product"] else ""
+    s.append(f"The engine's conclusion under rule {d['rule']} is: {outcome}{product}.")
+    s.append("This explains the engine's result and is not a credit decision.")
     return " ".join(s)

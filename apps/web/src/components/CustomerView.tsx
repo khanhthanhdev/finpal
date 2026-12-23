@@ -10,12 +10,10 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText, refreshCase } from '../caseCache';
 import {
   CUSTOMER_DOCUMENT_STATUS_LABELS,
   CUSTOMER_STATE_LABELS,
-  formatAmount,
   formatDate,
   formatDateTime,
   formatVnd,
@@ -24,6 +22,8 @@ import {
   TASK_LABELS,
   TASK_STATUS_LABELS,
 } from '../format';
+import { LANG, tr } from '../lang';
+import { localize, terms } from '../terms';
 import { BADGE_TONES, OUTCOME_TONES, type SemanticTone } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
@@ -61,11 +61,26 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
     main = <CustomerConsent smeId={smeId} withdrawn={detail.state === 'da_thu_hoi'} />;
     aside = (
       <>
-        <SideCard title="Dữ liệu được sử dụng như thế nào">
+        <SideCard title={tr('Dữ liệu được sử dụng như thế nào', 'How your data is used')}>
           <ul className="list-disc space-y-2 pl-4 text-label text-ink-soft">
-            <li>Số liệu trong bản tư vấn được tính từ dữ liệu bạn cho phép, theo quy tắc của ngân hàng.</li>
-            <li>Bạn có thể xem bản tư vấn sau khi chuyên viên duyệt và gửi.</li>
-            <li>Mỗi lần cho phép hoặc rút chấp thuận đều được ghi lại kèm thời điểm.</li>
+            <li>
+              {tr(
+                'Số liệu trong bản tư vấn được tính từ dữ liệu bạn cho phép, theo quy tắc của ngân hàng.',
+                "Figures in the advice are calculated from the data you allow, following the bank's rules.",
+              )}
+            </li>
+            <li>
+              {tr(
+                'Bạn có thể xem bản tư vấn sau khi chuyên viên duyệt và gửi.',
+                'You can read the advice after your relationship manager approves and sends it.',
+              )}
+            </li>
+            <li>
+              {tr(
+                'Mỗi lần cho phép hoặc rút chấp thuận đều được ghi lại kèm thời điểm.',
+                'Every time you give or withdraw consent, it is recorded with the time.',
+              )}
+            </li>
           </ul>
         </SideCard>
         <StatedNeed smeId={smeId} detail={detail} />
@@ -77,18 +92,21 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
     main = <Advice detail={detail} />;
     aside = (
       <>
-        <SideCard title="Việc cần làm tiếp theo">
+        <SideCard title={tr('Việc cần làm tiếp theo', 'What to do next')}>
           {guide && <p className="text-label text-ink-soft">{guide.next}</p>}
           <Button variant="primary" size="lg" onClick={() => setView('todo')} className="mt-4 w-full">
-            Xem việc cần làm
+            {tr('Xem việc cần làm', 'View your to-do list')}
           </Button>
         </SideCard>
-        <SideCard title="Liên hệ chuyên viên phụ trách">
+        <SideCard title={tr('Liên hệ chuyên viên phụ trách', 'Contact your relationship manager')}>
           <p className="text-label text-ink-soft">
-            Chuyên viên giải thích bản tư vấn và hướng dẫn bạn chuẩn bị giấy tờ.
+            {tr(
+              'Chuyên viên giải thích bản tư vấn và hướng dẫn bạn chuẩn bị giấy tờ.',
+              'Your relationship manager can explain the advice and help you prepare your documents.',
+            )}
           </p>
         </SideCard>
-        <Notice text={advice.notice} />
+        <Notice text={localize(advice.notice)} />
         {withdraw}
       </>
     );
@@ -96,11 +114,14 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
     main = <Submit smeId={smeId} detail={detail} />;
     aside = (
       <>
-        <SideCard title="Tiến độ giấy tờ">
+        <SideCard title={tr('Tiến độ giấy tờ', 'Document progress')}>
           <Progress detail={detail} />
           <DocumentCounts detail={detail} />
           <p className="mt-3 text-caption text-ink-muted">
-            Chuyên viên thấy cập nhật của bạn ngay. Nếu chưa có giấy tờ, bạn có thể chọn ngày dự kiến nộp.
+            {tr(
+              'Chuyên viên thấy cập nhật của bạn ngay. Nếu chưa có giấy tờ, bạn có thể chọn ngày dự kiến nộp.',
+              "Your relationship manager sees your updates right away. If you don't have a document yet, you can choose the date you plan to submit it.",
+            )}
           </p>
         </SideCard>
         <StatedNeed smeId={smeId} detail={detail} />
@@ -117,8 +138,18 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
         {!advice && <Pending state={detail.state} />}
         {requested > 0 && (
           <p className={`rounded-tile px-5 py-4 text-label ${BADGE_TONES.warn}`}>
-            <span className="font-medium">Chuyên viên yêu cầu bổ sung {requested} giấy tờ</span> để tiếp tục xử lý hồ
-            sơ. Xem các mục có nhãn “{REQUESTED}” bên dưới.
+            {tr(
+              <>
+                <span className="font-medium">Chuyên viên yêu cầu bổ sung {requested} giấy tờ</span> để tiếp tục xử lý
+                hồ sơ. Xem các mục có nhãn “{REQUESTED}” bên dưới.
+              </>,
+              <>
+                <span className="font-medium">
+                  Your relationship manager asked for more on {requested} {requested === 1 ? 'document' : 'documents'}
+                </span>{' '}
+                to continue with your case. See the items labelled “{REQUESTED}” below.
+              </>,
+            )}
           </p>
         )}
         <Todo smeId={smeId} detail={detail} />
@@ -132,16 +163,18 @@ export function CustomerView({ smeId, detail }: { smeId: string; detail: CaseDet
         <History detail={detail} />
         {advice && (
           <Button variant="outline" size="lg" onClick={() => setView('advice')} className="w-full">
-            ← Xem bản tư vấn
+            {tr('← Xem bản tư vấn', '← View the advice')}
           </Button>
         )}
-        <SideCard title="Khi hồ sơ đủ giấy tờ">
+        <SideCard title={tr('Khi hồ sơ đủ giấy tờ', 'When all documents are in')}>
           <p className="text-label text-ink-soft">
-            Chuyên viên sẽ thông báo bước tiếp theo. Nếu hồ sơ được chuyển thẩm định, một bộ phận khác của ngân hàng sẽ
-            xem xét.
+            {tr(
+              'Chuyên viên sẽ thông báo bước tiếp theo. Nếu hồ sơ được chuyển thẩm định, một bộ phận khác của ngân hàng sẽ xem xét.',
+              'Your relationship manager will tell you the next step. If your case is sent for appraisal, another team at the bank will review it.',
+            )}
           </p>
         </SideCard>
-        <Notice text={advice?.notice ?? NOTICE} />
+        <Notice text={advice ? localize(advice.notice) : NOTICE} />
         {withdraw}
       </>
     );
@@ -180,15 +213,21 @@ function StatedNeed({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
       { onSuccess: () => setEditing(false) },
     );
   return (
-    <SideCard title="Nhu cầu vốn bạn ước tính">
+    <SideCard title={tr('Nhu cầu vốn bạn ước tính', 'Your own funding estimate')}>
       {stated && !editing ? (
         <>
           <dl className="divide-y divide-line text-label">
             {(
               [
-                ['Số tiền', formatVnd(stated.amount)],
-                ['Mục đích sử dụng vốn', NEED_PURPOSE_LABELS[stated.purpose] ?? stated.purpose],
-                ['Ngày cần có vốn', stated.needed_by ? formatDate(stated.needed_by) : 'Chưa xác định'],
+                [tr('Số tiền', 'Amount'), formatVnd(stated.amount)],
+                [
+                  tr('Mục đích sử dụng vốn', 'What the funds are for'),
+                  NEED_PURPOSE_LABELS[stated.purpose] ?? stated.purpose,
+                ],
+                [
+                  tr('Ngày cần có vốn', 'Date you need the funds'),
+                  stated.needed_by ? formatDate(stated.needed_by) : tr('Chưa xác định', 'Not yet known'),
+                ],
               ] as const
             ).map(([k, v]) => (
               <div key={k} className="py-2 first:pt-0 last:pb-0">
@@ -199,7 +238,7 @@ function StatedNeed({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
           </dl>
           {canState && (
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)} className="mt-3">
-              Chỉnh sửa
+              {tr('Chỉnh sửa', 'Edit')}
             </Button>
           )}
         </>
@@ -209,13 +248,13 @@ function StatedNeed({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
             inputMode="numeric"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            placeholder="Số tiền (đồng)"
-            aria-label="Số tiền (đồng)"
+            placeholder={tr('Số tiền (đồng)', 'Amount (VND)')}
+            aria-label={tr('Số tiền (đồng)', 'Amount (VND)')}
           />
           <select
             value={purpose}
             onChange={(e) => setPurpose(e.target.value)}
-            aria-label="Mục đích sử dụng vốn"
+            aria-label={tr('Mục đích sử dụng vốn', 'What the funds are for')}
             className="w-full rounded-control bg-paper px-3.5 py-2 text-label text-ink shadow-tile"
           >
             {Object.entries(NEED_PURPOSE_LABELS).map(([k, label]) => (
@@ -224,20 +263,27 @@ function StatedNeed({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
               </option>
             ))}
           </select>
-          <DateInput value={neededBy} onChange={setNeededBy} aria-label="Ngày cần có vốn" />
+          <DateInput
+            value={neededBy}
+            onChange={setNeededBy}
+            aria-label={tr('Ngày cần có vốn', 'Date you need the funds')}
+          />
           <Button
             size="sm"
             variant="outline"
             disabled={!digits || neededBy === null || save.isPending}
             onClick={submit}
           >
-            Gửi nhu cầu dự kiến
+            {tr('Gửi nhu cầu dự kiến', 'Send estimate')}
           </Button>
-          {save.isError && <p className="text-caption text-rose-ink">{errorText(save.error)}</p>}
+          {save.isError && <p className="text-caption text-rose-ink">{localize(errorText(save.error))}</p>}
         </div>
       )}
       <p className="mt-3 text-caption text-ink-muted">
-        Thông tin này là tùy chọn. Chuyên viên dùng để tham khảo khi rà soát hồ sơ.
+        {tr(
+          'Thông tin này là tùy chọn. Chuyên viên dùng để tham khảo khi rà soát hồ sơ.',
+          'This is optional. Your relationship manager uses it for reference when reviewing your case.',
+        )}
       </p>
     </SideCard>
   );
@@ -266,7 +312,12 @@ export function Stepper({ step, docsLeft = 0 }: { step: number; docsLeft?: numbe
             </span>
             <span className={n === step ? 'font-medium text-ink' : n < step ? 'text-ink-soft' : 'text-ink-muted'}>
               {label}
-              {missing && <span className="text-butter-ink"> · Còn {docsLeft} giấy tờ</span>}
+              {missing && (
+                <span className="text-butter-ink">
+                  {' '}
+                  · {tr(`Còn ${docsLeft} giấy tờ`, `${docsLeft} ${docsLeft === 1 ? 'document' : 'documents'} left`)}
+                </span>
+              )}
             </span>
           </li>
         );
@@ -294,25 +345,41 @@ function Advice({ detail }: { detail: CaseDetail }) {
       {/* A plain white card, as the RM's verdict card is; only a conclusion against lending turns the title rose. */}
       <Card padding="none" className="overflow-hidden">
         <div className="px-tile py-6 sm:px-tile-lg sm:py-8">
-          <p className="eyebrow">Kết luận dành cho doanh nghiệp</p>
+          <p className="eyebrow">{tr('Kết luận dành cho doanh nghiệp', 'Conclusion for your business')}</p>
           <h2 className={`mt-4 text-display-md sm:text-display-lg ${tone === 'danger' ? 'text-rose-ink' : 'text-ink'}`}>
             {OUTCOME_LABELS[advice.outcome] ?? advice.outcome}
           </h2>
           {guide && <p className="mt-4 max-w-2xl text-body text-ink-soft">{guide.meaning}</p>}
         </div>
         <p className="border-b border-line px-tile py-3 text-label text-ink-soft sm:px-tile-lg">
-          <span className="font-medium text-ink">{advice.approved_by}</span> đã duyệt bản tư vấn này lúc{' '}
-          {formatDateTime(advice.approved_at)}.
+          {tr(
+            <>
+              <span className="font-medium text-ink">{advice.approved_by}</span> đã duyệt bản tư vấn này lúc{' '}
+              {formatDateTime(advice.approved_at)}.
+            </>,
+            <>
+              <span className="font-medium text-ink">{localize(advice.approved_by)}</span> approved this advice on{' '}
+              {formatDateTime(advice.approved_at)}.
+            </>,
+          )}
         </p>
         {advice.product_id && (
           <dl className="grid divide-line sm:grid-cols-3 sm:divide-x">
             {(
               [
-                ['Phương án vốn đề xuất', `${advice.product_name} · ${advice.provider}`],
-                ['Số tiền đề xuất', advice.amount ? formatVnd(Number(advice.amount.value)) : 'Chưa xác định'],
                 [
-                  'Ngày dự kiến có vốn',
-                  advice.funds_date ? formatDate(String(advice.funds_date.value)) : 'Chưa xác định',
+                  tr('Phương án vốn đề xuất', 'Proposed funding option'),
+                  `${localize(advice.product_name ?? '')} · ${advice.provider}`,
+                ],
+                [
+                  tr('Số tiền đề xuất', 'Proposed amount'),
+                  advice.amount ? formatVnd(Number(advice.amount.value)) : tr('Chưa xác định', 'Not yet known'),
+                ],
+                [
+                  tr('Ngày dự kiến có vốn', 'Expected funding date'),
+                  advice.funds_date
+                    ? formatDate(String(advice.funds_date.value))
+                    : tr('Chưa xác định', 'Not yet known'),
                 ],
               ] as const
             ).map(([label, value]) => (
@@ -326,27 +393,43 @@ function Advice({ detail }: { detail: CaseDetail }) {
         <p className="border-t border-line px-tile py-3 text-label text-ink-muted sm:px-tile-lg">
           {detail.funds_date_passed && (
             <span className="block text-ink">
-              Ngày dự kiến có vốn được ước tính theo dữ liệu đến ngày {formatDate(advice.data_date)} và đã qua. Liên hệ
-              chuyên viên phụ trách để biết ngày mới.
+              {tr(
+                <>
+                  Ngày dự kiến có vốn được ước tính theo dữ liệu đến ngày {formatDate(advice.data_date)} và đã qua. Liên
+                  hệ chuyên viên phụ trách để biết ngày mới.
+                </>,
+                <>
+                  The expected funding date was estimated from data up to {formatDate(advice.data_date)} and has passed.
+                  Contact your relationship manager for a new date.
+                </>,
+              )}
             </span>
           )}
           {advice.next_update ? (
             <>
-              Ngày cập nhật tiếp theo:{' '}
+              {tr('Ngày cập nhật tiếp theo:', 'Next update:')}{' '}
               <span className="font-medium text-ink tabular-nums">{formatDate(advice.next_update)}</span>
             </>
           ) : (
-            'Chưa có ngày cập nhật tiếp theo'
+            tr('Chưa có ngày cập nhật tiếp theo', 'No next update date yet')
           )}
         </p>
       </Card>
 
       <Card padding="lg">
-        <h3 className="text-display-sm">Chi tiết bản tư vấn</h3>
+        <h3 className="text-display-sm">{tr('Chi tiết bản tư vấn', 'Advice details')}</h3>
         <p className="mt-2 text-caption text-ink-muted">
-          Chuyên viên đã rà soát, duyệt và gửi nội dung này · Bản {advice.version}
+          {tr(
+            `Chuyên viên đã rà soát, duyệt và gửi nội dung này · Bản ${advice.version}`,
+            `Your relationship manager reviewed, approved and sent this · Version ${advice.version}`,
+          )}
         </p>
-        <div className="mt-5 tabular-nums">
+        {advice.advice && advice.lang !== LANG && (
+          <p className="mt-1 text-caption text-ink-muted">
+            {tr('Nội dung dưới đây viết bằng tiếng Anh.', 'The advice below is written in Vietnamese.')}
+          </p>
+        )}
+        <div className="mt-5 tabular-nums" lang={advice.advice ? advice.lang : undefined}>
           {advice.advice ? (
             <Sectioned
               segments={[{ text: advice.advice, evidence_id: null }]}
@@ -356,7 +439,10 @@ function Advice({ detail }: { detail: CaseDetail }) {
                 <Figures
                   text={s.map((x) => x.text).join('')}
                   emphasis={[
-                    advice.amount ? formatAmount(Number(advice.amount.value)) : '',
+                    // Written as the advice's own language writes it, to be found in its text.
+                    advice.amount
+                      ? Number(advice.amount.value).toLocaleString(advice.lang === 'en' ? 'en-GB' : 'vi-VN')
+                      : '',
                     advice.funds_date ? formatDate(String(advice.funds_date.value)) : '',
                   ]}
                 />
@@ -364,7 +450,10 @@ function Advice({ detail }: { detail: CaseDetail }) {
             />
           ) : (
             <p className="text-body text-ink-soft">
-              Bản tư vấn này chưa có phần giải thích. Liên hệ chuyên viên phụ trách để được giải thích chi tiết.
+              {tr(
+                'Bản tư vấn này chưa có phần giải thích. Liên hệ chuyên viên phụ trách để được giải thích chi tiết.',
+                'This advice has no written explanation yet. Contact your relationship manager for a detailed explanation.',
+              )}
             </p>
           )}
         </div>
@@ -395,24 +484,33 @@ function Notice({ text }: { text: string }) {
 /** Until the RM sends the advice: where the case is in the customer's words, without figures. */
 function Pending({ state }: { state: string }) {
   const steps = [
-    ['Ngân hàng đã nhận hồ sơ', true],
+    [tr('Ngân hàng đã nhận hồ sơ', 'The bank has received your case'), true],
     // The engine runs right after consent, so any later state has its results.
-    ['Phân tích dòng tiền và phương án vốn', state !== 'da_dong_y'],
-    ['Chuyên viên rà soát và gửi bản tư vấn', false],
+    [tr('Phân tích dòng tiền và phương án vốn', 'Analysing cash flow and funding options'), state !== 'da_dong_y'],
+    [tr('Chuyên viên rà soát và gửi bản tư vấn', 'Your relationship manager reviews and sends the advice'), false],
   ] as const;
   return (
     <Card padding="lg">
       <p className="eyebrow flex items-center gap-2 text-butter-ink">
         <span className="dot bg-butter-ink" />
-        {state === 'da_dong' ? 'Đã kết thúc' : 'Đang xử lý'}
+        {state === 'da_dong' ? tr('Đã kết thúc', 'Ended') : tr('Đang xử lý', 'In progress')}
       </p>
       <h2 className="mt-4 text-display-md">{CUSTOMER_STATE_LABELS[state] ?? CUSTOMER_STATE_LABELS.da_tinh}</h2>
       <p className="mt-3 text-body text-ink-soft">
         {state === 'da_dong'
-          ? 'Liên hệ chuyên viên phụ trách nếu doanh nghiệp cần tư vấn thêm.'
+          ? tr(
+              'Liên hệ chuyên viên phụ trách nếu doanh nghiệp cần tư vấn thêm.',
+              'Contact your relationship manager if your business needs more advice.',
+            )
           : state === 'da_duyet'
-            ? 'Chuyên viên đã duyệt nội dung. Bạn có thể xem bản tư vấn tại đây sau khi chuyên viên gửi.'
-            : 'Bạn có thể xem bản tư vấn tại đây sau khi chuyên viên duyệt và gửi. Trong lúc chờ, bạn có thể chuẩn bị giấy tờ bên dưới.'}
+            ? tr(
+                'Chuyên viên đã duyệt nội dung. Bạn có thể xem bản tư vấn tại đây sau khi chuyên viên gửi.',
+                'Your relationship manager has approved the advice. You can read it here once it is sent.',
+              )
+            : tr(
+                'Bạn có thể xem bản tư vấn tại đây sau khi chuyên viên duyệt và gửi. Trong lúc chờ, bạn có thể chuẩn bị giấy tờ bên dưới.',
+                'You can read the advice here after your relationship manager approves and sends it. Meanwhile, you can prepare the documents below.',
+              )}
       </p>
       <ol className="mt-6 space-y-3 text-sm">
         {steps.map(([label, done]) => (
@@ -448,27 +546,45 @@ function CustomerConsent({ smeId, withdrawn }: { smeId: string; withdrawn: boole
     [
       cic,
       setCic,
-      'Tra cứu thông tin tín dụng tại CIC',
-      'Để xem các khoản vay hiện có và nghĩa vụ trả nợ sắp đến hạn.',
-      'Bắt buộc',
+      tr('Tra cứu thông tin tín dụng tại CIC', 'Check your credit information at CIC'),
+      tr(
+        'Để xem các khoản vay hiện có và nghĩa vụ trả nợ sắp đến hạn.',
+        'To see your current loans and repayments coming due.',
+      ),
+      tr('Bắt buộc', 'Required'),
     ],
     [
       data,
       setData,
-      'Sử dụng dữ liệu tài khoản, công nợ và hóa đơn',
-      'Để dự báo dòng tiền và so sánh phương án vốn.',
-      'Bắt buộc',
+      tr('Sử dụng dữ liệu tài khoản, công nợ và hóa đơn', 'Use account, receivables, payables and invoice data'),
+      tr('Để dự báo dòng tiền và so sánh phương án vốn.', 'To forecast cash flow and compare funding options.'),
+      tr('Bắt buộc', 'Required'),
     ],
-    [tax, setTax, 'Tờ khai thuế và hóa đơn điện tử', 'Bạn vẫn nhận được tư vấn nếu không chọn mục này.', 'Tùy chọn'],
+    [
+      tax,
+      setTax,
+      tr('Tờ khai thuế và hóa đơn điện tử', 'Tax returns and e-invoices'),
+      tr('Bạn vẫn nhận được tư vấn nếu không chọn mục này.', 'You still get advice if you leave this unticked.'),
+      tr('Tùy chọn', 'Optional'),
+    ],
   ] as const;
   return (
     <Card padding="lg">
-      <p className="eyebrow">{withdrawn ? CUSTOMER_STATE_LABELS.da_thu_hoi : 'Bước 2 · Chấp thuận sử dụng dữ liệu'}</p>
+      <p className="eyebrow">
+        {withdrawn
+          ? CUSTOMER_STATE_LABELS.da_thu_hoi
+          : tr('Bước 2 · Chấp thuận sử dụng dữ liệu', 'Step 2 · Data consent')}
+      </p>
       <h2 className="mt-3 text-display-sm">
-        {withdrawn ? 'Cho phép sử dụng dữ liệu để tiếp tục tư vấn' : 'Cho phép sử dụng dữ liệu để tư vấn'}
+        {withdrawn
+          ? tr('Cho phép sử dụng dữ liệu để tiếp tục tư vấn', 'Allow data use to continue your advice')
+          : tr('Cho phép sử dụng dữ liệu để tư vấn', 'Allow data use for your advice')}
       </h2>
       <p className="mt-2 text-label text-ink-muted">
-        Chọn dữ liệu được phép sử dụng để phân tích dòng tiền và tư vấn phương án vốn.
+        {tr(
+          'Chọn dữ liệu được phép sử dụng để phân tích dòng tiền và tư vấn phương án vốn.',
+          'Choose the data that may be used to analyse your cash flow and advise on funding options.',
+        )}
       </p>
       <div className="mt-6 space-y-2.5">
         {items.map(([checked, set, label, hint, need]) => (
@@ -488,8 +604,10 @@ function CustomerConsent({ smeId, withdrawn }: { smeId: string; withdrawn: boole
         ))}
       </div>
       <p className={`mt-5 rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.warn}`}>
-        Chấp thuận này chỉ dùng cho việc tư vấn, không phải đăng ký vay. Ngân hàng quyết định việc cho vay sau khi thẩm
-        định hồ sơ.
+        {tr(
+          'Chấp thuận này chỉ dùng cho việc tư vấn, không phải đăng ký vay. Ngân hàng quyết định việc cho vay sau khi thẩm định hồ sơ.',
+          'This consent is for advice only and is not a loan application. The bank decides on lending after appraising your case.',
+        )}
       </p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button
@@ -500,28 +618,35 @@ function CustomerConsent({ smeId, withdrawn }: { smeId: string; withdrawn: boole
             consent.mutate({ path: { sme_id: smeId }, body: { cic, customer_data: data, tax_invoice: tax } })
           }
         >
-          {consent.isPending ? 'Đang phân tích dòng tiền…' : 'Đồng ý và tiếp tục'}
+          {consent.isPending
+            ? tr('Đang phân tích dòng tiền…', 'Analysing your cash flow…')
+            : tr('Đồng ý và tiếp tục', 'Agree and continue')}
         </Button>
         <Link to="/welcome" className={buttonClass({ variant: 'outline', size: 'lg' })}>
-          Để sau
+          {tr('Để sau', 'Not now')}
         </Link>
       </div>
       <p className="mt-3 text-caption text-ink-muted">
-        {(!cic || !data) && 'Chọn hai mục bắt buộc để tiếp tục. '}
-        Bạn có thể rút chấp thuận sử dụng dữ liệu tại trang này.
+        {(!cic || !data) && tr('Chọn hai mục bắt buộc để tiếp tục. ', 'Tick the two required items to continue. ')}
+        {tr(
+          'Bạn có thể rút chấp thuận sử dụng dữ liệu tại trang này.',
+          'You can withdraw your data consent on this page.',
+        )}
       </p>
-      {consent.isError && <p className="mt-3 text-label text-rose-ink">{errorText(consent.error)}</p>}
+      {consent.isError && <p className="mt-3 text-label text-rose-ink">{localize(errorText(consent.error))}</p>}
     </Card>
   );
 }
 
 const STATUS_TONES: Record<string, SemanticTone> = { can_lam: 'warn', da_hen: 'info', cho: 'neutral', xong: 'ok' };
 
-const HOW_TO_SUBMIT =
-  'Báo giấy tờ bạn đã có hoặc chọn ngày dự kiến nộp. Gửi giấy tờ cho chuyên viên qua kênh đã thống nhất.';
+const HOW_TO_SUBMIT = tr(
+  'Báo giấy tờ bạn đã có hoặc chọn ngày dự kiến nộp. Gửi giấy tờ cho chuyên viên qua kênh đã thống nhất.',
+  'Report the documents you already have, or choose the date you plan to submit them. Send documents to your relationship manager through the agreed channel.',
+);
 
 // The mark on a document the RM asked for again, beside its status.
-const REQUESTED = 'Chuyên viên yêu cầu';
+const REQUESTED = tr('Chuyên viên yêu cầu', 'Requested');
 
 /** SU-06, SU-10, SU-11: what waits on the customer and on the bank, with progress; each document is marked
  * "đã có" or promised for a date, and every submission stays in its history. */
@@ -533,9 +658,9 @@ function Todo({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
   return (
     <Card padding="lg">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h3 className="text-display-sm">Việc cần làm</h3>
+        <h3 className="text-display-sm">{tr('Việc cần làm', 'To-do list')}</h3>
         <span className="text-label text-ink-muted tabular-nums">
-          Đã xong {progress.done}/{progress.total}
+          {tr(`Đã xong ${progress.done}/${progress.total}`, `${progress.done}/${progress.total} done`)}
         </span>
       </div>
       <div
@@ -598,39 +723,49 @@ function TodoRow({
     <li className="space-y-2 py-3">
       <div className="flex flex-wrap items-center gap-3">
         <span className="min-w-0 flex-1 text-label text-ink">
-          {task.item_name ?? TASK_LABELS[task.kind] ?? task.kind}
+          {task.item_name ? localize(task.item_name) : (TASK_LABELS[task.kind] ?? task.kind)}
         </span>
         {doc?.status === 'can_bo_sung' && <Badge tone="danger">{REQUESTED}</Badge>}
         <Badge tone={STATUS_TONES[task.status] ?? 'neutral'} dot>
           {(doc && doc.status !== 'can_bo_sung' && CUSTOMER_DOCUMENT_STATUS_LABELS[doc.status]) ||
             (TASK_STATUS_LABELS[task.status] ?? task.status)}
-          {task.due && ` ngày ${formatDate(task.due)}`}
+          {task.due && tr(` ngày ${formatDate(task.due)}`, ` for ${formatDate(task.due)}`)}
         </Badge>
       </div>
-      {rmNote && <p className="text-caption text-ink-muted">Chuyên viên ghi chú: {rmNote}</p>}
+      {rmNote && (
+        <p className="text-caption text-ink-muted">
+          {tr('Chuyên viên ghi chú:', "Relationship manager's note:")} {rmNote}
+        </p>
+      )}
       {open && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
             size="sm"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Ghi chú cho chuyên viên (tùy chọn)"
-            aria-label="Ghi chú cho chuyên viên (tùy chọn)"
+            placeholder={tr('Ghi chú cho chuyên viên (tùy chọn)', 'Note to your relationship manager (optional)')}
+            aria-label={tr('Ghi chú cho chuyên viên (tùy chọn)', 'Note to your relationship manager (optional)')}
             className="min-w-0 flex-1"
           />
           <Button size="sm" variant="outline" disabled={mark.isPending} onClick={() => send('da_co')}>
-            Báo đã có giấy tờ
+            {tr('Báo đã có giấy tờ', 'I have this document')}
           </Button>
           {/* The field fills its box, so the box sets its width. */}
           <span className="w-40 shrink-0">
-            <DateInput size="sm" value={due} onChange={setDue} title="Ngày dự kiến nộp" aria-label="Ngày dự kiến nộp" />
+            <DateInput
+              size="sm"
+              value={due}
+              onChange={setDue}
+              title={tr('Ngày dự kiến nộp', 'Planned submission date')}
+              aria-label={tr('Ngày dự kiến nộp', 'Planned submission date')}
+            />
           </span>
           <Button size="sm" variant="ghost" disabled={mark.isPending || !due} onClick={() => send('hen_nop')}>
-            Lưu ngày hẹn
+            {tr('Lưu ngày hẹn', 'Save date')}
           </Button>
         </div>
       )}
-      {mark.isError && <p className="text-caption text-rose-ink">{errorText(mark.error)}</p>}
+      {mark.isError && <p className="text-caption text-rose-ink">{localize(errorText(mark.error))}</p>}
     </li>
   );
 }
@@ -643,7 +778,7 @@ function Submit({ smeId, detail }: { smeId: string; detail: CaseDetail }) {
   return (
     <>
       <div>
-        <h2 className="text-display-md">Chuẩn bị giấy tờ hồ sơ</h2>
+        <h2 className="text-display-md">{tr('Chuẩn bị giấy tờ hồ sơ', 'Prepare your documents')}</h2>
         <p className="mt-2 text-label text-ink-muted">{HOW_TO_SUBMIT}</p>
       </div>
       {tasks.map((t) => (
@@ -663,7 +798,7 @@ function Progress({ detail }: { detail: CaseDetail }) {
   return (
     <div>
       <p className="text-label text-ink-soft tabular-nums">
-        Đã xong {done}/{total} việc
+        {tr(`Đã xong ${done}/${total} việc`, `${done}/${total} ${total === 1 ? 'task' : 'tasks'} done`)}
       </p>
       <div
         className="mt-2 h-2 overflow-hidden rounded-full bg-sand"
@@ -695,17 +830,17 @@ function DocumentCounts({ detail }: { detail: CaseDetail }) {
 }
 
 const MILESTONE_LABELS: Record<string, string> = {
-  dong_y: 'Đã cho phép sử dụng dữ liệu',
-  da_duyet: 'Chuyên viên đã duyệt bản tư vấn',
-  da_gui: 'Chuyên viên đã gửi bản tư vấn',
-  ban_giao: 'Đã chuyển hồ sơ để thẩm định',
+  dong_y: tr('Đã cho phép sử dụng dữ liệu', 'Data consent given'),
+  da_duyet: tr('Chuyên viên đã duyệt bản tư vấn', 'Relationship manager approved the advice'),
+  da_gui: tr('Chuyên viên đã gửi bản tư vấn', 'Relationship manager sent the advice'),
+  ban_giao: tr('Đã chuyển hồ sơ để thẩm định', 'Case sent for appraisal'),
 };
 
 /** SU-06: the steps the case has taken, with dates, and none of who took them. */
 function Milestones({ detail }: { detail: CaseDetail }) {
   if (detail.milestones.length === 0) return null;
   return (
-    <SideCard title="Tiến độ hồ sơ">
+    <SideCard title={tr('Tiến độ hồ sơ', 'Case progress')}>
       <ol className="space-y-2.5">
         {detail.milestones.map((m) => (
           <li key={m.kind} className="flex items-start gap-2.5 text-label">
@@ -732,11 +867,11 @@ function History({ detail }: { detail: CaseDetail }) {
     .sort((a, b) => b.seq - a.seq);
   if (entries.length === 0) return null;
   return (
-    <SideCard title="Lịch sử cập nhật giấy tờ">
+    <SideCard title={tr('Lịch sử cập nhật giấy tờ', 'Document update history')}>
       <ol className="divide-y divide-line">
         {entries.map((h) => (
           <li key={`${h.seq}-${h.name}`} className="py-2 first:pt-0 last:pb-0">
-            <p className="text-label font-medium text-ink">{h.name}</p>
+            <p className="text-label font-medium text-ink">{localize(h.name)}</p>
             <p className="text-caption text-ink-muted">
               {formatDateTime(h.at)} · {HISTORY_LABELS[h.status ?? h.result ?? h.event] ?? h.event}
               {h.due && ` ${formatDate(h.due)}`}
@@ -758,12 +893,17 @@ function Withdraw({ smeId }: { smeId: string }) {
     <div className="px-1 text-caption text-ink-muted">
       {asking ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span>Hồ sơ tư vấn sẽ dừng và bản tư vấn sẽ được ẩn. Lý do rút chấp thuận (tùy chọn):</span>
+          <span>
+            {tr(
+              'Hồ sơ tư vấn sẽ dừng và bản tư vấn sẽ được ẩn. Lý do rút chấp thuận (tùy chọn):',
+              'Your advisory case will stop and the advice will be hidden. Reason for withdrawing consent (optional):',
+            )}
+          </span>
           <Input
             size="sm"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            aria-label="Lý do rút chấp thuận (tùy chọn)"
+            aria-label={tr('Lý do rút chấp thuận (tùy chọn)', 'Reason for withdrawing consent (optional)')}
             className="min-w-0 flex-1"
           />
           <Button
@@ -772,10 +912,10 @@ function Withdraw({ smeId }: { smeId: string }) {
             disabled={withdraw.isPending}
             onClick={() => withdraw.mutate({ path: { sme_id: smeId }, body: { reason } })}
           >
-            Xác nhận rút
+            {tr('Xác nhận rút', 'Confirm withdrawal')}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
-            Hủy
+            {tr('Hủy', 'Cancel')}
           </Button>
         </div>
       ) : (
@@ -784,10 +924,10 @@ function Withdraw({ smeId }: { smeId: string }) {
           onClick={() => setAsking(true)}
           className="underline decoration-dotted underline-offset-4 hover:text-ink"
         >
-          Rút chấp thuận sử dụng dữ liệu
+          {tr('Rút chấp thuận sử dụng dữ liệu', 'Withdraw data consent')}
         </button>
       )}
-      {withdraw.isError && <p className="mt-2 text-rose-ink">{errorText(withdraw.error)}</p>}
+      {withdraw.isError && <p className="mt-2 text-rose-ink">{localize(errorText(withdraw.error))}</p>}
     </div>
   );
 }

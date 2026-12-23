@@ -12,9 +12,10 @@ import {
 } from '@h4b/api-client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText, refreshCase } from '../caseCache';
 import { formatDateTime, OPINION_LABELS } from '../format';
+import { LANG, tr } from '../lang';
+import { localize, terms } from '../terms';
 import { BADGE_TONES, DOT_TONES, OPINION_TONES } from '../tokens';
 import { Badge, StatusText } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -29,15 +30,22 @@ const STALE = terms.ban_tu_van_loi_thoi;
 // The review events that need the RM to write something first.
 const NOTE_FORMS = {
   return: {
-    button: 'Trả bản nháp',
-    label: 'Nhận xét để soạn lại (bắt buộc)',
-    confirm: 'Xác nhận trả bản nháp',
+    button: tr('Trả bản nháp', 'Return draft'),
+    label: tr('Nhận xét để soạn lại (bắt buộc)', 'Comments for the redraft (required)'),
+    confirm: tr('Xác nhận trả bản nháp', 'Confirm return'),
   },
-  close: { button: 'Đóng hồ sơ', label: 'Lý do đóng hồ sơ (bắt buộc)', confirm: 'Xác nhận đóng hồ sơ' },
+  close: {
+    button: tr('Đóng hồ sơ', 'Close case'),
+    label: tr('Lý do đóng hồ sơ (bắt buộc)', 'Reason for closing the case (required)'),
+    confirm: tr('Xác nhận đóng hồ sơ', 'Confirm closing'),
+  },
   reopen: {
-    button: 'Mở lại hồ sơ',
-    label: 'Lý do mở lại (bắt buộc). Bản tư vấn đã gửi, nếu có, sẽ được ẩn khỏi cổng khách hàng.',
-    confirm: 'Mở lại hồ sơ',
+    button: tr('Mở lại hồ sơ', 'Reopen case'),
+    label: tr(
+      'Lý do mở lại (bắt buộc). Bản tư vấn đã gửi, nếu có, sẽ được ẩn khỏi cổng khách hàng.',
+      'Reason for reopening (required). Any advice already sent will be hidden from the customer portal.',
+    ),
+    confirm: tr('Mở lại hồ sơ', 'Reopen case'),
   },
 } as const;
 type NoteEvent = keyof typeof NOTE_FORMS;
@@ -83,7 +91,7 @@ export function ReviewPanel({
   if (!draft && !tables_only && !can_request_draft) {
     return layout(
       <Card>
-        <p className="text-label text-ink-muted">Chưa có bản tư vấn.</p>
+        <p className="text-label text-ink-muted">{tr('Chưa có bản tư vấn.', 'No advice yet.')}</p>
       </Card>,
       null,
     );
@@ -100,10 +108,13 @@ export function ReviewPanel({
   const blocked = stale && (editedText === null || editedText === draft?.text);
   const redraftEvent = can('return') ? 'return' : 'reopen';
   const title = customer_advice
-    ? 'Bản tư vấn đã gửi'
+    ? tr('Bản tư vấn đã gửi', 'Advice sent')
     : can_request_draft && !draft
-      ? 'Cần soạn bản tư vấn'
-      : ({ cho_duyet: 'Bản tư vấn · Chờ duyệt', da_soan: 'Bản tư vấn · Nháp' }[state] ?? 'Bản tư vấn');
+      ? tr('Cần soạn bản tư vấn', 'Advice needs drafting')
+      : ({
+          cho_duyet: tr('Bản tư vấn · Chờ duyệt', 'Advice · Awaiting approval'),
+          da_soan: tr('Bản tư vấn · Nháp', 'Advice · Draft'),
+        }[state] ?? tr('Bản tư vấn', 'Advice'));
 
   const draftCard = (
     // A plain tile: the header and the review card beside it already say the draft waits on someone, and the
@@ -120,25 +131,39 @@ export function ReviewPanel({
             {title}
           </h3>
           {customer_advice ? (
-            <StatusText tone="ok">Bản {customer_advice.version}</StatusText>
+            <StatusText tone="ok">
+              {tr('Bản', 'Version')} {customer_advice.version}
+            </StatusText>
           ) : (
             state === 'da_duyet' && (
               <StatusText tone="warn">
-                {draft?.edited_by_rm ? 'Đã chỉnh sửa và duyệt, chờ gửi' : 'Đã duyệt, chờ gửi'}
+                {draft?.edited_by_rm
+                  ? tr('Đã chỉnh sửa và duyệt, chờ gửi', 'Edited and approved, not sent')
+                  : tr('Đã duyệt, chờ gửi', 'Approved, not sent')}
               </StatusText>
             )
           )}
           {draft && !customer_advice && (
             <span
               className="text-caption text-ink-muted tabular-nums"
-              title="Số lần trợ lý AI soạn lại vì bản nháp chưa đạt kiểm tra nội dung"
+              title={tr(
+                'Số lần trợ lý AI soạn lại vì bản nháp chưa đạt kiểm tra nội dung',
+                'How many times the AI assistant redrafted because the draft failed the content checks',
+              )}
             >
-              Đã soạn lại {draft.failed_attempts}/{draft.max_attempts} lần
+              {tr(
+                <>
+                  Đã soạn lại {draft.failed_attempts}/{draft.max_attempts} lần
+                </>,
+                <>
+                  Redrafts: {draft.failed_attempts}/{draft.max_attempts}
+                </>,
+              )}
             </span>
           )}
           {customer_advice && (
             <Button variant="ghost" size="sm" onClick={() => setExpanded(!expanded)}>
-              {folded ? 'Xem nội dung' : 'Thu gọn'}
+              {folded ? tr('Xem nội dung', 'Show text') : tr('Thu gọn', 'Collapse')}
             </Button>
           )}
         </div>
@@ -147,20 +172,39 @@ export function ReviewPanel({
 
         {draft?.from_template && (
           <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
-            Bản nháp của trợ lý AI chưa đạt kiểm tra nội dung sau số lần cho phép. Nội dung dưới đây dùng văn bản mẫu và
-            số liệu của hồ sơ. Hãy đọc kỹ và chỉnh sửa câu chữ nếu cần.
+            {tr(
+              'Bản nháp của trợ lý AI chưa đạt kiểm tra nội dung sau số lần cho phép. Nội dung dưới đây dùng văn bản mẫu và số liệu của hồ sơ. Hãy đọc kỹ và chỉnh sửa câu chữ nếu cần.',
+              "The AI assistant's draft did not pass the content checks within the allowed attempts. The text below uses the template and the figures of the case. Read it carefully and edit the wording if needed.",
+            )}
           </p>
         )}
 
         {stale && <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>{STALE.ly_do}</p>}
 
+        {!folded && draft && draft.lang !== LANG && (
+          <p className="text-caption text-ink-muted">
+            {tr(
+              'Bản tư vấn này viết bằng tiếng Anh. Muốn có bản tiếng Việt, hãy trả lại hoặc mở lại hồ sơ rồi yêu cầu soạn lại.',
+              'This advice is written in Vietnamese. For an English one, return or reopen the case and request a new draft.',
+            )}
+          </p>
+        )}
+
         {!folded && draft && editedText === null && (
-          <Sectioned segments={draft.segments} body={(s) => <Segments segments={s} />} />
+          <div lang={draft.lang}>
+            <Sectioned segments={draft.segments} body={(s) => <Segments segments={s} />} />
+          </div>
         )}
 
         {editedText !== null && (
           <label className="block text-caption text-ink-muted">
-            Giữ nguyên các mã {'{{EV-…}}'} để số liệu có căn cứ. Bản có số liệu nhập tay sẽ không duyệt được.
+            {tr(
+              <>Giữ nguyên các mã {'{{EV-…}}'} để số liệu có căn cứ. Bản có số liệu nhập tay sẽ không duyệt được.</>,
+              <>
+                Keep the {'{{EV-…}}'} codes so that figures stay backed by evidence. A text with hand-typed figures
+                cannot be approved.
+              </>,
+            )}
             <Textarea
               value={editedText}
               onChange={(e) => setEditedText(e.target.value)}
@@ -172,14 +216,19 @@ export function ReviewPanel({
 
         {can_request_draft && !draft && (
           <p className="text-label text-ink-soft">
-            Chưa có bản nháp để duyệt. Yêu cầu trợ lý AI soạn bản tư vấn để tiếp tục.
+            {tr(
+              'Chưa có bản nháp để duyệt. Yêu cầu trợ lý AI soạn bản tư vấn để tiếp tục.',
+              'There is no draft to approve. Ask the AI assistant to draft the advice to continue.',
+            )}
           </p>
         )}
 
         {tables_only && !stale && (
           <p className={`rounded-control p-3.5 text-label ${BADGE_TONES.warn}`}>
-            Bản nháp và văn bản mẫu đều chưa đạt kiểm tra nội dung. Nếu bạn duyệt, khách hàng chỉ nhận kết luận và số
-            liệu, không có phần giải thích.
+            {tr(
+              'Bản nháp và văn bản mẫu đều chưa đạt kiểm tra nội dung. Nếu bạn duyệt, khách hàng chỉ nhận kết luận và số liệu, không có phần giải thích.',
+              'Neither the draft nor the template passed the content checks. If you approve, the customer receives only the conclusion and the figures, without an explanation.',
+            )}
           </p>
         )}
       </div>
@@ -192,10 +241,10 @@ export function ReviewPanel({
   const at = customer_advice ? 3 : state === 'da_duyet' ? 2 : state === 'cho_duyet' || state === 'da_soan' ? 1 : 0;
   const actionsCard = (hasActions || error) && (
     <Card>
-      <h3 className="section-title">Duyệt và gửi bản tư vấn</h3>
+      <h3 className="section-title">{tr('Duyệt và gửi bản tư vấn', 'Approve and send the advice')}</h3>
       {/* Numbered circles on a hairline: ink for the current step, a tick for those behind it, grey ahead. */}
       <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        {['Soạn', 'Duyệt', 'Gửi'].map((label, i) => (
+        {[tr('Soạn', 'Draft'), tr('Duyệt', 'Approve'), tr('Gửi', 'Send')].map((label, i) => (
           <li
             key={label}
             aria-current={i === at ? 'step' : undefined}
@@ -218,10 +267,17 @@ export function ReviewPanel({
         ))}
       </ol>
       <p className="mt-3 text-label text-ink-soft">
-        Người nhận: <span className="font-medium text-ink">{detail.summary.ten_doanh_nghiep}</span>.{' '}
+        {tr('Người nhận:', 'Recipient:')}{' '}
+        <span className="font-medium text-ink">{detail.summary.ten_doanh_nghiep}</span>.{' '}
         {customer_advice
-          ? `Khách đang xem bản ${customer_advice.version}.`
-          : 'Khách xem bản tư vấn sau khi được gửi. Nếu sửa nội dung, hãy duyệt lại trước khi gửi.'}
+          ? tr(
+              `Khách đang xem bản ${customer_advice.version}.`,
+              `The customer is seeing version ${customer_advice.version}.`,
+            )
+          : tr(
+              'Khách xem bản tư vấn sau khi được gửi. Nếu sửa nội dung, hãy duyệt lại trước khi gửi.',
+              'The customer sees the advice once it is sent. If you edit the text, approve it again before sending.',
+            )}
       </p>
 
       {stale && (
@@ -261,7 +317,7 @@ export function ReviewPanel({
               {NOTE_FORMS[note.event].confirm}
             </Button>
             <Button size="sm" onClick={() => setNote(null)}>
-              Hủy
+              {tr('Hủy', 'Cancel')}
             </Button>
           </div>
         </div>
@@ -269,8 +325,10 @@ export function ReviewPanel({
 
       {error && (
         <p className={`mt-4 rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.danger}`}>
-          {send.isError ? 'Chưa gửi được bản tư vấn. ' : 'Chưa thực hiện được. '}
-          {error}
+          {send.isError
+            ? tr('Chưa gửi được bản tư vấn. ', 'The advice was not sent. ')
+            : tr('Chưa thực hiện được. ', 'The action was not completed. ')}
+          {localize(error)}
         </p>
       )}
 
@@ -298,7 +356,9 @@ export function ReviewPanel({
               onClick={() => approve.mutate({ ...path, body: { text: editedText } })}
               className="w-full"
             >
-              {editedText === null ? 'Duyệt bản tư vấn' : 'Duyệt bản đã chỉnh sửa'}
+              {editedText === null
+                ? tr('Duyệt bản tư vấn', 'Approve advice')
+                : tr('Duyệt bản đã chỉnh sửa', 'Approve edited text')}
             </Button>
           )}
           {can('send') && (
@@ -310,7 +370,7 @@ export function ReviewPanel({
               onClick={() => send.mutate(path)}
               className="w-full"
             >
-              {send.isPending ? 'Đang gửi bản tư vấn…' : 'Gửi bản tư vấn'}
+              {send.isPending ? tr('Đang gửi bản tư vấn…', 'Sending advice…') : tr('Gửi bản tư vấn', 'Send advice')}
             </Button>
           )}
           {can_request_draft && (
@@ -321,7 +381,9 @@ export function ReviewPanel({
               onClick={() => redraft.mutate(path)}
               className="w-full"
             >
-              {redraft.isPending ? 'Đang soạn bản tư vấn…' : 'Yêu cầu trợ lý AI soạn'}
+              {redraft.isPending
+                ? tr('Đang soạn bản tư vấn…', 'Drafting advice…')
+                : tr('Yêu cầu trợ lý AI soạn', 'Ask the AI assistant to draft')}
             </Button>
           )}
           <div className="flex flex-wrap gap-2 empty:hidden">
@@ -331,7 +393,7 @@ export function ReviewPanel({
                 disabled={pending}
                 onClick={() => setEditedText(editedText === null ? draft.text : null)}
               >
-                {editedText === null ? 'Chỉnh sửa bản tư vấn' : 'Bỏ chỉnh sửa'}
+                {editedText === null ? tr('Chỉnh sửa bản tư vấn', 'Edit advice') : tr('Bỏ chỉnh sửa', 'Discard edits')}
               </Button>
             )}
             {noteEvents
@@ -374,11 +436,12 @@ function Opinions({ opinions, canGoOn }: { opinions: OpinionView[]; canGoOn: boo
     <div className="border-b border-line pb-4">
       {opinions.length === 0 ? (
         <p className="text-caption text-ink-muted">
-          Chưa có ý kiến thẩm định.{canGoOn && ' RM có thể tiếp tục duyệt bản tư vấn.'}
+          {tr('Chưa có ý kiến thẩm định.', 'No appraisal opinion yet.')}
+          {canGoOn && tr(' RM có thể tiếp tục duyệt bản tư vấn.', ' The RM can go on to approve the advice.')}
         </p>
       ) : (
         <>
-          <h4 className="text-caption text-ink-muted">Ý kiến thẩm định</h4>
+          <h4 className="text-caption text-ink-muted">{tr('Ý kiến thẩm định', 'Appraisal opinions')}</h4>
           <ul className="mt-2 space-y-3">
             {opinions.map((o) => (
               <li key={o.seq} className="text-label">
@@ -386,7 +449,7 @@ function Opinions({ opinions, canGoOn }: { opinions: OpinionView[]; canGoOn: boo
                   <span className={`dot ${DOT_TONES[OPINION_TONES[o.stance] ?? 'neutral']}`} />
                   <span className="font-medium text-ink">{OPINION_LABELS[o.stance] ?? o.stance}</span>
                   <span className="text-caption text-ink-muted">
-                    {o.by_name} · {formatDateTime(o.recorded_at)}
+                    {localize(o.by_name)} · {formatDateTime(o.recorded_at)}
                   </span>
                 </p>
                 {o.note && (
@@ -422,7 +485,7 @@ function OpinionForm({ smeId }: { smeId: string }) {
   const needsNote = stance !== 'dong_y';
   return (
     <div className="space-y-3 border-t border-line px-tile py-4">
-      <p className="text-caption font-medium text-ink-soft">Ý kiến về bản tư vấn</p>
+      <p className="text-caption font-medium text-ink-soft">{tr('Ý kiến về bản tư vấn', 'Opinion on the advice')}</p>
       <div className="segmented w-full">
         {Object.entries(OPINION_LABELS).map(([id, label]) => (
           <button
@@ -430,7 +493,11 @@ function OpinionForm({ smeId }: { smeId: string }) {
             type="button"
             aria-pressed={stance === id}
             onClick={() => setStance(id)}
-            className="segment flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2 py-1 text-caption"
+            className={cx(
+              'segment flex flex-1 items-center justify-center gap-1.5 px-2 py-1 text-caption',
+              // English stances are longer and may take two lines.
+              tr('whitespace-nowrap', ''),
+            )}
           >
             <span className={`dot ${DOT_TONES[OPINION_TONES[id] ?? 'neutral']}`} />
             {label}
@@ -441,17 +508,28 @@ function OpinionForm({ smeId }: { smeId: string }) {
         value={note}
         onChange={(e) => setNote(e.target.value)}
         rows={3}
-        placeholder={needsNote ? 'Lý do hoặc lưu ý cho RM (bắt buộc)' : 'Ghi chú cho RM (tùy chọn)'}
-        aria-label={needsNote ? 'Lý do hoặc lưu ý cho RM (bắt buộc)' : 'Ghi chú cho RM (tùy chọn)'}
+        placeholder={
+          needsNote
+            ? tr('Lý do hoặc lưu ý cho RM (bắt buộc)', 'Reason or caveat for the RM (required)')
+            : tr('Ghi chú cho RM (tùy chọn)', 'Note for the RM (optional)')
+        }
+        aria-label={
+          needsNote
+            ? tr('Lý do hoặc lưu ý cho RM (bắt buộc)', 'Reason or caveat for the RM (required)')
+            : tr('Ghi chú cho RM (tùy chọn)', 'Note for the RM (optional)')
+        }
       />
       {error && (
         <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.danger}`}>
-          Chưa lưu được ý kiến. {error}
+          {tr('Chưa lưu được ý kiến.', 'The opinion was not saved.')} {localize(error)}
         </p>
       )}
       <div className="flex items-center justify-between gap-3">
         <p className="text-[11px] leading-relaxed text-ink-muted">
-          Chỉ RM và chuyên viên thẩm định xem được ý kiến này.
+          {tr(
+            'Chỉ RM và chuyên viên thẩm định xem được ý kiến này.',
+            'Only the RM and appraisers can see this opinion.',
+          )}
         </p>
         <Button
           variant="primary"
@@ -459,7 +537,7 @@ function OpinionForm({ smeId }: { smeId: string }) {
           disabled={record.isPending || (needsNote && !note.trim())}
           onClick={() => record.mutate({ path: { sme_id: smeId }, body: { stance, note } })}
         >
-          Lưu ý kiến thẩm định
+          {tr('Lưu ý kiến thẩm định', 'Save opinion')}
         </Button>
       </div>
     </div>
@@ -473,13 +551,13 @@ export function CheckList({ checks }: { checks: CheckView[] }) {
   const list = (
     <ul className="mt-3 divide-y divide-line">
       {checks.map((c) => (
-        <li key={c.rule_id} title={c.detail} className="flex items-baseline gap-2 py-2 text-label">
+        <li key={c.rule_id} title={localize(c.detail)} className="flex items-baseline gap-2 py-2 text-label">
           <span className="font-mono text-caption text-ink-muted">{c.rule_id}</span>
           <span className={cx('min-w-0 flex-1', c.passed ? 'text-ink-soft' : 'font-medium text-rose-ink')}>
             {CHECK_LABELS[c.rule_id] ?? ''}
           </span>
           <Badge size="sm" tone={c.passed ? 'ok' : 'danger'} className="shrink-0">
-            {c.passed ? '✓ Đạt' : '✗ Không đạt'}
+            {c.passed ? tr('✓ Đạt', '✓ Passed') : tr('✗ Không đạt', '✗ Failed')}
           </Badge>
         </li>
       ))}
@@ -489,7 +567,14 @@ export function CheckList({ checks }: { checks: CheckView[] }) {
     return (
       <div>
         <p className="text-caption font-medium text-rose-ink">
-          {failed}/{checks.length} tiêu chí chưa đạt
+          {tr(
+            <>
+              {failed}/{checks.length} tiêu chí chưa đạt
+            </>,
+            <>
+              {failed}/{checks.length} checks failed
+            </>,
+          )}
         </p>
         {list}
       </div>
@@ -498,7 +583,14 @@ export function CheckList({ checks }: { checks: CheckView[] }) {
   return (
     <details>
       <summary className="cursor-pointer text-label font-medium text-mint-ink">
-        Đạt {checks.length}/{checks.length} tiêu chí kiểm tra nội dung
+        {tr(
+          <>
+            Đạt {checks.length}/{checks.length} tiêu chí kiểm tra nội dung
+          </>,
+          <>
+            {checks.length}/{checks.length} content checks passed
+          </>,
+        )}
       </summary>
       {list}
     </details>

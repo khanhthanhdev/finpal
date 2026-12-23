@@ -283,7 +283,8 @@ export const vCustomerAdvice = v.object({
   approved_by: v.string(),
   amount: v.nullable(vFigure),
   funds_date: v.nullable(vFigure),
-  data_date: v.string()
+  data_date: v.string(),
+  lang: v.picklist(['vi', 'en'])
 });
 
 /**
@@ -653,6 +654,7 @@ export const vDraftView = v.object({
   outcome: v.string(),
   product_id: v.nullable(v.string()),
   text: v.string(),
+  lang: v.picklist(['vi', 'en']),
   segments: v.array(vSegment),
   model: v.record(v.string(), v.unknown()),
   from_template: v.boolean(),
@@ -711,6 +713,7 @@ export const vAnswerView = v.object({
   asked_by: v.string(),
   asked_at: v.string(),
   question: v.string(),
+  lang: v.picklist(['vi', 'en']),
   context: v.array(vPassage),
   passed: v.boolean(),
   text: v.nullable(v.string()),

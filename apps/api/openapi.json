@@ -1679,6 +1679,14 @@
             "type": "string",
             "title": "Question"
           },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Lang"
+          },
           "context": {
             "items": {
               "$ref": "#/components/schemas/Passage"
@@ -1735,6 +1743,7 @@
           "asked_by",
           "asked_at",
           "question",
+          "lang",
           "context",
           "passed",
           "text",
@@ -2589,6 +2598,14 @@
           "data_date": {
             "type": "string",
             "title": "Data Date"
+          },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Lang"
           }
         },
         "type": "object",
@@ -2606,7 +2623,8 @@
           "approved_by",
           "amount",
           "funds_date",
-          "data_date"
+          "data_date",
+          "lang"
         ],
         "title": "CustomerAdvice",
         "description": "What the customer reads once the RM has sent the approved advice: rendered text, no placeholders."
@@ -2914,6 +2932,14 @@
             "type": "string",
             "title": "Text"
           },
+          "lang": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Lang"
+          },
           "segments": {
             "items": {
               "$ref": "#/components/schemas/Segment"
@@ -2948,6 +2974,7 @@
           "outcome",
           "product_id",
           "text",
+          "lang",
           "segments",
           "model",
           "from_template",

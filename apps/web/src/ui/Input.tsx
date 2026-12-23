@@ -1,5 +1,6 @@
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import { formatDate } from '../format';
+import { tr } from '../lang';
 import { cx } from './cx';
 
 // A white well with a hairline ring; focus swaps the ring for blueberry.
@@ -74,7 +75,7 @@ export function DateInput({ value, onChange, size = 'md', className, ...props }:
           the tap itself: iOS opens its calendar on a tap but not through showPicker. */}
       <input
         type="date"
-        aria-label="Chọn ngày từ lịch"
+        aria-label={tr('Chọn ngày từ lịch', 'Pick a date from the calendar')}
         disabled={props.disabled}
         value={value ?? ''}
         onChange={(e) => {

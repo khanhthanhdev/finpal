@@ -1,7 +1,6 @@
 import { type AuditEntry, getAuditOptions } from '@h4b/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import terms from '../../../../packages/engine/engine/terms.vi.json';
 import {
   ACTION_LABELS,
   AUTO_ACTOR_LABELS,
@@ -19,7 +18,9 @@ import {
   STATE_LABELS,
   TIMING_LABELS,
 } from '../format';
+import { tr } from '../lang';
 import { useUi } from '../store';
+import { localize, terms } from '../terms';
 import { BADGE_TONES, OPINION_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -34,15 +35,19 @@ import { Value } from './Values';
 const EVENT_LABELS: Record<string, string> = terms.su_kien_nhat_ky;
 const SCENARIO_LABELS: Record<string, string> = terms.kich_ban_gia_dinh;
 
-const ACTOR_LABELS: Record<string, string> = { ...ROLE_LABELS, system: 'Hệ thống', agent: 'Trợ lý AI' };
+const ACTOR_LABELS: Record<string, string> = {
+  ...ROLE_LABELS,
+  system: tr('Hệ thống', 'System'),
+  agent: tr('Trợ lý AI', 'AI assistant'),
+};
 const PEOPLE = new Set(['rm', 'tham_dinh', 'khach_hang']);
 
 type Filter = 'all' | 'people' | 'system' | 'rejected';
 const FILTERS: ReadonlyArray<readonly [Filter, string, (e: AuditEntry) => boolean]> = [
-  ['all', 'Tất cả', () => true],
-  ['people', 'Thao tác người dùng', (e) => PEOPLE.has(e.role)],
-  ['system', 'Cập nhật tự động', (e) => !PEOPLE.has(e.role)],
-  ['rejected', 'Không thực hiện được', (e) => !e.accepted],
+  ['all', tr('Tất cả', 'All'), () => true],
+  ['people', tr('Thao tác người dùng', 'By people'), (e) => PEOPLE.has(e.role)],
+  ['system', tr('Cập nhật tự động', 'Automatic'), (e) => !PEOPLE.has(e.role)],
+  ['rejected', tr('Không thực hiện được', 'Rejected'), (e) => !e.accepted],
 ];
 
 export function AuditLog({ smeId }: { smeId: string }) {
@@ -55,9 +60,9 @@ export function AuditLog({ smeId }: { smeId: string }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-display-sm">Nhật ký hồ sơ</h2>
+        <h2 className="text-display-sm">{tr('Nhật ký hồ sơ', 'Case log')}</h2>
         {all.length > 0 && (
-          <div role="tablist" aria-label="Lọc nhật ký" className="segmented">
+          <div role="tablist" aria-label={tr('Lọc nhật ký', 'Filter the log')} className="segmented">
             {FILTERS.map(([id, label, match]) => {
               const count = all.filter(match).length;
               if (id === 'rejected' && count === 0) return null;
@@ -80,10 +85,16 @@ export function AuditLog({ smeId }: { smeId: string }) {
           </div>
         )}
       </div>
-      {audit.isPending && <p className="mt-3 text-label text-ink-muted">Đang tải nhật ký…</p>}
-      {audit.data?.length === 0 && <p className="mt-3 text-label text-ink-muted">Chưa có hoạt động nào.</p>}
+      {audit.isPending && (
+        <p className="mt-3 text-label text-ink-muted">{tr('Đang tải nhật ký…', 'Loading the log…')}</p>
+      )}
+      {audit.data?.length === 0 && (
+        <p className="mt-3 text-label text-ink-muted">{tr('Chưa có hoạt động nào.', 'No activity yet.')}</p>
+      )}
       {all.length > 0 && shown.length === 0 && (
-        <p className="mt-3 text-label text-ink-muted">Không có hoạt động thuộc nhóm này.</p>
+        <p className="mt-3 text-label text-ink-muted">
+          {tr('Không có hoạt động thuộc nhóm này.', 'No activity in this group.')}
+        </p>
       )}
       <ol className="mt-6">
         {shown.map((e, i) => (
@@ -134,7 +145,11 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <p className="text-label font-medium text-ink">
             {EVENT_LABELS[e.event] ?? e.event}
-            {!e.accepted && <span className="ml-2 text-caption font-normal text-rose-ink">· Không thực hiện được</span>}
+            {!e.accepted && (
+              <span className="ml-2 text-caption font-normal text-rose-ink">
+                · {tr('Không thực hiện được', 'Rejected')}
+              </span>
+            )}
           </p>
           <span className="font-mono text-[11px] text-ink-muted tabular-nums">
             #{e.seq} · {formatDateTime(e.recorded_at)}
@@ -161,7 +176,7 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
               </span>
             </>
           ) : (
-            <span>(giữ nguyên)</span>
+            <span>{tr('(giữ nguyên)', '(unchanged)')}</span>
           )}
         </div>
 
@@ -170,7 +185,7 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
             <Summary entry={e} />
           ) : (
             <p className={`rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.danger}`}>
-              Lý do: {String(e.detail.reason ?? '')}
+              {tr('Lý do:', 'Reason:')} {localize(String(e.detail.reason ?? ''))}
             </p>
           )}
         </div>
@@ -185,10 +200,14 @@ function Entry({ entry: e, last }: { entry: AuditEntry; last: boolean }) {
               onClick={() => open(id)}
               className="text-caption text-ink-muted hover:text-brand"
             >
-              Xem căn cứ{e.evidence_ids.length > 1 ? ` ${i + 1}` : ''}
+              {tr('Xem căn cứ', 'View evidence')}
+              {e.evidence_ids.length > 1 ? ` ${i + 1}` : ''}
             </button>
           ))}
-          <Popup label="Chi tiết kỹ thuật (JSON)" title={`#${e.seq} · ${EVENT_LABELS[e.event] ?? e.event}`}>
+          <Popup
+            label={tr('Chi tiết kỹ thuật (JSON)', 'Technical details (JSON)')}
+            title={`#${e.seq} · ${EVENT_LABELS[e.event] ?? e.event}`}
+          >
             <pre className="whitespace-pre-wrap break-words rounded-control bg-paper-sunken p-3.5 font-mono text-[11px] leading-relaxed text-ink-soft">
               {JSON.stringify(e.detail, null, 2)}
             </pre>
@@ -235,20 +254,29 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
         // One line per consent, so a refused one stands out and a long list never runs off a narrow screen.
         <ul className="space-y-1 text-caption text-ink-soft">
           {text(d.channel) && (
-            <li>Xác nhận qua {(CHANNEL_LABELS[text(d.channel)] ?? text(d.channel)).toLowerCase()}</li>
+            <li>
+              {tr('Xác nhận qua', 'Confirmed via:')}{' '}
+              {(CHANNEL_LABELS[text(d.channel)] ?? text(d.channel)).toLowerCase()}
+            </li>
           )}
           {(
             [
-              [d.cic, 'tra cứu thông tin tín dụng tại CIC'],
-              [d.customer_data, 'sử dụng dữ liệu tài khoản, công nợ và hóa đơn'],
-              [d.tax_invoice, 'sử dụng tờ khai thuế và hóa đơn điện tử'],
+              [d.cic, tr('tra cứu thông tin tín dụng tại CIC', 'a credit information lookup at CIC')],
+              [
+                d.customer_data,
+                tr(
+                  'sử dụng dữ liệu tài khoản, công nợ và hóa đơn',
+                  'use of account, receivables and payables, and invoice data',
+                ),
+              ],
+              [d.tax_invoice, tr('sử dụng tờ khai thuế và hóa đơn điện tử', 'use of tax returns and e-invoices')],
             ] as const
           ).map(([given, label]) => (
             <li key={label} className="flex gap-1.5">
               <span aria-hidden="true" className={given ? 'text-mint-ink' : 'text-rose-ink'}>
                 {given ? '✓' : '✗'}
               </span>
-              {given ? 'Cho phép' : 'Không cho phép'} {label}
+              {given ? tr('Cho phép', 'Allows') : tr('Không cho phép', 'Does not allow')} {label}
             </li>
           ))}
         </ul>
@@ -256,7 +284,7 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
     case 'run_engine':
       return (
         <Facts>
-          <span>Kết quả rà soát:</span>
+          <span>{tr('Kết quả rà soát:', 'Review result:')}</span>
           <span className="text-ink">{OUTCOME_LABELS[text(d.outcome)] ?? text(d.outcome)}</span>
         </Facts>
       );
@@ -267,10 +295,18 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
       return (
         <>
           <Facts>
-            {model.name === 'template' && <Badge tone="warn">Dùng văn bản mẫu</Badge>}
-            {text(d.product) && <span>Phương án đề xuất: {text(d.product)}</span>}
+            {model.name === 'template' && <Badge tone="warn">{tr('Dùng văn bản mẫu', 'Template text used')}</Badge>}
+            {text(d.product) && (
+              <span>
+                {tr('Phương án đề xuất:', 'Proposed option:')} {text(d.product)}
+              </span>
+            )}
           </Facts>
-          <DraftText label="Xem nội dung bản nháp" title="Bản nháp tư vấn" entry={e} />
+          <DraftText
+            label={tr('Xem nội dung bản nháp', 'View draft')}
+            title={tr('Bản nháp tư vấn', 'Advice draft')}
+            entry={e}
+          />
         </>
       );
     }
@@ -286,7 +322,9 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
                 ✗ {String(rule)}
               </Badge>
               <span className="text-ink-soft">{CHECK_LABELS[String(rule)] ?? ''}</span>
-              {text(details[String(rule)]) && <span className="text-ink-muted">· {text(details[String(rule)])}</span>}
+              {text(details[String(rule)]) && (
+                <span className="text-ink-muted">· {localize(text(details[String(rule)]))}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -296,23 +334,29 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
       return (
         <>
           <Badge size="sm" tone={d.edited_by_rm ? 'warn' : 'ok'}>
-            {d.edited_by_rm ? 'RM đã chỉnh sửa trước khi duyệt' : 'Duyệt nguyên văn bản nháp'}
+            {d.edited_by_rm
+              ? tr('RM đã chỉnh sửa trước khi duyệt', 'Edited by the RM before approval')
+              : tr('Duyệt nguyên văn bản nháp', 'Draft approved as written')}
           </Badge>
-          <DraftText label="Xem nội dung đã duyệt" title="Bản tư vấn đã duyệt" entry={e} />
+          <DraftText
+            label={tr('Xem nội dung đã duyệt', 'View approved text')}
+            title={tr('Bản tư vấn đã duyệt', 'Approved advice')}
+            entry={e}
+          />
         </>
       );
     case 'send':
       return (
         <Badge size="sm" tone="ok">
-          Bản {typeof d.version === 'number' ? d.version : '—'}
+          {tr('Bản', 'Version')} {typeof d.version === 'number' ? d.version : '—'}
         </Badge>
       );
     case 'return':
-      return <Quote label="Nhận xét để soạn lại">{text(d.comment)}</Quote>;
+      return <Quote label={tr('Nhận xét để soạn lại', 'Comments for the redraft')}>{text(d.comment)}</Quote>;
     case 'close':
     case 'reopen':
     case 'withdraw_consent':
-      return <Quote label="Lý do">{text(d.reason)}</Quote>;
+      return <Quote label={tr('Lý do', 'Reason')}>{text(d.reason)}</Quote>;
     case 'mark_document':
       return (
         <>
@@ -320,11 +364,14 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
             <Badge size="sm">{ITEM_LABELS[text(d.code)] ?? text(d.code)}</Badge>
             <span>
               {d.status === 'hen_nop'
-                ? `Hẹn nộp${text(d.due) ? ` ngày ${formatDate(text(d.due))}` : ''}`
-                : 'Đã báo có giấy tờ'}
+                ? tr(
+                    `Hẹn nộp${text(d.due) ? ` ngày ${formatDate(text(d.due))}` : ''}`,
+                    `Will submit${text(d.due) ? ` on ${formatDate(text(d.due))}` : ''}`,
+                  )
+                : tr('Đã báo có giấy tờ', 'Reported having the document')}
             </span>
           </Facts>
-          <Quote label="Ghi chú">{text(d.note)}</Quote>
+          <Quote label={tr('Ghi chú', 'Note')}>{text(d.note)}</Quote>
         </>
       );
     case 'request_documents':
@@ -337,7 +384,7 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
               </Badge>
             ))}
           </Facts>
-          <Quote label="Ghi chú">{text(d.note)}</Quote>
+          <Quote label={tr('Ghi chú', 'Note')}>{text(d.note)}</Quote>
         </>
       );
     case 'record_verification':
@@ -350,22 +397,30 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
               <>
                 <Badge size="sm">{ITEM_LABELS[text(d.item)] ?? text(d.item)}</Badge>
                 <Badge size="sm" tone={d.result === 'dat' ? 'ok' : 'danger'}>
-                  {d.result === 'dat' ? 'Đạt' : 'Không đạt'}
+                  {d.result === 'dat' ? tr('Đạt', 'Passed') : tr('Không đạt', 'Failed')}
                 </Badge>
-                <span>Tiến độ tiếp nhận: {LEVEL_LABELS[Number(out.level)] ?? text(out.level)}</span>
+                <span>
+                  {tr('Tiến độ tiếp nhận:', 'Intake progress:')} {LEVEL_LABELS[Number(out.level)] ?? text(out.level)}
+                </span>
               </>
             ) : (
               <>
                 <span>
                   {text(d.response_eta)
-                    ? `Tín dụng dự kiến phản hồi ngày ${formatDate(text(d.response_eta))}`
-                    : 'Chưa có ngày tín dụng dự kiến phản hồi'}
+                    ? tr(
+                        `Tín dụng dự kiến phản hồi ngày ${formatDate(text(d.response_eta))}`,
+                        `Credit team expected to respond on ${formatDate(text(d.response_eta))}`,
+                      )
+                    : tr(
+                        'Chưa có ngày tín dụng dự kiến phản hồi',
+                        'No expected response date from the credit team yet',
+                      )}
                 </span>
                 <span>· {TIMING_LABELS[text(out.timing)] ?? text(out.timing)}</span>
               </>
             )}
           </Facts>
-          <Quote label="Ghi chú">{text(d.note)}</Quote>
+          <Quote label={tr('Ghi chú', 'Note')}>{text(d.note)}</Quote>
         </>
       );
     }
@@ -378,7 +433,7 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
               {PARTNER_RESPONSE_LABELS[text(d.response)] ?? text(d.response)}
             </Badge>
           </Facts>
-          <Quote label="Ghi chú">{text(d.note)}</Quote>
+          <Quote label={tr('Ghi chú', 'Note')}>{text(d.note)}</Quote>
         </>
       );
     case 'state_need':
@@ -386,7 +441,11 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
         <Facts>
           {typeof d.amount === 'number' && <span className="text-ink tabular-nums">{formatVnd(d.amount)}</span>}
           <span>· {NEED_PURPOSE_LABELS[text(d.purpose)] ?? text(d.purpose)}</span>
-          {text(d.needed_by) && <span>· Ngày cần có vốn {formatDate(text(d.needed_by))}</span>}
+          {text(d.needed_by) && (
+            <span>
+              · {tr('Ngày cần có vốn', 'Funds needed by')} {formatDate(text(d.needed_by))}
+            </span>
+          )}
         </Facts>
       );
     case 'hand_off':
@@ -402,17 +461,19 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
           <Badge size="sm" tone={OPINION_TONES[stance] ?? 'neutral'} dot>
             {OPINION_LABELS[stance] ?? stance}
           </Badge>
-          <Quote label="Ghi chú">{text(d.note)}</Quote>
+          <Quote label={tr('Ghi chú', 'Note')}>{text(d.note)}</Quote>
         </>
       );
     }
     case 'ask':
       return (
         <>
-          <Quote label="Câu hỏi">{text(d.question)}</Quote>
+          <Quote label={tr('Câu hỏi', 'Question')}>{text(d.question)}</Quote>
           <Facts>
             <Badge size="sm" tone={d.passed ? 'ok' : 'danger'}>
-              {d.passed ? '✓ Câu trả lời đạt kiểm tra' : '✗ Câu trả lời chưa đạt kiểm tra, không hiển thị'}
+              {d.passed
+                ? tr('✓ Câu trả lời đạt kiểm tra', '✓ Answer passed the checks')
+                : tr('✗ Câu trả lời chưa đạt kiểm tra, không hiển thị', '✗ Answer failed the checks, not shown')}
             </Badge>
             <Badge size="sm" mono>
               {text(record(d.model).name)}
@@ -425,18 +486,18 @@ function Summary({ entry: e }: { entry: AuditEntry }) {
         <>
           <Facts>
             <Badge size="sm">
-              Kịch bản {String(d.scenario ?? '')} · {SCENARIO_LABELS[text(d.rule)] ?? text(d.rule)}
+              {tr('Kịch bản', 'Scenario')} {String(d.scenario ?? '')} · {SCENARIO_LABELS[text(d.rule)] ?? text(d.rule)}
             </Badge>
           </Facts>
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-control bg-paper-sunken px-3.5 py-2.5">
-              <p className="eyebrow">Giả định</p>
+              <p className="eyebrow">{tr('Giả định', 'Assumptions')}</p>
               <div className="mt-1">
                 <Value value={d.assumptions} />
               </div>
             </div>
             <div className="rounded-control bg-paper-sunken px-3.5 py-2.5">
-              <p className="eyebrow">Kết quả</p>
+              <p className="eyebrow">{tr('Kết quả', 'Result')}</p>
               <div className="mt-1">
                 <Value value={d.output} />
               </div>
@@ -494,7 +555,7 @@ function Popup({ label, title, children }: { label: string; title: string; child
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-tile-lg py-4">
               <h3 className="text-title">{title}</h3>
               <Button size="sm" onClick={close}>
-                Đóng
+                {tr('Đóng', 'Close')}
               </Button>
             </div>
             <div className="min-h-0 overflow-y-auto px-tile-lg py-5">{children}</div>

@@ -27,7 +27,7 @@ from engine.output_check import PLACEHOLDER, CheckResult, Draft, filled, name_pr
 from engine.scenarios import Scenario
 from engine.terms import TERMS
 from engine.workflow import COMPUTED, SENT, TEMPLATE_WRITER, TRANSITIONS, AdvisoryCase, Rejected
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 from pydantic_ai import AgentRunError
@@ -41,6 +41,16 @@ from .users import DEMO_USERS, ERRORS, DemoUser, current_user
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 _log = logging.getLogger(__name__)
 User = Annotated[DemoUser, Depends(current_user)]
+Language = Literal["vi", "en"]
+
+
+def request_language(request: Request) -> Language:
+    """The reader's interface language, which a draft or an answer asked for now is written in. A header of
+    its own: a browser's Accept-Language says nothing of what the reader chose in the app."""
+    return "en" if request.headers.get("x-lang") == "en" else "vi"
+
+
+Lang = Annotated[Language, Depends(request_language)]
 
 _cases: dict[str, AdvisoryCase] = {}
 # One change at a time, so the cache and the stored log never disagree. A single API process
@@ -119,6 +129,7 @@ class DraftView(BaseModel):
     outcome: str
     product_id: str | None
     text: str  # with its {{evidence}} placeholders, for the RM to edit
+    lang: Language  # the language it is written and checked in
     segments: list[Segment]
     model: dict[str, Any]  # name, parameters, prompt_version and usage, as logged at submit_draft
     from_template: bool  # the agent's drafts kept failing, so the deterministic template wrote this
@@ -290,6 +301,7 @@ class CustomerAdvice(BaseModel):
     amount: Figure | None
     funds_date: Figure | None
     data_date: str  # the day P02 counts the funds date from
+    lang: Language  # the language of the advice
 
 
 class Figure(BaseModel):
@@ -487,6 +499,7 @@ class AnswerView(BaseModel):
     asked_by: str
     asked_at: str
     question: str  # masked before it was logged
+    lang: Language  # the language of the answer
     context: list[Passage]  # the passages the RM selected for it, masked before they were logged
     passed: bool  # every check passed, so the RM reads the answer
     text: str | None  # with its {{evidence}} placeholders; None when withheld
@@ -812,7 +825,8 @@ def _detail(case: AdvisoryCase, user: DemoUser) -> CaseDetail:
             outcome=shown.outcome,
             product_id=shown.product_id,
             text=shown.text,
-            segments=_draft_segments(shown.text, case.result),
+            lang=shown.lang,
+            segments=_draft_segments(shown.text, case.result, shown.lang),
             model=_plain(model),
             from_template=model["name"] == TEMPLATE_WRITER,
             edited_by_rm=any(e.event == "approve" and e.accepted and e.detail["edited_by_rm"] for e in case.log),
@@ -1103,6 +1117,7 @@ def _conversation(case: AdvisoryCase) -> list[AnswerView]:
         if e.event != "ask" or not e.accepted:
             continue
         d, passed = e.detail, e.detail["passed"]
+        lang = d.get("lang", "vi")
         out.append(
             AnswerView(
                 seq=e.seq,
@@ -1112,23 +1127,24 @@ def _conversation(case: AdvisoryCase) -> list[AnswerView]:
                 question=d["question"],
                 # Not validated again: masking may have lengthened a passage past what a request may send.
                 context=[Passage.model_construct(**q) for q in d.get("context", [])],
+                lang=lang,
                 passed=passed,
                 text=d["answer"] if passed else None,
-                segments=_segments(d["answer"], *ledgers) if passed else [],
+                segments=_segments(d["answer"], *ledgers, lang=lang) if passed else [],
                 checks=[CheckView(**c) for c in d["checks"]],
                 model=_plain(d["model"]),
-                scenarios=[_scenario(case, case.scenarios[n - 1]) for n in d["scenarios"]],
+                scenarios=[_scenario(case, case.scenarios[n - 1], lang) for n in d["scenarios"]],
             )
         )
     return out
 
 
-def _scenario(case: AdvisoryCase, s: Scenario) -> ScenarioView:
+def _scenario(case: AdvisoryCase, s: Scenario, lang: str) -> ScenarioView:
     """A scenario as the engine computed it; the figures are its evidence, rendered."""
     c04 = case.result.cash.evidence["C04"]
 
     def chip(evidence_id: str, ledger: Ledger, path: str) -> Segment:
-        return Segment(text=render("{{" + f"{evidence_id}.{path}" + "}}", ledger), evidence_id=evidence_id)
+        return Segment(text=render("{{" + f"{evidence_id}.{path}" + "}}", ledger, lang), evidence_id=evidence_id)
 
     return ScenarioView(
         number=s.number,
@@ -1163,6 +1179,7 @@ def _customer_advice(case: AdvisoryCase) -> CustomerAdvice:
         product_name=chosen.product["ten_san_pham"] if chosen else None,
         provider=chosen.product["nha_cung_cap"] if chosen else None,
         advice=view["advice"],
+        lang=case.approved_draft.lang if case.approved_draft else "vi",
         missing_documents=view["missing_documents"],
         notice=view["notice"],
         next_update=case.output("H01")["next_update"],
@@ -1288,12 +1305,13 @@ def _evaluation(r: CaseResult) -> EvaluationView:
     )
 
 
-def _draft_segments(text: str, result: CaseResult) -> list[Segment]:
+def _draft_segments(text: str, result: CaseResult, lang: str = "vi") -> list[Segment]:
     """A draft as the customer will read it: figures filled in, products by name, not code."""
-    return [s.model_copy(update={"text": name_products(s.text, result)}) for s in _segments(text, result.ledger)]
+    segments = _segments(text, result.ledger, lang=lang)
+    return [s.model_copy(update={"text": name_products(s.text, result)}) for s in segments]
 
 
-def _segments(text: str, ledger: Ledger, *scenarios: Ledger) -> list[Segment]:
+def _segments(text: str, ledger: Ledger, *scenarios: Ledger, lang: str = "vi") -> list[Segment]:
     """The text in runs and placeholders; an assistant answer may also cite scenario ledgers."""
     out, pos = [], 0
     for m in PLACEHOLDER.finditer(text):
@@ -1301,7 +1319,7 @@ def _segments(text: str, ledger: Ledger, *scenarios: Ledger) -> list[Segment]:
             out.append(Segment(text=text[pos : m.start()]))
         try:
             source = next((s for s in scenarios if m.group(1) in s), ledger)
-            out.append(Segment(text=filled(m, source), evidence_id=m.group(1)))
+            out.append(Segment(text=filled(m, source, lang), evidence_id=m.group(1)))
         except KeyError:  # a draft that failed O01 can hold a placeholder with no record
             out.append(Segment(text=m.group(0)))
         pos = m.end()
@@ -1310,7 +1328,7 @@ def _segments(text: str, ledger: Ledger, *scenarios: Ledger) -> list[Segment]:
     return out
 
 
-def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
+def _draft_until_reviewable(sme_id: str, user: DemoUser, lang: Language) -> CaseDetail:
     """The agent drafts, then the template once the agent's drafts keep failing, and the O rules
     check each, until the RM has a draft or the engine's tables.
 
@@ -1322,7 +1340,7 @@ def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
             if case.state != COMPUTED:
                 return _detail(case, user)
             if case.template_due:
-                draft, model = template_draft(case.result, case.output("H03"))
+                draft, model = template_draft(case.result, case.output("H03"), lang)
                 case.fire("submit_draft", actor="template-writer", role="agent", draft=draft, model=model)
                 case.fire("run_checks", actor="output-check", role="system")
                 continue
@@ -1332,7 +1350,9 @@ def _draft_until_reviewable(sme_id: str, user: DemoUser) -> CaseDetail:
             last = next(e for e in reversed(case.log) if e.accepted and e.event in ("run_engine", "return", "reopen"))
             note = last.detail.get("comment") or last.detail.get("reason")
         try:
-            draft, model = write_draft(result, rm_comment=note, plan=plan)  # the engine's result is immutable
+            draft, model = write_draft(
+                result, rm_comment=note, plan=plan, lang=lang
+            )  # the engine's result is immutable
         except AgentRunError as e:
             # The case stays computed; the RM can ask for a draft again.
             _log.warning("drafting failed on %s: %s", sme_id, e)
@@ -1447,7 +1467,7 @@ def get_case(sme_id: str, user: User) -> CaseDetail:
 
 
 @router.post("/{sme_id}/consent")
-def record_consent(sme_id: str, body: Consent, user: User) -> CaseDetail:
+def record_consent(sme_id: str, body: Consent, user: User, lang: Lang) -> CaseDetail:
     """A customer with an account consents on their own; the RM records consent the customer gave on
     paper or by phone, naming the channel. The system then runs the rule engine on the case."""
     with _changing(sme_id, user) as case:
@@ -1457,7 +1477,7 @@ def record_consent(sme_id: str, body: Consent, user: User) -> CaseDetail:
         else:
             case.fire("record_consent", actor=user.id, role=user.role, channel=body.channel or "", **consent)
         case.fire("run_engine", actor="rule-engine", role="system", result=_evaluate(sme_id))
-    return _draft_until_reviewable(sme_id, user)
+    return _draft_until_reviewable(sme_id, user, lang)
 
 
 def _masked(case: AdvisoryCase, text: str) -> str:
@@ -1592,13 +1612,13 @@ def _package(case: AdvisoryCase) -> HandoffPackage:
 
 
 @router.post("/{sme_id}/draft")
-def request_draft(sme_id: str, user: User) -> CaseDetail:
+def request_draft(sme_id: str, user: User, lang: Lang) -> CaseDetail:
     """The RM asks the agent again, after the drafting model failed."""
     with _lock:
         if user.role != "rm" or _open(sme_id, user).state != COMPUTED:
             state = TERMS["trang_thai_ho_so"][COMPUTED]
             raise HTTPException(status.HTTP_409_CONFLICT, ERRORS["chua_soan_duoc"].format(state=state))
-    return _draft_until_reviewable(sme_id, user)
+    return _draft_until_reviewable(sme_id, user, lang)
 
 
 # The review events below are refused by the state machine for anyone but the RM, and a
@@ -1606,14 +1626,15 @@ def request_draft(sme_id: str, user: User) -> CaseDetail:
 
 
 @router.post("/{sme_id}/approve")
-def approve_advice(sme_id: str, body: Approval, user: User) -> CaseDetail:
+def approve_advice(sme_id: str, body: Approval, user: User, lang: Lang) -> CaseDetail:
     """The RM approves the advice; an edited text must pass the same O rules. The customer reads
     nothing until the RM sends it."""
     with _changing(sme_id, user) as case:
         payload = {}
         if body.text is not None and case.result and (case.draft is None or body.text != case.draft.text):
             d = case.result.decision
-            payload["draft"] = Draft(d.outcome, d.chosen.product_id if d.chosen else None, body.text)
+            product = d.chosen.product_id if d.chosen else None
+            payload["draft"] = Draft(d.outcome, product, body.text, case.draft.lang if case.draft else lang)
         case.fire("approve", actor=user.id, role=user.role, **payload)
         return _detail(case, user)
 
@@ -1663,14 +1684,14 @@ def record_opinion(sme_id: str, body: Opinion, user: User) -> CaseDetail:
 
 
 @router.post("/{sme_id}/ask")
-def ask_assistant(sme_id: str, body: Question, user: User) -> AskResult:
+def ask_assistant(sme_id: str, body: Question, user: User, lang: Lang) -> AskResult:
     """The RM asks the assistant about the engine's results. The answer is logged with its checks;
     one that fails them is withheld and the RM gets the failed checks instead.
 
     As with drafting, the model is called outside _lock. What-if scenarios the assistant runs are
     computed by the engine on the immutable result, then logged as run_scenario events, each
     recomputed by the state machine from its assumptions, just before the ask that used them."""
-    case, question, deps = _begin_ask(sme_id, body, user)
+    case, question, deps = _begin_ask(sme_id, body, user, lang)
     try:
         text, model = answer_question(deps, question)  # the engine's result is immutable, safe to read unlocked
     except AgentRunError as e:
@@ -1709,14 +1730,14 @@ AskEvent = Annotated[AskStep | AskSentence | AskRestart | AskDone | AskFailed, F
 
 
 @router.post("/{sme_id}/ask/stream", response_class=EventSourceResponse)
-async def ask_assistant_stream(sme_id: str, body: Question, user: User) -> AsyncIterable[AskEvent]:
+async def ask_assistant_stream(sme_id: str, body: Question, user: User, lang: Lang) -> AsyncIterable[AskEvent]:
     """POST /ask as server-sent events: the assistant's steps, then each sentence of its answer once
     it passes the answer checks on its own, and last the logged result, as POST /ask returns it.
 
     The stream has begun by the time anything fails, so a refusal or a model failure is an error
     event with the status POST /ask would answer."""
     try:
-        case, question, deps = _begin_ask(sme_id, body, user)
+        case, question, deps = _begin_ask(sme_id, body, user, lang)
         yield AskStep(text="Đang đọc hồ sơ")
         async for e in stream_answer(deps, question):
             if e["type"] == "step":
@@ -1724,7 +1745,7 @@ async def ask_assistant_stream(sme_id: str, body: Question, user: User) -> Async
             elif e["type"] == "sentence":
                 # A sentence may cite a scenario the assistant has just run.
                 yield AskSentence(
-                    segments=_segments(e["text"], deps.result.ledger, *(s.ledger for s in deps.scenarios))
+                    segments=_segments(e["text"], deps.result.ledger, *(s.ledger for s in deps.scenarios), lang=lang)
                 )
             elif e["type"] == "restart":
                 yield AskRestart(rules=e["rules"])
@@ -1740,7 +1761,7 @@ async def ask_assistant_stream(sme_id: str, body: Question, user: User) -> Async
         yield AskFailed(status=status.HTTP_409_CONFLICT, detail=str(e))
 
 
-def _begin_ask(sme_id: str, body: Question, user: DemoUser) -> tuple[AdvisoryCase, str, AskDeps]:
+def _begin_ask(sme_id: str, body: Question, user: DemoUser, lang: Language) -> tuple[AdvisoryCase, str, AskDeps]:
     """The case, the masked question and what the assistant reads: the chat's earlier turns and the
     masked passages the RM selected. A refused ask is logged and raised here, before any model call."""
     with _changing(sme_id, user) as case:
@@ -1768,7 +1789,7 @@ def _begin_ask(sme_id: str, body: Question, user: DemoUser) -> tuple[AdvisoryCas
             for e in case.log
             if e.event == "ask" and e.accepted and e.detail.get("thread", 1) == body.thread
         ]
-        deps = AskDeps(case.result, list(case.scenarios), history, context)
+        deps = AskDeps(case.result, list(case.scenarios), history, context, lang)
         return case, mask_question(body.question, case.result), deps
 
 
@@ -1800,6 +1821,7 @@ def _finish_ask(
             scenarios=[s.number for s in deps.new_scenarios],
             thread=thread or now.next_thread,
             context=[{"text": q.text, "evidence_ids": q.evidence_ids} for q in deps.context],
+            lang=deps.lang,
         )
         conversation = _conversation(now)
     return AskResult(answer=conversation[-1], conversation=conversation)
@@ -1821,9 +1843,12 @@ def get_audit(sme_id: str, user: User) -> list[AuditEntry]:
     _staff_only(user)
     case = _open(sme_id, user)
     out = []
+    lang = "vi"
     for e in case.log:
         entry = AuditEntry(**_plain(asdict(e)))
+        if e.accepted and e.event == "submit_draft":
+            lang = e.detail.get("lang", "vi")
         if case.result and e.accepted and e.event in ("submit_draft", "approve") and e.detail.get("text"):
-            entry.segments = _draft_segments(e.detail["text"], case.result)
+            entry.segments = _draft_segments(e.detail["text"], case.result, e.detail.get("lang", lang))
         out.append(entry)
     return out

@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { errorText } from '../caseCache';
 import { formatDate } from '../format';
+import { tr } from '../lang';
 import { useUi } from '../store';
+import { localize } from '../terms';
 import { BADGE_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -35,17 +37,17 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
     <>
       <button
         type="button"
-        aria-label="Đóng căn cứ tính toán"
+        aria-label={tr('Đóng căn cứ tính toán', 'Close calculation evidence')}
         onClick={closeEvidence}
         className="fixed inset-0 z-40 cursor-default bg-ink/20 backdrop-blur-[1px]"
       />
       <aside
-        aria-label="Căn cứ tính toán"
+        aria-label={tr('Căn cứ tính toán', 'Calculation evidence')}
         className="fixed top-3 right-3 bottom-3 left-3 z-50 flex flex-col overflow-hidden rounded-panel bg-paper-raised shadow-float sm:left-auto sm:w-[30rem]"
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line bg-paper px-tile-lg py-5">
           <div>
-            <p className="eyebrow">Căn cứ tính toán</p>
+            <p className="eyebrow">{tr('Căn cứ tính toán', 'Calculation evidence')}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <h2 className="font-mono text-title text-ink">{evidenceId}</h2>
               {evidence.data && (
@@ -55,7 +57,7 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
               )}
             </div>
           </div>
-          <Button size="icon" onClick={closeEvidence} aria-label="Đóng" title="Đóng">
+          <Button size="icon" onClick={closeEvidence} aria-label={tr('Đóng', 'Close')} title={tr('Đóng', 'Close')}>
             <svg
               aria-hidden="true"
               viewBox="0 0 16 16"
@@ -70,9 +72,13 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
         </div>
 
         <div className="min-h-0 flex-1 scroll-quiet px-tile-lg py-6">
-          {evidence.isPending && <p className="text-sm text-ink-muted">Đang tải căn cứ…</p>}
+          {evidence.isPending && (
+            <p className="text-sm text-ink-muted">{tr('Đang tải căn cứ…', 'Loading evidence…')}</p>
+          )}
           {evidence.isError && (
-            <p className="text-label text-rose-ink">Chưa tải được căn cứ này. {errorText(evidence.error)}</p>
+            <p className="text-label text-rose-ink">
+              {tr('Chưa tải được căn cứ này.', 'Could not load this evidence.')} {errorText(evidence.error)}
+            </p>
           )}
           {evidence.data && (
             <>
@@ -80,7 +86,7 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
                 <div className="flex flex-wrap items-center gap-2">
                   {evidence.data.passed !== null && (
                     <Badge tone={evidence.data.passed ? 'ok' : 'danger'} dot>
-                      {evidence.data.passed ? 'Đạt điều kiện' : 'Không đạt'}
+                      {evidence.data.passed ? tr('Đạt điều kiện', 'Condition met') : tr('Không đạt', 'Not met')}
                     </Badge>
                   )}
                   {evidence.data.subject && (
@@ -92,21 +98,25 @@ export function EvidenceDrawer({ smeId }: { smeId: string }) {
               )}
               {evidence.data.fix_hint && (
                 <p className={`mt-4 rounded-control px-3.5 py-3 text-label ${BADGE_TONES.warn}`}>
-                  <span className="font-medium">Việc cần làm: </span>
-                  {evidence.data.fix_hint}
+                  <span className="font-medium">{tr('Việc cần làm: ', 'What to do: ')}</span>
+                  {localize(evidence.data.fix_hint)}
                 </p>
               )}
-              <h3 className="section-title mt-8">Kết quả</h3>
+              <h3 className="section-title mt-8">{tr('Kết quả', 'Result')}</h3>
               <div className="mt-2">
                 <Fields value={evidence.data.output} />
               </div>
-              <h3 className="section-title mt-8">Dữ liệu sử dụng</h3>
+              <h3 className="section-title mt-8">{tr('Dữ liệu sử dụng', 'Data used')}</h3>
               <div className="mt-2">
                 <Fields value={evidence.data.inputs} />
               </div>
               <div className="mt-8 flex flex-wrap gap-2 border-line border-t pt-5">
-                <Badge size="sm">Phiên bản quy tắc {evidence.data.rule_set_version}</Badge>
-                <Badge size="sm">Dữ liệu đến ngày {formatDate(evidence.data.data_date)}</Badge>
+                <Badge size="sm">
+                  {tr('Phiên bản quy tắc', 'Rule set version')} {evidence.data.rule_set_version}
+                </Badge>
+                <Badge size="sm">
+                  {tr('Dữ liệu đến ngày', 'Data as of')} {formatDate(evidence.data.data_date)}
+                </Badge>
               </div>
               <div className="mt-4">
                 <RawJson value={evidence.data} folded />

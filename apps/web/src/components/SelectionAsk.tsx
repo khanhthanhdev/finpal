@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { tr } from '../lang';
 import { useUi } from '../store';
 import { buttonClass } from '../ui/Button';
 
@@ -96,9 +97,12 @@ export function SelectionAsk({
       <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor">
         <path d="M8 1.5l1.4 3.6 3.6 1.4-3.6 1.4L8 11.5 6.6 7.9 3 6.5l3.6-1.4L8 1.5z" />
       </svg>
-      Hỏi về đoạn này
+      {tr('Hỏi về đoạn này', 'Ask about this')}
       {picked.evidenceIds.length > 0 && (
-        <span className="text-[10px] opacity-70">· {picked.evidenceIds.length} căn cứ</span>
+        <span className="text-[10px] opacity-70">
+          · {picked.evidenceIds.length}{' '}
+          {tr('căn cứ', picked.evidenceIds.length === 1 ? 'evidence item' : 'evidence items')}
+        </span>
       )}
     </button>
   );

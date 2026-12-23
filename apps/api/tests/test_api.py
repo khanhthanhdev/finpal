@@ -227,7 +227,7 @@ def test_after_two_failed_drafts_the_template_writes_the_advice(client, stubborn
 
 
 def test_when_the_template_fails_too_the_rm_has_the_engine_tables(client, stubborn_model, monkeypatch):
-    monkeypatch.setattr(cases, "template_draft", lambda r, _: (agent._draft(r, BAD_TEXT), agent.template_draft(r)[1]))
+    monkeypatch.setattr(cases, "template_draft", lambda r, *_: (agent._draft(r, BAD_TEXT), agent.template_draft(r)[1]))
     sign_in(client, "rm-01")
     case = client.post("/api/cases/SME0009/consent", json=CONSENT).json()
     assert case["state"] == "cho_duyet" and case["tables_only"] and case["draft"] is None
@@ -244,7 +244,7 @@ def test_when_the_template_fails_too_the_rm_has_the_engine_tables(client, stubbo
 
 def test_tables_alone_are_redrafted_once_a_partner_agreed(client, stubborn_model, monkeypatch):
     with monkeypatch.context() as m:
-        m.setattr(cases, "template_draft", lambda r, _: (agent._draft(r, BAD_TEXT), agent.template_draft(r)[1]))
+        m.setattr(cases, "template_draft", lambda r, *_: (agent._draft(r, BAD_TEXT), agent.template_draft(r)[1]))
         sign_in(client, "rm-01")
         assert client.post("/api/cases/SME1091/consent", json=CONSENT).json()["tables_only"]
     # The early payment covers SME1091's whole need, so the loan the tables show is no longer the plan.
@@ -1333,3 +1333,32 @@ def test_seed_logs_each_sample_once_and_resets_only_a_stale_log(client, tmp_path
     seed.reset(old, if_stale=True)
     [backup] = old.parent.glob("app.*.sqlite")
     assert not old.exists() and seed.stale_versions(backup) == {"0.6.0"}
+
+
+def test_a_reader_in_english_gets_an_english_draft_and_answer_that_survive_a_restart(client):
+    english = {"X-Lang": "en"}
+    sign_in(client, "rm-01")
+    case = client.post("/api/cases/SME0009/consent", json=CONSENT, headers=english).json()
+    assert case["state"] == "cho_duyet" and case["draft"]["lang"] == "en" and all(c["passed"] for c in case["checks"])
+    assert case["draft"]["text"].startswith("## Why your business is short of cash")
+    assert "5,306,000,000" in "".join(s["text"] for s in case["draft"]["segments"])
+    # The RM's edit stays in the draft's language, whatever the RM's interface says, and is checked in it.
+    claim = case["draft"]["text"] + " The loan has been approved."
+    assert client.post("/api/cases/SME0009/approve", json={"text": claim}).status_code == 409
+    edited = case["draft"]["text"] + " Please call us."
+    assert client.post("/api/cases/SME0009/approve", json={"text": edited}).status_code == 200
+    assert client.post("/api/cases/SME0009/send").status_code == 200
+
+    asked = client.post(
+        "/api/cases/SME0009/ask", json={"question": "What is the lowest balance?"}, headers=english
+    ).json()["answer"]
+    assert asked["passed"] and asked["lang"] == "en" and "The lowest balance is" in asked["text"]
+    vietnamese = client.post("/api/cases/SME0009/ask", json={"question": "Số dư thấp nhất?"}).json()["answer"]
+    assert vietnamese["lang"] == "vi" and "Số dư thấp nhất là" in vietnamese["text"]
+
+    before = client.get("/api/cases/SME0009").json()
+    restart()
+    assert client.get("/api/cases/SME0009").json() == before
+    sign_in(client, "kh-sme0009")
+    advice = client.get("/api/cases/SME0009").json()["customer_advice"]
+    assert advice["lang"] == "en" and "5,306,000,000 VND" in advice["advice"] and "Please call us." in advice["advice"]

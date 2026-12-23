@@ -87,7 +87,7 @@ def samples() -> int:
             print(f"{sme_id}: already logged, left as it is")
             continue
         try:
-            detail = cases.record_consent(sme_id, cases.Consent(cic=True, customer_data=True, channel="giay"), rm)
+            detail = cases.record_consent(sme_id, cases.Consent(cic=True, customer_data=True, channel="giay"), rm, "vi")
         except HTTPException as e:  # the model failed: the case stays computed, and the RM can ask again
             failed += 1
             print(f"{sme_id}: {e.detail}", flush=True)

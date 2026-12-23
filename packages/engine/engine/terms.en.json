@@ -1,0 +1,738 @@
+{
+  "_huong_dan": "Edit only the text to the right of the colon; keep the code on the left. Keep {item} in sentences that have it.",
+  "ket_luan": {
+    "khong_can_von": "No additional funding needed yet",
+    "khong_nen_vay_thieu_hut_co_cau": "Borrowing not proposed yet · Persistent shortfall, no repayment source identified",
+    "xu_ly_truoc_khi_vay": "Conditions to be met before a loan can be proposed",
+    "khong_nen_vay_khong_nguon_tra_no": "Borrowing not proposed yet · No repayment source identified",
+    "tai_tro_thieu_hut": "Additional funding proposed",
+    "tai_tro_mot_phan_va_von_chu": "Partial loan proposed, remainder from owner's equity",
+    "chua_du_nguon_tin_dung": "No loan option fully covers the funding need yet"
+  },
+  "ket_luan_cho_khach_hang": {
+    "khong_can_von": {
+      "meaning": "Based on the current forecast, your business has enough cash for upcoming payments and does not need to borrow more yet.",
+      "next": "Keep an eye on your cash flow and tell your relationship manager if collection dates or payment deadlines change."
+    },
+    "tai_tro_thieu_hut": {
+      "meaning": "The forecast shows your business will be short of cash for a period. The funding option below can cover this gap.",
+      "next": "See which documents you need to prepare and discuss the proposed option with your relationship manager."
+    },
+    "tai_tro_mot_phan_va_von_chu": {
+      "meaning": "A suitable loan can cover only part of the shortfall. You will need to use your business's own funds for the rest.",
+      "next": "Set aside your own funds for the remainder, then discuss the proposed option with your relationship manager."
+    },
+    "xu_ly_truoc_khi_vay": {
+      "meaning": "Your business needs to meet some conditions before your relationship manager can propose a loan.",
+      "next": "Meet the conditions listed in the advice, then contact your relationship manager for another review."
+    },
+    "khong_nen_vay_khong_nguon_tra_no": {
+      "meaning": "We cannot yet identify incoming money that could repay a loan on time, so borrowing now is risky for your business.",
+      "next": "Talk to your relationship manager about ways to reduce the amount you need, such as paying later or collecting sooner."
+    },
+    "khong_nen_vay_thieu_hut_co_cau": {
+      "meaning": "The forecast shows a lasting shortfall, not just money arriving after payments are due. A short-term loan would not fix the cause.",
+      "next": "Talk to your relationship manager about your regular expenses, collection plan and owner's equity."
+    },
+    "chua_du_nguon_tin_dung": {
+      "meaning": "No loan option can currently cover your business's full projected funding need.",
+      "next": "Talk to your relationship manager about ways to reduce the amount you need and other sources of funds."
+    }
+  },
+  "cac_buoc_cua_khach_hang": [
+    "Create an account",
+    "Give data consent",
+    "Update documents",
+    "Relationship manager review",
+    "Receive advice"
+  ],
+  "trang_thai_ho_so": {
+    "moi_tao": "New case",
+    "da_dong_y": "Consent recorded",
+    "da_tinh": "Cash flow forecast prepared",
+    "da_soan": "Draft advice",
+    "cho_duyet": "Advice awaiting approval",
+    "da_duyet": "Advice awaiting sending",
+    "da_gui": "Advice sent",
+    "da_dong": "Case closed",
+    "da_thu_hoi": "Customer withdrew consent"
+  },
+  "trang_thai_ho_so_cho_khach_hang": {
+    "moi_tao": "Data consent not given yet",
+    "da_dong_y": "Analyzing your cash flow",
+    "da_tinh": "Preparing your advice",
+    "da_soan": "Preparing your advice",
+    "cho_duyet": "Your relationship manager is reviewing",
+    "da_duyet": "Your advice is waiting to be sent",
+    "da_gui": "Your advice is ready",
+    "da_dong": "Your advisory case has ended",
+    "da_thu_hoi": "Data consent withdrawn"
+  },
+  "viec_can_lam": {
+    "soan": "Request draft advice",
+    "duyet": "Approve advice",
+    "gui": "Send advice",
+    "soan_lai": "Update advice to the new option",
+    "xac_minh": "Verify documents",
+    "xac_nhan_gia_han": "Ask supplier about a payment extension",
+    "xac_nhan_thu_som": "Ask buyer about early payment",
+    "nhap_eta": "Record expected credit response date",
+    "ban_giao": "Hand off case to appraisal",
+    "ra_lai": "Re-review handed-off case",
+    "thu_hoi": "Customer withdrew consent",
+    "y_kien": "Record appraisal opinion",
+    "dong_y": "Give data consent",
+    "nop_giay_to": "Update documents",
+    "nhan_khuyen_nghi": "Receive advice"
+  },
+  "trang_thai_viec": {
+    "can_lam": "To do",
+    "da_hen": "Submission date set",
+    "cho": "In progress",
+    "xong": "Done"
+  },
+  "hang_doi_cua_rm": {
+    "duyet": [
+      "Advice awaiting approval",
+      "RM to review and approve"
+    ],
+    "gui": [
+      "Advice awaiting sending",
+      "Approved, not yet visible to the customer"
+    ],
+    "xac_minh": [
+      "Documents awaiting verification",
+      "Customer reported the document available"
+    ],
+    "nhap_eta": [
+      "No response date from the credit team yet",
+      "Ask and record the expected date"
+    ],
+    "xac_nhan_gia_han": [
+      "Awaiting supplier response",
+      "Payment extension requested"
+    ],
+    "xac_nhan_thu_som": [
+      "Awaiting buyer response",
+      "Early payment requested"
+    ],
+    "ban_giao": [
+      "Ready for handoff to appraisal",
+      "All three conditions met"
+    ],
+    "ra_lai": [
+      "Re-review needed",
+      "Information changed after handoff to appraisal"
+    ],
+    "soan": [
+      "Advice needs redrafting",
+      "No draft to approve yet"
+    ],
+    "soan_lai": [
+      "Advice needs updating",
+      "A partner's response changed the proposed option"
+    ]
+  },
+  "ban_tu_van_loi_thoi": {
+    "ly_do": "The advice needs updating. A partner responded after this version was drafted and the proposed option has changed, so this version cannot be approved or sent yet.",
+    "tieu_de": "Next steps",
+    "tra_lai": "Return the draft with comments for redrafting",
+    "mo_lai": "Reopen the case with a reason",
+    "soan": "Ask the AI assistant to redraft based on the current proposed option",
+    "duyet_gui": "Review the new version, approve it, then send it to the customer",
+    "tu_sua": "You can also choose Edit advice, rewrite it based on the current proposed option, then approve the edited version."
+  },
+  "muc_tren_thanh_tab": {
+    "dashboard": "Overview",
+    "cash": "Cash flow forecast",
+    "offers": "Funding options",
+    "draft": "Advice",
+    "documents": "Documents",
+    "eta": "Payment deadline",
+    "handoff": "Handoff conditions",
+    "audit": "Case log"
+  },
+  "luat_san_pham": {
+    "E01b": "Eligible customer type",
+    "E02a": "Overdue debt",
+    "E02b": "CIC debt group",
+    "E03": "Time in operation",
+    "E04": "Minimum revenue",
+    "E05": "Eligible industries",
+    "E06a": "E-invoices",
+    "E06b": "Primary bank",
+    "E07": "Supply chain finance program",
+    "E08a": "Hard collateral",
+    "E08b": "Inventory or collateral",
+    "E08c": "Agricultural assets",
+    "E09a": "Matching asset to finance",
+    "E09b": "Pending marketplace revenue",
+    "E10": "Unsecured lending conditions",
+    "P02": "No repayment source yet",
+    "P07": "Below minimum amount",
+    "P08": "Exceeds maximum tenor"
+  },
+  "kiem_tra_ban_nhap": {
+    "O01": "Every figure has evidence",
+    "O02": "Correct conclusion and scope",
+    "O03": "Loan states its repayment source",
+    "O04": "No implied loan approval",
+    "O05": "VPBank option stated when required",
+    "O06": "Personal data masked",
+    "O07": "Non-borrowing actions stated",
+    "O08": "No borrowing to repay old debt",
+    "O10": "Sections match the conclusion",
+    "O11": "Partner-agreed measures stated"
+  },
+  "co_rui_ro": {
+    "khong_chung_tu_tra_no": "No document verifying the repayment source yet",
+    "phu_mot_phan": "Covers only part of the funding need",
+    "tre_han_chi": "Funds expected after the payment deadline",
+    "vuot_ky_han": "Period of use exceeds maximum tenor",
+    "can_tsbd": "Collateral required",
+    "lai_suat_minh_hoa": "Illustrative interest rate"
+  },
+  "lop_xep_hang": {
+    "1": "expected to cover the need on time",
+    "2": "expected on time, covers part of the funding need",
+    "3": "expected to miss the deadline"
+  },
+  "tai_san_bao_dam": {
+    "khong": "Not required",
+    "cung": "Hard assets",
+    "hang_ton": "Inventory",
+    "tuy_chon": "Optional",
+    "dat_nong_nghiep": "Agricultural land"
+  },
+  "nguon_tra_no": {
+    "khoan_phai_thu": "Receivables",
+    "don_hang": "Purchase orders",
+    "chung_tu_xuat": "Export documents",
+    "san_tmdt": "Marketplace revenue",
+    "nong_san": "Harvest",
+    "dong_tien_hoi_phuc": "Cash flow recovery"
+  },
+  "bien_phap_khong_vay": {
+    "N01": "Ask suppliers to extend payment terms",
+    "N02": "Ask buyers to pay early",
+    "N03": "Review operating costs"
+  },
+  "kich_ban_gia_dinh": {
+    "N01": "Supplier extends payment terms",
+    "N02": "Buyer pays early"
+  },
+  "ly_do_khong_co_bien_phap": {
+    "khong_thieu_von": "The case has no funding shortfall, so nothing needs to be moved",
+    "khong_co_hoa_don_den_han": "No supplier bill falls due before the lowest week",
+    "nam_trong_chi_thuong_xuyen": "The bill due is part of regular spending: moving it does not change weekly cash flow",
+    "khong_giam_nhu_cau": "There is a document to base a request on, but moving it does not reduce the funding need",
+    "khong_co_hoa_don_da_xac_nhan": "No sales invoice yet has a buyer-confirmed balance and falls due after the shortfall starts",
+    "nam_trong_thu_thuong_xuyen": "The invoice is part of regular collections: collecting early does not change weekly cash flow",
+    "khong_lo_van_hanh": "Gross profit already covers operating costs"
+  },
+  "phan_hoi_doi_tac": {
+    "chua_xac_nhan": "Awaiting partner response",
+    "dong_y": "Partner agreed",
+    "tu_choi": "Partner declined"
+  },
+  "ke_hoach_chinh": {
+    "phi_tin_dung": "Reduce borrowing need",
+    "khoan_vay": "Borrow under the proposed option",
+    "khong_vay": "Borrowing not proposed yet"
+  },
+  "kha_nang_kip_han": {
+    "khong_ap_dung": "No loan option yet to estimate a disbursement date",
+    "tre_han": "Expected to miss the deadline, even if credit responds immediately",
+    "chua_xac_dinh": "Cannot yet tell whether the deadline can be met",
+    "xac_minh_truoc": "Expected on time · Verify before disbursement",
+    "du_phong_song_song": "Risk of delay · Prepare a backup plan"
+  },
+  "buoc_tiep_nhan": {
+    "1": "Intake",
+    "2": "Preliminary review",
+    "3": "Ready for handoff to appraisal"
+  },
+  "quy_tac_tinh_lai": {
+    "H01": "Likelihood of funds before the payment deadline",
+    "H02": "Intake progress",
+    "H03": "Proposed option"
+  },
+  "y_kien_tham_dinh": {
+    "dong_y": "Agree",
+    "luu_y": "Has remarks",
+    "khong_dong_y": "Disagree"
+  },
+  "trang_thai_giay_to": {
+    "co_san": "On file",
+    "thieu": "Needed",
+    "chua_kiem": "Not verified",
+    "hen_nop": "Customer set a submission date",
+    "cho_xac_minh": "Customer reported available · Awaiting verification",
+    "can_bo_sung": "Awaiting more from customer",
+    "da_xac_minh": "Confirmed valid"
+  },
+  "trang_thai_giay_to_cho_khach_hang": {
+    "co_san": "The bank already has it",
+    "thieu": "Needed",
+    "chua_kiem": "Please update",
+    "hen_nop": "Submission date set",
+    "cho_xac_minh": "Waiting for your relationship manager to check",
+    "can_bo_sung": "Your relationship manager asked for more",
+    "da_xac_minh": "Confirmed as valid"
+  },
+  "lich_su_giay_to": {
+    "da_co": "Customer reported the document available",
+    "hen_nop": "Customer committed to submit on",
+    "dat": "RM confirmed the document is valid",
+    "khong_dat": "RM recorded the document as invalid",
+    "request_documents": "RM requested documents"
+  },
+  "lich_su_giay_to_cho_khach_hang": {
+    "da_co": "You reported you have the document",
+    "hen_nop": "You plan to submit on",
+    "dat": "Your relationship manager confirmed the document is valid",
+    "khong_dat": "Please submit it again",
+    "request_documents": "Your relationship manager asked for more"
+  },
+  "muc_dich_vay": {
+    "tra_nha_cung_cap": "Pay suppliers",
+    "nhap_hang": "Buy goods or materials",
+    "tra_luong": "Pay salaries",
+    "thuc_hien_don_hang": "Fulfil orders",
+    "khac": "Other purpose"
+  },
+  "pham_vi_tu_van": {
+    "thi_truong": "Compare multiple banks",
+    "chi_vpbank": "VPBank products only"
+  },
+  "kenh_dong_y": {
+    "giay": "Paper document",
+    "dien_thoai": "Phone"
+  },
+  "vai_tro": {
+    "rm": "Relationship manager",
+    "tham_dinh": "Appraisal",
+    "khach_hang": "Customer"
+  },
+  "tac_nhan_tu_dong": {
+    "rule-engine": "Calculation system",
+    "drafting-agent": "AI drafting assistant",
+    "output-check": "Draft checking system"
+  },
+  "su_kien_nhat_ky": {
+    "record_consent": "Record data consent",
+    "run_engine": "Update cash flow forecast",
+    "submit_draft": "Create draft advice",
+    "run_checks": "Check draft content",
+    "check_passed": "Draft passed content checks",
+    "check_failed": "Draft failed content checks",
+    "approve": "Approve advice",
+    "send": "Send advice",
+    "return": "Return draft for redrafting",
+    "close": "Close case",
+    "reopen": "Reopen case",
+    "ask": "Ask the assistant about the case",
+    "run_scenario": "Run a what-if scenario",
+    "record_opinion": "Record appraisal opinion",
+    "give_consent": "Customer gave data consent",
+    "withdraw_consent": "Customer withdrew data consent",
+    "mark_document": "Customer updated a document",
+    "state_need": "Customer sent an estimated funding need",
+    "request_documents": "Request documents",
+    "record_verification": "Record verification result",
+    "record_eta": "Record expected credit response date",
+    "record_partner_response": "Record partner response",
+    "hand_off": "Hand off case to appraisal"
+  },
+  "cach_xu_ly_dieu_kien": {
+    "E02a": "Pay off the overdue debt, then reassess.",
+    "E09b": "Use a marketplace revenue advance product for the money the marketplace is holding.",
+    "E06a": "Register to use e-invoices.",
+    "E07": "Ask a large buyer to set up a supply chain finance program.",
+    "E08a": "Provide real estate, machinery or a savings deposit as collateral.",
+    "E08b": "Provide inventory or hard assets as collateral.",
+    "E08c": "Provide agricultural land or an agricultural produce warehouse as collateral.",
+    "E09a": "Provide what the product accepts: buyer-confirmed receivables, a signed order, export documents or assets.",
+    "E10": "Provide collateral or inventory."
+  },
+  "ten_giay_to": {
+    "dk_kd": "Business registration certificate",
+    "dk_hkd": "Household business registration certificate",
+    "uy_quyen_cic": "CIC credit check authorization",
+    "bctc": "Latest annual financial statements and interim figures",
+    "to_khai_thue": "Tax returns for the last 12 months",
+    "sao_ke": "Current account statements for 12 months",
+    "phuong_an_su_dung_von": "Loan use plan",
+    "de_nghi_giai_ngan": "Disbursement request",
+    "chung_tu_muc_dich_su_dung": "Documents proving the loan purpose",
+    "ho_so_tsbd": "Collateral ownership and valuation documents",
+    "hoa_don_ban_hang": "Sales invoices for the receivables",
+    "xac_nhan_cong_no": "Buyer's debt confirmation",
+    "xac_nhan_chuong_trinh_scf": "Buyer's confirmation of supply chain finance program participation",
+    "hop_dong_mua_ban": "Signed contract or purchase order",
+    "du_toan_chi_phi_don_hang": "Order fulfilment cost estimate",
+    "hop_dong_xuat_khau": "Export contract",
+    "bo_chung_tu_xuat": "Export document set",
+    "doi_soat_doanh_thu_san": "Marketplace pending payout reconciliation statement",
+    "ho_so_dat_kho_nong_san": "Land or agricultural warehouse documents",
+    "ke_hoach_mua_vu": "Crop and harvest plan"
+  },
+  "mo_ta_viec_can_lam": {
+    "soan": "Ask the AI assistant to redraft the advice",
+    "duyet": "Approve advice",
+    "gui": "Send the approved advice to the customer",
+    "soan_lai": "Update the advice to the new proposed option",
+    "y_kien": "Record an opinion on the advice",
+    "xac_minh": "Verify {item}",
+    "xac_nhan_gia_han": "Ask the supplier about extending invoice {item} and record the response",
+    "xac_nhan_thu_som": "Ask the buyer about early payment of invoice {item} and record the response",
+    "nhap_eta": "Ask the credit team for the expected response date and record it",
+    "ban_giao": "Hand off the case to the appraisal team",
+    "ra_lai": "Re-review the handed-off case because a condition is no longer met",
+    "thu_hoi": "The customer withdrew data consent; the case has stopped"
+  },
+  "ket_luan_tro_ly_ai": {
+    "khong_can_von": "no extra funding needed yet",
+    "khong_nen_vay_thieu_hut_co_cau": "loan recommendation on hold because the shortfall is structural",
+    "xu_ly_truoc_khi_vay": "resolve conditions before preparing a loan case",
+    "khong_nen_vay_khong_nguon_tra_no": "should not borrow as there is no repayment source yet",
+    "tai_tro_thieu_hut": "the shortfall should be financed",
+    "tai_tro_mot_phan_va_von_chu": "finance part of it, the rest from owner's equity",
+    "chua_du_nguon_tin_dung": "no credit option fully covers the need yet"
+  },
+  "nguon_tra_no_trong_ban_nhap": {
+    "khoan_phai_thu": "receivables",
+    "chung_tu_xuat": "export documents",
+    "san_tmdt": "pending revenue from e-commerce marketplaces",
+    "don_hang": "proceeds from purchase orders",
+    "nong_san": "proceeds from selling produce after harvest",
+    "dong_tien_hoi_phuc": "the business's recovering cash flow"
+  },
+  "loi_nhac_phap_ly": "This is advice, not a credit decision. The bank decides on lending after appraising the application.",
+  "loi_nhac_khi_tao_tai_khoan": "You are creating an account to get working capital advice, not to apply for a loan. The bank decides on lending after appraising your application.",
+  "cau_ket_luan_trong_ban_nhap": {
+    "chua_du_dieu_kien": "No product within the advisory scope is eligible yet, so the conditions need to be resolved before preparing a loan case.",
+    "khong_nguon_tra_no": "Borrowing is not advisable now: no eligible product can be tied to receivables, orders or a harvest with a specific date for repayment, and cash flow does not return to the buffer level.",
+    "chua_du_nguon_tin_dung": "The eligible products do not yet cover most of the need, so there is no suitable credit option; owner's equity and the actions below should come first.",
+    "chi_phu_mot_phan": "This amount covers only part of the need; the rest requires additional owner's equity.",
+    "khoan_vay_du_phong": "The loan below is needed only if the arrangement in the main plan cannot be carried out.",
+    "ghi_nhan_thoa_thuan": "Record this arrangement in writing with the partner before the payment date.",
+    "luu_y_tu_van": "This is an advisory recommendation for the business's reference, not a credit decision."
+  },
+  "diem_can_xac_minh": {
+    "nha_cung_cap_chua_tra_loi": "Awaiting supplier response on the extension",
+    "nguoi_mua_chua_tra_loi": "Awaiting buyer response on early payment",
+    "chua_co_ngay_phan_hoi": "No expected credit response date yet, so it cannot be determined whether funds will arrive before the payment deadline"
+  },
+  "dieu_kien_chuyen_tham_dinh": {
+    "san_pham": "suitable option",
+    "nguon_tra_no": "verified repayment source",
+    "chung_tu": "required documents"
+  },
+  "nhan_xet_dong_tien": {
+    "khong_co_hai_giai_doan": "There are no two consecutive periods with negative cash flow.",
+    "co_nguon_tra_no": "Two consecutive periods have negative cash flow. A repayment source has been identified, so a loan can still be proposed.",
+    "chua_co_nguon_tra_no": "Two consecutive periods have negative cash flow and no repayment source has been identified, so borrowing is not proposed yet."
+  },
+  "nhan_xet_ke_hoach": {
+    "doi_tac_da_dong_y": "The partner agreed. This measure meets the payment deadline and covers the shortfall, so the loan becomes the backup option.",
+    "cho_doi_tac": "If the partner agrees, the measure that reduces the borrowing need will replace the loan, provided it meets the payment deadline and covers the shortfall.",
+    "khong_can_doi_tac": "The case has no measure that needs a partner's agreement."
+  },
+  "chi_so_dong_tien": {
+    "thieu_hut_lon_nhat": {
+      "ten": "Largest projected shortfall",
+      "mo_ta": "Amount to cover when the projected balance falls below 0"
+    },
+    "muc_du_phong": {
+      "ten": "Cash buffer",
+      "mo_ta": "Minimum balance expected to be kept"
+    },
+    "nhu_cau_von": {
+      "ten": "Projected funding need",
+      "mo_ta": "Amount to arrange to maintain the buffer"
+    },
+    "bat_dau_thieu_tien": {
+      "ten": "First shortfall week"
+    }
+  },
+  "muc_do_gap": {
+    "qua_han": "Overdue",
+    "hom_nay": "Today",
+    "gan_han": "Due soon",
+    "binh_thuong": "Normal"
+  },
+  "du_lieu_can_che": {
+    "business name": "business name",
+    "tax code": "tax code",
+    "account number": "account number"
+  },
+  "truong_du_lieu": {
+    "action": "Measure",
+    "action_evidence": "Evidence for the measure",
+    "actions": "Measures",
+    "agreed": "Partner agreed",
+    "amount": "Amount",
+    "anchor_customer": "Anchor customer",
+    "applies": "Applicable",
+    "assumptions": "Assumptions",
+    "available": "On file",
+    "balances": "Projected weekly balance",
+    "balances_after": "Projected balance after extension",
+    "best_coverage": "Highest coverage of the need",
+    "bill_id": "Invoice ID",
+    "bills_due_on_critical_date": "Number of bills due on the same date",
+    "blocking_rules": "Unmet conditions",
+    "blocks": "Periods reviewed",
+    "buffer": "Cash buffer",
+    "BUFFER_DAYS": "Days of expenses to hold as buffer",
+    "BUFFER_FLOOR_VND": "Minimum cash buffer",
+    "chi_ky_vong_vnd": "Expected payments",
+    "chi_phi_don_hang_vnd": "Order fulfilment cost",
+    "chi_phi_van_hanh_thang_vnd": "Monthly operating costs",
+    "chi_phi_van_hanh_tren_doanh_thu": "Operating cost to revenue ratio",
+    "chosen": "Proposed option",
+    "chosen_tier": "Ranking group of the proposed option",
+    "chung_tu": "All required documents",
+    "chung_tu_xuat_vnd": "Export document value",
+    "cic_toi_da": "Highest CIC debt group accepted",
+    "co_chuong_trinh_chuoi": "Has a supply chain finance program",
+    "co_hoa_don_dien_tu": "Has e-invoices",
+    "co_so_lai_suat": "Interest rate basis",
+    "code": "Code",
+    "con_lai_vnd": "Remaining amount",
+    "cong_no_xac_nhan_vnd": "Confirmed receivables",
+    "cost": "Estimated cost",
+    "cost_gap": "Cost difference from the proposed option",
+    "coverage": "Funding need coverage",
+    "credit_file_items": "Documents in the credit file",
+    "critical_bill": "Largest payable",
+    "critical_bill_amount": "Amount of the largest payable",
+    "critical_bill_supplier": "Supplier",
+    "customer": "Buyer",
+    "date": "Date",
+    "days_earlier": "Days collected early",
+    "days_of_use": "Days of use",
+    "days_to_critical": "Days to payment deadline",
+    "days_to_critical_basis": "How days to deadline are counted",
+    "days_to_deadline": "Days from data cut-off date to deadline",
+    "deadline": "Payment deadline",
+    "deadline_basis": "How the payment deadline is set",
+    "declined": "Partner declined",
+    "disbursement_date": "Estimated disbursement date",
+    "discount_annual_pct": "Discount (%/year)",
+    "doanh_thu_12_thang_vnd": "12-month revenue",
+    "doanh_thu_san_cho_ve_vnd": "Pending marketplace revenue",
+    "doanh_thu_toi_thieu_vnd": "Minimum revenue",
+    "document": "Document",
+    "document_id": "Document ID",
+    "documents": "Documents",
+    "doi_tuong": "Eligible customers",
+    "draws_on_existing_limit": "Uses existing credit limit",
+    "due_on_critical_date": "Amounts due on the same date",
+    "EARLY_PAYMENT_DISCOUNT_ANNUAL": "Early payment discount (annual)",
+    "eligible": "Eligible",
+    "eligible_products": "Eligible products",
+    "extension_days": "Extension days",
+    "factual_deficit": "Largest projected shortfall",
+    "first_below_buffer_week": "First week below buffer",
+    "first_block_from_week": "Period 1 · From week",
+    "first_block_net": "Period 1 · Net cash flow",
+    "first_block_to_week": "Period 1 · To week",
+    "first_negative_week": "First shortfall week",
+    "fix_hints": "What to do",
+    "from_date": "Current due date",
+    "from_week": "From week",
+    "funds_after_response": "Expected funding date after credit responds",
+    "funds_eta": "Expected funding date",
+    "gia_tri_tsbd_vnd": "Collateral value",
+    "han_muc_chua_dung_vnd": "Unused credit limit",
+    "han_muc_toi_da_vnd": "Product maximum limit",
+    "han_thanh_toan": "Payment deadline",
+    "headroom": "Days to spare before deadline",
+    "id": "Code",
+    "invoice_id": "Invoice ID",
+    "kind": "Type",
+    "ky_han_toi_da_ngay": "Maximum tenor (days)",
+    "la_anchor": "Is anchor customer",
+    "lai_suat_han_muc_hien_huu": "Existing credit line rate",
+    "lai_suat_nam_toi_da": "Highest annual rate",
+    "lai_suat_nam_toi_thieu": "Lowest annual rate",
+    "largest_recurring_cost": "Largest recurring cost",
+    "largest_recurring_cost_amount": "Largest recurring cost amount",
+    "latest_response": "Latest response date to arrange funds in time",
+    "level": "Intake step",
+    "loai_hinh": "Business type",
+    "loai_tsbd": "Collateral type",
+    "loi_nhuan_gop_pct": "Gross margin",
+    "lowest": "Lowest projected balance",
+    "lowest_after": "Lowest balance after measure",
+    "lowest_week": "Week with lowest balance",
+    "lowest_weekly_inflow": "Lowest weekly inflow",
+    "lowest_weekly_outflow": "Lowest weekly outflow",
+    "ma_nganh": "Industry code",
+    "main_plan": "Proposed option",
+    "median_outflow": "Typical weekly spending",
+    "missing": "Missing",
+    "missing_documents": "Missing documents",
+    "monthly_gap": "Monthly operating costs above gross profit",
+    "name": "Name",
+    "need": "Projected funding need",
+    "need_after": "Funding need after measure",
+    "need_reduction": "Reduction in funding need",
+    "needed_by": "Date funds are needed",
+    "negative_stretches": "Negative balance periods",
+    "negative_weeks": "Weeks with negative balance",
+    "net": "Net cash flow",
+    "next_update": "Next follow-up date",
+    "ngan_hang_chinh": "Primary bank",
+    "nganh_ap_dung": "Eligible industries",
+    "ngay_chi_trong_yeu": "Payment deadline of the main expense",
+    "ngay_danh_gia": "Data cut-off date",
+    "ngay_thu_du_kien": "Expected collection date",
+    "nguon_tai_san": "Funding source",
+    "nguon_tra_no": "Repayment source verified",
+    "nha_cung_cap": "Provider bank",
+    "nhom_no_cic": "CIC debt group",
+    "no_qua_han": "Overdue debt",
+    "note": "Note",
+    "offers_with_repayment_source": "Options with a repayment source",
+    "open_at_end": "Still negative at end of forecast",
+    "outcome": "Review result",
+    "pending": "Awaiting response",
+    "pham_vi": "Scope",
+    "pham_vi_tu_van": "Advisory scope",
+    "phi_khoan_vay_pct": "Loan fee",
+    "processing_deadline": "Case processing deadline",
+    "product": "Product",
+    "purpose": "Loan purpose",
+    "rate": "Annual interest rate",
+    "ready": "Ready for handoff",
+    "reason": "Reason",
+    "recovery_week": "Recovery week",
+    "repayment_source": "Expected repayment source",
+    "repayment_source_documented": "Repayment source documented",
+    "repayment_source_proven": "Repayment source identified",
+    "response": "Result",
+    "response_eta": "Expected credit response date",
+    "responses": "Partner responses",
+    "san_pham": "Has a suitable option",
+    "second_block_from_week": "Period 2 · From week",
+    "second_block_net": "Period 2 · Net cash flow",
+    "second_block_to_week": "Period 2 · To week",
+    "share_of_operating_cost": "Share of operating costs",
+    "share_pct": "Share of document value (%)",
+    "so_nam_hoat_dong": "Years in operation",
+    "so_nam_hoat_dong_toi_thieu": "Minimum years in operation",
+    "so_ngay_co_the_tu_xoay": "Days the business can bridge on its own",
+    "so_ngay_giai_ngan": "Days from processing to disbursement",
+    "so_thang_hoat_dong": "Months in operation",
+    "so_thang_hoat_dong_toi_thieu": "Minimum months in operation",
+    "source": "Source",
+    "source_documents": "Repayment source documents",
+    "SPIKE_MEDIAN_MULTIPLE": "Spending spike threshold (multiple)",
+    "spike_weeks": "Spending spike weeks",
+    "STRUCTURAL_BLOCK_WEEKS": "Weeks per period",
+    "structural_trigger": "Persistent shortfall",
+    "supplier": "Supplier",
+    "SUPPLIER_EXTENSION_DAYS": "Extension days requested",
+    "table": "Data table",
+    "thu_ky_vong_vnd": "Expected collections",
+    "tien_kha_dung_vnd": "Available cash",
+    "tier": "Ranking group",
+    "timing": "Likelihood of funds before deadline",
+    "to_date": "Proposed due date",
+    "to_week": "To week",
+    "ty_le_ung_truoc": "Advance rate",
+    "unchecked": "Not checked",
+    "verifications": "Verification results",
+    "week": "Week",
+    "weekly_cashflow_forecast": "Weekly cash flow forecast",
+    "weeks_below_buffer": "Weeks below buffer",
+    "xac_nhan_cong_no": "Buyer confirmed the debt",
+    "yeu_cau_chuong_trinh_scf": "Supply chain finance program required",
+    "yeu_cau_tsbd": "Collateral requirement"
+  },
+  "thong_bao_loi": {
+    "mat_ket_noi": "Cannot connect to the system. Check your network and try again.",
+    "thong_tin_khong_hop_le": "The information entered is not valid. Check it and try again.",
+    "chua_dang_nhap": "Your session has expired. Please sign in again.",
+    "sai_ma_truy_cap": "The access code is incorrect or empty.",
+    "khong_co_nguoi_dung": "Demo user {user} not found.",
+    "khong_co_ma_so_thue": "No case found for this tax code. Check the code or contact your relationship manager.",
+    "ma_het_han": "The verification code is no longer valid. Please request a new one.",
+    "sai_ma_xac_minh": "The verification code is incorrect. Check it and try again.",
+    "khong_mo_duoc_ho_so": "Cannot open case {case}. It does not exist or you do not have permission to view it.",
+    "khong_doc_lai_duoc": "Cannot reopen this case from the saved log. Technical details: {why}",
+    "chi_nhan_vien": "Only the RM and the appraiser can view this content.",
+    "chua_ban_giao": "Case {case} has not been handed off to appraisal.",
+    "chua_soan_duoc": "The RM can only request draft advice when the case status is “{state}”.",
+    "loi_soan_nhap": "The AI assistant could not produce a draft. The analysis results are kept, and you can request a redraft.",
+    "loi_tro_ly": "Could not get an answer. Please try again.",
+    "khong_co_hoi_thoai": "The case has no conversation {thread}.",
+    "ho_so_da_doi": "The case changed while the assistant was answering. Please ask again.",
+    "khong_co_can_cu": "The case has no evidence {id}."
+  },
+  "ly_do_tu_choi": {
+    "sai_trang_thai": "Cannot perform “{event}” while the case status is “{state}”.",
+    "sai_vai_tro": "“{event}” requires the {needed} role, not {role}.",
+    "chua_che_du_lieu": "{what} still contains {found}; mask it before recording.",
+    "chua_che_truoc_khi_hoi": "{what} still contains {found}; mask it before asking.",
+    "ngay_khong_hop_le": "{what} {value} is not a valid date.",
+    "ngay_truoc_ngay_chot": "{what} {value} is before the data cut-off date {date}.",
+    "thieu_dong_y": "The customer must agree to both required items: the CIC check and the use of customer data.",
+    "thieu_kenh_dong_y": "When the RM records consent, the confirmation channel must be given, one of: {channels}.",
+    "giay_to_ngoai_danh_sach": "{code} is not in the case's document list.",
+    "trang_thai_khong_hop_le": "Status must be one of {allowed}, not {value}.",
+    "hen_nop_thieu_ngay": "A document to be submitted later needs a submission date.",
+    "giay_to_la": "The case's document list does not include {codes}.",
+    "chua_chon_giay_to": "Select the documents to request.",
+    "muc_xac_minh_la": "{item} is not in the document list, nor is it {source} or the existing credit limit being proposed.",
+    "ket_qua_khong_hop_le": "Result must be {verified} or {not_verified}, not {value}.",
+    "khong_dat_thieu_ghi_chu": "A document that fails needs a note saying what is wrong.",
+    "eta_thieu_ghi_chu": "If the expected response date is unknown, add a note explaining why.",
+    "so_tien_khong_hop_le": "Amount must be a whole number of dong greater than 0, not {value}.",
+    "muc_dich_khong_hop_le": "Purpose must be one of {allowed}, not {value}.",
+    "khong_co_bien_phap": "The case has no measure {action} that needs a partner's response.",
+    "phan_hoi_khong_hop_le": "Response must be one of {allowed}, not {value}.",
+    "tu_choi_thieu_ghi_chu": "If the partner declines, add a note with the reason.",
+    "chua_du_dieu_kien_chuyen": "All conditions must be met before handoff to appraisal; still missing: {missing}.",
+    "da_chuyen_tham_dinh": "The case has already been handed off based on this review result.",
+    "ket_qua_cua_ho_so_khac": "The calculation result belongs to case {other}, not {case}.",
+    "du_bao_sai_so_tuan": "The forecast has {weeks} weeks, not 26.",
+    "bang_chung_lech": "The evidence belongs to a different rule version or case.",
+    "thieu_thong_tin_mo_hinh": "The model record is missing {missing}.",
+    "chi_van_ban_mau": "After {attempts} failed drafts, only the template text can be drafted.",
+    "van_ban_mau_qua_som": "The template text can only be used after {attempts} failed drafts.",
+    "khong_co_gi_de_duyet": "There is no content to approve.",
+    "noi_dung_duyet_khong_dat": "The content to approve failed checks: {failed}.",
+    "bang_so_da_doi": "The case has only the figures table and it no longer matches the current proposed option. Return the draft for redrafting.",
+    "phuong_an_da_doi": "The approved advice no longer matches the current proposed option. Reopen the case to redraft it.",
+    "tra_lai_thieu_nhan_xet": "Enter comments when returning the draft for redrafting.",
+    "dong_thieu_ly_do": "Closing a case requires a reason.",
+    "mo_lai_thieu_ly_do": "Reopening a case requires a reason.",
+    "y_kien_khong_hop_le": "Opinion must be one of {allowed}, not {value}.",
+    "y_kien_thieu_ghi_chu": "An opinion that disagrees or has remarks needs a note.",
+    "tu_choi_kich_ban": "Cannot run the scenario: {why}",
+    "cau_hoi_trong": "The question cannot be empty.",
+    "khong_co_kich_ban": "The case has no scenario {numbers}.",
+    "khong_co_hoi_thoai": "The case has no conversation {thread}; the next new one is {next}.",
+    "bang_chung_la": "The case has no evidence {ids}.",
+    "chi_ban_da_gui": "Customers can only view advice that has been sent; this case's status is “{state}”.",
+    "kich_ban_khong_phai_so": "{name} must be a number, not {value}.",
+    "kich_ban_ngoai_khoang": "{name} must be between {low} and {high}, not {value}.",
+    "kich_ban_khong_phai_ngay_nguyen": "Extension days must be a whole number, not {value}.",
+    "kich_ban_sai_luat": "What-if scenarios only rerun {rules}, not {rule}.",
+    "kich_ban_khong_co_bien_phap": "This case has no measure {rule}, so there is no document to run the scenario on.",
+    "chiet_khau_chi_n02": "discount_annual_pct applies only to N02.",
+    "gia_han_chi_n01": "extension_days applies only to N01.",
+    "kich_ban_khong_chay_lai": "{rule} cannot be rerun on {document}."
+  },
+  "ten_khoan_chi": {
+    "Chi lương và bảo hiểm": "Payroll and insurance",
+    "Thuê mặt bằng": "Premises rent",
+    "Điện, nước, viễn thông": "Utilities and telecoms",
+    "Vận hành và bán hàng": "Operations and sales",
+    "Lãi vay hạn mức hiện hữu": "Interest on the existing credit limit"
+  }
+}

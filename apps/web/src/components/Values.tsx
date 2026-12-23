@@ -1,4 +1,3 @@
-import terms from '../../../../packages/engine/engine/terms.vi.json';
 import {
   ACTION_LABELS,
   formatAmount,
@@ -11,7 +10,9 @@ import {
   SOURCE_LABELS,
   TIMING_LABELS,
 } from '../format';
+import { tr } from '../lang';
 import { useUi } from '../store';
+import { localize, terms } from '../terms';
 import { Badge } from '../ui/Badge';
 
 // Engine records and log details as people read them: digits grouped, dates as dd/mm/yyyy, yes or no as a
@@ -33,7 +34,7 @@ const fieldLabel = (name: string) => {
   const week = parts.map((p) => /^tuan_(\d+)$/.exec(p)?.[1]).find(Boolean);
   const label = FIELD_LABELS[parts.at(-1) ?? ''];
   if (!label) return name;
-  return week ? `${label} · Tuần ${week}` : label;
+  return week ? `${label} · ${tr(`Tuần ${week}`, `Week ${week}`)}` : label;
 };
 
 // The codes an engine record holds as a value.
@@ -48,18 +49,22 @@ const CODE_LABELS: Record<string, string> = {
   ...TIMING_LABELS,
 };
 
+// Fields that hold what a person or the model wrote, shown in the language it was written in.
+const AUTHORED = new Set(['answer', 'comment', 'note', 'question', 'reason', 'text']);
+
 type Row = Record<string, unknown>;
 const isRow = (v: unknown): v is Row => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isFlat = (v: unknown) => v === null || typeof v !== 'object';
 
-/** One value: a number, date, flag or text, or a list or table when the value is one. */
-export function Value({ value }: { value: unknown }) {
+/** One value: a number, date, flag or text, or a list or table when the value is one. Text that is `authored` is
+ * never translated. */
+export function Value({ value, authored = false }: { value: unknown; authored?: boolean }) {
   if (value === null || value === undefined || value === '') return <span className="text-ink-faint">—</span>;
   if (typeof value === 'boolean')
     return (
       // Neutral either way: whether yes is good depends on the field (passed vs open_at_end).
       <Badge size="sm" dot={value ? 'bg-ink' : 'bg-ink-faint'}>
-        {value ? 'Có' : 'Không'}
+        {value ? tr('Có', 'Yes') : tr('Không', 'No')}
       </Badge>
     );
   if (typeof value === 'number')
@@ -72,26 +77,31 @@ export function Value({ value }: { value: unknown }) {
   if (weeks)
     return (
       <span className="text-ink" title={weeks[0]}>
-        Số dư cuối tuần, từ tuần {weeks[1]} đến tuần {weeks[2]}
+        {tr(
+          `Số dư cuối tuần, từ tuần ${weeks[1]} đến tuần ${weeks[2]}`,
+          `End-of-week balance, weeks ${weeks[1]} to ${weeks[2]}`,
+        )}
       </span>
     );
-  if (typeof value === 'string')
+  if (typeof value === 'string') {
+    const shown = CODE_LABELS[value] ?? (authored ? value : localize(value));
     return ISO_DATE.test(value) ? (
       <span className="font-medium tabular-nums text-ink">{formatDate(value)}</span>
     ) : (
-      <span className="whitespace-pre-line break-words text-ink" title={CODE_LABELS[value] && value}>
-        {CODE_LABELS[value] ?? value}
+      <span className="whitespace-pre-line break-words text-ink" title={shown === value ? undefined : value}>
+        {shown}
       </span>
     );
+  }
   if (Array.isArray(value)) {
-    if (value.length === 0) return <span className="text-ink-faint">Không có</span>;
+    if (value.length === 0) return <span className="text-ink-faint">{tr('Không có', 'None')}</span>;
     if (value.every(isFlat))
       return (
         <span className="flex flex-wrap gap-1.5">
           {value.map((v, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a logged list never reorders
             <Badge key={i} size="sm" className="font-normal">
-              <Value value={v} />
+              <Value value={v} authored={authored} />
             </Badge>
           ))}
         </span>
@@ -106,7 +116,7 @@ export function Value({ value }: { value: unknown }) {
 export function Fields({ value, nested = false }: { value: unknown; nested?: boolean }) {
   if (!isRow(value)) return <Value value={value} />;
   const entries = Object.entries(value);
-  if (entries.length === 0) return <span className="text-ink-faint">Không có</span>;
+  if (entries.length === 0) return <span className="text-ink-faint">{tr('Không có', 'None')}</span>;
   return (
     <dl
       className={nested ? 'rounded-control bg-paper-sunken px-3.5 py-1 text-label' : 'divide-y divide-line text-label'}
@@ -120,7 +130,7 @@ export function Fields({ value, nested = false }: { value: unknown; nested?: boo
             <Key name={key} />
           </dt>
           <dd className="min-w-0">
-            <Value value={v} />
+            <Value value={v} authored={AUTHORED.has(key)} />
           </dd>
         </div>
       ))}
@@ -133,7 +143,12 @@ function Key({ name }: { name: string }) {
   const [, id, field] = EVIDENCE_REF.exec(name) ?? [];
   if (!id || !field) return <>{fieldLabel(name)}</>;
   return (
-    <button type="button" onClick={() => open(id)} className="ev text-left text-caption" title={`Mở căn cứ ${id}`}>
+    <button
+      type="button"
+      onClick={() => open(id)}
+      className="ev text-left text-caption"
+      title={tr(`Mở căn cứ ${id}`, `Open evidence ${id}`)}
+    >
       {fieldLabel(field)}
     </button>
   );
@@ -159,7 +174,7 @@ function RowTable({ rows }: { rows: Row[] }) {
             <tr key={i} className="border-line border-t first:border-t-0">
               {columns.map((c) => (
                 <td key={c} className="whitespace-nowrap px-3 py-2">
-                  <Value value={r[c]} />
+                  <Value value={r[c]} authored={AUTHORED.has(c)} />
                 </td>
               ))}
             </tr>
@@ -180,7 +195,9 @@ export function RawJson({ value, folded = false }: { value: unknown; folded?: bo
   if (!folded) return pre;
   return (
     <details className="text-caption">
-      <summary className="cursor-pointer text-ink-muted hover:text-ink">Chi tiết kỹ thuật (JSON)</summary>
+      <summary className="cursor-pointer text-ink-muted hover:text-ink">
+        {tr('Chi tiết kỹ thuật (JSON)', 'Technical details (JSON)')}
+      </summary>
       {pre}
     </details>
   );

@@ -363,7 +363,7 @@ def test_a_draft_checked_under_the_first_edition_still_opens_and_can_be_approved
     # A new draft of the same case is held to today's checks.
     again.fire("reopen", "rm-01", "rm", reason="Khách đổi đơn hàng")
     assert submit(again, old) == COMPUTED and again.log[-1].detail["failed"] == ["O03"]
-    assert submit(again, SME1091_DRAFT) == IN_REVIEW and again.log[-1].detail["edition"] == 2
+    assert submit(again, SME1091_DRAFT) == IN_REVIEW and again.log[-1].detail["edition"] == 3
     final = AdvisoryCase.replay("SME1091", stored(again.log), lambda: sme1091)
     assert stored(final.log) == stored(again.log)
 
@@ -852,3 +852,16 @@ def test_stale_tables_sent_before_they_were_refused_still_open(sme1091):
     rebuilt = AdvisoryCase.replay("SME1091", stored(case.log), lambda: sme1091)
     assert rebuilt.state == SENT and stored(rebuilt.log) == stored(case.log)
     assert "soan_lai" in [t["kind"] for t in rebuilt.tasks("rm")]
+
+
+def test_an_answer_replays_under_the_edition_of_the_checks_it_was_logged_with(sme1091):
+    case = computed_case(sme1091)
+    asked = {"question": "Khi nào có tiền?", "answer": "We will disburse the money next week.", "model": MODEL}
+    # As logged before edition 3: the answer passed and the entry names no edition.
+    case.fire("ask", "rm-01", "rm", edition=2, **asked)
+    case.fire("ask", "rm-01", "rm", **asked)
+    old, new = case.log[-2:]
+    assert old.detail["passed"] and "edition" not in old.detail
+    assert not new.detail["passed"] and new.detail["edition"] == 3
+    replayed = AdvisoryCase.replay("SME1091", case.log, lambda: sme1091)
+    assert replayed.log == case.log

@@ -8,39 +8,62 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText } from '../caseCache';
 import { SideCard, STEPS, Stepper } from '../components/CustomerView';
+import { tr } from '../lang';
+import { localize, terms } from '../terms';
 import { BADGE_TONES } from '../tokens';
 import { Button, buttonClass } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Input } from '../ui/Input';
+import { LangSwitch } from '../ui/LangSwitch';
 import { Logo, Wordmark } from './AppLayout';
 
 // SU-09: the public pages a business sees before it has a session: what the journey is, then the sign-up.
 
 const STEP_HINTS = [
-  'Nhập mã số thuế và mã xác minh.',
-  'Chọn dữ liệu ngân hàng được dùng để tư vấn.',
-  'Báo giấy tờ đã có hoặc chọn ngày dự kiến nộp.',
-  'Chuyên viên phụ trách kiểm tra và duyệt nội dung tư vấn.',
-  'Xem phương án được đề xuất và việc cần làm tiếp theo.',
+  tr('Nhập mã số thuế và mã xác minh.', 'Enter your tax code and verification code.'),
+  tr('Chọn dữ liệu ngân hàng được dùng để tư vấn.', 'Choose the data the bank may use to advise you.'),
+  tr('Báo giấy tờ đã có hoặc chọn ngày dự kiến nộp.', 'Report the documents you have or set a submission date.'),
+  tr(
+    'Chuyên viên phụ trách kiểm tra và duyệt nội dung tư vấn.',
+    'Your relationship manager checks and approves the advice.',
+  ),
+  tr('Xem phương án được đề xuất và việc cần làm tiếp theo.', 'See the proposed option and what to do next.'),
 ];
 
 const BENEFITS = [
   [
-    'Biết khi nào thiếu tiền và vì sao',
-    'Xem khoản chi nào đến hạn trước khi tiền về và giai đoạn thiếu tiền kéo dài bao lâu.',
+    tr('Biết khi nào thiếu tiền và vì sao', 'Know when cash runs short, and why'),
+    tr(
+      'Xem khoản chi nào đến hạn trước khi tiền về và giai đoạn thiếu tiền kéo dài bao lâu.',
+      'See which payments fall due before money comes in, and how long the shortfall lasts.',
+    ),
   ],
-  ['So sánh phương án vốn', 'Xem chi phí, thời điểm có vốn và điều kiện của từng phương án.'],
-  ['Chuyên viên rà soát trước khi gửi', 'Bạn có thể xem bản tư vấn sau khi chuyên viên duyệt và gửi.'],
+  [
+    tr('So sánh phương án vốn', 'Compare funding options'),
+    tr(
+      'Xem chi phí, thời điểm có vốn và điều kiện của từng phương án.',
+      'See the cost, funding date and conditions of each option.',
+    ),
+  ],
+  [
+    tr('Chuyên viên rà soát trước khi gửi', 'Reviewed before it reaches you'),
+    tr(
+      'Bạn có thể xem bản tư vấn sau khi chuyên viên duyệt và gửi.',
+      'You can read the advice after your relationship manager approves and sends it.',
+    ),
+  ],
 ] as const;
 
 const PREPARE = [
-  'Hợp đồng hoặc đơn hàng ghi rõ bên thanh toán, số tiền và ngày thu',
-  'Sao kê tài khoản 12 tháng gần nhất',
-  'Tờ khai thuế 12 tháng gần nhất',
-  'Văn bản xác nhận của nhà cung cấp hoặc người mua',
+  tr(
+    'Hợp đồng hoặc đơn hàng ghi rõ bên thanh toán, số tiền và ngày thu',
+    'Contracts or orders stating the payer, amount and collection date',
+  ),
+  tr('Sao kê tài khoản 12 tháng gần nhất', 'Account statements for the last 12 months'),
+  tr('Tờ khai thuế 12 tháng gần nhất', 'Tax returns for the last 12 months'),
+  tr('Văn bản xác nhận của nhà cung cấp hoặc người mua', 'Written confirmation from a supplier or buyer'),
 ];
 
 const NOTICE = terms.loi_nhac_khi_tao_tai_khoan;
@@ -48,8 +71,12 @@ const NOTICE = terms.loi_nhac_khi_tao_tai_khoan;
 // The staff a visitor can enter as, by the role the API gives each demo user: the label, then a shorter one for
 // a phone, where the two share a row.
 const STAFF_ENTRIES = [
-  ['rm', 'Tôi là RM', 'Tôi là RM'],
-  ['tham_dinh', 'Tôi là chuyên viên thẩm định', 'Tôi là thẩm định'],
+  ['rm', tr('Tôi là RM', "I'm an RM"), tr('Tôi là RM', "I'm an RM")],
+  [
+    'tham_dinh',
+    tr('Tôi là chuyên viên thẩm định', "I'm a credit appraiser"),
+    tr('Tôi là thẩm định', "I'm an appraiser"),
+  ],
 ] as const;
 
 /** One button per staff role: signs in as that role's demo user and opens their workspace. When the demo
@@ -91,7 +118,7 @@ function StaffEntries() {
       })}
       {signIn.isError && (
         <p role="alert" className="col-span-2 self-center text-caption text-rose-ink">
-          Chưa đăng nhập được. {errorText(signIn.error)}
+          {tr('Chưa đăng nhập được.', 'Could not log in.')} {localize(errorText(signIn.error))}
         </p>
       )}
     </>
@@ -106,12 +133,15 @@ function PublicShell({ children }: { children: ReactNode }) {
           <Logo />
           <Wordmark />
         </Link>
-        {/* Below lg: logo and Đăng nhập on one row, the two staff entries sharing the row below. From lg: one row. */}
+        {/* Below lg: logo, Đăng nhập and the language switch on one row, the two staff entries sharing the row below. From lg: one row. */}
         <span className="ml-auto flex items-center gap-3 lg:order-last lg:ml-0">
-          <span className="hidden text-label text-ink-muted sm:inline">Đã có tài khoản?</span>
+          <span className="hidden text-label text-ink-muted sm:inline">
+            {tr('Đã có tài khoản?', 'Already have an account?')}
+          </span>
           <Link to="/login" className={buttonClass({ variant: 'outline', size: 'sm' })}>
-            Đăng nhập
+            {tr('Đăng nhập', 'Log in')}
           </Link>
+          <LangSwitch />
         </span>
         <div className="order-last grid w-full grid-cols-2 gap-2 lg:order-none lg:ml-auto lg:flex lg:w-auto lg:gap-1">
           <StaffEntries />
@@ -132,23 +162,29 @@ export function WelcomePage() {
     <PublicShell>
       <div className="grid items-center gap-gutter lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div>
-          <p className="eyebrow">Dành cho doanh nghiệp vừa và nhỏ</p>
-          <h1 className="mt-4 text-display-lg sm:text-display-xl">Biết trước khi nào cần bổ sung vốn</h1>
+          <p className="eyebrow">{tr('Dành cho doanh nghiệp vừa và nhỏ', 'For small and medium-sized businesses')}</p>
+          <h1 className="mt-4 text-display-lg sm:text-display-xl">
+            {tr('Biết trước khi nào cần bổ sung vốn', 'Know ahead when you will need more capital')}
+          </h1>
           <p className="mt-5 max-w-xl text-body text-ink-soft">
-            Xem dự báo dòng tiền và phương án vốn cho doanh nghiệp. Chuyên viên phụ trách rà soát trước khi gửi bản tư
-            vấn.
+            {tr(
+              'Xem dự báo dòng tiền và phương án vốn cho doanh nghiệp. Chuyên viên phụ trách rà soát trước khi gửi bản tư vấn.',
+              "See your business's cash flow forecast and funding options. A relationship manager reviews the advice before it is sent.",
+            )}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/signup" className={buttonClass({ variant: 'primary', size: 'lg' })}>
-              Tạo tài khoản
+              {tr('Tạo tài khoản', 'Create an account')}
             </Link>
             <Link to="/login" className={buttonClass({ variant: 'outline', size: 'lg' })}>
-              Tôi đã có tài khoản
+              {tr('Tôi đã có tài khoản', 'I already have an account')}
             </Link>
           </div>
         </div>
         <Card padding="lg">
-          <h2 className="section-title">{STEPS.length} bước để nhận bản tư vấn</h2>
+          <h2 className="section-title">
+            {tr(`${STEPS.length} bước để nhận bản tư vấn`, `${STEPS.length} steps to get your advice`)}
+          </h2>
           <ol className="mt-5 space-y-4">
             {STEPS.map((label, i) => (
               <li key={label} className="flex gap-3">
@@ -175,10 +211,12 @@ export function WelcomePage() {
       </div>
 
       <Card padding="lg" className="mt-gutter">
-        <h2 className="text-display-sm">Giấy tờ có thể cần</h2>
+        <h2 className="text-display-sm">{tr('Giấy tờ có thể cần', 'Documents you may need')}</h2>
         <p className="mt-2 text-label text-ink-muted">
-          Giấy tờ cụ thể phụ thuộc phương án vốn được đề xuất. Nếu chưa có đủ, bạn có thể chọn ngày dự kiến nộp và bổ
-          sung sau.
+          {tr(
+            'Giấy tờ cụ thể phụ thuộc phương án vốn được đề xuất. Nếu chưa có đủ, bạn có thể chọn ngày dự kiến nộp và bổ sung sau.',
+            "The exact documents depend on the proposed funding option. If you don't have them all, you can set a submission date and add them later.",
+          )}
         </p>
         <ul className="mt-4 grid list-disc gap-x-8 gap-y-2 pl-5 text-label text-ink-soft sm:grid-cols-2">
           {PREPARE.map((p) => (
@@ -220,9 +258,12 @@ export function SignUpPage() {
         <Stepper step={1} />
         <div className="grid items-start gap-gutter xl:grid-cols-[minmax(0,1fr)_20rem]">
           <Card padding="lg">
-            <h1 className="text-display-md">Tạo tài khoản doanh nghiệp</h1>
+            <h1 className="text-display-md">{tr('Tạo tài khoản doanh nghiệp', 'Create a business account')}</h1>
             <p className="mt-2 text-label text-ink-muted">
-              Nhập mã số thuế để tìm hồ sơ doanh nghiệp. Trong bản demo, mã xác minh hiện ngay trên trang này.
+              {tr(
+                'Nhập mã số thuế để tìm hồ sơ doanh nghiệp. Trong bản demo, mã xác minh hiện ngay trên trang này.',
+                'Enter your tax code to find your business case. In this demo, the verification code appears on this page.',
+              )}
             </p>
             {!sent ? (
               <form
@@ -234,30 +275,39 @@ export function SignUpPage() {
               >
                 {codeRequired && (
                   <label className="block">
-                    <span className="text-label font-medium text-ink">Mã truy cập bản demo</span>
+                    <span className="text-label font-medium text-ink">
+                      {tr('Mã truy cập bản demo', 'Demo access code')}
+                    </span>
                     <Input
                       type="password"
                       value={accessCode}
                       onChange={(e) => setAccessCode(e.target.value)}
-                      placeholder="Nhập mã truy cập"
+                      placeholder={tr('Nhập mã truy cập', 'Enter the access code')}
                       className="mt-2"
                     />
                   </label>
                 )}
                 <label className="block">
-                  <span className="text-label font-medium text-ink">Mã số thuế</span>
+                  <span className="text-label font-medium text-ink">{tr('Mã số thuế', 'Tax code')}</span>
                   <Input
                     value={taxCode}
                     onChange={(e) => setTaxCode(e.target.value)}
-                    placeholder="Nhập mã số thuế"
+                    placeholder={tr('Nhập mã số thuế', 'Enter your tax code')}
                     className="mt-2"
                   />
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" variant="primary" size="lg" disabled={!taxCode.trim() || request.isPending}>
-                    {request.isPending ? 'Đang tạo mã xác minh…' : 'Lấy mã xác minh'}
+                    {request.isPending
+                      ? tr('Đang tạo mã xác minh…', 'Creating your code…')
+                      : tr('Lấy mã xác minh', 'Get verification code')}
                   </Button>
-                  <span className="text-caption text-ink-muted">Mã xác minh gồm 6 chữ số và chỉ dùng một lần.</span>
+                  <span className="text-caption text-ink-muted">
+                    {tr(
+                      'Mã xác minh gồm 6 chữ số và chỉ dùng một lần.',
+                      'The code has 6 digits and can be used only once.',
+                    )}
+                  </span>
                 </div>
               </form>
             ) : (
@@ -269,46 +319,57 @@ export function SignUpPage() {
                 }}
               >
                 <p className={`rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.info}`}>
-                  Bản demo không gửi SMS hoặc email. Mã xác minh của bạn:{' '}
+                  {tr(
+                    'Bản demo không gửi SMS hoặc email. Mã xác minh của bạn:',
+                    'This demo sends no SMS or email. Your verification code:',
+                  )}{' '}
                   <span className="font-mono font-medium">{sent.demo_code}</span>
                 </p>
                 <label className="block">
-                  <span className="text-label font-medium text-ink">Mã xác minh</span>
+                  <span className="text-label font-medium text-ink">{tr('Mã xác minh', 'Verification code')}</span>
                   <Input
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    placeholder="Nhập 6 chữ số"
+                    placeholder={tr('Nhập 6 chữ số', 'Enter 6 digits')}
                     className="mt-2"
                   />
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button type="submit" variant="primary" size="lg" disabled={!code.trim() || verify.isPending}>
-                    Xác minh và tiếp tục
+                    {tr('Xác minh và tiếp tục', 'Verify and continue')}
                   </Button>
                   <Button variant="ghost" onClick={() => request.reset()}>
-                    Nhập lại mã số thuế
+                    {tr('Nhập lại mã số thuế', 'Re-enter tax code')}
                   </Button>
                 </div>
               </form>
             )}
             {(request.isError || verify.isError) && (
               <p className={`mt-4 rounded-control px-3.5 py-2.5 text-label ${BADGE_TONES.danger}`}>
-                {errorText(request.isError ? request.error : verify.error)}
+                {localize(errorText(request.isError ? request.error : verify.error))}
               </p>
             )}
           </Card>
           <aside className="space-y-gutter">
-            <SideCard title="Vì sao cần mã số thuế">
+            <SideCard title={tr('Vì sao cần mã số thuế', 'Why we ask for your tax code')}>
               <p className="text-label text-ink-soft">
-                Mã số thuế chỉ dùng để tìm hồ sơ doanh nghiệp đã có tại ngân hàng và không được lưu lại.
+                {tr(
+                  'Mã số thuế chỉ dùng để tìm hồ sơ doanh nghiệp đã có tại ngân hàng và không được lưu lại.',
+                  'Your tax code is only used to find the business case the bank already has, and is not stored.',
+                )}
               </p>
             </SideCard>
             <Card tone="oat">
-              <h3 className="text-label font-medium text-ink">Chưa có chuyên viên phụ trách?</h3>
+              <h3 className="text-label font-medium text-ink">
+                {tr('Chưa có chuyên viên phụ trách?', 'No relationship manager yet?')}
+              </h3>
               <p className="mt-1 text-caption text-ink-muted">
-                Ngân hàng phân công chuyên viên phụ trách hồ sơ sau khi bạn tạo tài khoản.
+                {tr(
+                  'Ngân hàng phân công chuyên viên phụ trách hồ sơ sau khi bạn tạo tài khoản.',
+                  'The bank assigns a relationship manager to your case after you create an account.',
+                )}
               </p>
             </Card>
           </aside>

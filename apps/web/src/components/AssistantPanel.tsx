@@ -14,29 +14,39 @@ import {
 } from '@h4b/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { refreshCase } from '../caseCache';
+import { LOCALE, tr } from '../lang';
 import { useUi } from '../store';
+import { localize, terms } from '../terms';
 import { BADGE_TONES } from '../tokens';
 import { badgeClass } from '../ui/Badge';
 import { buttonClass } from '../ui/Button';
 import { Figures, Segments } from './Figures';
 import { CHECK_LABELS } from './ReviewPanel';
 
-const askedAt = (iso: string) => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+const askedAt = (iso: string) => new Date(iso).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
 
 const STARTER_QUESTIONS = [
-  'Vì sao nhu cầu vốn dự kiến cao hơn mức thiếu hụt?',
-  'Phương án nào dự kiến có vốn đúng hạn với chi phí thấp nhất?',
-  'Có thể thu tiền sớm hoặc giãn thanh toán để giảm số tiền cần vay không?',
+  tr(
+    'Vì sao nhu cầu vốn dự kiến cao hơn mức thiếu hụt?',
+    'Why is the projected funding need higher than the shortfall?',
+  ),
+  tr(
+    'Phương án nào dự kiến có vốn đúng hạn với chi phí thấp nhất?',
+    'Which option is expected to deliver the funds on time at the lowest cost?',
+  ),
+  tr(
+    'Có thể thu tiền sớm hoặc giãn thanh toán để giảm số tiền cần vay không?',
+    'Can collecting early or delaying payments reduce the amount to borrow?',
+  ),
 ];
 // Offered instead while selected passages wait to go with the question.
 const PASSAGE_QUESTIONS = [
-  'Giải thích đoạn này giúp tôi.',
-  'Con số này được tính từ dữ liệu nào?',
-  'Đoạn này ảnh hưởng thế nào đến kết quả rà soát?',
+  tr('Giải thích đoạn này giúp tôi.', 'Explain this passage to me.'),
+  tr('Con số này được tính từ dữ liệu nào?', 'Which data is this figure calculated from?'),
+  tr('Đoạn này ảnh hưởng thế nào đến kết quả rà soát?', 'How does this passage affect the review result?'),
 ];
-const NO_ANSWER = 'Chưa lấy được câu trả lời. Vui lòng thử lại.';
+const NO_ANSWER = tr('Chưa lấy được câu trả lời. Vui lòng thử lại.', 'Could not get an answer. Please try again.');
 
 // Passages selected on another case never show here.
 const NO_PASSAGES: Passage[] = [];
@@ -82,7 +92,13 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
     const asked = question;
     const context = passages;
     setError(null);
-    setLive({ question: asked, context, step: 'Đang phân tích câu hỏi', sentences: [], rewriting: null });
+    setLive({
+      question: asked,
+      context,
+      step: tr('Đang phân tích câu hỏi', 'Analysing the question'),
+      sentences: [],
+      rewriting: null,
+    });
     const update = (change: (l: Live) => Live) => setLive((l) => l && change(l));
     let failure: string | null = null;
     let finished = false;
@@ -130,19 +146,20 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
       {/* The chats of this case: pick one to continue it, or start a new one with its own context. */}
       <div className="flex shrink-0 items-center gap-1.5 border-b border-line px-tile py-2.5">
         <label className="min-w-0 flex-1">
-          <span className="sr-only">Cuộc trao đổi</span>
+          <span className="sr-only">{tr('Cuộc trao đổi', 'Chat')}</span>
           <select
             value={thread ?? 'new'}
             disabled={live !== null}
             onChange={(e) => setChosen(e.target.value === 'new' ? 'new' : Number(e.target.value))}
             className="h-control-sm w-full truncate rounded-control bg-paper-sunken px-2.5 text-caption text-ink-soft transition-colors hover:bg-sand focus:shadow-focus focus-visible:outline-none disabled:opacity-50"
           >
-            {thread === null && <option value="new">Cuộc trao đổi mới</option>}
+            {thread === null && <option value="new">{tr('Cuộc trao đổi mới', 'New chat')}</option>}
             {[...chats].reverse().map(([n, items]) => {
               const first = items[0]?.question ?? '';
               return (
                 <option key={n} value={n}>
-                  Cuộc trao đổi {n} · {first.length > 48 ? `${first.slice(0, 48)}…` : first} ({items.length})
+                  {tr('Cuộc trao đổi', 'Chat')} {n} · {first.length > 48 ? `${first.slice(0, 48)}…` : first} (
+                  {items.length})
                 </option>
               );
             })}
@@ -155,14 +172,17 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             setChosen('new');
             setError(null);
           }}
-          title="Bắt đầu cuộc trao đổi mới. Trợ lý không dùng nội dung của các cuộc trao đổi khác."
-          aria-label="Bắt đầu cuộc trao đổi mới"
+          title={tr(
+            'Bắt đầu cuộc trao đổi mới. Trợ lý không dùng nội dung của các cuộc trao đổi khác.',
+            'Start a new chat. The assistant does not use what was said in other chats.',
+          )}
+          aria-label={tr('Bắt đầu cuộc trao đổi mới', 'Start a new chat')}
           className={buttonClass({ variant: 'ghost', size: 'sm' })}
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor">
             <path d="M8 3.5v9M3.5 8h9" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
-          Bắt đầu mới
+          {tr('Bắt đầu mới', 'New chat')}
         </button>
       </div>
 
@@ -170,17 +190,22 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         {answers.length === 0 && !live ? (
           <div>
             <p className="text-caption text-ink-muted">
-              {passages.length > 0 ? 'Hỏi về đoạn đã chọn, ví dụ:' : 'Bạn có thể hỏi về số liệu của hồ sơ, ví dụ:'}
+              {passages.length > 0
+                ? tr('Hỏi về đoạn đã chọn, ví dụ:', 'Ask about the selected passage, for example:')
+                : tr(
+                    'Bạn có thể hỏi về số liệu của hồ sơ, ví dụ:',
+                    'You can ask about the figures of the case, for example:',
+                  )}
             </p>
             <ul className="mt-2 divide-y divide-line border-y border-line">
-              {starters.map((q) => (
-                <li key={q}>
+              {starters.map((s) => (
+                <li key={s}>
                   <button
                     type="button"
-                    onClick={() => setQuestion(q)}
+                    onClick={() => setQuestion(s)}
                     className="group flex w-full items-center gap-3 py-2.5 text-left text-label text-ink-soft hover:text-ink"
                   >
-                    <span className="flex-1">{q}</span>
+                    <span className="flex-1">{s}</span>
                     <span aria-hidden="true" className="text-ink-faint group-hover:text-brand">
                       →
                     </span>
@@ -222,7 +247,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         }}
       >
         {passages.length > 0 && (
-          <ul className="mb-2.5 space-y-1.5" aria-label="Đoạn đã chọn để hỏi">
+          <ul className="mb-2.5 space-y-1.5" aria-label={tr('Đoạn đã chọn để hỏi', 'Passages selected to ask about')}>
             {passages.map((p, i) => (
               <li
                 key={p.text}
@@ -240,8 +265,8 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
                   type="button"
                   disabled={live !== null}
                   onClick={() => removePassage(i)}
-                  aria-label="Bỏ đoạn này"
-                  title="Bỏ đoạn này"
+                  aria-label={tr('Bỏ đoạn này', 'Remove this passage')}
+                  title={tr('Bỏ đoạn này', 'Remove this passage')}
                   className={buttonClass({ variant: 'ghost', size: 'icon' })}
                 >
                   ×
@@ -251,7 +276,7 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
           </ul>
         )}
         <label className="flex items-end gap-2 rounded-tile bg-paper py-2 pr-2 pl-4 shadow-tile transition-shadow focus-within:shadow-focus">
-          <span className="sr-only">Câu hỏi</span>
+          <span className="sr-only">{tr('Câu hỏi', 'Question')}</span>
           <textarea
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
@@ -264,14 +289,14 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
             }}
             rows={2}
             maxLength={2000}
-            placeholder="Nhập câu hỏi về hồ sơ…"
+            placeholder={tr('Nhập câu hỏi về hồ sơ…', 'Ask about the case…')}
             className="flex-1 resize-none bg-transparent py-1 text-label text-ink outline-none placeholder:text-ink-faint"
           />
           <button
             type="submit"
             disabled={live !== null || !question.trim()}
-            aria-label="Gửi câu hỏi"
-            title="Gửi câu hỏi"
+            aria-label={tr('Gửi câu hỏi', 'Send question')}
+            title={tr('Gửi câu hỏi', 'Send question')}
             className={buttonClass({ variant: 'primary', size: 'icon' })}
           >
             <svg
@@ -288,11 +313,19 @@ export function AssistantPanel({ smeId, conversation }: { smeId: string; convers
         </label>
         <p
           className="mt-2 px-1 text-[11px] text-ink-faint"
-          title="Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký. Khách hàng không xem được cuộc trao đổi này."
+          title={tr(
+            'Tên doanh nghiệp, mã số thuế và số tài khoản được che trước khi gửi và ghi nhật ký. Khách hàng không xem được cuộc trao đổi này.',
+            'Business names, tax codes and account numbers are masked before sending and logging. The customer cannot see this chat.',
+          )}
         >
-          {live ? 'Đang phân tích câu hỏi…' : 'Chọn một đoạn trên hồ sơ để hỏi kèm. Thông tin định danh được che.'}
+          {live
+            ? tr('Đang phân tích câu hỏi…', 'Analysing the question…')
+            : tr(
+                'Chọn một đoạn trên hồ sơ để hỏi kèm. Thông tin định danh được che.',
+                'Select a passage in the case to ask about it. Identifying details are masked.',
+              )}
         </p>
-        {error && <p className="mt-1 px-1 text-xs text-rose-ink">{error}</p>}
+        {error && <p className="mt-1 px-1 text-xs text-rose-ink">{localize(error)}</p>}
       </form>
     </div>
   );
@@ -320,7 +353,10 @@ function LiveAnswer({ live }: { live: Live }) {
     <div aria-live="polite">
       {live.rewriting && (
         <p className={`mb-2 rounded-control px-3.5 py-2.5 text-caption ${BADGE_TONES.warn}`}>
-          Câu trả lời vừa rồi chưa đạt kiểm tra nội dung. Trợ lý đang viết lại.
+          {tr(
+            'Câu trả lời vừa rồi chưa đạt kiểm tra nội dung. Trợ lý đang viết lại.',
+            'The last answer did not pass the content checks. The assistant is rewriting it.',
+          )}
         </p>
       )}
       {live.sentences.length > 0 && (
@@ -336,7 +372,7 @@ function LiveAnswer({ live }: { live: Live }) {
       )}
       <p className="mt-2 flex items-center gap-2 text-xs text-ink-muted">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" aria-hidden="true" />
-        {live.step}…
+        {localize(live.step)}…
       </p>
     </div>
   );
@@ -348,19 +384,21 @@ function Answer({ answer }: { answer: AnswerView }) {
     // The model and prompt behind the answer are in the audit log; here they only show on hover.
     <div title={`${String(answer.model.name)} · ${String(answer.model.prompt_version)}`}>
       {answer.passed ? (
-        <p className="whitespace-pre-line text-body text-ink-soft">
+        <p lang={answer.lang} className="whitespace-pre-line text-body text-ink-soft">
           <Segments segments={answer.segments} />
         </p>
       ) : (
         <div className={`rounded-control p-3.5 text-label ${BADGE_TONES.warn}`}>
           <p>
-            Chưa thể hiển thị câu trả lời vì nội dung chưa đạt kiểm tra. Thử đặt câu hỏi cụ thể hơn, hoặc xem số liệu và
-            căn cứ trong hồ sơ.
+            {tr(
+              'Chưa thể hiển thị câu trả lời vì nội dung chưa đạt kiểm tra. Thử đặt câu hỏi cụ thể hơn, hoặc xem số liệu và căn cứ trong hồ sơ.',
+              'The answer cannot be shown because it did not pass the checks. Try a more specific question, or look at the figures and evidence in the case.',
+            )}
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">
             {failed.map((c) => (
-              <li key={c.rule_id} title={c.detail} className={badgeClass({ tone: 'danger', size: 'sm' })}>
-                Chưa đạt: {CHECK_LABELS[c.rule_id] ?? c.rule_id}
+              <li key={c.rule_id} title={localize(c.detail)} className={badgeClass({ tone: 'danger', size: 'sm' })}>
+                {tr('Chưa đạt:', 'Failed:')} {CHECK_LABELS[c.rule_id] ?? c.rule_id}
               </li>
             ))}
           </ul>
@@ -388,14 +426,26 @@ function ScenarioCard({ scenario: s }: { scenario: ScenarioView }) {
       {seg.text}
     </button>
   );
-  const share = `${Number(s.share_pct) === 100 ? 'toàn bộ' : `${s.share_pct}%`} giá trị chứng từ được chọn`;
+  const whole = Number(s.share_pct) === 100;
+  const share = tr(
+    `${whole ? 'toàn bộ' : `${s.share_pct}%`} giá trị chứng từ được chọn`,
+    `${whole ? 'the full' : `${s.share_pct}% of the`} value of the selected document`,
+  );
   const assumption =
     s.extension_days != null
-      ? `Gia hạn thêm ${s.extension_days} ngày cho ${share}.`
-      : `Thu sớm ${share}${s.discount_annual_pct != null ? `, chiết khấu ${s.discount_annual_pct}%/năm` : ''}.`;
+      ? tr(
+          `Gia hạn thêm ${s.extension_days} ngày cho ${share}.`,
+          `Extend by ${s.extension_days} ${s.extension_days === 1 ? 'day' : 'days'} for ${share}.`,
+        )
+      : tr(
+          `Thu sớm ${share}${s.discount_annual_pct != null ? `, chiết khấu ${s.discount_annual_pct}%/năm` : ''}.`,
+          `Collect ${share} early${s.discount_annual_pct != null ? `, at a ${s.discount_annual_pct}% annual discount` : ''}.`,
+        );
   return (
     <div className="mt-3 border-l-2 border-line-strong pl-3.5 text-sm text-ink">
-      <p className="text-caption text-ink-muted">Kịch bản tham khảo · Kết luận hồ sơ giữ nguyên</p>
+      <p className="text-caption text-ink-muted">
+        {tr('Kịch bản tham khảo · Kết luận hồ sơ giữ nguyên', 'What-if scenario · The case conclusion is unchanged')}
+      </p>
       <p className="mt-1">
         {SCENARIO_RULES[s.rule_id] ?? s.rule_id} · <span className="font-mono text-xs">{s.document}</span>
       </p>
@@ -403,15 +453,15 @@ function ScenarioCard({ scenario: s }: { scenario: ScenarioView }) {
         <Figures text={assumption} />
       </p>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-xs text-ink-soft">Nhu cầu vốn dự kiến</span>
+        <span className="text-xs text-ink-soft">{tr('Nhu cầu vốn dự kiến', 'Projected funding need')}</span>
         {chip(s.need_before)}
         <span aria-hidden="true">→</span>
         {chip(s.need_after)}
-        <span className="text-xs text-ink-soft">đồng</span>
+        <span className="text-xs text-ink-soft">{tr('đồng', 'VND')}</span>
       </p>
       {s.cost && (
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-ink-soft">
-          Chi phí chiết khấu {chip(s.cost)} đồng
+          {tr('Chi phí chiết khấu', 'Discount cost')} {chip(s.cost)} {tr('đồng', 'VND')}
         </p>
       )}
     </div>

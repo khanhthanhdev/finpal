@@ -727,5 +727,12 @@
     "chiet_khau_chi_n02": "discount_annual_pct chỉ áp dụng cho N02.",
     "gia_han_chi_n01": "extension_days chỉ áp dụng cho N01.",
     "kich_ban_khong_chay_lai": "{rule} không chạy lại được trên {document}."
+  },
+  "ten_khoan_chi": {
+    "Chi lương và bảo hiểm": "Chi lương và bảo hiểm",
+    "Thuê mặt bằng": "Thuê mặt bằng",
+    "Điện, nước, viễn thông": "Điện, nước, viễn thông",
+    "Vận hành và bán hàng": "Vận hành và bán hàng",
+    "Lãi vay hạn mức hiện hữu": "Lãi vay hạn mức hiện hữu"
   }
 }

@@ -4,12 +4,15 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { errorText } from '../caseCache';
 import { ROLE_LABELS, STATE_LABELS } from '../format';
+import { tr } from '../lang';
 import { useUi } from '../store';
+import { localize } from '../terms';
 import { BADGE_TONES, STATE_DOTS, STATE_ORDER, STATE_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { cx } from '../ui/cx';
 import { Input } from '../ui/Input';
+import { LangSwitch } from '../ui/LangSwitch';
 
 // The sidebar sits on the oat canvas with no frame of its own; the selected row is a white tile, as Clay marks
 // the chosen use case. Staff get the cases already worked on under "Hồ sơ", like Distill's threads.
@@ -59,7 +62,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
   }, [menu]);
   const wide = folded ? 'lg:hidden' : '';
   const rail = folded ? 'hidden lg:flex' : 'hidden';
-  const toggleLabel = folded ? 'Mở thanh bên' : 'Thu gọn thanh bên';
+  const toggleLabel = folded ? tr('Mở thanh bên', 'Open sidebar') : tr('Thu gọn thanh bên', 'Collapse sidebar');
   const menuBody = menu ? '' : 'max-lg:hidden';
 
   return (
@@ -72,11 +75,12 @@ export function AppLayout({ me }: { me: DemoUser }) {
         )}
       >
         {/* As tall as the case header bar, so the brand and the case name line up across the page. */}
-        <div className="flex h-header shrink-0 items-center gap-1 lg:justify-center">
-          <Link to="/" className={`flex min-w-0 flex-1 items-center gap-2.5 px-1 ${wide}`}>
+        <div className={cx('flex h-header shrink-0 items-center lg:justify-center', !folded && 'lg:-mx-2')}>
+          <Link to="/" className={`flex min-w-0 flex-1 items-center gap-2 ${wide}`}>
             <Logo />
             <Wordmark />
           </Link>
+          <LangSwitch className={wide} />
           <Button
             variant="ghost"
             size="icon"
@@ -92,7 +96,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
             variant="ghost"
             size="icon"
             onClick={() => setMenu(!menu)}
-            aria-label={menu ? 'Đóng menu' : 'Mở menu'}
+            aria-label={menu ? tr('Đóng menu', 'Close menu') : tr('Mở menu', 'Open menu')}
             aria-expanded={menu}
             aria-controls="app-menu"
             className="lg:hidden"
@@ -116,7 +120,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
           {me.role === 'khach_hang' && me.sme_id ? (
             <Link to="/cases/$smeId" params={{ smeId: me.sme_id }} className={NAV_ITEM} activeProps={NAV_ACTIVE}>
               <FolderIcon />
-              Hồ sơ của tôi
+              {tr('Hồ sơ của tôi', 'My case')}
             </Link>
           ) : (
             <CasesNav />
@@ -130,8 +134,8 @@ export function AppLayout({ me }: { me: DemoUser }) {
               params={{ smeId: me.sme_id }}
               className={RAIL_ITEM}
               activeProps={NAV_ACTIVE}
-              title="Hồ sơ của tôi"
-              aria-label="Hồ sơ của tôi"
+              title={tr('Hồ sơ của tôi', 'My case')}
+              aria-label={tr('Hồ sơ của tôi', 'My case')}
             >
               <FolderIcon />
             </Link>
@@ -142,12 +146,13 @@ export function AppLayout({ me }: { me: DemoUser }) {
               className={RAIL_ITEM}
               activeProps={NAV_ACTIVE}
               activeOptions={{ exact: true, includeSearch: false }}
-              title="Hồ sơ"
-              aria-label="Hồ sơ"
+              title={tr('Hồ sơ', 'Cases')}
+              aria-label={tr('Hồ sơ', 'Cases')}
             >
               <FolderIcon />
             </Link>
           )}
+          <LangSwitch />
         </nav>
         {/* The signed-in user as a white tile at the foot, like Clay's account switcher. */}
         <div
@@ -159,13 +164,13 @@ export function AppLayout({ me }: { me: DemoUser }) {
           )}
         >
           <span
-            title={`${me.name} · ${ROLE_LABELS[me.role]}`}
+            title={`${localize(me.name)} · ${ROLE_LABELS[me.role]}`}
             className="grid size-control-sm shrink-0 place-items-center rounded-full bg-ink text-caption font-medium text-paper"
           >
-            {me.name.slice(0, 1)}
+            {localize(me.name).slice(0, 1)}
           </span>
           <span className={`min-w-0 flex-1 ${wide}`}>
-            <span className="block truncate text-label font-medium">{me.name}</span>
+            <span className="block truncate text-label font-medium">{localize(me.name)}</span>
             <span className="block truncate text-caption text-ink-muted">{ROLE_LABELS[me.role]}</span>
           </span>
           <Button
@@ -173,8 +178,8 @@ export function AppLayout({ me }: { me: DemoUser }) {
             size="icon"
             onClick={() => signOut.mutate({})}
             disabled={signOut.isPending}
-            title="Đăng xuất"
-            aria-label="Đăng xuất"
+            title={tr('Đăng xuất', 'Log out')}
+            aria-label={tr('Đăng xuất', 'Log out')}
           >
             <svg
               aria-hidden="true"
@@ -190,7 +195,7 @@ export function AppLayout({ me }: { me: DemoUser }) {
         </div>
         {signOut.isError && (
           <p role="alert" className="mt-2 px-1 text-caption text-rose-ink">
-            Chưa đăng xuất được. {errorText(signOut.error)}
+            {tr('Chưa đăng xuất được.', 'Could not log out.')} {localize(errorText(signOut.error))}
           </p>
         )}
       </aside>
@@ -243,14 +248,16 @@ function CasesNav() {
           activeOptions={{ exact: true, includeSearch: false }}
         >
           <FolderIcon />
-          <span className="truncate">Hồ sơ</span>
+          <span className="truncate">{tr('Hồ sơ', 'Cases')}</span>
         </Link>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="recent-cases"
-          aria-label={open ? 'Thu gọn hồ sơ gần đây' : 'Mở hồ sơ gần đây'}
+          aria-label={
+            open ? tr('Thu gọn hồ sơ gần đây', 'Collapse recent cases') : tr('Mở hồ sơ gần đây', 'Show recent cases')
+          }
           className="grid h-control w-7 shrink-0 place-items-center rounded-control text-ink-faint transition-colors hover:bg-sand hover:text-ink"
         >
           <svg
@@ -268,12 +275,18 @@ function CasesNav() {
       {open && (
         <div id="recent-cases" className="mt-5 space-y-3">
           <div className="flex items-center justify-between gap-2 px-1">
-            <p className="eyebrow">Hồ sơ gần đây · {all.length}</p>
+            <p className="eyebrow">
+              {tr('Hồ sơ gần đây', 'Recent cases')} · {all.length}
+            </p>
             <button
               type="button"
               onClick={() => setByState((v) => !v)}
               aria-pressed={byState}
-              title={byState ? 'Đang xếp theo trạng thái' : 'Đang xếp theo cập nhật mới nhất'}
+              title={
+                byState
+                  ? tr('Đang xếp theo trạng thái', 'Sorted by status')
+                  : tr('Đang xếp theo cập nhật mới nhất', 'Sorted by latest update')
+              }
               className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-ink-muted transition-colors hover:bg-sand hover:text-ink"
             >
               <svg
@@ -286,31 +299,31 @@ function CasesNav() {
               >
                 <path d="M5 3v10M2.5 10.5 5 13l2.5-2.5M11 13V3M8.5 5.5 11 3l2.5 2.5" strokeLinecap="round" />
               </svg>
-              {byState ? 'Trạng thái' : 'Mới nhất'}
+              {byState ? tr('Trạng thái', 'Status') : tr('Mới nhất', 'Latest')}
             </button>
           </div>
 
           <label className="block">
-            <span className="sr-only">Tìm trong hồ sơ gần đây</span>
+            <span className="sr-only">{tr('Tìm trong hồ sơ gần đây', 'Search recent cases')}</span>
             <Input
               size="sm"
               icon={<SearchIcon className="h-3.5 w-3.5" />}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm theo mã hoặc tên"
+              placeholder={tr('Tìm theo mã hoặc tên', 'Search by ID or name')}
             />
           </label>
 
           {counts.size > 0 && (
             <fieldset className="flex flex-wrap gap-1">
-              <legend className="sr-only">Lọc theo trạng thái</legend>
+              <legend className="sr-only">{tr('Lọc theo trạng thái', 'Filter by status')}</legend>
               <button
                 type="button"
                 onClick={() => setState(null)}
                 aria-pressed={state === null}
                 className={`${filterButton} ${state === null ? FILTER_ON : FILTER_OFF}`}
               >
-                Tất cả
+                {tr('Tất cả', 'All')}
               </button>
               {STATE_ORDER.filter((s) => counts.has(s)).map((s) => (
                 <button
@@ -333,10 +346,16 @@ function CasesNav() {
             </fieldset>
           )}
 
-          {recent.isError && <p className="px-1 text-xs text-rose-ink">Chưa tải được danh sách hồ sơ.</p>}
-          {recent.data && all.length === 0 && <p className="px-1 text-xs text-ink-muted">Chưa có hồ sơ gần đây.</p>}
+          {recent.isError && (
+            <p className="px-1 text-xs text-rose-ink">
+              {tr('Chưa tải được danh sách hồ sơ.', 'Could not load the case list.')}
+            </p>
+          )}
+          {recent.data && all.length === 0 && (
+            <p className="px-1 text-xs text-ink-muted">{tr('Chưa có hồ sơ gần đây.', 'No recent cases yet.')}</p>
+          )}
           {all.length > 0 && shown.length === 0 && (
-            <p className="px-1 text-xs text-ink-muted">Không có hồ sơ phù hợp.</p>
+            <p className="px-1 text-xs text-ink-muted">{tr('Không có hồ sơ phù hợp.', 'No matching cases.')}</p>
           )}
           <ul className="space-y-1">
             {shown.map((c) => (

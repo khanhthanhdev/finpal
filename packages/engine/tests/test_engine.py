@@ -2,6 +2,8 @@
 examples in samples/vi_du_tinh_huong.md, and values computed by hand from the data."""
 
 import csv
+import json
+import re
 from dataclasses import asdict, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -586,3 +588,16 @@ def test_late_and_over_tenor_offers_are_flagged(store):
     offer = _offer(_variant(store, "SME0071", product_changes=changes), "P-VPB-REV")
     assert (offer.days_of_use, offer.excluded_by) == (28, None)
     assert "tre_han_chi" in offer.risk_flags and "vuot_ky_han" in offer.risk_flags
+
+
+def test_english_wording_keeps_every_blank():
+    # The web app's typecheck compares the keys; a lost or renamed {blank} would only show on screen.
+    def blanks(node):
+        if isinstance(node, str):
+            return sorted(re.findall(r"\{(\w+)\}", node))
+        items = node.items() if isinstance(node, dict) else enumerate(node)
+        return {k: blanks(v) for k, v in items if k != "_huong_dan"}
+
+    folder = ROOT / "packages" / "engine" / "engine"
+    vi, en = (json.loads((folder / f"terms.{lang}.json").read_text(encoding="utf-8")) for lang in ("vi", "en"))
+    assert blanks(en) == blanks(vi)

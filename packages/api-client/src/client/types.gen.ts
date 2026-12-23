@@ -79,6 +79,10 @@ export type AnswerView = {
    */
   question: string;
   /**
+   * Lang
+   */
+  lang: 'vi' | 'en';
+  /**
    * Context
    */
   context: Array<Passage>;
@@ -597,6 +601,10 @@ export type CustomerAdvice = {
    * Data Date
    */
   data_date: string;
+  /**
+   * Lang
+   */
+  lang: 'vi' | 'en';
 };
 
 /**
@@ -785,6 +793,10 @@ export type DraftView = {
    * Text
    */
   text: string;
+  /**
+   * Lang
+   */
+  lang: 'vi' | 'en';
   /**
    * Segments
    */

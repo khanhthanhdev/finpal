@@ -1,6 +1,7 @@
-import terms from '../../../packages/engine/engine/terms.vi.json';
+import { LOCALE, tr } from './lang';
+import { terms } from './terms';
 
-const vnd = new Intl.NumberFormat('vi-VN');
+const vnd = new Intl.NumberFormat(LOCALE);
 
 // The figure alone, for layouts that set the ₫ sign apart: 3044578000 -> "3.044.578.000".
 export const formatAmount = (value: number) => vnd.format(value);
@@ -10,14 +11,14 @@ export const formatVnd = (value: number) => `${formatAmount(value)} ₫`;
 // Short axis labels: 1.250.000.000 -> "1,3 tỷ", 85.000.000 -> "85 tr".
 export function shortVnd(value: number) {
   const abs = Math.abs(value);
-  if (abs >= 1e9) return `${(value / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tỷ`;
-  if (abs >= 1e6) return `${Math.round(value / 1e6).toLocaleString('vi-VN')} tr`;
+  if (abs >= 1e9) return `${(value / 1e9).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} ${tr('tỷ', 'bn')}`;
+  if (abs >= 1e6) return `${Math.round(value / 1e6).toLocaleString(LOCALE)} ${tr('tr', 'm')}`;
   return vnd.format(value);
 }
 
 // A ratio the API sends as a decimal string: "0.1036" -> "10,36%".
 export const formatPct = (ratio: string) =>
-  `${(Number(ratio) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
+  `${(Number(ratio) * 100).toLocaleString(LOCALE, { maximumFractionDigits: 2 })}%`;
 
 // "2027-04-28" -> "28/04/2027".
 export const formatDate = (iso: string) => iso.split('-').reverse().join('/');
@@ -25,8 +26,8 @@ export const formatDate = (iso: string) => iso.split('-').reverse().join('/');
 // A logged ISO timestamp in local time: "17/12/2026 14:05".
 export function formatDateTime(iso: string) {
   const d = new Date(iso);
-  const date = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  return `${date} ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+  const date = d.toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return `${date} ${d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 // The appraiser's stances, in the order the form offers them (engine.workflow.OPINION_STANCES).
@@ -63,8 +64,8 @@ export const CUSTOMER_DOCUMENT_STATUS_LABELS: Record<string, string> = terms.tra
 // What a verification or a document event is about, by the code the log records.
 export const ITEM_LABELS: Record<string, string> = {
   ...terms.ten_giay_to,
-  nguon_tra_no: 'Nguồn trả nợ',
-  han_muc_hien_huu: 'Hạn mức hiện hữu',
+  nguon_tra_no: tr('Nguồn trả nợ', 'Repayment source'),
+  han_muc_hien_huu: tr('Hạn mức hiện hữu', 'Existing credit limit'),
 };
 
 // The N rules' actions.

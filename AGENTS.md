@@ -25,6 +25,12 @@ Run from the repository root. Turbo orders the tasks and caches them, including 
 
 `SOURCE_OF_TRUTH.md` issues every code (BR, UC, SU, rule ids, DQ) and says where each kind of fact lives; the BRD, deck, wireframes and UI references cite its codes and never define their own. Change it in the same commit as the rule, event, requirement or screen it lists, following its section 10. `test_source_of_truth.py` fails when it or the BRD disagrees with the engine.
 
+## Wording
+
+Terms, labels and conclusion sentences people read live in `packages/engine/engine/terms.vi.json`, read by the engine, the API (`engine.terms.TERMS`) and the web app. Add or reword them there; keys are codes and stay as they are.
+
+The web app is bilingual. Give every term the same key in `terms.en.json`, and write text of its own as `tr('<Vietnamese>', '<English>')`. The engine and API write Vietnamese only, because their sentences are logged and replayed: show them through `localize` (`apps/web/src/terms.ts`), and list a new sentence written in Python in its `SERVER_LITERALS`. A draft or an assistant answer is written in the reader's language (`X-Lang`), logged as `lang` only when `en`. A new or changed O rule that reads words needs its pattern in both languages in `output_check.py`, and the English template (`template_text_en`) follows the Vietnamese one.
+
 ## Where business logic goes
 
 - A figure, threshold or conclusion belongs in an engine rule, which records one `Ledger.add` evidence entry with its inputs. The API and the web app display engine results; they never compute a figure. The model never computes one either.

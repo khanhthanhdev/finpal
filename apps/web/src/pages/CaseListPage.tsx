@@ -2,10 +2,11 @@ import { getQueueOptions, listCasesOptions, type QueueItem } from '@h4b/api-clie
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import terms from '../../../../packages/engine/engine/terms.vi.json';
 import { errorText, signedOut } from '../caseCache';
 import { SignInAgain } from '../components/SignInAgain';
 import { formatDate, OUTCOME_LABELS, SCOPE_LABELS, STATE_LABELS, TASK_LABELS, URGENCY_LABELS } from '../format';
+import { tr } from '../lang';
+import { localize, terms } from '../terms';
 import { OUTCOME_TONES, STATE_ORDER, STATE_TONES, URGENCY_TONES } from '../tokens';
 import { Badge } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
@@ -38,27 +39,32 @@ export function CaseListPage({ q }: { q: string }) {
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-page lg:py-14">
-      <p className="eyebrow">Khách hàng doanh nghiệp vừa và nhỏ</p>
-      <h1 className="mt-3 text-display-md sm:text-display-lg">Hồ sơ doanh nghiệp</h1>
-      <p className="mt-3 text-body text-ink-soft">Hồ sơ cần xử lý xếp trước, sau đó là toàn bộ hồ sơ của bản demo.</p>
+      <p className="eyebrow">{tr('Khách hàng doanh nghiệp vừa và nhỏ', 'Small and medium business customers')}</p>
+      <h1 className="mt-3 text-display-md sm:text-display-lg">{tr('Hồ sơ doanh nghiệp', 'Business cases')}</h1>
+      <p className="mt-3 text-body text-ink-soft">
+        {tr(
+          'Hồ sơ cần xử lý xếp trước, sau đó là toàn bộ hồ sơ của bản demo.',
+          'Cases that need action come first, followed by every case in the demo.',
+        )}
+      </p>
 
       <RmQueue />
 
       <Card padding="none" className="mt-gutter overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 px-5 pt-5">
-          <h2 className="section-title flex-1">Tất cả hồ sơ</h2>
+          <h2 className="section-title flex-1">{tr('Tất cả hồ sơ', 'All cases')}</h2>
           <SearchBox
-            label="Tìm trong tất cả hồ sơ"
+            label={tr('Tìm trong tất cả hồ sơ', 'Search all cases')}
             value={q}
             onChange={(v) => navigate({ to: '/cases', search: { q: v }, replace: true })}
           />
           <select
             value={scope}
             onChange={(e) => setScope(e.target.value)}
-            aria-label="Lọc theo phạm vi"
+            aria-label={tr('Lọc theo phạm vi', 'Filter by scope')}
             className={SELECT}
           >
-            <option value="">Tất cả phạm vi tư vấn</option>
+            <option value="">{tr('Tất cả phạm vi tư vấn', 'All advisory scopes')}</option>
             {Object.entries(SCOPE_LABELS).map(([k, label]) => (
               <option key={k} value={k}>
                 {label}
@@ -68,10 +74,10 @@ export function CaseListPage({ q }: { q: string }) {
           <select
             value={state}
             onChange={(e) => setState(e.target.value)}
-            aria-label="Lọc theo trạng thái"
+            aria-label={tr('Lọc theo trạng thái', 'Filter by status')}
             className={SELECT}
           >
-            <option value="">Tất cả trạng thái</option>
+            <option value="">{tr('Tất cả trạng thái', 'All statuses')}</option>
             {Object.entries(STATE_LABELS).map(([k, label]) => (
               <option key={k} value={k}>
                 {label}
@@ -81,7 +87,7 @@ export function CaseListPage({ q }: { q: string }) {
         </div>
         {cases.isError ? (
           <div className="px-5 py-6 text-label text-rose-ink">
-            Chưa tải được danh sách hồ sơ. {errorText(cases.error)}
+            {tr('Chưa tải được danh sách hồ sơ.', 'Could not load the case list.')} {errorText(cases.error)}
             <SignInAgain error={cases.error} />
           </div>
         ) : (
@@ -91,18 +97,23 @@ export function CaseListPage({ q }: { q: string }) {
             <table className="w-full min-w-[40rem] text-label">
               <thead className="border-b border-line">
                 <tr>
-                  <SortHeader label="Mã hồ sơ" column="sme_id" sort={sort} onSort={setSort} />
-                  <SortHeader label="Doanh nghiệp" column="ten_doanh_nghiep" sort={sort} onSort={setSort} />
-                  <th className={th}>Ngành</th>
-                  <th className={th}>Phạm vi tư vấn</th>
+                  <SortHeader label={tr('Mã hồ sơ', 'Case ID')} column="sme_id" sort={sort} onSort={setSort} />
                   <SortHeader
-                    label="Hạn thanh toán của khoản chi chính"
+                    label={tr('Doanh nghiệp', 'Business')}
+                    column="ten_doanh_nghiep"
+                    sort={sort}
+                    onSort={setSort}
+                  />
+                  <th className={th}>{tr('Ngành', 'Industry')}</th>
+                  <th className={th}>{tr('Phạm vi tư vấn', 'Advisory scope')}</th>
+                  <SortHeader
+                    label={tr('Hạn thanh toán của khoản chi chính', 'Main payment deadline')}
                     column="ngay_chi_trong_yeu"
                     sort={sort}
                     onSort={setSort}
                   />
                   <th className="w-12 px-5 py-3.5">
-                    <span className="sr-only">Mở</span>
+                    <span className="sr-only">{tr('Mở', 'Open')}</span>
                   </th>
                 </tr>
               </thead>
@@ -110,7 +121,7 @@ export function CaseListPage({ q }: { q: string }) {
                 {cases.isPending && (
                   <tr>
                     <td colSpan={6} className="px-5 py-10 text-center text-label text-ink-muted">
-                      Đang tải danh sách hồ sơ…
+                      {tr('Đang tải danh sách hồ sơ…', 'Loading cases…')}
                     </td>
                   </tr>
                 )}
@@ -131,10 +142,10 @@ export function CaseListPage({ q }: { q: string }) {
                     <td className={td}>
                       <Link to="/cases/$smeId" params={{ smeId: c.sme_id }} className="block">
                         <span className="block font-medium text-ink group-hover:text-brand">{c.ten_doanh_nghiep}</span>
-                        <span className="mt-0.5 block text-caption text-ink-muted">{c.loai_hinh}</span>
+                        <span className="mt-0.5 block text-caption text-ink-muted">{localize(c.loai_hinh)}</span>
                       </Link>
                     </td>
-                    <td className={`${td} text-caption text-ink-soft`}>{c.nganh}</td>
+                    <td className={`${td} text-caption text-ink-soft`}>{localize(c.nganh)}</td>
                     <td className={td}>
                       <span className="inline-flex items-center gap-2 whitespace-nowrap text-ink-soft">
                         <span className={`dot ${SCOPE_DOTS[c.pham_vi_tu_van] ?? 'bg-ink-faint'}`} />
@@ -148,7 +159,7 @@ export function CaseListPage({ q }: { q: string }) {
                       <Link
                         to="/cases/$smeId"
                         params={{ smeId: c.sme_id }}
-                        aria-label={`Mở hồ sơ ${c.sme_id}`}
+                        aria-label={tr(`Mở hồ sơ ${c.sme_id}`, `Open case ${c.sme_id}`)}
                         className={buttonClass({ variant: 'ghost', size: 'icon' })}
                       >
                         →
@@ -160,10 +171,15 @@ export function CaseListPage({ q }: { q: string }) {
             </table>
             {!cases.isPending && rows.length === 0 && (
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-10 text-label text-ink-muted">
-                <span>Không có hồ sơ phù hợp. Thử đổi bộ lọc hoặc từ khóa tìm kiếm.</span>
+                <span>
+                  {tr(
+                    'Không có hồ sơ phù hợp. Thử đổi bộ lọc hoặc từ khóa tìm kiếm.',
+                    'No matching cases. Try another filter or search term.',
+                  )}
+                </span>
                 {q && (
                   <Button size="sm" onClick={() => navigate({ to: '/cases', search: { q: '' }, replace: true })}>
-                    Xóa từ khóa
+                    {tr('Xóa từ khóa', 'Clear search')}
                   </Button>
                 )}
               </div>
@@ -189,10 +205,10 @@ function OpenCase() {
   const valid = /^SME\d{4}$/.test(id);
   return (
     <Card>
-      <p className="eyebrow">Mở hồ sơ mới</p>
-      <h2 className="mt-2 text-title">Ghi nhận chấp thuận của khách hàng</h2>
+      <p className="eyebrow">{tr('Mở hồ sơ mới', 'Open a new case')}</p>
+      <h2 className="mt-2 text-title">{tr('Ghi nhận chấp thuận của khách hàng', 'Record customer consent')}</h2>
       <label className="mt-4 block">
-        <span className="text-caption text-ink-muted">Mã hồ sơ</span>
+        <span className="text-caption text-ink-muted">{tr('Mã hồ sơ', 'Case ID')}</span>
         <Input value={smeId} onChange={(e) => setSmeId(e.target.value)} placeholder="SME0009" className="mt-1" />
       </label>
       {valid ? (
@@ -204,11 +220,18 @@ function OpenCase() {
         />
       ) : (
         <p className="mt-3 text-caption text-ink-muted">
-          Ghi nhận chấp thuận khách đã xác nhận qua văn bản hoặc điện thoại. Khách có tài khoản cũng có thể xác nhận
-          trên cổng doanh nghiệp.
+          {tr(
+            'Ghi nhận chấp thuận khách đã xác nhận qua văn bản hoặc điện thoại. Khách có tài khoản cũng có thể xác nhận trên cổng doanh nghiệp.',
+            'Record consent the customer confirmed on paper or by phone. Customers with an account can also confirm it in the business portal.',
+          )}
         </p>
       )}
-      <p className="mt-4 text-caption text-ink-muted">Sau khi ghi nhận, hệ thống lập dự báo dòng tiền 26 tuần.</p>
+      <p className="mt-4 text-caption text-ink-muted">
+        {tr(
+          'Sau khi ghi nhận, hệ thống lập dự báo dòng tiền 26 tuần.',
+          'Once it is recorded, the system prepares a 26-week cash flow forecast.',
+        )}
+      </p>
     </Card>
   );
 }
@@ -220,7 +243,8 @@ function RmQueue() {
   if (queue.isError && (!queue.data || signedOut(queue.error))) {
     return (
       <div className="mt-8 text-label text-rose-ink">
-        Chưa tải được danh sách hồ sơ cần xử lý. {errorText(queue.error)}
+        {tr('Chưa tải được danh sách hồ sơ cần xử lý.', 'Could not load the cases that need action.')}{' '}
+        {errorText(queue.error)}
         <SignInAgain error={queue.error} />
       </div>
     );
@@ -246,16 +270,19 @@ function RmQueue() {
           <div className="grid grid-cols-2 overflow-hidden rounded-tile bg-paper shadow-tile 2xl:grid-cols-3">
             {/* What cannot wait comes first and is tinted; a tint with nothing in it would cry wolf. */}
             <CountCell
-              label="Cần xử lý gấp"
+              label={tr('Cần xử lý gấp', 'Urgent')}
               count={urgent}
-              note="Hạn xử lý đã qua hoặc là hôm nay"
+              note={tr('Hạn xử lý đã qua hoặc là hôm nay', 'Processing deadline has passed or is today')}
               tint={urgent > 0 ? 'bg-rose text-rose-ink' : undefined}
             />
             {/* Counted by the API over every computed case, by the D02 conclusion; not a task. */}
             <CountCell
-              label="Hồ sơ chưa đề xuất vay"
+              label={tr('Hồ sơ chưa đề xuất vay', 'Cases with no loan proposed')}
               count={noLoan}
-              note="Thiếu hụt kéo dài, chưa xác định được nguồn trả nợ"
+              note={tr(
+                'Thiếu hụt kéo dài, chưa xác định được nguồn trả nợ',
+                'Persistent shortfall, no repayment source identified',
+              )}
               tint={noLoan > 0 ? 'bg-rose text-rose-ink' : undefined}
             />
             {kinds.map(([kind, n]) => (
@@ -270,7 +297,7 @@ function RmQueue() {
           </div>
           {items.length === 0 && (
             <Card className="mt-gutter">
-              <p className="text-label text-ink-muted">Không có hồ sơ cần xử lý.</p>
+              <p className="text-label text-ink-muted">{tr('Không có hồ sơ cần xử lý.', 'No cases need action.')}</p>
             </Card>
           )}
         </div>
@@ -279,7 +306,10 @@ function RmQueue() {
       {cases.size > 0 && <QueueTable rows={[...cases.values()]} />}
       {unreadable.length > 0 && (
         <p className="text-caption text-ink-muted">
-          Không mở lại được {unreadable.length} hồ sơ lập theo phiên bản quy tắc cũ: {unreadable.join(', ')}.
+          {tr(
+            `Không mở lại được ${unreadable.length} hồ sơ lập theo phiên bản quy tắc cũ: ${unreadable.join(', ')}.`,
+            `Could not reopen ${unreadable.length} ${unreadable.length === 1 ? 'case' : 'cases'} created under an older rule version: ${unreadable.join(', ')}.`,
+          )}
         </p>
       )}
     </div>
@@ -303,7 +333,9 @@ function laterTasks(rest: QueueItem[]) {
   const kinds = new Map<string, number>();
   for (const r of rest) kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
   return [...kinds]
-    .map(([kind, n]) => (kind === 'xac_minh' && n > 1 ? `Xác minh ${n} giấy tờ` : (TASK_LABELS[kind] ?? kind)))
+    .map(([kind, n]) =>
+      kind === 'xac_minh' && n > 1 ? tr(`Xác minh ${n} giấy tờ`, `Verify ${n} documents`) : (TASK_LABELS[kind] ?? kind),
+    )
     .join(' · ');
 }
 
@@ -344,16 +376,21 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
     <Card padding="none" className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 px-5 pt-5">
         <h2 className="section-title flex-1">
-          Hồ sơ cần xử lý · {shown.length === rows.length ? rows.length : `${shown.length}/${rows.length}`}
+          {tr('Hồ sơ cần xử lý', 'Cases needing action')} ·{' '}
+          {shown.length === rows.length ? rows.length : `${shown.length}/${rows.length}`}
         </h2>
-        <SearchBox label="Tìm trong hồ sơ cần xử lý" value={query} onChange={setQuery} />
+        <SearchBox
+          label={tr('Tìm trong hồ sơ cần xử lý', 'Search cases needing action')}
+          value={query}
+          onChange={setQuery}
+        />
         <select
           value={state}
           onChange={(e) => setState(e.target.value)}
-          aria-label="Lọc theo trạng thái"
+          aria-label={tr('Lọc theo trạng thái', 'Filter by status')}
           className={SELECT}
         >
-          <option value="">Tất cả trạng thái</option>
+          <option value="">{tr('Tất cả trạng thái', 'All statuses')}</option>
           {STATE_ORDER.filter((s) => rows.some((r) => r.next.state === s)).map((s) => (
             <option key={s} value={s}>
               {STATE_LABELS[s] ?? s}
@@ -363,10 +400,10 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
         <select
           value={urgency}
           onChange={(e) => setUrgency(e.target.value)}
-          aria-label="Lọc theo mức độ gấp"
+          aria-label={tr('Lọc theo mức độ gấp', 'Filter by urgency')}
           className={SELECT}
         >
-          <option value="">Tất cả mức độ gấp</option>
+          <option value="">{tr('Tất cả mức độ gấp', 'All urgency levels')}</option>
           {Object.entries(URGENCY_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
@@ -380,14 +417,26 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
             <tr>
               <th className="w-[22%] px-5 py-3.5 text-left">
                 <span className="flex gap-3">
-                  <SortButton label="Doanh nghiệp" column="name" sort={sort} onSort={setSort} />
-                  <SortButton label="Mã" column="sme_id" sort={sort} onSort={setSort} />
+                  <SortButton label={tr('Doanh nghiệp', 'Business')} column="name" sort={sort} onSort={setSort} />
+                  <SortButton label={tr('Mã', 'ID')} column="sme_id" sort={sort} onSort={setSort} />
                 </span>
               </th>
-              <th className={`${th} w-[22%]`}>Kết quả rà soát</th>
-              <SortHeader label="Trạng thái" column="state" sort={sort} onSort={setSort} className="w-[11.5rem]" />
-              <th className={th}>Việc cần làm</th>
-              <SortHeader label="Hạn xử lý" column="deadline" sort={sort} onSort={setSort} className="w-[13.5rem]" />
+              <th className={`${th} w-[22%]`}>{tr('Kết quả rà soát', 'Review result')}</th>
+              <SortHeader
+                label={tr('Trạng thái', 'Status')}
+                column="state"
+                sort={sort}
+                onSort={setSort}
+                className="w-[11.5rem]"
+              />
+              <th className={th}>{tr('Việc cần làm', 'Next task')}</th>
+              <SortHeader
+                label={tr('Hạn xử lý', 'Processing deadline')}
+                column="deadline"
+                sort={sort}
+                onSort={setSort}
+                className="w-[13.5rem]"
+              />
             </tr>
           </thead>
           <tbody>
@@ -408,7 +457,7 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
                       {OUTCOME_LABELS[next.outcome] ?? next.outcome}
                     </span>
                   ) : (
-                    <span className="text-ink-muted">Chưa phân tích</span>
+                    <span className="text-ink-muted">{tr('Chưa phân tích', 'Not analysed yet')}</span>
                   )}
                 </td>
                 <td className={td}>
@@ -418,7 +467,7 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
                 </td>
                 <td className={td}>
                   <span className="block font-medium text-ink">
-                    {next.text ?? (
+                    {(next.text && localize(next.text)) ?? (
                       <>
                         {TASK_LABELS[next.kind] ?? next.kind}
                         {next.item && <span className="font-mono text-xs text-ink-muted"> · {next.item}</span>}
@@ -426,7 +475,9 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
                     )}
                   </span>
                   {rest.length > 0 && (
-                    <span className="mt-0.5 block text-caption text-ink-muted">Sau đó: {laterTasks(rest)}</span>
+                    <span className="mt-0.5 block text-caption text-ink-muted">
+                      {tr('Sau đó', 'Then')}: {laterTasks(rest)}
+                    </span>
                   )}
                 </td>
                 <td className={`${td} tabular-nums`}>
@@ -442,13 +493,21 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
                           className="mt-1 whitespace-nowrap"
                         >
                           {URGENCY_LABELS[next.urgency]}
-                          {next.days_left < 0 && ` ${-next.days_left} ngày`}
-                          {next.days_left > 0 && ` · còn ${next.days_left} ngày`}
+                          {next.days_left < 0 &&
+                            tr(
+                              ` ${-next.days_left} ngày`,
+                              ` by ${-next.days_left} ${next.days_left === -1 ? 'day' : 'days'}`,
+                            )}
+                          {next.days_left > 0 &&
+                            tr(
+                              ` · còn ${next.days_left} ngày`,
+                              ` · ${next.days_left} ${next.days_left === 1 ? 'day' : 'days'} left`,
+                            )}
                         </Badge>
                       )}
                     </>
                   ) : (
-                    <span className="text-ink-muted">Chưa có hạn xử lý</span>
+                    <span className="text-ink-muted">{tr('Chưa có hạn xử lý', 'No processing deadline yet')}</span>
                   )}
                 </td>
               </tr>
@@ -457,7 +516,10 @@ function QueueTable({ rows }: { rows: QueueRow[] }) {
         </table>
         {shown.length === 0 && (
           <p className="px-5 py-10 text-label text-ink-muted">
-            Không có hồ sơ phù hợp. Thử đổi bộ lọc hoặc từ khóa tìm kiếm.
+            {tr(
+              'Không có hồ sơ phù hợp. Thử đổi bộ lọc hoặc từ khóa tìm kiếm.',
+              'No matching cases. Try another filter or search term.',
+            )}
           </p>
         )}
       </div>
@@ -477,7 +539,7 @@ function SearchBox({ label, value, onChange }: { label: string; value: string; o
         icon={<SearchIcon className="h-3.5 w-3.5" />}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Tìm theo mã hoặc tên"
+        placeholder={tr('Tìm theo mã hoặc tên', 'Search by ID or name')}
       />
     </label>
   );
@@ -494,7 +556,11 @@ function SortButton<K extends string>({ label, column, sort, onSort }: SortProps
       type="button"
       onClick={() => onSort({ key: column, descending: active && !sort.descending })}
       aria-pressed={active}
-      title={active && !sort.descending ? 'Sắp xếp giảm dần' : 'Sắp xếp tăng dần'}
+      title={
+        active && !sort.descending
+          ? tr('Sắp xếp giảm dần', 'Sort descending')
+          : tr('Sắp xếp tăng dần', 'Sort ascending')
+      }
       className={cx(
         'inline-flex items-center gap-1 whitespace-nowrap text-caption hover:text-ink',
         active ? 'font-medium text-ink' : 'text-ink-muted',

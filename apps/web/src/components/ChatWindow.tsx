@@ -1,4 +1,5 @@
 import { type ReactNode, type PointerEvent as ReactPointerEvent, useEffect } from 'react';
+import { tr } from '../lang';
 import { type ChatRect, useUi } from '../store';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -122,11 +123,17 @@ export function ChatWindow({
       <div
         onPointerDown={start('move')}
         onDoubleClick={() => setRect(null)}
-        title="Kéo để di chuyển · bấm đúp để về chỗ cũ"
+        title={tr('Kéo để di chuyển · bấm đúp để về chỗ cũ', 'Drag to move · double-click to reset')}
         className="flex shrink-0 cursor-grab touch-none select-none items-center justify-between gap-3 border-b border-line py-2 pr-2 pl-tile"
       >
         <h2 className="flex items-center gap-2 text-title">{title}</h2>
-        <Button variant="ghost" size="icon" onClick={onClose} title="Thu nhỏ" aria-label={`Thu nhỏ ${label}`}>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          title={tr('Thu nhỏ', 'Minimise')}
+          aria-label={tr(`Thu nhỏ ${label}`, `Minimise ${label}`)}
+        >
           <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor">
             <path d="M4 6.5 8 10.5l4-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

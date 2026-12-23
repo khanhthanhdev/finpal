@@ -487,14 +487,15 @@ class AdvisoryCase:
             elif e.event == "run_engine":
                 case.fire(e.event, e.actor, e.role, result=evaluate())
             elif e.event == "submit_draft":
-                draft = Draft(d["outcome"], d["product"], d["text"])
+                draft = Draft(d["outcome"], d["product"], d["text"], d.get("lang", "vi"))
                 case.fire(e.event, e.actor, e.role, draft=draft, model=d["model"])
             elif e.event in ("check_passed", "check_failed"):
                 # Checks logged before editions were the first.
                 case.fire("run_checks", e.actor, e.role, edition=d.get("edition", 1))
             elif e.event == "approve":
                 decision = case.result.decision
-                edited = Draft(decision.outcome, decision.chosen.product_id if decision.chosen else None, d["text"])
+                product = decision.chosen.product_id if decision.chosen else None
+                edited = Draft(decision.outcome, product, d["text"], d.get("lang", "vi"))
                 case.fire(e.event, e.actor, e.role, logged=True, **({"draft": edited} if d["edited_by_rm"] else {}))
             elif e.event == "send":
                 case.fire(e.event, e.actor, e.role, logged=True)
@@ -519,7 +520,8 @@ class AdvisoryCase:
                     model=d["model"],
                     scenarios=d["scenarios"],
                     rules=[c["rule_id"] for c in d["checks"]],
-                    **{k: d[k] for k in ("thread", "context") if k in d},
+                    edition=d.get("edition", 2),
+                    **{k: d[k] for k in ("thread", "context", "lang") if k in d},
                 )
             else:
                 raise ValueError(f"cannot replay event {e.event}")
@@ -537,7 +539,9 @@ class AdvisoryCase:
             "version": self.version,
             "outcome": r.decision.outcome,
             "product": r.decision.chosen.product_id if r.decision.chosen else None,
-            "advice": name_products(render(self.approved_draft.text, r.ledger), r) if self.approved_draft else None,
+            "advice": name_products(render(self.approved_draft.text, r.ledger, self.approved_draft.lang), r)
+            if self.approved_draft
+            else None,
             "missing_documents": [d["ten_ho_so"] for d in r.missing_documents],
             "notice": CUSTOMER_NOTICE,
         }
@@ -752,6 +756,9 @@ class AdvisoryCase:
             raise Rejected(refusal(key, attempts=params.MAX_DRAFT_ATTEMPTS))
         self.draft = draft
         detail = {"model": model, "outcome": draft.outcome, "product": draft.product_id, "text": draft.text}
+        # Vietnamese goes unnamed, as every draft did before there was a choice.
+        if draft.lang != "vi":
+            detail["lang"] = draft.lang
         return "submit_draft", target, detail, ()
 
     def _run_checks(self, target, *, edition: int = CHECK_EDITION):
@@ -786,6 +793,9 @@ class AdvisoryCase:
                 raise Rejected(refusal("noi_dung_duyet_khong_dat", failed=named))
         self.approved_draft = final
         detail = {"edited_by_rm": draft is not None, "text": final.text if final else None}
+        # Replay needs the language of a text the RM wrote where there was no draft to take it from.
+        if draft and draft.lang != "vi":
+            detail["lang"] = draft.lang
         return "approve", target, detail, (self.result.decision.evidence,)
 
     def _send(self, target, *, logged: bool = False):
@@ -853,13 +863,16 @@ class AdvisoryCase:
         thread: int | None = None,
         context: Sequence[dict] | None = None,
         rules: Sequence[str] | None = None,
+        lang: str = "vi",
+        edition: int = CHECK_EDITION,
     ):
         """scenarios: the numbers of the what-ifs run for this question, logged just before it.
         thread: the RM's chat the question belongs to, 1 for the first; an existing one, or the next
         number to start a new chat. context: passages the RM selected on the case page for the
         question, each {"text", "evidence_ids"}. An ask logged before chats existed has neither.
         rules: the answer rules to run, as replay passes those the entry was logged with; None runs
-        them all."""
+        them all. lang: the language the answer is written in. edition: the edition of the checks, as
+        replay passes the one the entry was logged with."""
         missing = {"name", "parameters", "prompt_version"} - model.keys()
         if missing:
             raise Rejected(refusal("thieu_thong_tin_mo_hinh", missing=", ".join(sorted(missing))))
@@ -881,13 +894,16 @@ class AdvisoryCase:
             raise Rejected(refusal("bang_chung_la", ids=", ".join(strays)))
         # The answer is logged whole for the audit; the RM reads it only when every check passed.
         # Its figures may come from the case's ledger or from any of the RM's scenarios.
-        checks = check_answer(answer, self.result, ledgers[1:], rules)
+        checks = check_answer(answer, self.result, ledgers[1:], rules, lang, edition)
         detail = {
             "question": question,
             "answer": answer,
             "model": model,
             "scenarios": list(scenarios),
             **({} if thread is None else {"thread": thread}),
+            **({} if lang == "vi" else {"lang": lang}),
+            # An answer logged before edition 3 names none.
+            **({"edition": edition} if edition >= 3 else {}),
             **(
                 {}
                 if context is None

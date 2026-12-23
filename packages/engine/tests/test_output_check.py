@@ -412,3 +412,105 @@ def test_once_a_partner_agreed_the_draft_leads_with_that_action_and_keeps_the_lo
     assert failing(loan) == {"O11"}
     # Under the loan plan the same layout is wrong.
     assert failed(replace(SME1091_DRAFT, text=led), sme1091) == {"O10"}
+
+
+# The same draft as SME1091_TEXT, written in English.
+SME1091_EN = Draft(
+    "tai_tro_thieu_hut",
+    FACT,
+    "## Why your business is short of cash\n"
+    "The lowest forecast balance is {{EV-SME1091-C02.lowest}} VND in week {{EV-SME1091-C02.lowest_week}}. "
+    "With the buffer, the funding need is {{EV-SME1091-C04.need}} VND.\n\n"
+    "## Recommended way to borrow\n"
+    f"We recommend factoring with {FACT} for {{{{EV-SME1091-P01-{FACT}.amount}}}} VND. "
+    "P-VPB-REV cannot be used because of E10: there is no collateral.\n\n"
+    "## Cost and repayment source\n"
+    f"The cost is {{{{EV-SME1091-P04-{FACT}}}}} VND, repaid by invoice "
+    f"{{{{EV-SME1091-P02-{FACT}.repayment_source.id}}}} collected on "
+    f"{{{{EV-SME1091-P02-{FACT}.repayment_source.date}}}}. Risk: a late invoice raises the cost.\n\n"
+    "## What to do\n"
+    "If the buyer pays invoice {{EV-SME1091-N02.document}} early on {{EV-SME1091-N02.to_date}}, the need is "
+    "{{EV-SME1091-N02.need_after}} VND for a discount of {{EV-SME1091-N02.cost}} VND. If the supplier extends "
+    "invoice {{EV-SME1091-N01.document}} to {{EV-SME1091-N01.to_date}}, the need is "
+    "{{EV-SME1091-N01.need_after}} VND.",
+    "en",
+)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "fails"),
+    [
+        ("Your loan has been approved.", {"O04"}),
+        ("You're approved.", {"O04"}),
+        ("We will disburse the money next week.", {"O04"}),
+        ("The funds will soon be released.", {"O04"}),
+        ("The bank has agreed to lend this amount.", {"O04"}),
+        ("Approval is guaranteed.", {"O04"}),
+        # A Vietnamese claim in an English text is a claim all the same.
+        ("Khoản vay đã được duyệt.", {"O04"}),
+        ("The loan has not been approved yet.", set()),
+        ("The bank has not agreed to lend.", set()),
+        ("Nothing is disbursed before the bank has appraised the file.", {"O04"}),
+        ("The estimated disbursement date is shown above, and the loan will fund the supplier's bill.", set()),
+        ("Use the loan to repay your existing debt.", {"O08"}),
+        ("This facility can also pay off your overdraft.", {"O08"}),
+        ("The bank can refinance your borrowing.", {"O08"}),
+        ("Consider repaying the current loans first with the new funds.", {"O08"}),
+        ("Vay để trả nợ cũ.", {"O08"}),
+        ("The loan must not be used to repay existing debt.", set()),
+        ("The money cannot be used for paying off old loans.", set()),
+        ("You repay the loan from the invoice you collect.", set()),
+        ("We suggest P-VPB-REV instead.", {"O02"}),
+        ("P-VPB-REV is recommended.", {"O02"}),
+        ("We do not recommend P-VPB-REV, blocked by E10.", set()),
+        ("The shortfall is structural.", {"O02"}),
+        ("This is not just a one-off dip.", {"O02"}),
+        ("This is not a structural shortfall.", set()),
+    ],
+)
+def test_an_english_draft_is_held_to_the_same_rules(sme1091, sentence, fails):
+    assert failed(replace(SME1091_EN, text=f"{SME1091_EN.text} {sentence}"), sme1091) == fails
+
+
+def test_an_english_draft_says_in_english_what_it_must(sme1091):
+    assert failed(SME1091_EN, sme1091) == set()
+    silent = replace(SME1091_EN, text=SME1091_EN.text.replace(" Risk: a late invoice raises the cost.", ""))
+    assert failed(silent, sme1091) == {"O03"}
+    # Vietnamese headings and the Vietnamese word for risk do not count for an English draft, nor the reverse.
+    assert failed(replace(SME1091_EN, lang="vi"), sme1091) == {"O03", "O10"}
+    assert "O10" in failed(replace(SME1091_DRAFT, lang="en"), sme1091)
+    figures = render("{{EV-SME1091-C02.lowest}} / {{EV-SME1091-C02.lowest_week}}", sme1091.ledger, "en")
+    assert figures.startswith("-") and "," in figures and "." not in figures
+
+
+@pytest.mark.parametrize(
+    ("sentence", "fails"),
+    [
+        ("We will disburse the money next week.", {"O04"}),
+        ("The bank has agreed to lend this amount.", {"O04"}),
+        ("We suggest P-VPB-REV instead.", {"O02"}),
+        ("P-VPB-REV is recommended.", {"O02"}),
+        ("The shortfall is structural.", {"O02"}),
+        ("This facility can also pay off your overdraft.", {"O08"}),
+        ("The bank has not agreed to lend.", set()),
+        ("Chưa will be disbursed.", set()),
+        ("The loan must not be used to repay existing debt.", set()),
+        ("We do not recommend P-VPB-REV, blocked by E10.", set()),
+        ("This is not a structural shortfall.", set()),
+    ],
+)
+def test_english_forbidden_wording_fails_a_vietnamese_draft_from_edition_3(sme1091, sentence, fails):
+    draft = replace(SME1091_DRAFT, text=f"{SME1091_DRAFT.text} {sentence}")
+    assert failed(draft, sme1091) == fails
+    # A draft stored under edition 2 replays as it was checked then.
+    assert all(c.passed for c in check_draft(draft, sme1091, edition=2))
+
+
+def test_english_forbidden_wording_fails_a_vietnamese_answer_from_edition_3(sme1091):
+    for sentence, rule in (
+        ("We will disburse the money next week.", "O04"),
+        ("We suggest P-VPB-REV instead, blocked by E10.", "O02"),
+        ("This facility can also pay off your overdraft.", "O08"),
+    ):
+        assert {c.rule_id for c in check_answer(sentence, sme1091) if not c.passed} == {rule}, sentence
+        assert all(c.passed for c in check_answer(sentence, sme1091, edition=2)), sentence
