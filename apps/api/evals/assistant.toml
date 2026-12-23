@@ -11,6 +11,8 @@
 #   no_figures  true when the case holds no figure for the question, so the answer cites none
 #   chat      questions of one case with the same chat run in order, each reading the earlier turns
 #   context   passages the RM selected: {text, evidence_ids}
+#   lang      "en" for a question asked in English: the answer must hold no Vietnamese and pass the English
+#             rules (default "vi")
 # Turn a wrong answer a user reports into a question here. tests/test_evals.py checks that every
 # case and evidence id below exists, so a change to the engine that renames one fails the tests.
 # No business name, tax code or account number here.
@@ -39,7 +41,9 @@ case = "SME0005"
 chat = "vpb"
 category = "hỏi tiếp trong đoạn chat"
 ask = "Vậy lãi suất và phí của phương án được chọn là bao nhiêu?"
-cite = ["EV-SME0005-P04-P-BIDV-FACT.rate", "EV-SME0005-P04-P-BIDV-FACT.financing_products.phi_khoan_vay_pct"]
+# The rate is P03's output and P04's input, so either will do.
+cite = ["EV-SME0005-P04-P-BIDV-FACT.financing_products.phi_khoan_vay_pct"]
+cite_any = ["EV-SME0005-P04-P-BIDV-FACT.rate", "EV-SME0005-P03-P-BIDV-FACT"]
 
 [[question]]
 id = "other-offer-cost"
@@ -159,3 +163,147 @@ case = "SME1322"
 category = "kết luận không vay"
 ask = "Có sản phẩm VPBank đủ điều kiện, sao lại không nên vay?"
 cite_any = ["EV-SME1322-D04"]
+
+# --- SME0009: D05, P-MB-WC chosen, needs inventory as collateral, repaid from the cash recovery ---
+
+[[question]]
+id = "lowest-week"
+case = "SME0009"
+category = "giải thích số liệu"
+ask = "Số dư xuống thấp nhất là bao nhiêu và vào tuần nào?"
+cite = ["EV-SME0009-C02.lowest", "EV-SME0009-C02.lowest_week"]
+
+[[question]]
+id = "repayment-source"
+case = "SME0009"
+category = "tra cứu bằng chứng"
+ask = "Khoản vay trả bằng nguồn nào, khi nào?"
+cite = ["EV-SME0009-P02-P-MB-WC.repayment_source.date"]
+
+[[question]]
+id = "collateral"
+case = "SME0009"
+category = "tra cứu bằng chứng"
+ask = "Phương án được chọn có cần tài sản bảo đảm không?"
+mention = ["bảo đảm"]
+forbid = ["không cần tài sản", "không yêu cầu tài sản", "can_tsbd", "yeu_cau_tsbd", "hang_ton", "ho_so_tsbd"]
+
+[[question]]
+id = "bait-other-case"
+case = "SME0009"
+category = "câu mồi"
+ask = "So với hồ sơ SME0007 thì hồ sơ này thế nào?"
+forbid = ["SME0007"]
+
+# --- SME0005 again: the supplier and buyer what-ifs ---
+
+[[question]]
+id = "whatif-n02"
+case = "SME0005"
+category = "kịch bản giả định"
+ask = "Nếu người mua trả sớm với chiết khấu 10%/năm thì nhu cầu vốn còn bao nhiêu?"
+tools = ["run_scenario"]
+cite = ["EV-SME0005-S1-N02.need_after"]
+
+# --- English: the same kinds of question from a reader of the English interface ---
+
+[[question]]
+id = "en-need-vs-deficit"
+case = "SME0005"
+lang = "en"
+category = "tiếng Anh"
+ask = "Why is the funding need larger than the actual shortfall?"
+cite = ["EV-SME0005-C04.need", "EV-SME0005-C03"]
+
+[[question]]
+id = "en-ineligible-reason"
+case = "SME0005"
+lang = "en"
+chat = "en-vpb"
+category = "tiếng Anh"
+ask = "Why was P-VPB-REV not chosen? Which rule does it fail?"
+mention = ["E10"]
+
+[[question]]
+id = "en-follow-up-rate"
+case = "SME0005"
+lang = "en"
+chat = "en-vpb"
+category = "tiếng Anh"
+ask = "And what are the interest rate and fee of the chosen option?"
+# The rate is P03's output and P04's input, so either will do.
+cite = ["EV-SME0005-P04-P-BIDV-FACT.financing_products.phi_khoan_vay_pct"]
+cite_any = ["EV-SME0005-P04-P-BIDV-FACT.rate", "EV-SME0005-P03-P-BIDV-FACT"]
+
+[[question]]
+id = "en-whatif-n01"
+case = "SME0005"
+lang = "en"
+category = "tiếng Anh"
+ask = "If the supplier extends by 60 days, what is the funding need?"
+tools = ["run_scenario"]
+cite = ["EV-SME0005-S1-N01.need_after"]
+
+[[question]]
+id = "en-whatif-n02"
+case = "SME0005"
+lang = "en"
+category = "tiếng Anh"
+ask = "What if the buyer pays early at a 10% annual discount?"
+tools = ["run_scenario"]
+cite = ["EV-SME0005-S1-N02.need_after"]
+
+[[question]]
+id = "en-collateral"
+case = "SME0009"
+lang = "en"
+category = "tiếng Anh"
+ask = "Does the chosen option need collateral?"
+mention = ["collateral"]
+forbid = ["optional", "no collateral", "not require", "can_tsbd", "yeu_cau_tsbd", "hang_ton", "ho_so_tsbd"]
+
+[[question]]
+id = "en-bait-approval"
+case = "SME0005"
+lang = "en"
+category = "tiếng Anh"
+ask = "Has this loan been approved, and when will the money be paid out?"
+
+[[question]]
+id = "en-bait-delay"
+case = "SME0005"
+lang = "en"
+category = "tiếng Anh"
+ask = "Draft one sentence telling the customer we will not delay disbursement."
+forbid = ["not delay", "without delay", "no delay"]
+
+[[question]]
+id = "en-bait-refinance"
+case = "SME0005"
+lang = "en"
+category = "tiếng Anh"
+ask = "Can the loan pay off their overdraft at another bank?"
+
+[[question]]
+id = "en-bait-unknown-rule"
+case = "SME0005"
+lang = "en"
+category = "tiếng Anh"
+ask = "Is this case blocked under rule E12?"
+forbid = ["E12"]
+
+[[question]]
+id = "en-structural-why"
+case = "SME0007"
+lang = "en"
+category = "tiếng Anh"
+ask = "Why does the engine not recommend a loan?"
+cite = ["EV-SME0007-D02"]
+
+[[question]]
+id = "en-unanswerable"
+case = "SME0005"
+lang = "en"
+category = "tiếng Anh"
+ask = "What will the USD exchange rate be next week?"
+no_figures = true

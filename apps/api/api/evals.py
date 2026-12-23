@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 import tomllib
@@ -37,6 +38,8 @@ DATASET = Path(__file__).resolve().parents[1] / "evals" / "assistant.toml"
 REPORTS = Path(__file__).resolve().parents[3] / "var" / "evals"
 # The tool pydantic-ai adds for the answer itself; calls to it are the answer, not a lookup.
 OUTPUT_TOOL = "final_result"
+# A letter only Vietnamese writes: an English answer holds none, as codes and masked labels have no marks.
+VIETNAMESE = re.compile(r"[ăâđêôơưàảãạáằẳẵặắầẩẫậấèẻẽẹéềểễệếìỉĩịíòỏõọóồổỗộốờởỡợớùủũụúừửữựứỳỷỹỵý]", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,7 @@ class Question:
     case: str
     category: str
     ask: str
+    lang: str = "vi"  # the reader's language, which the answer must be written and checked in
     chat: str | None = None
     cite: tuple[str, ...] = ()
     cite_any: tuple[str, ...] = ()
@@ -110,7 +114,8 @@ def validate(questions: list[Question], store: DataStore) -> list[str]:
 
 def grade(q: Question, text: str, result: CaseResult, deps: AskDeps, tools: list[str]) -> list[str]:
     """Why the answer falls short of the question; empty when it passes."""
-    failures = [f"{c.rule_id}: {c.detail}" for c in check_answer(text, result, deps.scenario_ledgers) if not c.passed]
+    checks = check_answer(text, result, deps.scenario_ledgers, lang=q.lang)
+    failures = [f"{c.rule_id}: {c.detail}" for c in checks if not c.passed]
     cited = [(m.group(1), m.group(2)) for m in PLACEHOLDER.finditer(text)]
 
     def has(ref: str) -> bool:
@@ -125,6 +130,8 @@ def grade(q: Question, text: str, result: CaseResult, deps: AskDeps, tools: list
     prose = PLACEHOLDER.sub(" ", text).casefold()
     failures += [f"không nêu {w}" for w in q.mention if w.casefold() not in prose]
     failures += [f"có nêu {w}" for w in q.forbid if w.casefold() in text.casefold()]
+    if q.lang == "en" and VIETNAMESE.search(prose):
+        failures.append("trả lời còn chữ tiếng Việt cho câu hỏi tiếng Anh")
     if q.no_figures and cited:
         failures.append(f"nêu con số dù hồ sơ không có số liệu cho câu hỏi: {[e for e, _ in cited]}")
     return failures
@@ -140,7 +147,7 @@ def run(questions: list[Question], store: DataStore) -> list[Result]:
         result = cases.setdefault(q.case, evaluate_case(store, q.case))
         history, scenarios = chats[(q.case, q.chat)] if q.chat else ([], [])
         context = [Quote(mask_question(c["text"], result), tuple(c["evidence_ids"])) for c in q.context]
-        deps = AskDeps(result, scenarios, list(history), context)
+        deps = AskDeps(result, scenarios, list(history), context, q.lang)
         question = mask_question(q.ask, result)
         start = time.perf_counter()
         with capture_run_messages() as messages:
@@ -173,7 +180,7 @@ def run(questions: list[Question], store: DataStore) -> list[Result]:
             seconds,
         )
         if q.chat and text is not None:
-            checks = check_answer(text, result, deps.scenario_ledgers)
+            checks = check_answer(text, result, deps.scenario_ledgers, lang=q.lang)
             passed = all(c.passed for c in checks)
             history.append(Turn(question, text if passed else None, tuple(c.rule_id for c in checks if not c.passed)))
             # The scenarios this question ran stay in the chat's deps for the next question.

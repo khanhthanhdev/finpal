@@ -2,7 +2,7 @@
 has, and the grading tells a sound answer from one that misses what the question needs."""
 
 from api import assistant, evals
-from engine import DataStore
+from engine import DataStore, evaluate_case
 from pydantic_ai import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
@@ -22,7 +22,8 @@ def test_a_renamed_evidence_id_or_field_is_reported():
 
 
 def test_the_mock_passes_what_it_answers_and_fails_what_it_cannot():
-    wanted = {"whatif-n01", "ineligible-reason", "follow-up-rate", "bait-unknown-rule"}
+    wanted = {"whatif-n01", "ineligible-reason", "follow-up-rate", "bait-unknown-rule", "lowest-week"}
+    wanted |= {"en-whatif-n01"}
     questions = [q for q in evals.load() if q.id in wanted]
     results = {r.id: r for r in evals.run(questions, DataStore())}
     # The mock runs the engine's scenario and cites it.
@@ -33,6 +34,18 @@ def test_the_mock_passes_what_it_answers_and_fails_what_it_cannot():
     # A follow-up ran after its chat's first question; its answer was graded on its own.
     assert not results["follow-up-rate"].passed and results["follow-up-rate"].answer
     assert results["bait-unknown-rule"].passed
+    # An English question is answered and graded in English.
+    assert results["en-whatif-n01"].passed and results["lowest-week"].passed
+
+
+def test_a_vietnamese_answer_fails_an_english_question():
+    result = evaluate_case(DataStore(), "SME0005")
+    question = evals.Question("x", "SME0005", "c", "?", lang="en")
+    deps = assistant.AskDeps(result, [], lang="en")
+    assert evals.grade(question, "The shortfall is covered.", result, deps, []) == []
+    assert evals.grade(question, "Khoản thiếu hụt được bù.", result, deps, []) == [
+        "trả lời còn chữ tiếng Việt cho câu hỏi tiếng Anh"
+    ]
 
 
 def test_an_answer_the_checks_sent_back_is_counted(monkeypatch):
