@@ -561,3 +561,28 @@ def test_collateral_called_optional_is_not_disclosed_from_edition_4(store):
     ):
         changed = replace(draft, text=draft.text.replace(needed, said))
         assert failed(changed, r) == fails, said
+
+
+def test_an_answer_shows_no_internal_code_from_edition_5(store):
+    r = evaluate_case(store, "SME0009")
+    for text in (
+        "Phương án này mang cờ can_tsbd.",
+        "Loại bảo đảm là {{EV-SME0009-P10-P-MB-WC.financing_products.yeu_cau_tsbd}}.",
+        "Kết luận là {{EV-SME0009-D05.outcome}}.",
+    ):
+        assert {c.rule_id for c in check_answer(text, r) if not c.passed} == {"O09"}, text
+        assert all(c.passed for c in check_answer(text, r, edition=4)), text
+    said = "Theo luật P10, khoản vay cần hàng tồn kho làm bảo đảm cho [TEN_DOANH_NGHIEP]."
+    assert all(c.passed for c in check_answer(said, r))
+
+
+def test_a_repayment_refused_after_it_is_named_passes_o08_from_edition_5(sme1091):
+    def o08(text, lang, edition=5):
+        return next(c for c in check_answer(text, sme1091, lang=lang, edition=edition) if c.rule_id == "O08").passed
+
+    refused = "Rolling over existing borrowing is not a permitted use."
+    for lang in ("en", "vi"):
+        assert o08(refused, lang)
+        assert not o08(refused, lang, edition=4)
+    assert not o08("Rolling over existing borrowing is permitted.", "en")
+    assert not o08("Pay off your existing debt if a new card is forbidden.", "en")

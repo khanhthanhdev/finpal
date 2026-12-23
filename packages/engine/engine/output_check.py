@@ -357,6 +357,18 @@ def _denial_part(clause: str, edition: int) -> str:
     return NOT_ONLY.sub("", clause) if edition >= 4 else clause
 
 
+# Edition 5: "rolling over existing borrowing is not a permitted use" prohibits what it names. The
+# predicate must follow the claim at once.
+REFUSED_AFTER_EN = re.compile(
+    r"\s*(?:is|are|would be)\s+(?:not\s+(?:a\s+|an\s+)?(?:permitted|allowed|acceptable)|forbidden)\b"
+)
+
+
+def _prohibited(after: str, edition: int) -> bool:
+    """Whether the rest of the clause after a repaying claim forbids it."""
+    return bool(PROHIBITED_AFTER.search(after) or (edition >= 5 and REFUSED_AFTER_EN.match(after)))
+
+
 def _denied_in_english(text: str, start: int, edition: int) -> bool:
     """Whether the clause denies an English match at `start`. A Vietnamese text may deny it in Vietnamese."""
     clause = _denial_part(CLAUSE_BREAK.split(text[:start])[-1], edition)
@@ -463,7 +475,7 @@ def _o08(draft: Draft, r: CaseResult) -> CheckResult:
     for m in sorted((m for claim in claims for m in claim.finditer(text)), key=lambda m: m.start()):
         before = _denial_part(CLAUSE_BREAK.split(text[: m.start()])[-1], draft.edition)
         after = CLAUSE_BREAK.split(text[m.end() :])[0]
-        if not (any(d.search(before) for d in denials) or PROHIBITED_AFTER.search(after)):
+        if not (any(d.search(before) for d in denials) or _prohibited(after, draft.edition)):
             found.append(m.group(0))
     return CheckResult("O08", not found, f"debt repayment wording: {found}" if found else "")
 
@@ -476,18 +488,42 @@ def _english_refinance(draft: Draft, r: CaseResult) -> list[str]:
         before = _denial_part(CLAUSE_BREAK.split(text[: m.start()])[-1], draft.edition)
         after = CLAUSE_BREAK.split(text[m.end() :])[0]
         denials = (NEGATED_BEFORE, NEGATED_USE, NEGATED_EN, NEGATED_USE_EN)
-        if not (any(d.search(before) for d in denials) or PROHIBITED_AFTER.search(after)):
+        if not (any(d.search(before) for d in denials) or _prohibited(after, draft.edition)):
             found.append(m.group(0))
     return [f"debt repayment wording: {found}"] if found else []
+
+
+# A field name or code of the engine, such as can_tsbd or hang_ton. Masked labels are upper case.
+INTERNAL_CODE = re.compile(r"\b[a-z]+(?:_[a-z0-9]+)+\b")
+
+
+def _codes_shown(draft: Draft, ledgers: Sequence[Ledger]) -> list[str]:
+    """The internal codes a reader would see: written in the text, or what a placeholder fills in."""
+    found = INTERNAL_CODE.findall(PLACEHOLDER.sub(" ", draft.text))
+    for m in PLACEHOLDER.finditer(draft.text):
+        ledger = next((x for x in ledgers if m.group(1) in x), None)
+        try:
+            value = resolve(ledger, m.group(1), m.group(2)) if ledger else None
+        except KeyError:
+            continue  # O01 fails it
+        # A collateral type is a code even when it reads as a word ("cung", "khong").
+        collateral = (m.group(2) or "").endswith("yeu_cau_tsbd")
+        if isinstance(value, str) and (collateral or INTERNAL_CODE.fullmatch(value)):
+            found.append(f"{m.group(0)} = {value}")
+    return sorted(set(found))
 
 
 def _o09(draft: Draft, r: CaseResult, scenarios: Sequence[Ledger] = ()) -> CheckResult:
     """An assistant answer names only rule codes the engine ran for this case: each has an evidence
     record in the case's ledger or a scenario's, or is an O rule. A code it made up, or one of a
-    rule that never ran here, fails, so a "why" never rests on a rule the case does not have."""
+    rule that never ran here, fails, so a "why" never rests on a rule the case does not have. From
+    edition 5 it also shows no internal code, which the reader cannot read."""
     ran = {e.rule_id for ledger in (r.ledger, *scenarios) for e in ledger.records()} | O_RULE_IDS
     unknown = sorted(set(RULE_ID.findall(PLACEHOLDER.sub(" ", draft.text))) - ran)
-    return CheckResult("O09", not unknown, f"rules without evidence in this case: {unknown}" if unknown else "")
+    problems = [f"rules without evidence in this case: {unknown}"] if unknown else []
+    if draft.edition >= 5 and (codes := _codes_shown(draft, (r.ledger, *scenarios))):
+        problems.append(f"internal codes, say them in words: {codes}")
+    return CheckResult("O09", not problems, "; ".join(problems))
 
 
 # O10: the headings a draft is laid out under, by the D outcome and H03's main plan, each on a line of its own
@@ -588,9 +624,10 @@ O_RULE_IDS = {f.__name__[1:].upper() for f in (*RULES, _o09)}
 
 # The editions of the checks. Edition 2 adds to O02, O03 and O07 on drafts; edition 3 runs the English
 # prohibitions of O02, O04 and O08 on Vietnamese drafts and answers; edition 4 reads English "not only",
-# "will not be" and optional collateral as they are meant. A stored draft or answer is replayed under the
-# edition it was checked with (workflow), so a later edition never keeps an old case from opening.
-CHECK_EDITION = 4
+# "will not be" and optional collateral as they are meant; edition 5 keeps internal codes out of answers
+# (O09) and reads "is not a permitted use" as a prohibition (O08). A stored draft or answer is replayed under
+# the edition it was checked with (workflow), so a later edition never keeps an old case from opening.
+CHECK_EDITION = 5
 
 # Wording that calls a shortage structural, which is D02's reason not to lend. "Thiếu hụt kéo dài" is left
 # to the RM: with a number of weeks after it, it states a fact.

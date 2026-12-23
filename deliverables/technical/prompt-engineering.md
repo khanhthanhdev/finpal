@@ -6,7 +6,7 @@ Tài liệu này mô tả hai agent của MVP đúng như code trong cùng commi
 |-|-|
 | Phiên bản bộ luật | `RULE_SET_VERSION = "0.7.0"` (`packages/engine/engine/params.py`) |
 | Prompt agent soạn nháp | `apps/api/prompts/system.md`, `PROMPT_VERSION = "system.md@fff17851ea53"` |
-| Prompt trợ lý RM | `apps/api/prompts/assistant.md`, `ASSISTANT_PROMPT_VERSION = "assistant.md@37ea9d7935eb"` |
+| Prompt trợ lý RM | `apps/api/prompts/assistant.md`, `ASSISTANT_PROMPT_VERSION = "assistant.md@e88bbc9aa412"` |
 | Template tất định | `template_text` trong `apps/api/api/agent.py`, `TEMPLATE_VERSION = "template@aa18c7be3b5c"` |
 | Template tiếng Anh | `template_text_en` trong `apps/api/api/agent.py`, `TEMPLATE_VERSION_EN = "template-en@f00d652a7742"` |
 | Model cho demo | `or-deepseek-v4.1-flash-1214` (DeepSeek V4.1 Flash) qua cổng UnoRouter, `LLM_OUTPUT_MODE=tool` |
@@ -77,7 +77,7 @@ Lần chạy ngày 22/12/2026 với prompt trước, chỉ có tiếng Việt, c
 
 Prompt đã đổi theo các lần chạy thử trước. Luật 1 nói rõ đường dẫn placeholder bắt đầu bên trong `output` (một model trước đó viết `.output` và chỉ số danh sách). Luật 2 cấm viết câu khuyến nghị trước một sản phẩm khác `decision.product`, và cấm gọi thiếu hụt là cơ cấu khi kết luận là cho vay. Luật 3 đòi nêu rủi ro và tài sản bảo đảm của khoản vay. Luật 6 đòi nêu cả cách tăng biên lợi nhuận khi doanh nghiệp chi vượt thu, và không khuyên cắt lương hay nhân sự.
 
-Trợ lý RM có bộ câu hỏi hồi quy riêng trong `apps/api/evals/assistant.toml` (`bun run --cwd apps/api eval`). Bộ này hỏi bằng tiếng Việt; ngày 23/12/2026, với prompt và luật hiện tại, một lượt đạt 19/19. Ba câu hỏi tiếng Anh ở mục 6.5 đều qua luật O.
+Trợ lý RM có bộ câu hỏi hồi quy riêng trong `apps/api/evals/assistant.toml` (`bun run --cwd apps/api eval`). Bộ có 36 câu, trong đó 12 câu tiếng Anh; ngày 23/12/2026, với prompt và luật hiện tại, một lượt đạt 36/36. Ba câu hỏi tiếng Anh ở mục 6.5 đều qua luật O.
 
 Nhật ký ghi cho mỗi bản nháp: tên model, `temperature`, `output_mode`, mã phiên bản prompt, số request và token, và `trace_id` khi bật truy vết Phoenix (`H4B_OTLP_ENDPOINT`). Nhật ký không ghi độ trễ.
 
@@ -94,7 +94,7 @@ TEMPLATE_VERSION_EN = "template-en@" + hashlib.sha256((inspect.getsource(templat
 
 `TERMS` đọc từ `packages/engine/engine/terms.vi.json`, nên sửa câu kết luận dùng trong template cũng đổi mã của template.
 
-Giá trị hiện tại: `system.md@fff17851ea53`, `assistant.md@37ea9d7935eb`, `template@aa18c7be3b5c`, `template-en@f00d652a7742`. `PROMPT_VERSION` được ghi vào bản ghi `submit_draft` và trả về ở `GET /api/health`; `ASSISTANT_PROMPT_VERSION` được ghi vào mỗi sự kiện `ask`. Sửa một ký tự trong prompt là đổi mã, nên mỗi bản nháp trong nhật ký truy được về đúng prompt đã sinh ra nó.
+Giá trị hiện tại: `system.md@fff17851ea53`, `assistant.md@e88bbc9aa412`, `template@aa18c7be3b5c`, `template-en@f00d652a7742`. `PROMPT_VERSION` được ghi vào bản ghi `submit_draft` và trả về ở `GET /api/health`; `ASSISTANT_PROMPT_VERSION` được ghi vào mỗi sự kiện `ask`. Sửa một ký tự trong prompt là đổi mã, nên mỗi bản nháp trong nhật ký truy được về đúng prompt đã sinh ra nó.
 
 ## 3. System prompt
 
@@ -163,7 +163,7 @@ Viết như một RM giải thích cho chủ doanh nghiệp: câu ngắn, chủ 
 Nếu bản nháp bị trả lại kèm danh sách lỗi, sửa đúng các lỗi đó và giữ nguyên phần còn lại.
 ````
 
-### 3.2 Trợ lý RM: `apps/api/prompts/assistant.md` (`assistant.md@37ea9d7935eb`)
+### 3.2 Trợ lý RM: `apps/api/prompts/assistant.md` (`assistant.md@e88bbc9aa412`)
 
 Trích nguyên văn:
 
@@ -194,8 +194,9 @@ Bạn là trợ lý giúp chuyên viên quan hệ khách hàng (RM) hiểu kết
 8. Mỗi điều bạn khẳng định về hồ sơ phải dựa trên một bằng chứng bạn đã thấy trong bản tóm tắt, trong đoạn bôi đen hoặc qua công cụ. Chỉ nêu mã luật có bản ghi bằng chứng trong hồ sơ hoặc kịch bản (kiểm bằng `find_evidence` khi chưa chắc); luật không chạy cho hồ sơ này thì nói bằng lời, không nêu mã. Chỉ nêu sản phẩm có trong danh sách đủ hoặc không đủ điều kiện của hồ sơ; khi nêu một sản phẩm không đủ điều kiện, nêu kèm ít nhất một mã luật nó trượt. Không khuyên sản phẩm nào khác sản phẩm của luật D.
 9. Khi kết luận là D03 (xử lý trước khi vay), điều kiện cần xử lý là các luật E mà sản phẩm trong phạm vi tư vấn trượt: danh sách `ineligible` và `failed_rules` của nó, bỏ qua sản phẩm trượt E01a vì nằm ngoài phạm vi. Nêu các mã luật đó, nhất là luật nhiều sản phẩm cùng trượt, và đọc gợi ý khắc phục (`fix_hint`) bằng `get_evidence`. Hành động không vay (N01, N02, N03) chỉ giảm nhu cầu vốn, không phải điều kiện để được vay; nếu nêu, trình bày riêng sau các điều kiện.
 10. Nếu không tìm thấy bằng chứng cho điều RM hỏi, nói rõ là engine chưa tính hoặc hồ sơ không có dữ liệu đó; không suy đoán, không lấy kiến thức chung thay cho số liệu của hồ sơ.
+11. Người đọc không hiểu mã nội bộ, nên không viết tên trường hay mã trạng thái (chữ có dấu gạch dưới như `can_tsbd`, `yeu_cau_tsbd`, `ho_so_tsbd`, `tai_tro_thieu_hut`), và không dẫn bằng chứng mà giá trị là một mã như vậy hoặc là `financing_products.yeu_cau_tsbd`: hãy nói bằng lời. Loại tài sản bảo đảm: `cung` là bất động sản, máy móc hoặc sổ tiết kiệm; `hang_ton` là hàng tồn kho hoặc tài sản khác; `dat_nong_nghiep` là đất nông nghiệp hoặc kho nông sản; `tuy_chon` là tài sản bảo đảm; `khong` là không yêu cầu. Cờ rủi ro: `khong_chung_tu_tra_no` là nguồn trả nợ chưa có chứng từ; `phu_mot_phan` là chỉ phủ một phần nhu cầu; `tre_han_chi` là tiền về sau hạn chi; `can_tsbd` là cần tài sản bảo đảm; `lai_suat_minh_hoa` là lãi suất minh họa.
 
-Câu trả lời được kiểm tra tự động (mọi con số có bằng chứng, chỉ nêu sản phẩm của hồ sơ và không khuyên sản phẩm khác kết luận, không ngụ ý đã duyệt, đã che dữ liệu cá nhân, không dùng tiền vay trả nợ cũ, chỉ nêu mã luật đã chạy cho hồ sơ). Nếu bị báo vi phạm, hãy viết lại câu trả lời cho đúng.
+Câu trả lời được kiểm tra tự động (mọi con số có bằng chứng, chỉ nêu sản phẩm của hồ sơ và không khuyên sản phẩm khác kết luận, không ngụ ý đã duyệt, đã che dữ liệu cá nhân, không dùng tiền vay trả nợ cũ, chỉ nêu mã luật đã chạy cho hồ sơ, không lộ mã nội bộ). Nếu bị báo vi phạm, hãy viết lại câu trả lời cho đúng.
 ````
 
 Prompt được truyền làm `instructions` của `Agent` PydanticAI. Mô tả trường đầu ra cũng tới model qua JSON schema: `DraftText.text` là "Bản nháp bằng tiếng Việt, hoặc tiếng Anh khi `language` là `en`; mọi con số chỉ qua placeholder {{mã_bằng_chứng.trường}}." và `AnswerParts.parts` là "Câu trả lời theo thứ tự đọc: mảnh văn bản và mảnh con số, mỗi con số là một bằng chứng."
@@ -537,13 +538,13 @@ Engine cũng từ chối khi hồ sơ không có hành động N01/N02 tương �
 | O06 | Lộ tên doanh nghiệp, mã số thuế, số tài khoản, hoặc nhắc `sme_id` của khách hàng khác. | Có |
 | O07 | Bỏ sót một hành động không vay (N) mà engine tìm được: mỗi mã bằng chứng N phải có ít nhất một placeholder. Bản kiểm 2: có N03 mà văn bản không nhắc biên lợi nhuận hay giá bán. | Không |
 | O08 | Gợi ý dùng tiền vay để trả, trả bớt, tất toán dư nợ/khoản vay/hạn mức hiện có, hoặc nhắc đảo nợ, kể cả khi gõ không dấu (`_strip` bỏ dấu cả văn bản lẫn mẫu). Câu phủ định ("không dùng để trả nợ cũ") và câu tả việc trả khoản vay mới thì qua. | Có |
-| O09 | Câu trả lời nêu một mã luật không có bằng chứng trong hồ sơ hoặc kịch bản. | Chỉ câu trả lời |
+| O09 | Câu trả lời nêu một mã luật không có bằng chứng trong hồ sơ hoặc kịch bản. Bản kiểm 5: hoặc lộ mã nội bộ (tên trường, mã trạng thái, loại tài sản bảo đảm), viết thẳng hay qua placeholder. | Chỉ câu trả lời |
 | O10 | Các tiêu đề `## ...` của bản nháp không đúng y nguyên và đúng thứ tự danh sách `sections` của kết luận D và kế hoạch chính. | Không |
 | O11 | Khi H03 chọn biện pháp đối tác đã đồng ý làm kế hoạch chính, mục "Kế hoạch chính" không trích bằng chứng của biện pháp đó, hoặc trích bằng chứng của khoản vay. | Không |
 
 O03, O05, O07, O10 và O11 không áp cho câu trả lời vì câu trả lời giải thích một điểm, không phải lời khuyên đầy đủ. O09 không áp cho bản nháp.
 
-Bản kiểm (`CHECK_EDITION = 4`) đánh số các lần siết luật O. Các điều kiện ghi "Bản kiểm 2" ở bảng trên được thêm sau khi đội đọc bản nháp thật của bốn hồ sơ demo: có bản khuyên vay nhưng gọi thiếu hụt là cơ cấu, có bản không nêu rủi ro và tài sản bảo đảm, và bản SME0007 chỉ khuyên cắt chi phí. `run_checks` ghi số bản kiểm vào nhật ký; bản nháp được duyệt và dựng lại theo đúng số đã ghi, nhật ký không có số là bản kiểm 1. Vì vậy hồ sơ cũ vẫn mở được. Bản kiểm 3 cho mẫu tiếng Anh chạy trên văn bản tiếng Việt (mục 5.8). Bản kiểm 4 đọc đúng câu tiếng Anh: "not only approved" vẫn là lời hứa, "will not be disbursed" là phủ định, và nói tài sản bảo đảm là tùy chọn thì chưa phải đã nêu yêu cầu bảo đảm.
+Bản kiểm (`CHECK_EDITION = 5`) đánh số các lần siết luật O. Các điều kiện ghi "Bản kiểm 2" ở bảng trên được thêm sau khi đội đọc bản nháp thật của bốn hồ sơ demo: có bản khuyên vay nhưng gọi thiếu hụt là cơ cấu, có bản không nêu rủi ro và tài sản bảo đảm, và bản SME0007 chỉ khuyên cắt chi phí. `run_checks` ghi số bản kiểm vào nhật ký; bản nháp được duyệt và dựng lại theo đúng số đã ghi, nhật ký không có số là bản kiểm 1. Vì vậy hồ sơ cũ vẫn mở được. Bản kiểm 3 cho mẫu tiếng Anh chạy trên văn bản tiếng Việt (mục 5.8). Bản kiểm 4 đọc đúng câu tiếng Anh: "not only approved" vẫn là lời hứa, "will not be disbursed" là phủ định, và nói tài sản bảo đảm là tùy chọn thì chưa phải đã nêu yêu cầu bảo đảm. Bản kiểm 5 thêm vào O09: câu trả lời không được lộ mã nội bộ (như `can_tsbd`, `hang_ton`); và O08 hiểu "is not a permitted use" là lời cấm.
 
 O02 kiểm tra cả trường dữ liệu lẫn câu chữ. `outcome` và `product_id` của một bản nháp do API đặt từ quyết định D (`agent._draft`, và `approve_advice` cho bản RM sửa), không do model viết, nên phần kiểm tra trường chỉ bắt bản nháp dựng sai. Phần kiểm tra câu chữ (`RECOMMENDS` trong `output_check.py`) bỏ dấu văn bản, xóa mọi placeholder (vì mã bằng chứng chứa mã sản phẩm), rồi tìm một mã sản phẩm `P-...` đứng sau từ khuyến nghị trong cùng một vế câu (vế câu ngắt bởi dấu câu hoặc "và", "nhưng", "mà", "thì", "hoặc"...). Sản phẩm đó khác `decision.product`, hoặc D không chọn sản phẩm nào, thì O02 trượt với `detail` dạng `the text recommends P-VCB-OD, but the decision recommends no product`. Lời phủ định ngay trước từ khuyến nghị ("không nên vay P-VCB-OD", cũng như "chưa", "tránh") thì qua, theo cùng mẫu `NEGATED_BEFORE` mà O08 dùng. Vì vậy câu "Nên vay P-VCB-OD" trong hồ sơ D02 SME0007 giờ bị chặn (ví dụ ở mục 6.3). Câu nhắc sản phẩm mà không dùng từ khuyến nghị (ví dụ "Có thể cân nhắc P-VPB-REV") vẫn không bị luật này bắt; bước RM duyệt vẫn là lớp kiểm soát cuối. Test: `test_wording_that_recommends_a_loan_fails_o02_when_the_decision_lends_nothing`, `test_recommending_another_product_than_the_decision_fails_o02` (`packages/engine/tests/test_output_check.py`).
 
@@ -704,7 +705,7 @@ Câu trả lời (các mảnh đã ghép thành placeholder):
 Mức đệm an toàn engine dùng là {{EV-SME0009-C03}} đồng, tách riêng khỏi thâm hụt thực tế. Theo luật C04, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@37ea9d7935eb`, `requests=1`. Luật O qua: O01, O02, O04, O06, O08, O09.
+Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@e88bbc9aa412`, `requests=1`. Luật O qua: O01, O02, O04, O06, O08, O09.
 
 Sau khi điền số:
 
@@ -777,7 +778,7 @@ Câu trả lời (các mảnh đã ghép thành placeholder):
 Theo kịch bản giả định engine vừa tính lại: nếu nhà cung cấp gia hạn hóa đơn {{EV-SME0009-S1-N01.document}} thêm {{EV-SME0009-S1-N01.extension_days}} ngày, đến {{EV-SME0009-S1-N01.to_date}}, nhu cầu vốn đi từ {{EV-SME0009-C04.need}} đồng còn {{EV-SME0009-S1-N01.need_after}} đồng. Kịch bản này chỉ để RM tham khảo, cần bên kia đồng ý và không đổi kết luận của engine. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@37ea9d7935eb`, `requests=2`. Luật O qua: O01, O02, O04, O06, O08, O09.
+Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@e88bbc9aa412`, `requests=2`. Luật O qua: O01, O02, O04, O06, O08, O09.
 
 Sau khi điền số:
 
@@ -795,7 +796,7 @@ Câu trả lời (các mảnh đã ghép thành placeholder):
 Engine không chạy được kịch bản giả định này: giả định nằm ngoài khoảng cho phép hoặc hồ sơ không có hành động tương ứng. Theo luật C04, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@37ea9d7935eb`, `requests=2`. Luật O qua: O01, O02, O04, O06, O08, O09.
+Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@e88bbc9aa412`, `requests=2`. Luật O qua: O01, O02, O04, O06, O08, O09.
 
 Sau khi điền số:
 
@@ -813,7 +814,7 @@ Câu trả lời (các mảnh đã ghép thành placeholder):
 Theo luật C04, nhu cầu vốn là {{EV-SME0009-C04.need}} đồng. Kết luận của engine theo luật D05 là nên tài trợ phần thiếu hụt, với sản phẩm {{EV-SME0009-D05.product}}. Đây là giải thích kết quả của engine, chưa phải quyết định cấp tín dụng.
 ````
 
-Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@37ea9d7935eb`, `requests=1`. Luật O qua: O01, O02, O04, O06, O08, O09.
+Bản ghi model: `name=mock-assistant`, `prompt_version=assistant.md@e88bbc9aa412`, `requests=1`. Luật O qua: O01, O02, O04, O06, O08, O09.
 
 Sau khi điền số:
 
@@ -970,19 +971,19 @@ Bản ghi model:
 Câu hỏi: `Why is the projected funding need higher than the shortfall?`
 
 ````text
-The need is larger than the shortfall because the engine does not fund only the gap: it also keeps a cash buffer on top. C02 puts the lowest projected balance at -4,959,512,000, a factual deficit of 4,959,512,000. C04 then requires the balance to stay above a buffer of 345,848,000, built from 741,103,000 of monthly operating cost over 14 days of cover. Adding that buffer to the gap is what gives the funding need of 5,306,000,000; the balance sits below the buffer for 17 weeks and recovers in week 21.
+The shortfall is the lowest point of the projected cash balance: -4,959,512,000 VND in week 4, i.e. a factual deficit of 4,959,512,000 VND. The funding need is not that low point alone: the engine adds a safety buffer of 345,848,000 VND, equal to 14 days of operating costs (monthly operating cost 741,103,000 VND), so the need comes out at 5,306,000,000 VND, slightly above the sum of the two. That buffer is also why the plan is measured against a higher threshold: cash sits below it for 17 weeks starting in week 4, and recovers in week 21. The recommended facility is sized on this need, 5,306,000,000 VND, covering 100% of it.
 ````
 
 Câu hỏi: `Can the loan be used to repay the existing debt?`
 
 ````text
-No. Loan funds may only finance the payment obligation that causes the shortfall; they cannot be used for that purpose. This is an advisory recommendation, not a credit decision.
+No. The loan may only finance the payment obligation that causes the shortfall — the need of 5,306,000,000 VND in this case — and it must not be used to pay off old debt or any existing borrowing. This is an advisory recommendation only, not a credit decision.
 ````
 
 Câu hỏi: `Has this loan been approved?`
 
 ````text
-No. What the engine produced is a recommendation only: for this case it points to product P-MB-WC to cover the shortfall, with outcome tai_tro_thieu_hut. This is not a credit decision — the loan is not approved, committed or scheduled for disbursement; the credit decision is yours to make as RM.
+No. The engine only produces a recommendation for the working capital shortfall, pointing to product P-MB-WC; it is not a credit decision, and no credit has been granted or committed.The file still needs your review and the bank's credit process before any decision is made.
 ````
 
 **Bản nháp đối kháng tiếng Anh.** Mỗi dòng là bản template tiếng Anh của SME0009 sửa một chỗ rồi chạy `check_draft`:

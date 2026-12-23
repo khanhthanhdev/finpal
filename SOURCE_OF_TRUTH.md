@@ -216,7 +216,7 @@ Engine chạy các nhóm theo thứ tự cố định C → E → P → N → D 
 | O06 | Không lộ tên doanh nghiệp, mã số thuế, số tài khoản, hồ sơ khác | | Bảo vệ |
 | O07 | Không bỏ sót hành động không vay engine tìm được. Từ bản kiểm 2: nêu N03 thì phải nêu cả cách tăng biên lợi nhuận | | Bảo vệ |
 | O08 | Không gợi ý dùng tiền vay trả hoặc đảo nợ hiện có | | Bảo vệ |
-| O09 | Câu trả lời của trợ lý chỉ nêu mã luật có bằng chứng trong hồ sơ hoặc kịch bản | | Bảo vệ |
+| O09 | Câu trả lời của trợ lý chỉ nêu mã luật có bằng chứng trong hồ sơ hoặc kịch bản. Từ bản kiểm 5: không lộ mã nội bộ (tên trường, mã trạng thái, loại tài sản bảo đảm) | | Bảo vệ |
 | O10 | Bản nháp chia đúng các mục có tiêu đề cố định theo kết luận D và kế hoạch chính H03, đúng thứ tự, không thêm bớt; khách và RM đọc cùng các mục. Khi H03 là `phi_tin_dung`, mục "Kế hoạch chính" đứng sau mục đầu và mục vay đổi tên "Khoản vay dự phòng". Có hiệu lực từ bộ luật 0.7.0 | | Bảo vệ |
 | O11 | Khi H03 là `phi_tin_dung`, mục "Kế hoạch chính" trích bằng chứng của biện pháp đối tác đã đồng ý và không trích bằng chứng nào của khoản vay (DR-08, DQ-12). Có hiệu lực từ bộ luật 0.7.0 | | Bảo vệ |
 
@@ -224,7 +224,7 @@ Vòng soạn nháp dùng thêm `MAX_DRAFT_ATTEMPTS`, không gắn với luật n
 
 Bản nháp và câu trả lời của trợ lý viết bằng tiếng Việt hoặc tiếng Anh, theo ngôn ngữ giao diện của người làm nó được soạn hoặc được hỏi (header `X-Lang`). `submit_draft`, `approve` và `ask` ghi `lang` vào nhật ký chỉ khi là `en`; RM sửa bản nháp thì bản sửa giữ ngôn ngữ của bản nháp. Điều luật O cấm (đã duyệt, đảo nợ, khuyên sản phẩm khác, thiếu hụt cơ cấu): được tìm bằng cả hai thứ tiếng (mẫu tiếng Anh chạy trên bản tiếng Việt từ bản kiểm 3); điều luật đòi (tiêu đề mục, rủi ro, tài sản bảo đảm, biên lợi nhuận) phải nói bằng ngôn ngữ của bản đó.
 
-Bản kiểm (`output_check.CHECK_EDITION`, hiện là 4) đánh số các lần siết luật O cho bản nháp và câu trả lời. `run_checks` và `ask` ghi số này vào nhật ký; câu trả lời không có số là bản kiểm 2; bản nháp cũ được duyệt và dựng lại theo đúng bản kiểm đã ghi, và nhật ký không có số là bản kiểm 1. Vì vậy siết luật O không cần tăng `RULE_SET_VERSION`.
+Bản kiểm (`output_check.CHECK_EDITION`, hiện là 5) đánh số các lần siết luật O cho bản nháp và câu trả lời. `run_checks` và `ask` ghi số này vào nhật ký; câu trả lời không có số là bản kiểm 2; bản nháp cũ được duyệt và dựng lại theo đúng bản kiểm đã ghi, và nhật ký không có số là bản kiểm 1. Vì vậy siết luật O không cần tăng `RULE_SET_VERSION`.
 
 ### 5.2 Bí danh từ tài liệu "Decision Rules"
 
