@@ -49,7 +49,7 @@ const SCREENS: { text: string; phrase: string; screen: ReactNode }[] = [
     ),
     phrase: tr('mã số thuế', 'tax code'),
     screen: (
-      <div className="space-y-5 text-label font-medium text-ink">
+      <div aria-hidden="true" className="space-y-5 text-label font-medium text-ink">
         <div>
           {tr('Mã số thuế', 'Tax code')}
           <div className="mt-2 flex h-control-lg items-center rounded-control px-4 tracking-widest shadow-focus">
@@ -161,7 +161,7 @@ const SCREENS: { text: string; phrase: string; screen: ReactNode }[] = [
 
 function Screen({ index }: { index: number }) {
   return (
-    <div aria-hidden="true" className={cx(cardClass({ padding: 'lg', radius: 'panel' }), 'text-left text-ink')}>
+    <div className={cx(cardClass({ padding: 'lg', radius: 'panel' }), 'text-left text-ink')}>
       <p className="mb-5 border-b border-line pb-4 text-caption text-ink-muted">
         {tr(`Bước ${index + 1} trên ${STEPS.length}`, `Step ${index + 1} of ${STEPS.length}`)}
       </p>
@@ -201,7 +201,8 @@ export function Workflow() {
                 <p className="mt-3 text-body text-sand">
                   <Key text={SCREENS[i]?.text ?? ''} phrase={SCREENS[i]?.phrase ?? ''} look="lime" />
                 </p>
-                <div className="rise mt-6 lg:hidden">
+                {/* From lg the pinned frame shows it; this copy stays for screen readers, which skip the frame. */}
+                <div className="rise mt-6 lg:sr-only">
                   <Screen index={i} />
                 </div>
               </div>
@@ -209,7 +210,7 @@ export function Workflow() {
           ))}
         </ol>
       </div>
-      <div className="hidden lg:block">
+      <div aria-hidden="true" className="hidden lg:block">
         <div className="sticky top-16 grid h-[calc(100vh-4rem)] items-center">
           {STEPS.map((label, i) => (
             <div
