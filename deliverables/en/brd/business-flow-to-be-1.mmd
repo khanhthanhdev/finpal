@@ -1,0 +1,29 @@
+---
+config:
+  flowchart:
+    wrappingWidth: 420
+    nodeSpacing: 40
+    rankSpacing: 34
+---
+flowchart TB
+    classDef ai fill:#efe3fb,stroke:#7d3c98,stroke-width:2px,color:#000
+    classDef human fill:#fff4e0,stroke:#e67e22,stroke-width:3px,color:#000
+    classDef engine fill:#e3f1fb,stroke:#2471a3,stroke-width:2px,color:#000
+    classDef cust fill:#ffffff,stroke:#555,stroke-width:1px,color:#000
+    classDef link fill:#ffffff,stroke:#777,stroke-dasharray:4 4,color:#333
+
+    K1["<b>Customer</b><br/>Trigger: order, supplier deposit, season"]:::cust
+    R1["<b>Customer or RM</b><br/>The customer consents to the CIC check and data use,<br/>or the RM records consent given on paper or by phone"]:::human
+    E1["<b>Rule engine</b><br/>C01–C04: 26-week balance, actual deficit,<br/>safety buffer, funding need"]:::engine
+    E2["<b>Rule engine</b><br/>E01a–E10: the 10 conditions of Appendix A<br/>P01–P10: amount, cost, timing, documents, risks"]:::engine
+    E3["<b>Rule engine</b><br/>N01–N03: actions that need no loan<br/>D01–D07: conclusion · V01: VPBank alternative<br/>H01–H03: deadline, handoff, main plan"]:::engine
+    G1["<b>AI agent: drafting</b><br/>explains the engine's results; types no figure"]:::ai
+    O1["<b>Rule engine</b><br/>ten O rules check the draft"]:::engine
+    G2["<b>Rule engine: template</b><br/>writes the text; if it fails,<br/>the RM gets the tables"]:::engine
+    N2(["To part 2: the RM reviews"]):::link
+
+    K1 --> R1
+    R1 -- "both consents given" --> E1 --> E2 --> E3 --> G1 --> O1
+    O1 -- "first failure" --> G1
+    O1 -- "second failure" --> G2 --> N2
+    O1 -- "all ten passed" --> N2

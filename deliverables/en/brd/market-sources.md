@@ -1,4 +1,4 @@
-# Market research: dated public sources (Task 07)
+# Market research: dated public sources
 
 Prepared: 15/12/2026. The team read every source below directly on **15/12/2026**, except the three sources in section 7, which were read again on 22/12/2026. Each row gives the title, publisher, publication date, link and the exact figures used. Titles of Vietnamese sources are translated; the links open the original.
 
@@ -76,7 +76,7 @@ Limits: M12 covers large and mid-sized corporate customers at DBS (Singapore), n
 
 ## 8. Observations on the simulated dataset (NOT market evidence)
 
-These are engine results (`RULE_SET_VERSION 0.7.0`) on 1,350 simulated cases, run by the team on 22/12/2026. The organisers state that the mix of case types does not reflect the market (`docs/business-context.md`). The figures are used only to check the logic and describe test coverage, not to estimate the market or benefits.
+These are engine results (`RULE_SET_VERSION 0.7.0`) on 1,350 simulated cases, run by the team on 23/12/2026. The organisers state that the mix of case types does not reflect the market (`docs/business-context.md`). The figures are used only to check the logic and describe test coverage, not to estimate the market or benefits.
 
 | Observation | Value |
 |---|---|
@@ -90,7 +90,7 @@ These are engine results (`RULE_SET_VERSION 0.7.0`) on 1,350 simulated cases, ru
 | Cases with N02 (ask the buyer to pay early) | 320 |
 | Cases with N03 (operating gap to close) | 25 |
 | Engine time for 1,350 cases | about 4.6 seconds on the team's machine (measured 15/12/2026) |
-| Engine tests | 188/188 pass (`uv run pytest packages/engine/tests`), including the match on 684 eligibility rows of `practice_set` |
+| Engine tests | 239/239 pass (`uv run pytest packages/engine/tests`), including the match on 684 eligibility rows of `practice_set` |
 
 ## 9. Figures in the BRD and financial model without a public source ("Assumption")
 
