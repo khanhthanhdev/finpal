@@ -9,6 +9,13 @@
  * tokens.ts mirrors the colours the charts need; change both together. DESIGN.md explains when to use what.
  */
 
+/* A window high enough to hold the public page's cash drawing under the header. */
+@custom-variant tall {
+  @media (min-height: 44rem), (min-width: 64rem) and (min-height: 37rem) {
+    @slot;
+  }
+}
+
 @theme {
   /* 1. Palette: Clay's swatches. */
   --color-oat-50: #fffcfa;
@@ -59,7 +66,8 @@
   --color-ink-faint: var(--color-oat-600);
 
   /* 4. Accents. A deep bank blue marks what opens or links: links, focus, figures with evidence, the cash line.
-     Lime is the logo's colour and nothing else's. */
+     Lime is the logo's colour, and on the public page the sign-up button's, the steps' progress and the
+     words to notice. */
   --color-brand: var(--color-blueberry-700);
   --color-brand-hover: #00428f;
   --color-accent: var(--color-lime-300);
@@ -84,6 +92,11 @@
   --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+  /* The public page's one headline. It grows with the screen, and its line height clears stacked Vietnamese marks. */
+  --text-display-2xl: clamp(2.25rem, 1rem + 4.7vw, 4.5rem);
+  --text-display-2xl--line-height: 1.1;
+  --text-display-2xl--letter-spacing: -0.05em;
+  --text-display-2xl--font-weight: 500;
   --text-display-xl: 3rem;
   --text-display-xl--line-height: 1;
   --text-display-xl--letter-spacing: -0.045em;

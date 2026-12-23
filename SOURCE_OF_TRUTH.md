@@ -410,7 +410,7 @@ Bản BRD gửi mentor ngày 17/12/2026 và ref giao diện RM đánh số UC th
 
 | Màn hình | File trong `apps/web/src` | Vai | Use case | Sự kiện gọi được | Luật hiện trên màn |
 |---|---|---|---|---|---|
-| Trang mở đầu giới thiệu hành trình 5 bước, và bước 1 tạo tài khoản bằng mã số thuế và mã xác minh; header có nút "Tôi là RM" và "Tôi là chuyên viên thẩm định" vào thẳng không gian của vai đó (cần mã truy cập thì sang trang đăng nhập chỉ hiện người dùng đó) | `pages/WelcomePage.tsx`, `pages/LoginPage.tsx` | Chưa đăng nhập | SU-09 | | |
+| Trang mở đầu giới thiệu sản phẩm và hành trình 5 bước, có ô nhập mã số thuế dẫn sang bước 1, tạo tài khoản bằng mã số thuế và mã xác minh; đầu trang có nút "Tôi là RM" và "Tôi là chuyên viên thẩm định" vào thẳng không gian của vai đó (cần mã truy cập thì sang trang đăng nhập chỉ hiện người dùng đó) | `pages/WelcomePage.tsx`, `pages/LoginPage.tsx` | Chưa đăng nhập | SU-09 | | |
 | Đăng nhập demo | `pages/LoginPage.tsx` | Mọi vai | | | |
 | Hồ sơ doanh nghiệp, trang chính của RM: ô đếm việc theo loại và ô Hồ sơ chưa đề xuất vay (số hồ sơ có kết luận D02), thẻ mở hồ sơ mới theo mã SME rồi ghi đồng ý, lọc mọi hồ sơ theo phạm vi và trạng thái, bảng hồ sơ cần xử lý (kết luận của D, trạng thái, việc tiếp theo, hạn xử lý), danh sách mọi hồ sơ, sidebar lọc theo trạng thái | `pages/CaseListPage.tsx`, `pages/AppLayout.tsx` | `rm`, `tham_dinh` | UC-11 | | D, H01 |
 | Hồ sơ và Dashboard chung: ghi đồng ý kèm kênh; thẻ Tiến độ hồ sơ có nhu cầu khách tự ước tính, ghi là tham khảo | `pages/CasePage.tsx`, `pages/CaseListPage.tsx` | `rm` | UC-01 | `record_consent` | |
